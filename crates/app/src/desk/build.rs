@@ -110,6 +110,8 @@ pub(crate) struct Builder {
     /// A panel moved on the desk itself, as it's used: no tray, no name,
     /// and letting go keeps it.
     quick: bool,
+    /// The main desk's docks are what moves.
+    main: bool,
     /// Where each piece is drawn, on its way to its tile.
     shown: HashMap<Piece, Spring>,
     /// The lit place the held piece would take.
@@ -141,7 +143,7 @@ impl Builder {
 fn key(what: &Shown) -> Option<Piece> {
     match what {
         Shown::Empty => None,
-        Shown::Bar(p, _) => Some(*p),
+        Shown::Bar(p, _) | Shown::Inside(p) => Some(*p),
         stack => stack.stack().first().copied(),
     }
 }
@@ -158,7 +160,7 @@ impl App {
     /// or make a new one.
     pub(crate) fn open_builder(&mut self, tree: Option<Node>, of: Option<usize>) {
         // (Everything open: folded panels are for using a desk.)
-        let tree = tree.map(Node::unfolded);
+        let tree = tree.map(|n| n.unfolded().gathered());
         self.leave_whole();
         self.settings = None;
         self.layout.overview = false;
@@ -180,6 +182,7 @@ impl App {
             undo: Vec::new(),
             held: None,
             quick: false,
+            main: false,
             shown: HashMap::new(),
             slot: None,
             seam: None,
@@ -211,6 +214,7 @@ impl App {
             undo: Vec::new(),
             held: None,
             quick: true,
+            main: self.desk_tree().is_none(),
             shown: HashMap::new(),
             slot: None,
             seam: None,
@@ -263,8 +267,6 @@ impl App {
             Some(k) => {
                 self.rename_desk(k, &b.name);
                 self.desks.list[k].tree = Some(tree);
-                // (A workspace that had its own shows the desk again.)
-                self.desks.list[k].base = None;
                 self.save_desks();
             }
             None => {
@@ -335,8 +337,14 @@ impl App {
             let bare =
                 !b.tree.as_ref().is_some_and(Node::has_panel) && b.held.as_ref().is_none_or(|h| h.place.is_none());
             let bare = motion::toggle(&ctx, Id::new("desk-wall-name"), bare, motion::STANDARD) * chrome.max(0.0);
-            let hand = pointer.filter(|_| b.held.is_some());
-            wall(ui, t, desk, hand, (now - b.opened) as f32, chrome.max(0.0), bare);
+            // The dots mind a held piece, and a bare pointer a little (less
+            // so towards the board's edge, where it leaves them).
+            let held = motion::toggle(&ctx, Id::new("desk-wall-held"), b.held.is_some(), motion::STANDARD);
+            let hand = pointer.map(|p| {
+                let edge = (p - desk.min).min_elem().min((desk.max - p).min_elem());
+                (p, motion::lerp(0.5 * (edge / 40.0).clamp(0.0, 1.0), 1.0, held))
+            });
+            wall(ui, t, desk, made, hand, (now - b.opened) as f32, chrome.max(0.0), bare);
             self.builder_starters(ui, t, &mut b, desk, bare);
         }
 
@@ -347,7 +355,7 @@ impl App {
             h.place = pointer.and_then(|p| place_at(h.base.as_ref(), h.piece, p, desk, &fit));
         }
         let view = match &b.held {
-            Some(h) => with_held(h),
+            Some(h) => with_held(h, b.main),
             None => b.tree.clone(),
         };
         let (tiles, seams) = view.as_ref().map(|n| n.lay_fit(desk, &fit)).unwrap_or_default();
@@ -420,7 +428,7 @@ impl App {
         for tile in tiles {
             let Some(k) = key(&tile.what) else { continue };
             let all_held = match &tile.what {
-                Shown::Bar(..) => held.contains(&k),
+                Shown::Bar(..) | Shown::Inside(_) => held.contains(&k),
                 other => other.stack().iter().all(|p| held.contains(p)),
             };
             if all_held {
@@ -442,6 +450,10 @@ impl App {
                 ui.ctx().request_repaint();
             }
             let rect = s.rect();
+            // (Drawn with the chart.)
+            if matches!(tile.what, Shown::Inside(_)) {
+                continue;
+            }
             let place = egui::UiBuilder::new().id_salt(("desk-made", k)).max_rect(rect);
             let mut child = ui.new_child(place);
             child.set_clip_rect(rect.intersect(ui.clip_rect()));
@@ -455,7 +467,7 @@ impl App {
             }
             // There, but not the point yet: the handles are.
             child.set_opacity(motion::lerp(if b.quick { 0.8 } else { 0.62 }, 1.0, out));
-            self.desk_tile(&mut child, t, &Drawn::still(tile.what.clone(), rect));
+            self.desk_tile(&mut child, t, &Drawn::still(tile, rect));
         }
     }
 
@@ -485,7 +497,7 @@ impl App {
         };
         let load = h.load.pieces();
         let mine = |x: &&Tile| match &x.what {
-            Shown::Bar(p, _) => load.contains(p) && x.rect.height() > 0.0,
+            Shown::Bar(p, _) | Shown::Inside(p) => load.contains(p) && x.rect.height() > 0.0,
             other => other.stack().iter().any(|p| load.contains(p)),
         };
         let all = tiles.iter().filter(mine).map(|x| x.rect);
@@ -535,7 +547,7 @@ impl App {
                 continue;
             };
             let (pieces, on) = match &tile.what {
-                Shown::Bar(p, _) => (vec![*p], 0),
+                Shown::Bar(p, _) | Shown::Inside(p) => (vec![*p], 0),
                 Shown::Stack(v, on) | Shown::Folded(v, on, _) => (v.clone(), *on),
                 Shown::Empty => continue,
             };
@@ -544,10 +556,14 @@ impl App {
                 continue;
             }
             let strip = rect.with_max_y(rect.top() + super::tree::STACK_H);
+            // (The toolbar and the date ranges go with the chart.)
+            let inside = matches!(tile.what, Shown::Inside(_));
             let whole = ui
                 .interact(rect.shrink(2.0), Id::new(("desk-tile", k)), Sense::click_and_drag())
                 .on_hover_cursor(egui::CursorIcon::Grab);
-            if whole.drag_started() {
+            if whole.drag_started() && inside {
+                take = Some((vec![Piece::Charts], rect));
+            } else if whole.drag_started() {
                 // By the strip with the tabs, all of them; else the one in
                 // front.
                 let by = ui.input(|i| i.pointer.press_origin());
@@ -589,7 +605,7 @@ impl App {
                 let ink = motion::lerp_color(t.text3, t.text, h);
                 w::paint_icon(ui.painter(), cross.center(), ph::X, 11.0, ink);
                 if resp.drag_started() {
-                    take = Some((vec![*p], spot));
+                    take = Some((vec![if inside { Piece::Charts } else { *p }], spot));
                 }
                 if resp.clicked() {
                     front = Some(*p);
@@ -807,7 +823,7 @@ impl App {
             if on {
                 b.tree = b.tree.as_ref().and_then(|n| n.dropped(p));
             } else {
-                b.tree = Node::with_usual(b.tree.take(), p);
+                b.tree = Node::with_usual(b.tree.take(), p).map(Node::gathered);
             }
         }
         if let Some((p, from)) = take {
@@ -870,7 +886,7 @@ impl App {
             // (On the desk itself, letting go off it changes nothing.)
             if h.place.is_some() || (h.was_on && !b.quick) {
                 b.undo.push(b.tree.clone());
-                b.tree = with_held(&h).and_then(|n| n.tidy(true));
+                b.tree = with_held(&h, b.main);
             }
             ctx.request_repaint();
         }
@@ -893,12 +909,12 @@ fn keep(b: &mut Builder, now: f64) {
 }
 
 /// The desk as it is with the held piece where it would go.
-fn with_held(h: &Held) -> Option<Node> {
+fn with_held(h: &Held, main: bool) -> Option<Node> {
     match &h.place {
         Some(place) => {
             let mut n = h.base.clone().unwrap_or(Node::Empty);
             n.place(h.load.clone(), place);
-            n.tidy(true)
+            n.tidy(true).map(|n| if main { n } else { n.gathered() })
         }
         None => h.base.clone(),
     }

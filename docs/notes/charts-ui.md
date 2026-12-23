@@ -612,8 +612,9 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   `watch-drag:bar`.
 - Hotlists: `HotMarket::India` = NIFTY 50 via Yahoo spark (20 symbols a
   request), gainers and losers only (no volume), fetched only while open.
-- Update button: a ring fills with the download, then a restart icon. Still
-  `update:<pct|ready|available>`.
+- Update pill (`shell.rs::update_pill`, 23 Dec 2026; it was an icon in the rail): in the
+  title row left of its buttons on every desk, filling with the download, then
+  "Restart Opentern". Still `update:<pct|checking|ready|retry|available>`.
 - `widgets::option` rows are at least as wide as their text.
 - Screenshot script lesson: only ever kill the process you launched (match its
   own `--data-dir`), never "an opentern window that isn't the user's pid".
@@ -1004,6 +1005,15 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   Every other desk has a tree (`tree.rs`, `Node`): splits, stacks of panels, and bars (the
   chart toolbar, drawing tools, date ranges). `Node::sound` puts right whatever a file
   could hold. `App::arrangement()` is the tree on screen for either kind.
+- **Hidden drawing tools** (`desk/pen.rs`, 23 Dec 2026) leave only the usual gap, and a
+  button in the charts' bottom left corner on every kind of desk: resting on it opens all
+  the tools over the chart, a click docks them again. (A 14 pt strip with a caret looked
+  cheap; a 44 pt card with the tool in hand was too big.) It's 26 pt, looks like the
+  legend's button, always has the drawing tools' pencil, and takes 0.42 s to open: it goes
+  the chart's whole height, and in the tiles' 0.24 s it flashed. Stills `tools-away` and
+  `tools-away:open`.
+- **Every button that hides a side of something is `desk::fold_button`** (the panels', the
+  drawing tools', the Editor's explorer), its picture showing the side and filled while open.
 - **Docks** (`dock.rs`): a stack's tabs. Beside the charts (upright) they're a strip of
   icons at the right edge; below, they're names, then icons when short of room. A click on the
   tab in front folds the panel to its icons (`Node::Stack::away`), one on any icon opens
@@ -1011,8 +1021,17 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   desk's stacks do the same. The last open panel can't fold. **Only a panel on its own has
   the fold button** (the maintainer, 23 Dec 2026): its first row leaves `desks.corner`
   free for it.
-- **The chart toolbar has a row of its own under the title row**, 30 and 32 points high.
-  Putting it in the title row was tried and disliked (Dec 2026).
+- **The chart toolbar has a row of its own under the title row** on TernDesk, 30 and 32
+  points high. Putting it in the title row was tried and disliked (Dec 2026).
+- **On a desk of one's own the toolbar and the date ranges are in the charts' tile** (the
+  maintainer, 23 Dec 2026: they can't fold anyway, and tabs under a toolbar that's only the
+  chart's made no sense): tabs, toolbar, chart, date ranges in one card, and with another
+  tab in front the bars go. `Node::gathered` puts them there however the tree came (every
+  change and load goes through it); `tree::chart_tile` lays them out as one
+  (`Tile::bars`, `Shown::Inside`). The toolbar's empty part moves the chart.
+- **The drawing tools stay a strip of their own** and go to any side, by the handle at
+  their end or by the tools themselves (a click still picks one); the right-click menu
+  takes them off the desk.
 - **Saved** under the setting `desks`; each desk's workspaces under `workspaces:<id>`
   (TernDesk's is still `workspaces`). A layout belongs to the desk in whose `layouts` it
   is, else to TernDesk. In an export layouts go by name, as their ids change
@@ -1023,11 +1042,8 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
 - **A panel that isn't on the desk** still opens when something asks for it (a shortcut,
   an alert, the agent): as a drawer over the desk, resizable, with "Add to desk".
 - **The chart over a desk without one** (`glance.rs`, the maintainer, 23 Dec 2026): Run
-  brings it up, on the side away from the Editor, and so does Charts in the Panels menu.
-  "Open in new workspace" gives that workspace an arrangement of its own
-  (`Panels::own`): while it shows, `Desk::tree` is the workspace's and `Desk::base` the
-  desk's, put back on leaving (`wear_tree`). **What's saved or offered as the desk's is
-  `Desk::kept()`**, never `tree`.
+  brings it up, on the side away from the Editor, and so does Charts in the Panels menu. (A button that
+  opened it in a workspace of its own was tried and taken out the same day.)
 - **Run on** (`reach.rs`, `editor/run_on.rs`): `open_charts` lists every desk's charts by
   `Chart::key`; a desk not visited yet is read into `Desks::parked` for it. A script sent
   to one waits in `Desks::to_run` until that chart is polled (`sync_scripts`), at once if
@@ -1040,7 +1056,10 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   wait in `Editor::aside` with their unsaved changes, and everything that asks about
   unsaved files covers them.
 - **The blank desk's drawing** is `wall.rs`: outlines in font units (skrifa rounds at
-  size 1.0), no handles or boxes (they looked selected).
+  size 1.0), no handles or boxes (they looked selected). The logo and the name are drawn,
+  hatched and washed in the pen's colour, and the board's grid hangs on them; solid letters
+  and the app's icon looked pasted on (23 Dec 2026). No bird and no candles on the board:
+  both turned down.
 - **Windows** (`window.rs`): `App` holds one desk at a time. The others wait in `Live`
   and are swapped in (`with_desk`) to draw or work. **Anything that must reach every
   chart uses `App::each_desk`, `all_charts` or `desk::charts`**, not `self.chart` and

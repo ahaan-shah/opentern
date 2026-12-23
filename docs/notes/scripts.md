@@ -18,8 +18,16 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   while it's open (`.venv` holds thousands), and `.git` never shows.
 - The explorer also lists `.txt`, `.md`, `.csv` and pictures (`Lang::Text/Markdown/Csv/Image`;
   `Lang::of_file` vs `Lang::of`, which stays scripts only, so nothing else
-  tries to run them). CSV opens as a grid parsed once per text
-  (`editor/preview.rs`), with an Edit button. `AGENTS.md` in the scripts folder is named in every agent message.
+  tries to run them). CSV opens as a grid (`editor/preview.rs`),
+  with an Edit button. `editor/csv.rs` finds where the rows start once per text and reads
+  only the rows in view; it tells `,` `;` tab and `|` apart by which splits the first
+  hundred rows evenly (or Excel's `sep=` line). 4,000 files written by Python's `csv`
+  read back the same (23 Dec 2026).
+- **Every file the Editor or the agent's typing reads goes through `editor/encoding.rs`**
+  (UTF-8 with or without its mark, UTF-16, else Windows-1252) and is saved in the encoding
+  it came in. Never `read_to_string(..).unwrap_or_default()`: an unreadable file looked
+  empty, and saving it lost what was there.
+- `AGENTS.md` in the scripts folder is named in every agent message.
 - **Markdown is a live preview** (`editor/live.rs`, as Obsidian's; no edit and
   view modes). One `TextEdit` over the raw text, so copy, undo and Find work
   as in code; `Page::read` (pulldown-cmark's offsets) says what each byte is,

@@ -17,9 +17,6 @@ const TOP_GAP: f32 = 2.0;
 pub const TAB: f32 = 28.0;
 pub const TAB_GAP: f32 = 2.0;
 pub const TAB_PAD: f32 = 5.0;
-/// What stays of the drawing tools while they're hidden: a strip to bring
-/// them back by.
-pub const FOLDED: f32 = 14.0;
 /// A folded panel standing upright: a rail with its icon. (Lying flat it's
 /// as tall as a stack's tabs.)
 pub const RAIL: f32 = 40.0;
@@ -119,7 +116,8 @@ impl Piece {
     }
 
     pub fn thickness(self, upright: bool, fit: &Fit) -> f32 {
-        let tools = |full: f32| fit.stub + (full - fit.stub) * fit.tools;
+        // Hidden, they're a gap like any other.
+        let tools = |full: f32| GAP + (full - GAP) * fit.tools;
         match self {
             Piece::DrawBar if upright => tools(TOOLBAR_W),
             Piece::DrawBar => tools(44.0),
@@ -146,9 +144,8 @@ impl Piece {
 /// What a desk is laid out by, besides what's on it and the room there is.
 #[derive(Clone, Copy, Debug)]
 pub struct Fit {
-    /// How far out the drawing tools are, 0 to 1, and what's left at 0.
+    /// How far out the drawing tools are, 0 to 1.
     pub tools: f32,
-    pub stub: f32,
     /// The chart toolbar has the desk's whole top edge, right under the
     /// title row (`lay_fit` sees to it).
     pub snug: bool,
@@ -161,7 +158,6 @@ impl Default for Fit {
     fn default() -> Fit {
         Fit {
             tools: 1.0,
-            stub: FOLDED,
             snug: false,
             docks: None,
         }
@@ -248,6 +244,9 @@ pub struct Tile {
     pub path: Path,
     pub rect: Rect,
     pub what: Shown,
+    /// What the chart toolbar and the date ranges take of it, above and
+    /// below the chart (`Shown::Inside` has where they are).
+    pub bars: [f32; 2],
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -255,6 +254,8 @@ pub enum Shown {
     Empty,
     /// A bar, and whether it stands upright.
     Bar(Piece, bool),
+    /// The toolbar or the date ranges in the charts' own tile.
+    Inside(Piece),
     Stack(Vec<Piece>, usize),
     /// The same folded, and whether it stands upright.
     Folded(Vec<Piece>, usize, bool),
@@ -282,6 +283,8 @@ pub struct Seam {
     pub span: (f32, f32),
     /// From its middle to where each side ends and starts.
     pub pads: [f32; 2],
+    /// What the bars in each side's tile keep, whatever its size.
+    bars: [f32; 2],
 }
 
 impl Seam {
@@ -642,6 +645,25 @@ impl Node {
         }
     }
 
+    /// A desk of one's own with the toolbar and the date ranges where they
+    /// go: in the charts' tile, above and below the chart.
+    pub fn gathered(self) -> Node {
+        let own = [Piece::ChartBar, Piece::RangeBar];
+        let [over, under] = own.map(|b| self.has(b).then_some((0.0, Node::Bar(b))));
+        if !self.has(Piece::Charts) || (over.is_none() && under.is_none()) {
+            return self;
+        }
+        let Some(mut n) = self.without_all(&own) else {
+            return self;
+        };
+        if let Some(charts) = n.path_of(Piece::Charts).and_then(|x| n.at_mut(&x)) {
+            let stack = std::mem::replace(charts, Node::Empty);
+            let parts = [over, Some((1.0, stack)), under];
+            *charts = Node::split(false, parts.into_iter().flatten().collect());
+        }
+        n.tidy(true).unwrap_or(self)
+    }
+
     /// Nothing but bars in it (and no room kept for something else).
     fn bars_only(&self) -> bool {
         match self {
@@ -801,8 +823,9 @@ impl Node {
             Node::Stack { pieces, .. } => fit.docks.is_some() && side.across() && !pieces.contains(&Piece::Charts),
             Node::Bar(_) => true,
             Node::Split { across, parts } if *across == side.across() => {
-                let end = if side.first() { parts.first() } else { parts.last() };
-                end.is_some_and(|(_, n)| n.bar_along(side, fit))
+                let end = if side.first() { 0 } else { parts.len() - 1 };
+                let inside = chart_tile(*across, parts, fit).is_some_and(|(a, b)| (a..=b).contains(&end));
+                !inside && parts[end].1.bar_along(side, fit)
             }
             Node::Split { parts, .. } => parts.iter().all(|(_, n)| n.bar_along(side, fit)),
         }
@@ -828,8 +851,9 @@ impl Node {
             Node::Split { across: way, parts } => {
                 let each = parts.iter().map(|(_, n)| n.least(across, fit));
                 if *way == across {
-                    let gaps = parts.windows(2).filter(|w| !w[0].1.bars_only() && !w[1].1.bars_only());
-                    each.sum::<f32>() + GAP * gaps.count() as f32
+                    let tile = chart_tile(*way, parts, fit);
+                    let gaps = (1..parts.len()).map(|k| gap_before(parts, k, tile));
+                    each.sum::<f32>() + gaps.sum::<f32>()
                 } else {
                     each.fold(0.0, f32::max)
                 }
@@ -940,6 +964,7 @@ impl Node {
                 path: path.clone(),
                 rect: r,
                 what,
+                bars: [0.0; 2],
             });
         };
         let (across, parts) = match self {
@@ -954,14 +979,13 @@ impl Node {
             }
             Node::Split { across, parts } => (*across, parts),
         };
-        // No gap beside a bar: it has its own padding.
-        let gap = |a: &Node, b: &Node| if a.bars_only() || b.bars_only() { 0.0 } else { GAP };
+        let tile = chart_tile(across, parts, fit);
         let (start, len) = if across {
             (r.left(), r.width())
         } else {
             (r.top(), r.height())
         };
-        let gaps: f32 = parts.windows(2).map(|w| gap(&w[0].1, &w[1].1)).sum();
+        let gaps: f32 = (1..parts.len()).map(|k| gap_before(parts, k, tile)).sum();
         let sizes = if across != upright && self.slim() {
             // Folded all together: one rail (or strip) after another.
             rails(parts, len - gaps, across, upright, fit)
@@ -979,14 +1003,30 @@ impl Node {
         let mut x = start;
         // The last panel's place in the split and where it starts, for the
         // seam before the next one (what's between them moves along).
-        let mut before: Option<(usize, f32, f32)> = None;
+        let mut before: Option<(usize, f32, f32, f32)> = None;
         for (k, (_, n)) in parts.iter().enumerate() {
             if k > 0 {
-                x += gap(&parts[k - 1].1, n);
+                x += gap_before(parts, k, tile);
             }
-            let end = x + sizes[k];
+            let mut p = path.clone();
+            p.push(k);
+            let mut end = x + sizes[k];
+            // The charts' tile has its bars in it.
+            let bars = match tile {
+                Some((a, b)) if (a..=b).contains(&k) => {
+                    if n.bars_only() {
+                        continue;
+                    }
+                    let over: f32 = sizes[a..k].iter().sum();
+                    let under: f32 = sizes[k + 1..=b].iter().sum();
+                    end += over + under;
+                    [over, under]
+                }
+                _ => [0.0; 2],
+            };
+            let own = bars[0] + bars[1];
             if !n.slim() {
-                if let Some((at, from, to)) = before {
+                if let Some((at, from, to, kept)) = before {
                     // On the gap, or the edge of the bar between the two.
                     let c = if x - to > GAP + 0.5 { x } else { (to + x) / 2.0 };
                     seams.push(Seam {
@@ -996,14 +1036,34 @@ impl Node {
                         rect: slice(c - GAP / 2.0, c + GAP / 2.0),
                         span: (from, end),
                         pads: [c - to, x - c],
+                        bars: [kept, own],
                     });
                 }
-                before = Some((k, x, end));
+                before = Some((k, x, end, own));
             }
-            let mut p = path.clone();
-            p.push(k);
             let up = if along { upright } else { across };
             n.lay_in(slice(x, end), up, fit, p, tiles, seams);
+            if own > 0.0
+                && let Some(t) = tiles.last_mut()
+                && let Shown::Stack(v, on) = &t.what
+                && v[*on] == Piece::Charts
+            {
+                t.bars = bars;
+                let (top, path) = (if v.len() > 1 { x + STACK_H } else { x }, &path);
+                for (p, k, r) in [
+                    (Piece::ChartBar, k.wrapping_sub(1), slice(top, top + bars[0])),
+                    (Piece::RangeBar, k + 1, slice(end - bars[1], end)),
+                ] {
+                    if r.height() > 0.0 {
+                        tiles.push(Tile {
+                            path: path.iter().copied().chain([k]).collect(),
+                            rect: r,
+                            what: Shown::Inside(p),
+                            bars: [0.0; 2],
+                        });
+                    }
+                }
+            }
             x = end;
         }
     }
@@ -1013,7 +1073,10 @@ impl Node {
     pub fn slide(&mut self, seam: &Seam, to: f32, free: bool) -> bool {
         let (from, end) = seam.span;
         let (at, caught) = seam.caught(to, free);
-        let at = (at - from) / (end - from).max(1.0);
+        // (What the bars in a tile take isn't shared.)
+        let [a, b] = [at - from, end - at];
+        let [a, b] = [(a, 0), (b, 1)].map(|(v, k)| (v - seam.pads[k] - seam.bars[k]).max(1.0));
+        let at = a / (a + b);
         let Some(Node::Split { parts, .. }) = self.at_mut(&seam.path) else {
             return false;
         };
@@ -1244,6 +1307,34 @@ impl Node {
     }
 }
 
+/// The charts' tile among the parts of a split, on a desk of one's own: the
+/// charts with their toolbar right above and their date ranges right below
+/// (`Node::gathered` puts them there), from the first of these to the last.
+fn chart_tile(across: bool, parts: &[(f32, Node)], fit: &Fit) -> Option<(usize, usize)> {
+    if across || fit.docks.is_some() {
+        return None;
+    }
+    let open = |n: &Node| matches!(n, Node::Stack { pieces, away: false, .. } if pieces.contains(&Piece::Charts));
+    let at = parts.iter().position(|(_, n)| open(n))?;
+    let bar = |k: usize, p: Piece| parts.get(k).is_some_and(|(_, n)| *n == Node::Bar(p));
+    let first = if at > 0 && bar(at - 1, Piece::ChartBar) {
+        at - 1
+    } else {
+        at
+    };
+    let last = if bar(at + 1, Piece::RangeBar) { at + 1 } else { at };
+    (first < last).then_some((first, last))
+}
+
+/// The gap before a part of a split: none beside a bar, which has its own
+/// padding, but for those in the charts' `tile`.
+fn gap_before(parts: &[(f32, Node)], k: usize, tile: Option<(usize, usize)>) -> f32 {
+    let inside = |i: usize| tile.is_some_and(|(a, b)| (a..=b).contains(&i));
+    let bar = |i: usize| parts[i].1.bars_only() && !inside(i);
+    let none = (inside(k - 1) && inside(k)) || bar(k - 1) || bar(k);
+    if none { 0.0 } else { GAP }
+}
+
 /// Shares `room` between panels by their weights, none under its least
 /// while there's room for that (else all by their leasts).
 fn share_out(room: f32, wants: &[(f32, f32)]) -> Vec<f32> {
@@ -1395,7 +1486,7 @@ pub fn place_at(tree: Option<&Node>, p: Piece, at: Pos2, area: Rect, fit: &Fit) 
     // The panel under the pointer, else the one nearest it (a gap, a bar).
     let tile = tiles
         .iter()
-        .filter(|t| !matches!(t.what, Shown::Bar(..)))
+        .filter(|t| !matches!(t.what, Shown::Bar(..) | Shown::Inside(_)))
         // (A folded dock is no place to aim at on the main desk.)
         .filter(|t| fit.docks.is_none() || !matches!(t.what, Shown::Folded(..)))
         .min_by(|a, b| a.rect.distance_to_pos(at).total_cmp(&b.rect.distance_to_pos(at)))?;
@@ -1504,7 +1595,7 @@ mod tests {
         let place = place_at(base.as_ref(), p, at, area(), &Fit::default()).expect("on the desk");
         let mut n = base.unwrap_or(Node::Empty);
         n.put(p, &place);
-        *tree = n.tidy(true);
+        *tree = n.tidy(true).map(Node::gathered);
     }
 
     fn rect_of(tree: &Option<Node>, p: Piece) -> Rect {
@@ -1513,6 +1604,7 @@ mod tests {
             Shown::Bar(x, _) => *x == p,
             Shown::Stack(v, _) | Shown::Folded(v, _, _) => v.contains(&p),
             Shown::Empty => false,
+            Shown::Inside(x) => *x == p,
         });
         found.unwrap_or_else(|| panic!("{p:?} isn't there")).rect
     }
@@ -1646,9 +1738,9 @@ mod tests {
         assert!(left.len() == 2 && left.contains(&EDITOR) && left.contains(&WATCH));
     }
 
-    /// Hidden drawing tools leave a strip, and the panels take the rest.
+    /// Hidden drawing tools leave a gap, and the panels take the rest.
     #[test]
-    fn hidden_tools_leave_a_strip() {
+    fn hidden_tools_leave_a_gap() {
         let n = Node::with_usual(Node::with_usual(None, Piece::Charts), Piece::DrawBar).unwrap();
         let wide = |tools| {
             let fit = Fit {
@@ -1659,7 +1751,7 @@ mod tests {
             let r = |p| tiles.iter().find(|x| x.what == Shown::Bar(p, true)).unwrap().rect;
             r(Piece::DrawBar).width()
         };
-        assert_eq!((wide(1.0), wide(0.0)), (TOOLBAR_W, FOLDED));
+        assert_eq!((wide(1.0), wide(0.0)), (TOOLBAR_W, GAP));
     }
 
     #[test]
@@ -1740,6 +1832,47 @@ mod tests {
         assert!(n.is_folded(WATCH) && !n.plain().is_folded(WATCH));
     }
 
+    /// The toolbar and the date ranges are part of the charts' tile, wherever
+    /// a desk had them: under its tabs, and only while the charts are in
+    /// front. The drawing tools stay a strip of their own.
+    #[test]
+    fn the_charts_tile_has_its_bars_in_it() {
+        let screen = Piece::Tab(Tab::Screener);
+        let mut n = Node::classic();
+        n.take(screen);
+        let at = n.path_of(Piece::Charts).unwrap();
+        n.place(Node::one(screen), &Place::Into(at, LAST));
+        let mut d = Some(n.tidy(false).unwrap().gathered());
+        d.as_mut().unwrap().bring(Piece::Charts);
+        let [c, bar, days, pens] =
+            [Piece::Charts, Piece::ChartBar, Piece::RangeBar, Piece::DrawBar].map(|p| rect_of(&d, p));
+        assert_eq!(bar.top(), c.top() + STACK_H, "the tabs are above the toolbar");
+        assert_eq!((bar.left(), bar.right()), (c.left(), c.right()));
+        assert_eq!((days.bottom(), days.height()), (c.bottom(), RANGE_H));
+        assert_eq!((pens.right(), pens.top()), (c.left(), c.top()));
+        assert_eq!(rect_of(&d, EDITOR).top(), c.bottom() + GAP);
+        // The same tile with another tab in front.
+        d.as_mut().unwrap().bring(screen);
+        assert_eq!(rect_of(&d, screen), c);
+        let (tiles, _) = d.as_ref().unwrap().lay(area());
+        assert!(!tiles.iter().any(|t| matches!(t.what, Shown::Inside(_))));
+        // Again changes nothing, and nor does a desk without them.
+        assert_eq!(d.clone().unwrap().gathered(), d.unwrap());
+        let plain = Node::one(Piece::Charts);
+        assert_eq!(plain.clone().gathered(), plain);
+
+        // An edge goes where it's dragged, bars or not.
+        let mut d = Node::fresh(Piece::Charts, None);
+        d.place(Node::one(EDITOR), &Place::Beside(Vec::new(), Side::Bottom));
+        let mut d = Some(d.gathered());
+        let (_, seams) = d.as_ref().unwrap().lay(area());
+        for to in [seams[0].rect.center().y, 330.0, 612.0] {
+            d.as_mut().unwrap().slide(&seams[0], to, true);
+            let at = (rect_of(&d, Piece::Charts).bottom() + rect_of(&d, EDITOR).top()) / 2.0;
+            assert!((at - to).abs() < 0.6, "{at} for {to}");
+        }
+    }
+
     /// Every tile inside the desk and none over another, whatever is
     /// dropped, moved and taken away.
     #[test]
@@ -1762,7 +1895,30 @@ mod tests {
                 drop(&mut d, p, next(100) as f32 / 100.0, next(100) as f32 / 100.0);
                 let n = d.as_ref().unwrap();
                 assert_eq!(n.pieces().iter().filter(|x| **x == p).count(), 1);
-                let (tiles, _) = n.lay(area());
+                let (mut tiles, _) = n.lay(area());
+                // The charts' own bars are in their tile, while they're in
+                // front, and nowhere else on the desk.
+                let charts = tiles.iter().find(|t| t.what.stack().contains(&Piece::Charts)).cloned();
+                let inside = |t: &Tile| matches!(t.what, Shown::Inside(_));
+                let own = [Piece::ChartBar, Piece::RangeBar];
+                match &charts {
+                    Some(c) => {
+                        assert!(tiles.iter().filter(|t| inside(t)).all(|t| c.rect.contains_rect(t.rect)));
+                        let want = if n.in_front(Piece::Charts) {
+                            own.iter().filter(|b| n.has(**b)).count()
+                        } else {
+                            0
+                        };
+                        assert_eq!(tiles.iter().filter(|t| inside(t)).count(), want, "{n:?}");
+                        assert!(
+                            !tiles
+                                .iter()
+                                .any(|t| matches!(t.what, Shown::Bar(b, _) if own.contains(&b)))
+                        );
+                    }
+                    None => assert!(!tiles.iter().any(inside)),
+                }
+                tiles.retain(|t| !inside(t));
                 for (i, a) in tiles.iter().enumerate() {
                     assert!(area().expand(0.5).contains_rect(a.rect), "{a:?} sticks out");
                     for b in &tiles[i + 1..] {

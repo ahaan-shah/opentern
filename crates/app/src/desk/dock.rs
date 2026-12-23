@@ -45,16 +45,20 @@ pub(super) struct Drawn {
     from: Option<Rect>,
     /// How far it has come: 1 once there.
     k: f32,
+    /// `Tile::bars`.
+    pub bars: [f32; 2],
 }
 
 impl Drawn {
-    pub fn still(what: Shown, rect: Rect) -> Drawn {
+    /// `t` in place, at `rect` for now.
+    pub fn still(t: &Tile, rect: Rect) -> Drawn {
         Drawn {
-            what,
+            what: t.what.clone(),
             rect,
             to: rect,
             from: Some(rect),
             k: 1.0,
+            bars: t.bars,
         }
     }
 
@@ -97,7 +101,9 @@ impl Glide {
         self.shape = 1;
     }
 
-    pub fn step(&mut self, ctx: &egui::Context, tiles: Vec<Tile>) -> Vec<Drawn> {
+    pub fn step(&mut self, ctx: &egui::Context, mut tiles: Vec<Tile>) -> Vec<Drawn> {
+        // (Bars in the charts' tile are drawn with it.)
+        tiles.retain(|t| !matches!(t.what, Shown::Inside(_)));
         let now = ctx.input(|i| i.time);
         let mut h = DefaultHasher::new();
         for t in &tiles {
@@ -134,6 +140,7 @@ impl Glide {
                 to: t.rect,
                 from: from.or((k >= 1.0).then_some(t.rect)),
                 k,
+                bars: t.bars,
             });
         }
         out
@@ -142,14 +149,14 @@ impl Glide {
 
 fn pieces(what: &Shown) -> Vec<Piece> {
     match what {
-        Shown::Bar(p, _) => vec![*p],
+        Shown::Bar(p, _) | Shown::Inside(p) => vec![*p],
         other => other.stack().to_vec(),
     }
 }
 
 /// The picture on a fold button: a window with one side of it a panel,
 /// filled while that's open.
-fn sidebar(p: &egui::Painter, c: Pos2, side: Side, open: bool, ink: Color32) {
+pub(super) fn sidebar(p: &egui::Painter, c: Pos2, side: Side, open: bool, ink: Color32) {
     // On whole pixels, and the fill right up to the lines round it.
     let px = 1.0 / p.pixels_per_point();
     let snap = |v: f32| (v / px).round() * px;
@@ -181,14 +188,13 @@ fn sidebar(p: &egui::Painter, c: Pos2, side: Side, open: bool, ink: Color32) {
     }
 }
 
-fn fold_button(ui: &Ui, t: &Theme, id: Id, c: Pos2, side: Side, open: bool) -> egui::Response {
+pub(crate) fn fold_button(ui: &Ui, t: &Theme, id: Id, c: Pos2, side: Side, open: bool, tip: &str) -> egui::Response {
     let r = Rect::from_center_size(c, vec2(FOLD, FOLD));
     let resp = ui.interact(r, id, Sense::click());
     let lit = motion::hover(&resp);
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), lit));
     sidebar(p, c, side, open, motion::lerp_color(t.text2, t.text, lit));
-    let tip = if open { tr("Collapse panel") } else { tr("Open panel") };
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
 }
 
@@ -231,16 +237,8 @@ impl App {
 
     pub(super) fn desk_fit(&self, ctx: &egui::Context) -> Fit {
         let main = self.desk_tree().is_none();
-        let away = if main {
-            !self.layout.toolbar
-        } else {
-            self.desks.now().tools_away
-        };
-        let id = Id::new(("desk-tools", main));
         Fit {
-            tools: motion::glide(ctx, id, !away),
-            // (The main desk's button for it is in the bar below.)
-            stub: if main { 0.0 } else { super::tree::FOLDED },
+            tools: self.tools_out(ctx),
             snug: false,
             docks: main.then(|| self.docks(ctx.input(|i| i.time))),
         }
@@ -405,7 +403,16 @@ impl App {
     /// The button that folds the panel `p` is in, centred at `c`.
     pub(super) fn fold_corner(&mut self, ui: &Ui, t: &Theme, p: Piece, c: Pos2) {
         if let Some(side) = self.fold_side(p)
-            && fold_button(ui, t, ui.id().with(("desk-fold", p)), c, side, true).clicked()
+            && fold_button(
+                ui,
+                t,
+                ui.id().with(("desk-fold", p)),
+                c,
+                side,
+                true,
+                tr("Collapse panel"),
+            )
+            .clicked()
         {
             self.fold_panel(p, true);
         }
@@ -449,7 +456,8 @@ impl App {
         } else {
             pos2(slim.right() - 7.0 - FOLD / 2.0, slim.center().y)
         };
-        if button && fold_button(&place, t, ui.id().with(("desk-unfold", all[0])), end, side, false).clicked() {
+        let id = ui.id().with(("desk-unfold", all[0]));
+        if button && fold_button(&place, t, id, end, side, false, tr("Open panel")).clicked() {
             open = Some((all[on], Rect::from_center_size(end, vec2(FOLD, FOLD))));
         }
         let names = !upright && names_fit(&place, all, slim.width() - if button { 60.0 } else { 20.0 });
@@ -703,14 +711,11 @@ impl App {
 
     fn dock_rail(&mut self, ui: &mut Ui, t: &Theme, all: &[Piece], open: Option<Piece>, r: Rect) {
         self.dock_grip(ui, all, r);
-        let widgets = matches!(all[0], Piece::Widget(_));
         // Settings covers the side panel: its button there leaves Settings
         // and shows it.
         let open = open.filter(|_| self.settings.is_none());
-        let update = widgets && self.updater.prompt();
-        let more = f32::from(update);
         let inner = r.shrink2(vec2(0.0, 1.0));
-        let size = ((inner.height() - 6.0) / (all.len() as f32 + more) - 4.0).clamp(20.0, 34.0);
+        let size = ((inner.height() - 6.0) / all.len() as f32 - 4.0).clamp(20.0, 34.0);
         let mut place = ui.new_child(egui::UiBuilder::new().id_salt(("dock-rail", all[0])).max_rect(inner));
         place.set_clip_rect(r.intersect(ui.clip_rect()));
         place.vertical_centered(|ui| {
@@ -718,18 +723,11 @@ impl App {
             for p in all {
                 self.dock_icon(ui, t, all, *p, open == Some(*p), size);
             }
-            ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.y = 4.0;
-                if update {
-                    self.update_button(ui, t);
-                }
-            });
         });
     }
 
     fn dock_strip(&mut self, ui: &mut Ui, t: &Theme, all: &[Piece], open: Option<Piece>, r: Rect) {
         self.dock_grip(ui, all, r);
-        let widgets = matches!(all[0], Piece::Widget(_));
         let place = egui::UiBuilder::new()
             .id_salt(("dock-strip", all[0]))
             .max_rect(r.shrink2(vec2(6.0, 0.0)))
@@ -737,9 +735,6 @@ impl App {
         ui.scope_builder(place, |ui| {
             ui.set_clip_rect(r.intersect(ui.clip_rect()));
             ui.spacing_mut().item_spacing.x = 2.0;
-            if widgets && self.updater.prompt() {
-                self.update_button(ui, t);
-            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 let room = ui.available_width().max(60.0);
                 // A narrow one's icons stand closer.

@@ -1,7 +1,9 @@
-//! What a blank desk shows: Opentern's bird and name as a drawing on a
+//! What a blank desk shows: Opentern's logo and name as a drawing on a
 //! drafting board. A grid of dots, and the logo in its construction lines
-//! over the name: a pen draws the letters as it opens, then they fill up
-//! from their feet. The dots wake near a held piece.
+//! over the name, all of it set on the grid: a pen draws the outlines as it
+//! opens, then they're hatched from their feet up, along the dots, and the
+//! board shows through. The dots wake near the pointer, and more so near a
+//! held piece.
 
 use crate::motion;
 use crate::shell::{CARD_R, GAP};
@@ -138,6 +140,96 @@ fn letters() -> &'static Letters {
     })
 }
 
+/// The logo as lines, from -1 to 1 across: its tile, the hollow candle (its
+/// outside and its inside) and the solid one.
+struct Mark {
+    tile: Vec<Pos2>,
+    hollow: Vec<Vec<Pos2>>,
+    solid: Vec<Vec<Pos2>>,
+}
+
+fn mark() -> &'static Mark {
+    static ONE: OnceLock<Mark> = OnceLock::new();
+    ONE.get_or_init(|| {
+        // The shapes of `packaging/linux/opentern.svg`.
+        let at = |x: f32, y: f32| pos2((x - 512.0) / 412.0, (y - 512.0) / 412.0);
+        let round = |out: &mut Vec<Pos2>, c: Pos2, r: f32, from: f32, by: f32| {
+            for n in 0..=8 {
+                let a = (from + by * n as f32 / 8.0).to_radians();
+                out.push(at(c.x + r * a.cos(), c.y + r * a.sin()));
+            }
+        };
+        // Its wicks and body, all one outline.
+        let candle = |x: f32, [top, body, foot, end]: [f32; 4]| {
+            const WICK: f32 = 22.0;
+            const HALF: f32 = 84.0;
+            const R: f32 = 48.0;
+            let mut out = Vec::new();
+            let c = HALF - R;
+            round(&mut out, pos2(x, top + WICK), WICK, 180.0, 180.0);
+            out.push(at(x + WICK, body));
+            round(&mut out, pos2(x + c, body + R), R, -90.0, 90.0);
+            round(&mut out, pos2(x + c, foot - R), R, 0.0, 90.0);
+            out.push(at(x + WICK, foot));
+            round(&mut out, pos2(x, end - WICK), WICK, 0.0, 180.0);
+            out.push(at(x - WICK, foot));
+            round(&mut out, pos2(x - c, foot - R), R, 90.0, 90.0);
+            round(&mut out, pos2(x - c, body + R), R, 180.0, 90.0);
+            out.push(at(x - WICK, body));
+            out.push(out[0]);
+            out
+        };
+        // (The other way round: a hole.)
+        let hole = [
+            (352.0, 422.0),
+            (352.0, 618.0),
+            (432.0, 618.0),
+            (432.0, 422.0),
+            (352.0, 422.0),
+        ];
+        let tile = |n: i32| {
+            let a = n as f32 / 160.0 * std::f32::consts::TAU;
+            let one = |v: f32| v.signum() * v.abs().powf(0.4);
+            pos2(one(a.cos()), one(a.sin()))
+        };
+        Mark {
+            tile: (0..=160).map(tile).collect(),
+            hollow: vec![
+                candle(392.0, [278.0, 378.0, 662.0, 746.0]),
+                hole.map(|(x, y)| at(x, y)).to_vec(),
+            ],
+            solid: vec![candle(632.0, [214.0, 308.0, 712.0, 810.0])],
+        }
+    })
+}
+
+/// Slanted lines inside closed ones, on `from` and every `gap` across.
+fn hatch(shape: &[Vec<Pos2>], from: Pos2, gap: f32) -> Vec<[Pos2; 2]> {
+    // Where each slanted line meets an edge, and which way that goes.
+    let mut met: Vec<(i32, f32, i32)> = Vec::new();
+    let row = |p: Pos2| (p.x + p.y - from.x - from.y) / gap;
+    for w in shape.iter().flat_map(|l| l.windows(2)) {
+        let (a, b) = (row(w[0]), row(w[1]));
+        for n in (a.min(b).floor() as i32 + 1)..=(a.max(b).floor() as i32) {
+            let x = motion::lerp(w[0].x, w[1].x, (n as f32 - a) / (b - a));
+            met.push((n, x, if b > a { 1 } else { -1 }));
+        }
+    }
+    met.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let mut out = Vec::new();
+    let mut inside = 0;
+    for w in met.windows(2) {
+        inside += w[0].2;
+        if w[0].0 != w[1].0 {
+            inside = 0;
+        } else if inside != 0 {
+            let on = |x: f32| pos2(x, from.x + from.y + w[0].0 as f32 * gap - x);
+            out.push([on(w[0].1), on(w[1].1)]);
+        }
+    }
+    out
+}
+
 /// How far a part of the drawing has come: it starts at `from` seconds and
 /// takes `long`.
 fn part(since: f32, from: f32, long: f32) -> f32 {
@@ -147,9 +239,20 @@ fn part(since: f32, from: f32, long: f32) -> f32 {
 /// All drawn by then.
 const DRAWN: f32 = 1.7;
 
-/// `hand`: where a piece is held; `since`: seconds since it opened; `k`: how
+/// `made`: the board's place once it's open (`desk` moves on the way there);
+/// `hand`: where the pointer is, and how much the dots mind it; `since`: seconds since it opened; `k`: how
 /// much of the wall there is; `bare`: how much of the name.
-pub(super) fn wall(ui: &Ui, t: &Theme, desk: Rect, hand: Option<Pos2>, since: f32, k: f32, bare: f32) {
+#[allow(clippy::too_many_arguments)]
+pub(super) fn wall(
+    ui: &Ui,
+    t: &Theme,
+    desk: Rect,
+    made: Rect,
+    hand: Option<(Pos2, f32)>,
+    since: f32,
+    k: f32,
+    bare: f32,
+) {
     if k <= 0.0 {
         return;
     }
@@ -167,7 +270,20 @@ pub(super) fn wall(ui: &Ui, t: &Theme, desk: Rect, hand: Option<Pos2>, since: f3
         motion::lerp_color(t.card, Color32::WHITE, 0.6)
     };
     p.rect_filled(r, round, motion::with_alpha(paper, k));
-    let c = r.center() - vec2(0.0, r.height() * 0.09);
+    // Over the ready-made desks, where they have room, and as large as fits
+    // in the board's own steps: a capital is `n` of them.
+    let below = if made.height() < 420.0 { 0.0 } else { 122.0 };
+    let l = letters();
+    let tall = |n: f32| (2.0 * (n + 1.0) + n * (1.0 + l.foot / l.cap)) * STEP;
+    let fits = |n: &i32| {
+        let n = *n as f32;
+        tall(n) + 10.0 <= made.height() - 2.0 * GAP - below && l.width * n * STEP / l.cap <= made.width() * 0.66
+    };
+    let n = (2..=4).rev().find(fits).unwrap_or(1) as f32;
+    let c = r.center() - vec2(0.0, below / 2.0);
+    // The logo's middle. The board hangs on it, so all of the drawing is on
+    // its dots.
+    let o = pos2(c.x, c.y - tall(n) / 2.0 + (n + 1.0) * STEP);
     // Daylight on the board, from its middle.
     let light = |far: Vec2, ink: Color32, a: f32| {
         p.image(
@@ -184,10 +300,9 @@ pub(super) fn wall(ui: &Ui, t: &Theme, desk: Rect, hand: Option<Pos2>, since: f3
     } else {
         light(far, t.accent, 0.55);
     }
-    board(&p, t, r, hand, k);
+    board(&p, t, r, o, hand, k);
     if bare > 0.0 {
-        let size = (r.width() * 0.115).min(r.height() * 0.23).clamp(36.0, 150.0);
-        name(ui, &p, t, c, size, since, bare);
+        name(ui, &p, t, o, n, since, bare);
     }
     p.rect_stroke(
         r,
@@ -197,30 +312,32 @@ pub(super) fn wall(ui: &Ui, t: &Theme, desk: Rect, hand: Option<Pos2>, since: f3
     );
 }
 
-/// The board: dots, a fine line and a cross at every fifth.
-fn board(p: &Painter, t: &Theme, r: Rect, hand: Option<Pos2>, k: f32) {
-    let half = |len: f32| (len / 2.0 / STEP).floor() as i32;
-    let (nx, ny) = (half(r.width()), half(r.height()));
-    let c = r.center();
+/// The board: dots, a fine line and a cross at every fifth from `c`.
+fn board(p: &Painter, t: &Theme, r: Rect, c: Pos2, hand: Option<(Pos2, f32)>, k: f32) {
+    let steps = |from: f32, to: f32| (from / STEP).ceil() as i32..=(to / STEP).floor() as i32;
+    let (across, down) = (
+        steps(r.left() - c.x, r.right() - c.x),
+        steps(r.top() - c.y, r.bottom() - c.y),
+    );
     let ink = motion::lerp_color(t.text3, t.accent, if t.dark { 0.35 } else { 0.2 });
     let fine = Stroke::new(1.0, motion::with_alpha(ink, 0.07 * k));
-    for i in (-nx..=nx).filter(|i| i % MAJOR == 0) {
+    for i in across.clone().filter(|i| i % MAJOR == 0) {
         p.vline(c.x + i as f32 * STEP, r.y_range(), fine);
     }
-    for j in (-ny..=ny).filter(|j| j % MAJOR == 0) {
+    for j in down.clone().filter(|j| j % MAJOR == 0) {
         p.hline(r.x_range(), c.y + j as f32 * STEP, fine);
     }
-    for i in -nx..=nx {
-        for j in -ny..=ny {
+    for i in across {
+        for j in down.clone() {
             let mut at = c + vec2(i as f32, j as f32) * STEP;
             let cross = i % MAJOR == 0 && j % MAJOR == 0;
             let mut a = if cross { 0.5 } else { 0.24 };
             let mut size = 0.9;
             let mut dot = ink;
-            if let Some(h) = hand {
-                // Drawn a little to the piece in the hand.
+            if let Some((h, much)) = hand {
+                // Drawn a little to it.
                 let d = h - at;
-                let near = (1.0 - d.length() / 230.0).max(0.0).powi(2);
+                let near = (1.0 - d.length() / 230.0).max(0.0).powi(2) * much;
                 at += d * near * 0.16;
                 size += near * 0.9;
                 a += 0.55 * near;
@@ -256,105 +373,161 @@ fn guide(p: &Painter, a: Pos2, b: Pos2, ink: Color32) {
     p.add(egui::Shape::mesh(m));
 }
 
-/// The bird over the name.
-fn name(ui: &Ui, p: &Painter, t: &Theme, c: Pos2, size: f32, since: f32, k: f32) {
+/// The logo, its middle at `o`, over the name, a capital `n` rows high.
+fn name(ui: &Ui, p: &Painter, t: &Theme, o: Pos2, n: f32, since: f32, k: f32) {
     let l = letters();
-    let mark = size * 0.98;
-    let gap = size * 0.46;
-    let tall = mark + gap + size * (l.cap + l.foot);
-    let top = c.y - tall / 2.0;
-    let base = top + mark + gap + size * l.cap;
-    let left = c.x - l.width * size / 2.0;
+    let size = n * STEP / l.cap;
+    // The outer ring rests on the line the capitals reach up to.
+    let [inner, outer] = [n * STEP, (n + 1.0) * STEP];
+    let cap = o.y + outer;
+    let base = cap + n * STEP;
+    let left = o.x - l.width * size / 2.0;
     let right = left + l.width * size;
 
     // What the letters stand on and reach up to, growing out from the
-    // middle and out of sight before their ends.
+    // middle and out of sight before their ends, and where they end.
     let line = |a: f32| motion::with_alpha(t.accent, a * k);
     let grow = part(since, 0.0, 0.6);
     let reach = l.width * size * 0.82 * grow;
-    for (y, a) in [(0.0, 0.6), (l.cap, 0.32)] {
-        let y = base - y * size;
-        guide(p, pos2(c.x - reach, y), pos2(c.x + reach, y), line(a));
+    for (y, a) in [(base, 0.6), (cap, 0.4)] {
+        guide(p, pos2(o.x - reach, y), pos2(o.x + reach, y), line(a));
     }
-
-    // The letters: the pen's line, then solid from their feet up.
-    let fill = part(since, 0.7, 0.85);
-    let place = |q: &Pos2| pos2(left + q.x * size, base + q.y * size);
-    let pen = motion::lerp_color(t.text, t.accent, 0.5);
-    let pen = Stroke::new(1.25, motion::with_alpha(pen, 0.95 * (1.0 - fill) * k));
-    if fill < 1.0 {
-        for (i, lines) in l.each.iter().enumerate() {
-            let go = part(since, 0.08 + i as f32 * 0.06, 0.65);
-            for line in lines {
-                let pts: Vec<Pos2> = line.iter().map(place).collect();
-                if go >= 1.0 {
-                    p.add(egui::Shape::closed_line(pts[..pts.len() - 1].to_vec(), pen));
-                } else if go > 0.0 {
-                    p.add(egui::Shape::line(first_part(&pts, go), pen));
-                }
-            }
-        }
+    let up = n * STEP * grow;
+    for x in [left, right] {
+        let y = (cap + base) / 2.0;
+        guide(p, pos2(x, y - up), pos2(x, y + up), line(0.32));
     }
-    if fill > 0.0 {
-        let tex = ink(ui.ctx());
-        let area = Rect::from_min_max(pos2(left, base - l.cap * size), pos2(right, base + l.foot * size));
-        let area = area.expand2(vec2(PAD * size, PAD * size));
-        let shade = |v: f32| {
-            let deep = motion::lerp_color(t.text, t.accent, if t.dark { 0.62 } else { 0.8 });
-            motion::with_alpha(motion::lerp_color(t.text, deep, v), 0.9 * k)
-        };
-        // Its top edge is soft while it rises.
-        const SOFT: f32 = 0.3;
-        let level = 1.0 - fill * (1.0 + SOFT);
-        let mut m = egui::Mesh::with_texture(tex.id());
-        for (n, v) in [level.max(0.0), (level + SOFT).clamp(0.0, 1.0), 1.0]
-            .into_iter()
-            .enumerate()
-        {
-            let on = ((v - level) / SOFT).clamp(0.0, 1.0);
-            let color = motion::with_alpha(shade(v), on);
-            let y = motion::lerp(area.top(), area.bottom(), v);
-            for (x, u) in [(area.left(), 0.0), (area.right(), 1.0)] {
-                m.vertices.push(egui::epaint::Vertex {
-                    pos: pos2(x, y),
-                    uv: pos2(u, v),
-                    color,
-                });
-            }
-            if n > 0 {
-                let k = n as u32 * 2;
-                m.add_triangle(k - 2, k - 1, k);
-                m.add_triangle(k - 1, k, k + 1);
-            }
-        }
-        p.add(egui::Shape::mesh(m));
-    }
-
-    // The bird, in the circles it's drawn from.
-    let o = pos2(c.x, top + mark / 2.0);
+    // The circles the logo is drawn from.
     let come = part(since, 0.1, 0.6);
-    let far = mark * 1.55 * come;
+    let far = outer * 1.8 * come;
     guide(p, o - vec2(far, 0.0), o + vec2(far, 0.0), line(0.4));
-    let far = mark * 0.98 * come;
+    let far = outer * 1.15 * come;
     guide(p, o - vec2(0.0, far), o + vec2(0.0, far), line(0.4));
-    for (ring, a, from) in [(0.68, 0.45, -0.25), (0.86, 0.2, 0.25)] {
+    for (ring, a, from) in [(inner, 0.45, -0.25), (outer, 0.2, 0.25)] {
         let turn = std::f32::consts::TAU * come;
         let arc: Vec<Pos2> = (0..=96)
             .map(|n| {
                 let a = from * std::f32::consts::TAU + turn * n as f32 / 96.0;
-                o + vec2(a.cos(), a.sin()) * ring * mark
+                o + vec2(a.cos(), a.sin()) * ring
             })
             .collect();
         p.add(egui::Shape::line(arc, Stroke::new(1.0, line(a))));
     }
-    let seen = part(since, 0.2, 0.5);
-    let logo = crate::settings::app_logo(ui.ctx());
-    p.image(
-        logo.id(),
-        Rect::from_center_size(o, Vec2::splat(mark * 0.92 * motion::lerp(0.9, 1.0, seen))),
-        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-        motion::with_alpha(Color32::WHITE, seen * k),
-    );
+
+    let name = Rect::from_min_max(pos2(left, cap), pos2(right, base + l.foot * size));
+
+    // Everything on it: outlines by a pen, then hatched from the feet up.
+    let fill = part(since, 0.7, 0.85);
+    let pen = motion::lerp_color(t.text, t.accent, 0.28);
+    let draw = |pts: &[Pos2], go: f32, line: Stroke| {
+        if go >= 1.0 {
+            p.add(egui::Shape::closed_line(pts[..pts.len() - 1].to_vec(), line));
+        } else if go > 0.0 {
+            p.add(egui::Shape::line(first_part(pts, go), line));
+        }
+    };
+    let slant = Stroke::new(1.0, motion::with_alpha(pen, 0.7 * k));
+    let shade = |shape: &[Vec<Pos2>], top: f32, foot: f32| {
+        let level = motion::lerp(foot, top, fill);
+        for [a, b] in hatch(shape, o, STEP / 4.0) {
+            // (`a` is its lower end.)
+            if a.y > level {
+                let b = if b.y < level {
+                    a.lerp(b, (a.y - level) / (a.y - b.y))
+                } else {
+                    b
+                };
+                p.line_segment([a, b], slant);
+            }
+        }
+    };
+    let ink_line = Stroke::new(1.5, motion::with_alpha(pen, 0.95 * k));
+
+    let m = mark();
+    let half = outer / 2.0;
+    let place = |lines: &[Vec<Pos2>]| -> Vec<Vec<Pos2>> {
+        let at = |q: &Pos2| o + q.to_vec2() * half;
+        lines.iter().map(|l| l.iter().map(at).collect()).collect()
+    };
+    let tile = place(std::slice::from_ref(&m.tile));
+    let go = part(since, 0.15, 0.6);
+    p.add(egui::Shape::convex_polygon(
+        tile[0][..tile[0].len() - 1].to_vec(),
+        line(0.14 * fill),
+        Stroke::NONE,
+    ));
+    draw(&tile[0], go, Stroke::new(1.5, line(0.9)));
+    let (hollow, solid) = (place(&m.hollow), place(&m.solid));
+    let whole = Rect::from_min_max(pos2(-1.0, -1.0), pos2(1.0, 1.0));
+    let tex = ink(ui.ctx(), "desk-candles", whole, 180.0, || {
+        m.hollow.iter().chain(&m.solid)
+    });
+    let area = Rect::from_center_size(o, Vec2::splat(2.0 * half));
+    wash(p, &tex, area, fill, motion::with_alpha(pen, WASH * k));
+    shade(&solid, o.y - half, o.y + half);
+    for shape in hollow.iter().chain(&solid) {
+        draw(shape, part(since, 0.3, 0.6), ink_line);
+    }
+
+    let place = |q: &Pos2| pos2(left + q.x * size, base + q.y * size);
+    let word: Vec<Vec<Vec<Pos2>>> = l
+        .each
+        .iter()
+        .map(|lines| lines.iter().map(|x| x.iter().map(place).collect()).collect())
+        .collect();
+    if fill > 0.0 {
+        let own = Rect::from_min_max(pos2(0.0, -l.cap), pos2(l.width, l.foot)).expand(PAD);
+        let tex = ink(ui.ctx(), "desk-letters", own, 260.0, || l.each.iter().flatten());
+        wash(
+            p,
+            &tex,
+            name.expand(PAD * size),
+            fill,
+            motion::with_alpha(pen, WASH * k),
+        );
+    }
+    for (i, lines) in word.iter().enumerate() {
+        if fill > 0.0 {
+            shade(lines, cap, base + l.foot * size);
+        }
+        for shape in lines {
+            draw(shape, part(since, 0.08 + i as f32 * 0.06, 0.65), ink_line);
+        }
+    }
+}
+
+/// How much of the pen's colour is in what it hatched, under the lines.
+const WASH: f32 = 0.46;
+
+/// A picture from [`ink`] in `color`, `fill` of it from its foot up, the top
+/// edge soft while it rises.
+fn wash(p: &Painter, tex: &egui::TextureHandle, area: Rect, fill: f32, color: Color32) {
+    const SOFT: f32 = 0.3;
+    if fill <= 0.0 {
+        return;
+    }
+    let level = 1.0 - fill * (1.0 + SOFT);
+    let mut m = egui::Mesh::with_texture(tex.id());
+    for (n, v) in [level.max(0.0), (level + SOFT).clamp(0.0, 1.0), 1.0]
+        .into_iter()
+        .enumerate()
+    {
+        let color = motion::with_alpha(color, ((v - level) / SOFT).clamp(0.0, 1.0));
+        let y = motion::lerp(area.top(), area.bottom(), v);
+        for (x, u) in [(area.left(), 0.0), (area.right(), 1.0)] {
+            m.vertices.push(egui::epaint::Vertex {
+                pos: pos2(x, y),
+                uv: pos2(u, v),
+                color,
+            });
+        }
+        if n > 0 {
+            let k = n as u32 * 2;
+            m.add_triangle(k - 2, k - 1, k);
+            m.add_triangle(k - 1, k, k + 1);
+        }
+    }
+    p.add(egui::Shape::mesh(m));
 }
 
 /// The start of a line, `share` of its length.
@@ -377,26 +550,31 @@ fn first_part(l: &[Pos2], share: f32) -> Vec<Pos2> {
 /// Room round the letters in their picture, in ems.
 const PAD: f32 = 0.04;
 
-/// The letters filled in, white (shaded where they're drawn).
-fn ink(ctx: &egui::Context) -> egui::TextureHandle {
+/// Closed lines filled in, white (coloured where it's drawn): what's in
+/// `area` of them, at `scale` pixels to one of their units.
+fn ink<'a, I: Iterator<Item = &'a Vec<Pos2>>>(
+    ctx: &egui::Context,
+    name: &'static str,
+    area: Rect,
+    scale: f32,
+    lines: impl Fn() -> I,
+) -> egui::TextureHandle {
     use resvg::tiny_skia as sk;
-    let id = Id::new("desk-letters");
+    let id = Id::new(name);
     if let Some(tex) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
         return tex;
     }
-    const EM: f32 = 260.0;
-    let l = letters();
-    let size = [
-        ((l.width + 2.0 * PAD) * EM).ceil().max(1.0) as usize,
-        ((l.cap + l.foot + 2.0 * PAD) * EM).ceil().max(1.0) as usize,
-    ];
+    let size = [area.width(), area.height()].map(|v| (v * scale).ceil().max(1.0) as usize);
     let mut img = egui::ColorImage::filled(size, Color32::TRANSPARENT);
     let mut b = sk::PathBuilder::new();
-    for line in l.each.iter().flatten() {
-        let at = |p: &Pos2| ((p.x + PAD) * EM, (p.y + l.cap + PAD) * EM);
+    for line in lines() {
         for (k, q) in line.iter().enumerate() {
-            let (x, y) = at(q);
-            if k == 0 { b.move_to(x, y) } else { b.line_to(x, y) }
+            let q = (*q - area.min) * scale;
+            if k == 0 {
+                b.move_to(q.x, q.y)
+            } else {
+                b.line_to(q.x, q.y)
+            }
         }
         b.close();
     }
@@ -407,7 +585,7 @@ fn ink(ctx: &egui::Context) -> egui::TextureHandle {
         pm.fill_path(&path, &paint, sk::FillRule::Winding, sk::Transform::identity(), None);
         img = egui::ColorImage::from_rgba_premultiplied(size, pm.data());
     }
-    let tex = ctx.load_texture("desk-letters", img, egui::TextureOptions::LINEAR);
+    let tex = ctx.load_texture(name, img, egui::TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
     tex
 }
@@ -449,5 +627,26 @@ mod tests {
         assert!(l.each.iter().all(|x| !x.is_empty()));
         assert!(l.width > 3.5 && l.width < 6.0, "{}", l.width);
         assert!(l.cap > 0.6 && l.foot > 0.1);
+    }
+
+    #[test]
+    fn hatching_stays_inside_and_out_of_holes() {
+        let square = |a: f32, b: f32, hole: bool| {
+            let mut l = vec![pos2(a, a), pos2(b, a), pos2(b, b), pos2(a, b), pos2(a, a)];
+            if hole {
+                l.reverse();
+            }
+            l
+        };
+        let all = hatch(&[square(0.0, 100.0, false), square(40.0, 60.0, true)], Pos2::ZERO, 6.0);
+        assert!(all.len() > 30, "{}", all.len());
+        for [a, b] in &all {
+            for t in [0.01, 0.25, 0.5, 0.75, 0.99] {
+                let q = a.lerp(*b, t);
+                let within = |lo: f32, hi: f32| q.x > lo && q.x < hi && q.y > lo && q.y < hi;
+                assert!(within(-0.01, 100.01) && !within(40.01, 59.99), "{q:?}");
+            }
+            assert!(a.y >= b.y);
+        }
     }
 }

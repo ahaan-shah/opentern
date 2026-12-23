@@ -15,7 +15,7 @@ use crate::keys::{Action, Hold};
 use crate::motion;
 use crate::theme::{self, Theme};
 use crate::widgets as w;
-use egui::{Align, Align2, CornerRadius, Id, Layout, Margin, Rect, Sense, Stroke, Ui, pos2, vec2};
+use egui::{Align, Align2, CornerRadius, Id, Layout, Margin, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use opentern_core::{Timeframe, Unit};
 use serde::{Deserialize, Serialize};
 
@@ -993,7 +993,8 @@ impl App {
     // ---------------------------------------------------- drawing toolbar
 
     /// The drawing tools, one under another, or in a row when `flat`.
-    pub(crate) fn drawing_toolbar(&mut self, ui: &mut Ui, t: &Theme, flat: bool) {
+    /// Answers with how much room they'd take in all.
+    pub(crate) fn drawing_toolbar(&mut self, ui: &mut Ui, t: &Theme, flat: bool) -> Vec2 {
         let area = if flat {
             egui::ScrollArea::horizontal()
         } else {
@@ -1006,7 +1007,8 @@ impl App {
                 } else {
                     ui.vertical_centered(|ui| self.drawing_tools(ui, t, false));
                 }
-            });
+            })
+            .content_size
     }
 
     fn drawing_tools(&mut self, ui: &mut Ui, t: &Theme, flat: bool) {
@@ -1247,42 +1249,89 @@ impl App {
             });
     }
 
-    /// The quiet update prompt: an icon with an accent dot. Click to update;
-    /// while it downloads, a ring around it fills with the progress; once
-    /// installed, a full ring and a restart icon. Never installs on its own.
-    pub(crate) fn update_button(&mut self, ui: &mut Ui, t: &Theme) {
+    /// The update pill, in the title row left of its buttons: click it to
+    /// update; while it downloads it fills with the progress; once
+    /// installed, it restarts Opentern. Never installs on its own.
+    pub(crate) fn update_pill(&mut self, ui: &mut Ui, t: &Theme) {
         use crate::updater::Phase;
-        let tip = match &self.updater.phase {
-            Phase::Available(r) => trf!("Opentern {} is available. Click to update.", r.version),
-            Phase::Manual(r, why) => trf!("Opentern {} is available. {why}.", r.version, why = trm(why)),
-            Phase::Installing(r) => match self.updater.step {
-                opentern_core::update::Step::Checking => tr("Checking the download").into(),
-                opentern_core::update::Step::Installing => trf!("Installing {}", r.version),
-                opentern_core::update::Step::Retrying => tr("Connection dropped, trying again").into(),
-                _ => trf!("Downloading {} ({:.0}%)", r.version, self.updater.progress * 100.0),
-            },
-            Phase::Retry(_, why) => trf!(
-                "Couldn't update: {}. Click to try again.",
-                trm(why).trim_end_matches('.')
+        use opentern_core::update::Step;
+        const H: f32 = 24.0;
+        const ICON_W: f32 = 26.0;
+        let step = &self.updater.step;
+        let loading = matches!(step, Step::Downloading(_));
+        let percent = (self.updater.progress * 100.0).round();
+        let (tip, label) = match &self.updater.phase {
+            Phase::Available(r) => (
+                trf!("Opentern {} is available. Click to update.", r.version),
+                tr("Update available").to_string(),
             ),
-            Phase::Ready(r) => trf!("Opentern {} is installed. Click to restart.", r.version),
-            _ => String::new(),
+            Phase::Manual(r, why) => (
+                trf!("Opentern {} is available. {why}.", r.version, why = trm(why)),
+                tr("Update available").to_string(),
+            ),
+            Phase::Installing(r) => (
+                match step {
+                    Step::Checking => tr("Checking the download").into(),
+                    Step::Installing => trf!("Installing {}", r.version),
+                    Step::Retrying => tr("Connection dropped, trying again").into(),
+                    Step::Downloading(_) => trf!("Downloading {}", r.version),
+                },
+                match loading {
+                    true => trf!("Updating {percent}%"),
+                    false => tr("Updating").to_string(),
+                },
+            ),
+            Phase::Retry(_, why) => (
+                trf!(
+                    "Couldn't update: {}. Click to try again.",
+                    trm(why).trim_end_matches('.')
+                ),
+                tr("Update failed").to_string(),
+            ),
+            Phase::Ready(r) => (
+                trf!("Opentern {} is installed. Click to restart.", r.version),
+                tr("Restart Opentern").to_string(),
+            ),
+            _ => return,
         };
-        let size = 34.0;
-        let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
-        let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
         let installing = matches!(self.updater.phase, Phase::Installing(_));
         let ready = matches!(self.updater.phase, Phase::Ready(_));
-        // The ring eases towards the download's progress.
-        let target = if ready {
-            1.0
-        } else {
-            self.updater.progress.clamp(0.0, 1.0)
+        let retry = matches!(self.updater.phase, Phase::Retry(..));
+        let ink = if retry { t.warn } else { t.accent };
+        let font = theme::medium(12.5);
+        let text = ui.painter().layout_no_wrap(label, font.clone(), ink);
+        // The percentage counts up without the pill changing its width.
+        let widest = match installing && loading {
+            true => {
+                let most = trf!("Updating {percent}%", percent = 100);
+                ui.painter().layout_no_wrap(most, font, ink).size().x
+            }
+            false => text.size().x,
         };
-        let shown = motion::tween(ui.ctx(), resp.id.with("ring"), target, motion::STANDARD);
-        let c = rect.center();
-        // Pointed out from the "Update available" card: its highlight
-        // breathes a few times, so it's easy to find.
+        // Only its icon where the row is short of room.
+        let full = match ui.available_width() < 520.0 {
+            true => ICON_W,
+            false => ICON_W + widest + 11.0,
+        };
+        let id = Id::new("update-pill");
+        // It comes in from the buttons, moving the workspaces' room along.
+        let w = motion::tween_from(ui.ctx(), id.with("width"), 0.0, full, motion::STANDARD);
+        let (rect, resp) = ui.allocate_exact_size(vec2(w, H), Sense::click());
+        #[cfg(test)]
+        ui.data_mut(|m| m.insert_temp(Id::new("update-pill-at"), rect));
+        let hover = motion::toggle(ui.ctx(), id.with("hover"), resp.hovered() && !installing, motion::MICRO);
+        let round = CornerRadius::same(7);
+        let p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+        let wash = |a: f32| motion::with_alpha(ink, a);
+        p.rect_filled(rect, round, wash(if installing { 0.09 } else { 0.16 + 0.10 * hover }));
+        if installing {
+            let done = motion::tween(ui.ctx(), id.with("done"), self.updater.progress, motion::STANDARD);
+            let part = rect.with_max_x(rect.left() + rect.width() * done.clamp(0.0, 1.0));
+            p.with_clip_rect(part.intersect(p.clip_rect()))
+                .rect_filled(rect, round, wash(0.20));
+        }
+        // Pointed out from the "Update available" card: its edge breathes a
+        // few times.
         if let Some(at) = self.update_pulse {
             const BREATHS: f32 = 3.0;
             const BREATH: f32 = 1.6;
@@ -1292,66 +1341,39 @@ impl App {
             } else {
                 // 0 → 1 → 0 each breath, smooth at both ends.
                 let b = (std::f32::consts::PI * el / BREATH).sin().powi(2);
-                let p = ui.painter();
-                // A highlight on the button itself: a faint wash and a
-                // firmer edge, no wider than the button.
-                p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.accent, 0.12 * b));
-                p.rect_stroke(
-                    rect,
-                    CornerRadius::same(7),
-                    Stroke::new(2.0, motion::with_alpha(t.accent, 0.6 * b)),
-                    egui::StrokeKind::Inside,
-                );
+                p.rect_stroke(rect, round, Stroke::new(1.5, wash(0.75 * b)), egui::StrokeKind::Inside);
                 ui.ctx().request_repaint();
             }
         }
-        let p = ui.painter();
-        p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hover));
-        let retry = matches!(self.updater.phase, Phase::Retry(..));
-        let glyph = if ready || retry {
-            ph::ARROW_CLOCKWISE
-        } else if installing {
-            ph::ARROW_DOWN
+        let c = pos2(rect.left() + ICON_W / 2.0, rect.center().y);
+        if installing && (!loading || self.updater.progress <= 0.0) {
+            // Nothing to count: a short arc going round.
+            let spin = ui.input(|i| i.time) as f32 * 4.0;
+            let arc = (0..=16).map(|k| {
+                let a = spin + 4.2 * k as f32 / 16.0;
+                c + vec2(a.cos(), a.sin()) * 5.0
+            });
+            p.add(egui::Shape::line(arc.collect(), Stroke::new(1.6, ink)));
         } else {
-            ph::ARROW_CIRCLE_UP
-        };
-        let col = motion::lerp_color(t.text2, t.text, hover.max(if installing || ready { 1.0 } else { 0.0 }));
-        let icon_size = if installing || ready { 13.0 } else { 18.0 };
-        p.text(c, Align2::CENTER_CENTER, glyph, theme::regular(icon_size), col);
-        if installing || ready {
-            let rad = 12.0;
-            let ring = if ready { t.pos } else { t.accent };
-            p.circle_stroke(c, rad, Stroke::new(1.8, motion::with_alpha(t.text3, 0.35)));
-            let arc = |from: f32, len: f32| -> Vec<egui::Pos2> {
-                let n = 48;
-                (0..=n)
-                    .map(|k| {
-                        let a = from + len * k as f32 / n as f32;
-                        c + vec2(a.cos(), a.sin()) * rad
-                    })
-                    .collect()
+            let glyph = match ready || retry {
+                true => ph::ARROW_CLOCKWISE,
+                false if installing => ph::ARROW_DOWN,
+                false => ph::ARROW_CIRCLE_UP,
             };
-            let top = -std::f32::consts::FRAC_PI_2;
-            let waiting = !matches!(self.updater.step, opentern_core::update::Step::Downloading(_));
-            if installing && (self.updater.progress <= 0.0 || waiting) {
-                // Waiting for the first bytes: a short arc going round.
-                let spin = ui.input(|i| i.time) as f32 * 4.0;
-                p.add(egui::Shape::line(arc(top + spin, 1.4), Stroke::new(1.8, ring)));
-            } else if shown > 0.0 {
-                p.add(egui::Shape::line(
-                    arc(top, shown * std::f32::consts::TAU),
-                    Stroke::new(1.8, ring),
-                ));
-            }
-            if installing {
-                ui.ctx().request_repaint();
-            }
-        } else {
-            let dot = rect.right_top() + vec2(-8.0, 8.0);
-            p.circle_filled(dot, 3.5, if retry { t.warn } else { t.accent });
+            p.text(c, Align2::CENTER_CENTER, glyph, theme::regular(15.0), ink);
         }
-        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
-        if resp.clicked() {
+        if full > ICON_W {
+            let at = pos2(rect.left() + ICON_W - 1.0, rect.center().y - text.size().y / 2.0);
+            p.galley(at, text, ink);
+        }
+        if installing {
+            ui.ctx().request_repaint();
+        }
+        let resp = match installing {
+            true => resp,
+            false => resp.on_hover_cursor(egui::CursorIcon::PointingHand),
+        };
+        if resp.on_hover_text(tip).clicked() {
             self.update_action(ui.ctx());
         }
     }
@@ -1458,7 +1480,9 @@ impl App {
                 }
             }
             if roomy {
-                w::vdivider(ui, t);
+                if ui.min_rect().width() > 0.0 {
+                    w::vdivider(ui, t);
+                }
                 // Minutes only, repainting on the minute: a seconds clock
                 // would cost a frame every second while idle.
                 let now = jiff::Timestamp::now().to_zoned(self.chart.tz.clone());
@@ -1498,22 +1522,23 @@ impl App {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 ui.spacing_mut().item_spacing.x = 0.0;
-                // Under the toolbar's column: hide or show the drawing toolbar.
-                // The ranges then start where the chart does. (A desk of
-                // one's own has the toolbar where it was put.)
-                if self.desk_tree().is_none() {
-                    let shown = self.layout.toolbar;
-                    let (glyph, tip) = if shown {
-                        (ph::CARET_DOUBLE_LEFT, tr("Hide the drawing toolbar"))
-                    } else {
-                        (ph::CARET_DOUBLE_RIGHT, tr("Show the drawing toolbar"))
-                    };
-                    let col = TOOLBAR_W - 8.0;
-                    ui.add_space(((col - 26.0) / 2.0).max(0.0));
-                    if w::tool_button(ui, t, glyph, tip, false, 26.0).clicked() {
-                        self.layout.toolbar = !shown;
+                // Under the toolbar's column: hide the drawing toolbar. The
+                // ranges then start where the chart does, and move along
+                // with it. (A desk of one's own has the toolbar where it was
+                // put.)
+                let out = self.tools_out(ui.ctx());
+                if self.desks.docked && out > 0.01 {
+                    let col = vec2((TOOLBAR_W - 8.0) * out, ui.available_height());
+                    let (col, _) = ui.allocate_exact_size(col, Sense::hover());
+                    let mut col_ui = ui.new_child(egui::UiBuilder::new().id_salt("tools-hide").max_rect(col));
+                    col_ui.set_clip_rect(col.intersect(ui.clip_rect()));
+                    col_ui.multiply_opacity(out);
+                    let at = pos2(col.right() - (TOOLBAR_W - 8.0) / 2.0, col.center().y);
+                    let (id, side) = (col_ui.id().with("button"), self.tools_side());
+                    let tip = tr("Hide the drawing toolbar");
+                    if crate::desk::fold_button(&col_ui, t, id, at, side, true, tip).clicked() {
+                        self.show_tools(!self.layout.toolbar);
                     }
-                    ui.add_space(((col - 26.0) / 2.0).max(0.0) + if shown { 0.0 } else { 4.0 });
                 }
                 // TradingView's date ranges: each picks an interval and
                 // fits that much history on screen.

@@ -41,13 +41,6 @@ pub struct Work {
 pub struct Panels {
     /// The main desk's docks (none: folded), or what's open over another.
     pub(crate) open: Open,
-    /// Its own arrangement of the desk (the chart beside the panels, on a
-    /// desk without charts); it goes with the workspace.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::saving::if_it_reads"
-    )]
-    pub(crate) own: Option<crate::desk::Node>,
     /// Each stack's front piece on a desk of one's own, and whether it's
     /// folded.
     #[serde(
@@ -116,7 +109,6 @@ impl App {
                 tab: self.layout.tab,
                 chart: self.desks.glance,
             },
-            own: self.own_tree(),
             fronts: self.desk_tree().map(|n| n.fronts()).unwrap_or_default(),
             max: self.desks.max,
             before: self.desks.before,
@@ -145,7 +137,6 @@ impl App {
     }
 
     fn show_panels(&mut self, p: &Panels) {
-        self.wear_tree(p.own.clone());
         self.show_open(p.open, p.max, p.before, &p.fronts);
         if let Some(k) = self.watchlists.iter().position(|l| l.id == p.list) {
             self.active_list = k;

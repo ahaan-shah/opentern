@@ -318,6 +318,32 @@ impl Driver {
         found
     }
 
+    /// Runs a frame and returns every filled rect painted in it.
+    pub fn fills(&mut self) -> Vec<Rect> {
+        fn walk(shape: &egui::Shape, out: &mut Vec<Rect>) {
+            match shape {
+                egui::Shape::Rect(r) if r.fill.a() > 0 => out.push(r.rect),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        self.time += 1.0 / 60.0;
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.screen)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let app = &mut self.app;
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
+        out.textures_delta.clear();
+        let mut found = Vec::new();
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut found));
+        found
+    }
+
     /// Runs a frame and returns every painted text with where it went.
     pub fn all_texts(&mut self) -> Vec<(String, Rect)> {
         fn walk(shape: &egui::Shape, out: &mut Vec<(String, Rect)>) {

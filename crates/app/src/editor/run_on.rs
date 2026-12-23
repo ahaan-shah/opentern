@@ -54,6 +54,14 @@ impl App {
             .map(|c| w::menu_row_width(ui, true, &c.name, &c.place, 24.0));
         let wide = wide.fold(200.0, f32::max).min(420.0);
         let most = (ui.ctx().content_rect().height() * 0.6).max(160.0);
+        // For a screenshot: the list open beside the row.
+        if self.still_menu.as_deref() == Some("run-on") && !ui.is_sizing_pass() {
+            use egui::containers::menu::{MenuState, SubMenu};
+            self.still_menu = None;
+            let list = SubMenu::id_from_widget_id(ui.next_auto_id());
+            MenuState::mark_shown(ui.ctx(), list);
+            MenuState::from_ui(ui, |s, _| s.open_item = Some(list));
+        }
         let to = w::submenu(ui, t, Some(crate::icons::ph::PLAY), tr("Run on"), wide, |ui| {
             let mut to = None;
             egui::ScrollArea::vertical().max_height(most).show(ui, |ui| {

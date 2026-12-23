@@ -1529,7 +1529,7 @@ impl App {
                 for f in Field::all(&setup.scripts) {
                     let v = r.get(f);
                     if v.is_finite() {
-                        o.insert(f.key(), json!((v * 1e4).round() / 1e4));
+                        o.insert(f.key(), json!(crate::format::sound(v)));
                     }
                 }
                 Value::Object(o)

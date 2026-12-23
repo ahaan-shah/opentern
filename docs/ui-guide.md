@@ -30,6 +30,7 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
 | A menu | `w::menu_item`, `w::menu_rule`, `w::menu_heading`, `w::menu_danger` |
 | Nothing to show yet | `w::empty_state(ui, t, icon, title)` (an icon and a title only) |
 | Something that opens and folds | `w::unfold(ui, id, open, \|ui\| ..)`; for rows in a list `w::drawer(ui, id, open)` … `.end(ui)`; its caret `w::caret` |
+| A button that hides a side panel | `desk::fold_button(ui, t, id, centre, side, open, tip)`, never a sidebar icon from the font |
 | A row of choices or buttons that may lack room | `w::segmented_within` and `w::folded` (become a dropdown), `w::button_in(ui, slim, ..)` (only its icon, the name on hover) |
 
 ## 2. Forms and dialogs

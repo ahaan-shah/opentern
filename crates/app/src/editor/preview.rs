@@ -1,7 +1,10 @@
 //! CSV files in the Editor, shown as a table. The Edit button goes to the
 //! text. (Markdown is shown as it's written: `live.rs`.)
 
+use super::csv::Csv;
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
+
+use std::sync::Arc;
 
 use crate::app::App;
 use crate::scripting::Lang;
@@ -12,53 +15,11 @@ pub(crate) fn renders(lang: Lang) -> bool {
     matches!(lang, Lang::Csv | Lang::Image)
 }
 
-/// Splits CSV text into rows of cells: quoted cells may hold commas,
-/// quotes ("") and line breaks; `\r\n` and `\n` both end a row. A blank
-/// last line isn't a row.
-pub(crate) fn parse_csv(text: &str) -> Vec<Vec<String>> {
-    let mut rows = Vec::new();
-    let mut row = Vec::new();
-    let mut cell = String::new();
-    let mut quoted = false;
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if quoted {
-            if c == '"' {
-                if chars.peek() == Some(&'"') {
-                    chars.next();
-                    cell.push('"');
-                } else {
-                    quoted = false;
-                }
-            } else {
-                cell.push(c);
-            }
-            continue;
-        }
-        match c {
-            '"' if cell.is_empty() => quoted = true,
-            ',' => row.push(std::mem::take(&mut cell)),
-            '\r' if chars.peek() == Some(&'\n') => {}
-            '\n' => {
-                row.push(std::mem::take(&mut cell));
-                rows.push(std::mem::take(&mut row));
-            }
-            _ => cell.push(c),
-        }
-    }
-    if !cell.is_empty() || !row.is_empty() {
-        row.push(cell);
-        rows.push(row);
-    }
-    rows
-}
-
-/// A parsed table and its column widths, kept while the text is the same.
-#[derive(Clone)]
+/// The open table, kept while the file's text is the same.
 struct Table {
-    hash: u64,
-    rows: std::sync::Arc<Vec<Vec<String>>>,
-    widths: Vec<f32>,
+    csv: Csv,
+    /// Where each column starts, and where the last one ends.
+    at: Vec<f32>,
 }
 
 const ROW_H: f32 = 26.0;
@@ -83,112 +44,87 @@ impl App {
 /// whole text in a tooltip), only the rows in view drawn.
 fn csv_table(ui: &mut Ui, t: &Theme, key: &str, text: &str) {
     let id = egui::Id::new(("csv-table", key));
-    let hash = {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        text.hash(&mut h);
-        h.finish()
-    };
     let font = theme::regular(12.5);
     let head_font = theme::semibold(12.5);
-    let cached = ui.data(|m| m.get_temp::<Table>(id)).filter(|c| c.hash == hash);
-    let table = match cached {
-        Some(c) => c,
-        None => {
-            let rows = parse_csv(text);
-            let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
-            let mut widths = vec![48.0f32; cols];
-            // The first rows set the widths: enough to judge, cheap to measure.
-            for (ri, r) in rows.iter().take(300).enumerate() {
-                let f = if ri == 0 { head_font.clone() } else { font.clone() };
-                for (c, cell) in r.iter().enumerate() {
-                    let w = ui.fonts_mut(|fo| fo.layout_no_wrap(cell.clone(), f.clone(), Color32::WHITE).size().x);
-                    widths[c] = widths[c].max((w + 2.0 * PAD + 2.0).min(320.0));
-                }
+    let cached = ui.data(|m| m.get_temp::<Arc<Table>>(id)).filter(|c| c.csv.text == text);
+    let table = cached.unwrap_or_else(|| {
+        let csv = Csv::read(text.to_string());
+        let mut widths = vec![48.0f32; csv.columns];
+        // The first rows set the widths: enough to judge, cheap to measure.
+        for i in 0..csv.len().min(300) {
+            let f = if i == 0 { &head_font } else { &font };
+            for (w, cell) in widths.iter_mut().zip(csv.cells(i)) {
+                let one = line(&cell);
+                let g = ui.fonts_mut(|fo| fo.layout_no_wrap(one, f.clone(), Color32::WHITE).size().x);
+                *w = w.max((g + 2.0 * PAD + 2.0).min(320.0));
             }
-            let tb = Table {
-                hash,
-                rows: std::sync::Arc::new(rows),
-                widths,
-            };
-            ui.data_mut(|m| m.insert_temp(id, tb.clone()));
-            tb
         }
-    };
-    if table.rows.is_empty() {
+        let mut at = vec![8.0];
+        for w in widths {
+            at.push(at.last().expect("a start") + w);
+        }
+        let tb = Arc::new(Table { csv, at });
+        ui.data_mut(|m| m.insert_temp(id, tb.clone()));
+        tb
+    });
+    let (csv, at) = (&table.csv, &table.at);
+    if csv.len() == 0 {
         return;
     }
-    let total_w: f32 = table.widths.iter().sum::<f32>() + 16.0;
+    let total_w = at.last().expect("a start") + 8.0;
     let c = super::code_colors(t);
-    let (header, body) = table.rows.split_first().expect("a row");
+    let below = csv.len() - 1;
     ScrollArea::both()
         .id_salt(("csv", key))
         .auto_shrink([false; 2])
         .show_viewport(ui, |ui, view| {
-            let h = ROW_H * (body.len() + 1) as f32 + 8.0;
+            let h = ROW_H * (below + 1) as f32 + 8.0;
             let (full, _) = ui.allocate_exact_size(vec2(total_w.max(view.width()), h), Sense::hover());
-            let origin = full.min;
             let p = ui.painter();
             let first = ((view.top() / ROW_H).floor() as usize).saturating_sub(1);
-            let last = ((view.bottom() / ROW_H).ceil() as usize + 1).min(body.len());
-            let x_of = |c: usize| table.widths[..c].iter().sum::<f32>() + 8.0;
-            let cell = |p: &egui::Painter, ui: &Ui, r: Rect, s: &str, f: &FontId, col: Color32| {
-                let g = crate::format::elide_to(p, s, f, r.width() - 2.0 * PAD);
-                let shown = p.text(
-                    pos2(r.left() + PAD, r.center().y),
-                    Align2::LEFT_CENTER,
-                    &g,
-                    f.clone(),
-                    col,
-                );
-                if g != s && ui.rect_contains_pointer(shown) {
-                    egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), egui::Id::new("csv-tip"), r).show(
-                        |ui| {
-                            ui.label(s);
-                        },
-                    );
+            let last = ((view.bottom() / ROW_H).ceil() as usize + 1).min(below);
+            // From the first row in view, not the top of the table: far down
+            // a long one, positions are too coarse to add up.
+            let top = full.top() + view.top();
+            let gone = (f64::from(view.top()) - first as f64 * f64::from(ROW_H)) as f32;
+            // Only the columns in view.
+            let from = at.partition_point(|x| *x < view.left()).saturating_sub(1);
+            let to = at.partition_point(|x| *x < view.right());
+            let row = |p: &egui::Painter, ui: &Ui, i: usize, y: f32, f: &FontId| {
+                for (ci, s) in csv.cells(i).iter().enumerate().take(to).skip(from) {
+                    let Some(&right) = at.get(ci + 1) else { break };
+                    let r = Rect::from_min_max(pos2(full.left() + at[ci], y), pos2(full.left() + right, y + ROW_H));
+                    let one = line(s);
+                    let g = crate::format::elide_to(p, &one, f, r.width() - 2.0 * PAD);
+                    let spot = pos2(r.left() + PAD, r.center().y);
+                    let shown = p.text(spot, Align2::LEFT_CENTER, &g, f.clone(), c.text);
+                    if g != **s && ui.rect_contains_pointer(shown) {
+                        let tip = egui::Id::new("csv-tip");
+                        egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), tip, r).show(|ui| ui.label(&**s));
+                    }
                 }
             };
-            for (i, row) in body.iter().enumerate().take(last).skip(first) {
-                let y = origin.y + ROW_H * (i + 1) as f32;
-                let row_r = Rect::from_min_size(pos2(origin.x, y), vec2(full.width(), ROW_H));
+            for i in first..last {
+                let y = top - gone + ROW_H * (i - first + 1) as f32;
                 if i % 2 == 1 {
-                    p.rect_filled(row_r, CornerRadius::ZERO, t.hover_wash().gamma_multiply(0.5));
+                    let r = Rect::from_min_size(pos2(full.left(), y), vec2(full.width(), ROW_H));
+                    p.rect_filled(r, CornerRadius::ZERO, t.hover_wash().gamma_multiply(0.5));
                 }
-                for (ci, s) in row.iter().enumerate().take(table.widths.len()) {
-                    let r = Rect::from_min_size(pos2(origin.x + x_of(ci), y), vec2(table.widths[ci], ROW_H));
-                    cell(p, ui, r, s, &font, c.text);
-                }
+                row(p, ui, i + 1, y, &font);
             }
             // The header last, pinned to the top of the view.
-            let y = origin.y + view.top();
-            let head_r = Rect::from_min_size(pos2(origin.x, y), vec2(full.width(), ROW_H));
-            p.rect_filled(head_r, CornerRadius::ZERO, c.bg);
-            p.hline(head_r.x_range(), head_r.bottom() - 0.5, Stroke::new(1.0, c.line));
-            for (ci, s) in header.iter().enumerate().take(table.widths.len()) {
-                let r = Rect::from_min_size(pos2(origin.x + x_of(ci), y), vec2(table.widths[ci], ROW_H));
-                cell(p, ui, r, s, &head_font, c.text);
-            }
+            let head = Rect::from_min_size(pos2(full.left(), top), vec2(full.width(), ROW_H));
+            p.rect_filled(head, CornerRadius::ZERO, c.bg);
+            p.hline(head.x_range(), head.bottom() - 0.5, Stroke::new(1.0, c.line));
+            row(p, ui, 0, top, &head_font);
         });
 }
 
-#[cfg(test)]
-mod tests {
-    use super::parse_csv;
-
-    #[test]
-    fn csv_cells_and_quotes() {
-        let rows = parse_csv("a,b,c\r\n1,\"x, y\",\"say \"\"hi\"\"\"\n2,\"two\nlines\",\n");
-        assert_eq!(
-            rows,
-            vec![
-                vec!["a", "b", "c"],
-                vec!["1", "x, y", "say \"hi\""],
-                vec!["2", "two\nlines", ""],
-            ]
-        );
-        // No newline at the end, and an empty file.
-        assert_eq!(parse_csv("a,b"), vec![vec!["a", "b"]]);
-        assert!(parse_csv("").is_empty());
-    }
+/// A cell on one line (its tooltip has it as it is), and no longer than a
+/// row could ever show.
+fn line(s: &str) -> String {
+    s.chars()
+        .take(400)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }

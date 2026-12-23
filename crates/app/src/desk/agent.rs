@@ -149,8 +149,11 @@ fn place_on(tree: &Node, p: Piece, spot: Option<Spot>, beside: Option<Piece>) ->
         if spot == Some(Spot::Tab) {
             return Err(format!("{} is a bar: it goes along a side, not in a tab.", p.title()));
         }
-        if matches!(spot, Some(Spot::Side(s)) if s.across()) && p != Piece::DrawBar {
-            return Err(format!("{} lies flat: top or bottom.", p.title()));
+        if p != Piece::DrawBar && (spot.is_some() || beside.is_some()) {
+            return Err(format!(
+                "{} is part of the charts' panel: it goes where they go.",
+                p.title()
+            ));
         }
     }
     let near = beside.and_then(|x| tree.path_of(x));
@@ -355,7 +358,7 @@ impl App {
         if self.desks.list[k].tree.is_none() {
             self.desks.list[k].plan = Some(tree.unfolded()).filter(|n| !n.same_places(&Node::main()));
         } else {
-            self.desks.list[k].tree = Some(tree);
+            self.desks.list[k].tree = Some(tree.gathered());
         }
         if k == self.desks.current {
             self.leave_whole();
@@ -744,6 +747,7 @@ impl App {
             }
         }
         let tree = tree.and_then(|n| n.tidy(false)).filter(Node::has_panel);
+        let tree = tree.map(Node::gathered);
         let Some(mut tree) = tree else {
             return Err(format!(
                 "Give panels: names, or {{panel, where, beside, size}}; the first takes the whole desk and each next one goes beside. Panels: {}.",

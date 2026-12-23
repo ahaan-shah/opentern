@@ -4,7 +4,7 @@
 
 ### Added
 - **Desks:** build your own Opentern. **New desk** (click the desk's name at the top left) opens a blank one; drag in the charts, the Editor, the agent, a watchlist or anything else, and each piece snaps where you hold it. Drop one on the middle of another and they share tabs. Press Enter and it's your desk, with its own workspaces and layouts. Make as many as you like, or start from a ready-made one.
-- **Rearrange a desk any time:** drag a panel by its tab, drag the gaps to resize, and double-click a tab to fill the window with it. TernDesk, the one with everything, works the same way: drag the side panel below the chart or the bottom panel beside it.
+- **Rearrange a desk any time:** drag a panel by its tab, drag the gaps to resize, and double-click a tab to fill the window with it. The drawing tools go to any side too, and the chart's toolbar and date ranges are part of its panel. TernDesk, the one with everything, works the same way: drag the side panel below the chart or the bottom panel beside it.
 - **Collapse any panel** beside the main one: click its open tab and it folds to its icons, click an icon to open it again. A panel on its own has a button for it.
 - **Desks in their own windows:** open one in a new window (`Ctrl Alt N`), say on another monitor. It comes back there the next time you start Opentern. `Ctrl Alt PageDown` and `Ctrl Alt PageUp` go through your desks.
 - **Every workspace is its own:** it remembers its panels and what they show (the Overview's market, the Screener's filters), its Editor files and its agent chat. A new one doesn't ask for a symbol.
@@ -13,7 +13,7 @@
 - **The agent's other tools work in Opentern:** Claude in Chrome (when it's on by default in your Claude Code), and in Codex the tools of your own MCP servers, which now ask you first instead of failing.
 - **How full a chat is:** the agent's usage card shows its context as a bar beside your limits, and a line in the chat marks where it was compacted.
 - **The agent can group drawings,** add to a group, rename it and break it up, as you can in the Object tree.
-- **Run a script on a desk without a chart** and the chart comes up over it. Have a look and close it, add it to the desk, or open it in a new workspace, which has the chart beside your panels until you close it.
+- **Run a script on a desk without a chart** and the chart comes up over it. Have a look and close it, or add it to the desk.
 - **Run on:** the ⋯ menu beside Run lists every chart open on any desk, so you can edit a script on one desk and watch it on another. Run keeps to the chart you picked.
 - **Hidden files in the Editor's explorer:** `Ctrl H` there shows and hides them.
 - **A default timezone** in Settings → General. Charts use it unless you gave them their own from the clock below the chart.
@@ -23,6 +23,8 @@
 - **Themes fade into each other** when you switch, instead of flickering.
 - **Everything that opens and folds glides** the way panels do: sections, filters, folders, the chart's legend.
 - **Small panels fold their buttons** into icons and menus, so nothing overlaps or gets cut off.
+- **Updates say so in the title row:** "Update available" beside the buttons at the top right, filling up as it downloads, then "Restart Opentern". It was a small icon in the right-hand bar. Notification cards now start below the title row.
+- **Hidden drawing tools leave a small button** in the chart's corner. Rest the pointer on it and all the tools open over the chart; click it and the toolbar is back in its place.
 - **A softer Send button** in the agent panel, in the shape of the app's other buttons.
 - The rows at the top stand closer together, for a taller chart.
 - **The bottom panels are one rounded card,** like the side panel. Short of room, its tabs are icons.
@@ -32,6 +34,9 @@
 ### Fixed
 - **OpenCode in Ask first** now asks before the tools of your other MCP servers too, and what you denied in your own OpenCode settings stays denied.
 - The Screener showed cheap coins with only two decimals (TRX at 0.28).
+- **Files that aren't UTF-8 in the Editor** (Excel's plain CSV, UTF-16) opened blank, and typing and saving replaced what was in them. They open as they read and are saved the way they came; a file that isn't text doesn't open.
+- **CSV files** split at semicolons, tabs and bars too, whichever the file uses, and Excel's mark at the start or a quote nobody closed no longer upsets the columns. Large ones open about ten times faster and scroll smoothly.
+- **The agent's CSV files and tables:** headings with a comma are quoted, trades with a line break in their comment stay whole, a script's column in the Screener has its name, and small amounts and prices keep their decimals (a profit in BTC no longer reads 0.00).
 
 ## 0.3.30 (2026-12-22)
 

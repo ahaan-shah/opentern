@@ -873,8 +873,11 @@ inside the agent's desktop app (`Places::desktop`):
   routed in `App::fetched`), never the chart; `Wait::Fetch` answers it.
   Enough bars are asked for to reach `from` (at most 20000).
 - `symbol_info`, `export {what: bars|indicator|trades|screener, file}` (a
-  relative `.csv` path in the scripts folder; `..` and full paths refused),
-  `indicator {action: values}`, `debug_script` (the Editor's debugger,
+  relative `.csv` path in the scripts folder; `..` and full paths refused; cells go
+  through `quant::export::cell`, amounts through `export::amount`, and a CSV's
+  rows are counted or cut with `export::rows` (`lines()` breaks a comment with
+  a line break in it). Numbers in JSON answers are rounded by `format::sound`, never to fixed
+  decimals), `indicator {action: values}`, `debug_script` (the Editor's debugger,
   `Wait::Debug`).
 - Alerts made with `tell_chat` are kept on the chat (`Chat::alerts`); when one
   fires (`fire_alert` → `claude_alert_fired`) the chat gets a note, and the

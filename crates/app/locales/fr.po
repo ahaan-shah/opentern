@@ -1919,6 +1919,10 @@ msgid "Couldn't open this layout"
 msgstr "Impossible d'ouvrir cette disposition"
 
 #, message
+msgid "Couldn't open {file}: {why}."
+msgstr "Impossible d’ouvrir {file} : {why}."
+
+#, message
 msgid "Couldn't paste it: {e}"
 msgstr "Collage impossible : {e}"
 
@@ -2416,9 +2420,6 @@ msgstr "Télécharger {0}"
 
 msgid "Downloading {0}"
 msgstr "Téléchargement de {0}"
-
-msgid "Downloading {0} ({1}%)"
-msgstr "Téléchargement de {0} ({1} %)"
 
 msgid "Downtrend Highlighter"
 msgstr "Surligneur de tendance baissière"
@@ -3921,8 +3922,8 @@ msgstr "En direct"
 msgid "Ln {line}"
 msgstr "L. {line}"
 
-msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
-msgstr "Lig. {line}, Col. {col}      Espaces : {0}      UTF-8      {1}"
+msgid "Ln {line}, Col {col}      Spaces: {0}      {encoding}      {1}"
+msgstr "Lig. {line}, Col. {col}      Espaces : {0}      {encoding}      {1}"
 
 #, message
 msgid "Loaded {0} of {1}…"
@@ -5321,8 +5322,8 @@ msgid "Opentern {0} is installed. Restart to use it."
 msgstr "Opentern {0} est installé. Redémarrez pour l'utiliser."
 
 #, message
-msgid "Opentern {0} is ready to install from the rail."
-msgstr "Opentern {0} est prêt à être installé depuis la barre."
+msgid "Opentern {0} is ready to install."
+msgstr "Opentern {0} est prêt à être installé."
 
 msgid "Opentern {version}"
 msgstr ""
@@ -8283,6 +8284,12 @@ msgstr "Mises à jour"
 msgid "Updates that don't get stuck"
 msgstr "Des mises à jour qui ne restent plus bloquées"
 
+msgid "Updating"
+msgstr "Mise à jour"
+
+msgid "Updating {percent}%"
+msgstr "Mise à jour {percent} %"
+
 msgid "Upper"
 msgstr "Supérieure"
 
@@ -9018,6 +9025,9 @@ msgstr "est au-dessus de {0}"
 
 msgid "is below {0}"
 msgstr "est en dessous de {0}"
+
+msgid "it isn't text"
+msgstr "ce n’est pas du texte"
 
 msgid "list"
 msgstr "liste"

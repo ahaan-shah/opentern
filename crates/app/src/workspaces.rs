@@ -375,7 +375,6 @@ impl App {
         let state = self.layout_state();
         let clean = self.layout_clean.take();
         let work = self.work_now();
-        self.wear_tree(None);
         self.nothing_unsaved(Unsaved::Layout);
         let w = &mut self.ws.list[self.ws.current];
         w.saved = Some(state);
@@ -483,7 +482,6 @@ impl App {
         let state = self.layout_state();
         let clean = self.layout_clean.take();
         let work = self.work_now();
-        self.wear_tree(None);
         let leaving = &mut self.ws.list[cur];
         leaving.work = Some(work);
         leaving.saved = Some(state);
@@ -907,6 +905,10 @@ impl App {
             // Off the main desk: what its rail had.
             if self.desk_tree().is_some() {
                 self.desk_side_buttons(ui, t);
+            }
+            if self.updater.prompt() {
+                ui.add_space(4.0);
+                self.update_pill(ui, t);
             }
             solid.push(ui.min_rect());
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {

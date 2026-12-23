@@ -746,12 +746,9 @@ impl App {
             "strategy_report" => match self.strategy_for(a) {
                 Some(run) => {
                     let csv = crate::strategy::trades_csv(&run.broker, &self.chart.tz);
-                    let lines: Vec<&str> = csv.lines().collect();
-                    let mut trades = lines.first().map(|h| format!("{h}\n")).unwrap_or_default();
-                    for l in &lines[lines.len().saturating_sub(20).max(1)..] {
-                        trades.push_str(l);
-                        trades.push('\n');
-                    }
+                    let rows = opentern_engine::quant::export::rows(&csv);
+                    let latest = &rows[rows.len().saturating_sub(20).max(1)..];
+                    let trades = format!("{}{}", rows[0], latest.concat());
                     let (uid, report) = (
                         run.uid,
                         pretty(&json!({
@@ -762,6 +759,7 @@ impl App {
                             "units": "Money is in the account currency. Fields ending in _pct are already percentages (12.5 means 12.5%); drawdown and run-up _pct are relative to the initial capital, as in TradingView.",
                             "report": run.report,
                             "latest_trades_csv": trades,
+                            "trades_time_zone": super::analyst::zone_name(&self.chart.tz),
                         })),
                     );
                     // Shown to the user too, unless they're writing a script.

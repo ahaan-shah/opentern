@@ -269,7 +269,7 @@ fn tile(d: &Driver, p: Piece) -> Rect {
     let fit = d.app.desk_fit(&d.ctx);
     let (tiles, _) = d.app.arrangement().lay_fit(d.app.desks.area, &fit);
     let all = |t: &super::tree::Tile| match &t.what {
-        super::tree::Shown::Bar(x, _) => *x == p,
+        super::tree::Shown::Bar(x, _) | super::tree::Shown::Inside(x) => *x == p,
         w => w.stack().contains(&p),
     };
     tiles.iter().find(|t| all(t)).unwrap_or_else(|| panic!("no {p:?}")).rect
@@ -319,6 +319,90 @@ fn panels_move_by_their_tabs_on_the_desk_itself() {
     assert_eq!(d.app.panics, 0);
 }
 
+/// The drawing tools go to any side: by the handle at their end, or by the
+/// tools themselves, which a click still picks.
+#[test]
+fn the_drawing_tools_move_by_hand() {
+    let mut d = plain("desk-tools-move", &[Piece::Charts, WATCH]);
+    d.app.open_missing(Piece::DrawBar);
+    settle(&mut d, 40);
+    let side = |d: &Driver| {
+        let (bar, charts) = (tile(d, Piece::DrawBar), tile(d, Piece::Charts));
+        (bar.height() > bar.width(), bar.center() - charts.center())
+    };
+    let (upright, at) = side(&d);
+    assert!(upright && at.x < 0.0, "at the left first");
+    let charts = tile(&d, Piece::Charts);
+    let bar = tile(&d, Piece::DrawBar);
+
+    // Its handle shows by the handle, not over the tools.
+    let grip = pos2(bar.center().x, bar.top() + 3.0);
+    for (at, shown) in [(grip, true), (pos2(grip.x, grip.y + 60.0), false), (grip, true)] {
+        d.move_to(at);
+        settle(&mut d, 30);
+        let pill = |r: &Rect| r.height() == 3.0 && r.center().distance(grip) < 1.0;
+        assert_eq!(d.fills().iter().any(pill), shown, "{at:?}");
+    }
+
+    // By the handle, to the charts' other side.
+    d.drag(grip, pos2(charts.right() - 30.0, charts.center().y));
+    settle(&mut d, 60);
+    assert!(!d.app.desks.building, "kept by letting go");
+    let (upright, at) = side(&d);
+    assert!(upright && at.x > 0.0, "{at:?}");
+    assert!(tile(&d, Piece::DrawBar).right() <= tile(&d, WATCH).left() + 1.0);
+
+    // By a tool, to lie flat above the charts.
+    let bar = tile(&d, Piece::DrawBar);
+    let charts = tile(&d, Piece::Charts);
+    d.drag(
+        pos2(bar.center().x, bar.top() + 60.0),
+        pos2(charts.center().x, charts.top() + 40.0),
+    );
+    settle(&mut d, 60);
+    let (upright, at) = side(&d);
+    assert!(!upright && at.y < 0.0, "{at:?}");
+    assert_eq!(d.app.layout.tool, crate::chart::draw::Tool::Cross);
+
+    // Where it was put, after a restart too; and a click is still a click.
+    let mut d = again(&mut d);
+    settle(&mut d, 30);
+    assert!(!side(&d).0);
+    let bar = tile(&d, Piece::DrawBar);
+    d.click(pos2(bar.left() + 60.0, bar.center().y));
+    settle(&mut d, 5);
+    assert!(!d.app.desks.building && d.app.layout.tool != crate::chart::draw::Tool::Cross);
+    assert_eq!(d.app.panics, 0);
+}
+
+/// The toolbar is the chart's: under the tile's tabs, gone with the chart
+/// behind another tab, and its empty part moves the chart.
+#[test]
+fn the_toolbar_is_part_of_the_charts_tile() {
+    let screen = Piece::Tab(Tab::Screener);
+    let mut d = plain("desk-tile-bars", &[Piece::Charts, WATCH]);
+    let at = d.app.desk_tree().unwrap().path_of(Piece::Charts).unwrap();
+    d.app
+        .put_on_desk(screen, Some(super::tree::Place::Into(at, super::tree::LAST)));
+    settle(&mut d, 40);
+    d.click(tab_at(&d, Piece::Charts));
+    settle(&mut d, 40);
+    let bar = tile(&d, Piece::ChartBar);
+    let shown = |d: &mut Driver| d.text_rects("15m").into_iter().any(|r| bar.contains_rect(r));
+    assert!(shown(&mut d), "the intervals are in {bar:?}");
+    assert!(tab_at(&d, Piece::Charts).y < bar.top(), "the tabs are above it");
+    assert!(d.app.grid_rect.top() >= bar.bottom() && d.app.grid_rect.bottom() <= tile(&d, Piece::RangeBar).top());
+
+    d.click(tab_at(&d, screen));
+    settle(&mut d, 40);
+    let whole = tile(&d, screen);
+    assert!(!shown(&mut d), "no chart, no toolbar");
+    d.click(tab_at(&d, Piece::Charts));
+    settle(&mut d, 40);
+    assert_eq!(tile(&d, Piece::Charts), whole, "the tile stays as it was");
+    assert_eq!(d.app.panics, 0);
+}
+
 /// The main desk is TernDesk until it's named, and always there.
 #[test]
 fn the_main_desk_takes_a_name_and_stays() {
@@ -331,21 +415,81 @@ fn the_main_desk_takes_a_name_and_stays() {
     assert_eq!(d.app.desks.list[0].title(), "Home");
 }
 
-/// The drawing tools fold to a strip, and stay so after a restart.
+/// The hidden drawing tools leave a button in the charts' corner, also after
+/// a restart: pointed at it opens into them all, a click brings them back.
 #[test]
-fn the_drawing_tools_can_be_hidden_on_a_desk() {
-    let mut d = plain("desk-tools", &[Piece::Charts, Piece::DrawBar]);
-    let bar = tile(&d, Piece::DrawBar);
-    let hide = pos2(bar.center().x, bar.bottom() - super::FOLD_ROOM / 2.0);
-    d.click(hide);
-    settle(&mut d, 30);
-    assert!(d.app.desks.list[1].tools_away);
-    let mut d = Driver::open(d.dir.clone());
-    settle(&mut d, 30);
-    assert!(d.app.desks.list[1].tools_away);
-    d.click(pos2(7.0, 300.0));
-    settle(&mut d, 30);
-    assert!(!d.app.desks.list[1].tools_away, "the strip brings them back");
+fn the_drawing_tools_can_be_hidden() {
+    for own in [true, false] {
+        let mut d = match own {
+            true => plain("desk-tools", &[Piece::Charts, Piece::DrawBar]),
+            false => Driver::new("desk-tools-main"),
+        };
+        d.app.onboarding = None;
+        d.app.modal = None;
+        settle(&mut d, 30);
+        let was = d.app.grid_rect.width();
+        let hide = match own {
+            true => {
+                let bar = tile(&d, Piece::DrawBar);
+                pos2(bar.center().x, bar.bottom() - super::FOLD_ROOM / 2.0)
+            }
+            false => {
+                let bar = tile(&d, Piece::RangeBar);
+                pos2(bar.left() + crate::shell::TOOLBAR_W / 2.0, bar.center().y)
+            }
+        };
+        assert!(d.app.desks.pen.rect.is_none());
+        d.click(hide);
+        settle(&mut d, 30);
+        assert!(d.app.tools_away(), "own desk: {own}");
+        assert!(d.app.grid_rect.width() > was + 38.0, "the charts take the room");
+        // (The main desk's is in the layout, which the window saves.)
+        if own {
+            d = Driver::open(d.dir.clone());
+            settle(&mut d, 30);
+        }
+        assert!(d.app.tools_away(), "still, after a restart");
+        let shut = d.app.desks.pen.rect.expect("the button");
+        assert!(d.app.grid_rect.contains_rect(shut));
+        assert_eq!(shut.size(), egui::Vec2::splat(super::pen::SHUT));
+
+        // Passing over it doesn't open it; resting on it does.
+        d.move_to(shut.center());
+        d.frame(vec![]);
+        d.move_to(d.at(0.5, 0.4));
+        settle(&mut d, 30);
+        assert!(!d.app.desks.pen.open);
+        d.move_to(shut.center());
+        // It opens in one steady movement, its corner in place.
+        let mut tall = vec![shut.height()];
+        for _ in 0..60 {
+            d.frame(vec![]);
+            let r = d.app.desks.pen.rect.unwrap();
+            assert_eq!(r.left_bottom(), shut.left_bottom());
+            tall.push(r.height());
+        }
+        assert!(tall.is_sorted(), "{tall:?}");
+        let open = d.app.desks.pen.rect.unwrap();
+        let moving = tall.windows(2).filter(|h| h[1] > h[0]).count();
+        assert!(moving > 15, "{moving} frames: {tall:?}");
+        assert!(d.app.desks.pen.open && open.height() > 300.0, "{open:?}");
+        assert_eq!(open.left_bottom(), shut.left_bottom());
+        assert!(d.app.grid_rect.contains_rect(open));
+        // A tool picked in it, and it's gone when the pointer is.
+        let second = pos2(open.center().x, open.top() + 4.0 + 38.0 + 18.0);
+        d.click(second);
+        assert!(d.app.layout.tool.is_drawing(), "{:?}", d.app.layout.tool);
+        d.move_to(d.at(0.6, 0.4));
+        settle(&mut d, 60);
+        assert!(!d.app.desks.pen.open && d.app.tools_away());
+        assert_eq!(d.app.desks.pen.rect, Some(shut));
+
+        d.click(shut.center());
+        settle(&mut d, 60);
+        assert!(!d.app.tools_away() && d.app.desks.pen.rect.is_none());
+        assert!((d.app.grid_rect.width() - was).abs() < 1.0);
+        assert_eq!(d.app.panics, 0);
+    }
 }
 
 /// A desk in a window of its own is live beside the main one, each with its
@@ -1456,52 +1600,6 @@ fn a_script_run_without_charts_shows_the_chart_over_the_desk() {
     assert_eq!(d.app.panics, 0);
 }
 
-/// The chart over a desk goes to a new workspace, beside the desk's panels:
-/// the desk itself, and its other workspaces, stay without one.
-#[test]
-fn the_chart_over_a_desk_goes_to_a_workspace_of_its_own() {
-    use crate::icons::ph;
-    let mut d = with_script("desk-glance-own", &[EDITOR, WATCH]);
-    d.app.run_script();
-    settle(&mut d, 60);
-    press(&mut d, ph::BROWSERS, "Open in new workspace");
-    let k = d.app.desks.current;
-    let bare = |d: &Driver| {
-        let on = |n: Option<&Node>| n.is_some_and(|n| n.has(Piece::Charts));
-        let saved: serde_json::Value = serde_json::from_str(&d.app.store.value("desks").unwrap()).unwrap();
-        !on(d.app.desks.list[k].kept()) && !saved["list"][k]["tree"].to_string().contains("Charts")
-    };
-    assert_eq!((d.app.ws.list.len(), d.app.ws.current), (2, 1));
-    assert!(d.app.desk_has_charts() && !d.app.glancing());
-    assert_eq!(d.app.work_now().files, ["glance.pine"], "still at hand");
-    d.wait(|a| a.scripts.iter().any(|r| r.uid.is_some()));
-    d.app.save_all_desks();
-    assert!(bare(&d));
-    d.app.switch_workspace(0);
-    settle(&mut d, 40);
-    assert!(!d.app.desk_has_charts() && !d.app.glancing());
-    d.app.switch_workspace(1);
-    settle(&mut d, 40);
-    assert!(d.app.desk_has_charts());
-    // Another desk and back, and a restart.
-    d.app.switch_desk(0);
-    settle(&mut d, 20);
-    assert!(d.app.desks.list[k].base.is_none() && bare(&d));
-    d.app.switch_desk(k);
-    settle(&mut d, 20);
-    assert!(d.app.desk_has_charts() && bare(&d));
-    let mut d = again(&mut d);
-    settle(&mut d, 20);
-    assert!(d.app.desk_has_charts() && bare(&d));
-    // A panel added there is the desk's too, but not the chart.
-    d.app.put_on_desk(AGENT, None);
-    assert!(d.app.desks.list[k].kept().unwrap().has(AGENT) && bare(&d));
-    d.app.close_workspace(1);
-    settle(&mut d, 40);
-    assert!(!d.app.desk_has_charts() && d.app.desk_tree().unwrap().has(AGENT));
-    assert_eq!(d.app.panics, 0);
-}
-
 /// Its strip has room for its buttons in every language, however narrow.
 #[test]
 fn the_chart_over_a_desk_fits_its_buttons() {
@@ -1524,7 +1622,7 @@ fn the_chart_over_a_desk_fits_its_buttons() {
                 .collect();
             all.retain(|(s, _, _)| !s.is_empty());
             all.sort_by(|a, b| a.1.left().total_cmp(&b.1.left()));
-            assert_eq!(all.len(), 3, "{lang} {share}: {all:?}");
+            assert_eq!(all.len(), 2, "{lang} {share}: {all:?}");
             for two in all.windows(2) {
                 assert!(two[0].1.right() + 4.0 < two[1].1.left(), "{lang} {share}: {two:?}");
             }

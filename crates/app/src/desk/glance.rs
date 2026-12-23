@@ -1,19 +1,13 @@
 //! A chart over a desk that has none, so a script run from its Editor can
-//! be seen: put away again, added to the desk, or taken to a new workspace,
-//! which has the chart beside the desk's panels for as long as it's open
-//! (its own arrangement: the desk stays as it is).
+//! be seen: put away again, or added to the desk.
 
-use super::tree::{Node, Side};
+use super::tree::Side;
 use super::{GAP, Piece};
 use crate::app::App;
-use crate::i18n::tr;
-use crate::icons::ph;
 use crate::motion;
-use crate::shell::{Tab, small_button};
-use crate::theme::{self, Theme};
-use crate::widgets as w;
-use crate::workspaces::{UNTITLED, Ws};
-use egui::{Id, Rect, Ui, pos2, vec2};
+use crate::shell::Tab;
+use crate::theme::Theme;
+use egui::{Id, Rect, pos2, vec2};
 
 /// The least it's wide, and how much of the desk it has at first.
 const LEAST: f32 = 320.0;
@@ -77,62 +71,6 @@ impl App {
             };
             self.layout.glance_w = to.clamp(LEAST.min(most), most) / area.width().max(1.0);
         }
-    }
-
-    /// The chart over the desk goes to a workspace of its own, beside the
-    /// desk's panels. The desk stays without one.
-    pub(super) fn chart_to_workspace(&mut self) {
-        let own = Node::with_usual(self.desk_tree().cloned(), Piece::Charts);
-        self.desks.glance = false;
-        let mut layout = self.layout_state();
-        // New charts, not the same ones twice.
-        layout.all_charts_mut().for_each(|c| c.key = 0);
-        let mut work = self.work_now();
-        if let Some(p) = &mut work.panels {
-            p.own = own;
-            p.max = None;
-        }
-        self.add_workspace_with(Ws {
-            name: None,
-            saved: Some(layout),
-            layout_id: UNTITLED,
-            layout_name: tr("Untitled").to_string(),
-            clean: None,
-            work: Some(work),
-        });
-    }
-
-    /// The shown workspace's own arrangement, if it has one.
-    pub(crate) fn own_tree(&self) -> Option<Node> {
-        let d = self.desks.now();
-        d.base.as_ref().and(d.tree.clone())
-    }
-
-    /// The desk arranged the shown workspace's own way, or its usual one.
-    pub(crate) fn wear_tree(&mut self, own: Option<Node>) {
-        let k = self.desks.current;
-        let Some(d) = self.desks.list.get_mut(k) else { return };
-        if let Some(b) = d.base.take() {
-            d.tree = Some(b);
-        }
-        // (From a file, an import's perhaps: it can hold anything.)
-        if let Some(own) = own.and_then(Node::sound)
-            && d.tree.is_some()
-        {
-            d.base = d.tree.replace(own);
-        }
-    }
-}
-
-/// "Open in new workspace", only its icon where that has no room.
-pub(super) fn apart_button(ui: &mut Ui, t: &Theme) -> bool {
-    let label = tr("Open in new workspace");
-    let text = format!("{}  {label}", ph::BROWSERS);
-    let wide = ui.painter().layout_no_wrap(text.clone(), theme::medium(12.5), t.text);
-    if wide.size().x + 16.0 <= ui.available_width() {
-        small_button(ui, t, &text, false).clicked()
-    } else {
-        w::tool_button(ui, t, ph::BROWSERS, label, false, 26.0).clicked()
     }
 }
 

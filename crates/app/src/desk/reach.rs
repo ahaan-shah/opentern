@@ -56,20 +56,15 @@ fn kept(l: &mut LayoutState) -> Row {
     .collect()
 }
 
-/// A row's workspaces with a chart in sight: their names and charts. `now`
-/// is the shown one's charts, when the row is on screen.
-fn rows(list: &mut [Ws], current: usize, now: Option<Row>, on_desk: bool, own: bool) -> Vec<(String, Row)> {
+/// A row's workspaces with a symbol on a chart: their names and charts.
+/// `now` is the shown one's charts, when the row is on screen; `rest`,
+/// whether the others' count (their desk shows charts).
+fn rows(list: &mut [Ws], current: usize, now: Option<Row>, rest: bool) -> Vec<(String, Row)> {
     let mut out = Vec::new();
     let mut now = now;
     for (i, w) in list.iter_mut().enumerate() {
         let shown = (i == current).then(|| now.take()).flatten();
-        let has = match &shown {
-            Some(_) => on_desk || own,
-            None => {
-                let own = w.work.as_ref().and_then(|w| w.panels.as_ref()?.own.as_ref());
-                own.map_or(on_desk, |n| n.has(Piece::Charts))
-            }
-        };
+        let has = rest || shown.is_some();
         let all = shown.or_else(|| w.saved.as_mut().map(kept)).unwrap_or_default();
         let all: Row = all.into_iter().filter(|c| has && !c.1.ticker().is_empty()).collect();
         if let Some(c) = all.first() {
@@ -81,9 +76,7 @@ fn rows(list: &mut [Ws], current: usize, now: Option<Row>, on_desk: bool, own: b
 
 impl Desks {
     fn has_charts(&self, k: usize) -> bool {
-        let d = &self.list[k];
-        let tree = d.base.as_ref().or(d.tree.as_ref());
-        tree.is_none_or(|n| n.has(Piece::Charts))
+        self.list[k].tree.as_ref().is_none_or(|n| n.has(Piece::Charts))
     }
 }
 
@@ -97,18 +90,16 @@ impl App {
         let mut out = Vec::new();
         for k in desks {
             let on = self.desks.has_charts(k);
-            // (The shown workspace may have the chart, not the desk.)
-            let own = self.desks.list[k].tree.as_ref().is_some_and(|n| n.has(Piece::Charts));
             let list = if k == me {
                 // (Its own chart, even one that isn't in sight: it shows over
                 // the desk when a script goes on it.)
                 let now = shown(&self.chart, &self.slots, self.active);
-                rows(&mut self.ws.list, self.ws.current, Some(now), on, true)
+                rows(&mut self.ws.list, self.ws.current, Some(now), on)
             } else if let Some((ws, now)) = self.desks.window_row(k) {
-                rows(&mut ws.list, ws.current, Some(now), on, own)
+                rows(&mut ws.list, ws.current, on.then_some(now), on)
             } else {
                 match self.parked_row(k) {
-                    Some(ws) => rows(&mut ws.list, ws.current, None, on, false),
+                    Some(ws) => rows(&mut ws.list, ws.current, None, on),
                     None => continue,
                 }
             };

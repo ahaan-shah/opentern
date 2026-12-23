@@ -47,7 +47,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   the bar sat at 100% while `SHA256SUMS` was fetched. Tests: `update::tests`
   (a local server that stalls, drops, ignores ranges, never answers) and
   `live_release_download` (ignored; the real release through GitHub's redirect).
-- Steps (`update::Step`) show in Settings → About and on the top-bar button; a
+- Steps (`update::Step`) show in Settings → About and on the update pill in the title row; a
   failed install is `Phase::Retry` with the reason in words
   (`updater::reason`) and Try again. Work folders of interrupted updates
   (`.opentern-update-<pid>` beside the binary) are cleared on launch.

@@ -153,7 +153,7 @@ pub struct App {
     pub prints: crate::footprint::Prints,
     pub feeds_state: crate::feeds::FeedState,
     pub notes: crate::notes::Notes,
-    /// When the update button in the rail was last pointed out (a click on
+    /// When the update pill was last pointed out (a click on
     /// the "Update available" card): it pulses for a few seconds.
     pub update_pulse: Option<std::time::Instant>,
     pub side: crate::side::Side,
@@ -923,7 +923,7 @@ impl App {
                 let fired = (1, self.chart.symbol.id.clone());
                 self.notify_alert_fired("BTCUSDT", "BTCUSDT — Price crossing 81650", Some(1), fired);
             } else if part == "update" || part == "update:pulse" {
-                // A made-up update waiting in the rail (its card pops up);
+                // A made-up update waiting (its card pops up);
                 // `:pulse` as if that card was clicked.
                 self.updater.phase = crate::updater::Phase::Available(opentern_core::update::Release {
                     version: "9.9.9".into(),
@@ -933,7 +933,7 @@ impl App {
                     tag: "v9.9.9".into(),
                     gh: false,
                 });
-                self.notify_update("Update available", "Opentern 9.9.9 is ready to install from the rail.");
+                self.notify_update("Update available", "Opentern 9.9.9 is ready to install.");
                 if part == "update:pulse" {
                     self.update_pulse = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
                 }
@@ -1037,6 +1037,12 @@ impl App {
                 // Its rows, with whatever is set up (nothing saved).
                 self.screener.loaded = true;
                 self.run_screener();
+            } else if part == "tools-away" || part == "tools-away:open" {
+                // The drawing tools hidden: their button, or it opened.
+                self.show_tools(false);
+                if part.ends_with("open") {
+                    self.desks.pen = crate::desk::Pen::held();
+                }
             } else if part == "session-chips" {
                 // The sessions beside the clock, without saving it.
                 self.side.sessions.bar = Some(true);
@@ -3598,7 +3604,7 @@ impl App {
             self.notify(crate::icons::ph::ARROW_CIRCLE_UP, title, &body, None);
         }
         if !was_prompt && let crate::updater::Phase::Available(r) = &self.updater.phase {
-            let body = msg!("Opentern {} is ready to install from the rail.", r.version);
+            let body = msg!("Opentern {} is ready to install.", r.version);
             self.notify_update(nt!("Update available"), &body);
         }
         self.updater.background_check(&ctx, self.store.settings().check_updates);
@@ -3624,6 +3630,7 @@ impl App {
             self.drawing_bar(&ctx);
         }
         self.favorite_toolbar(&ctx);
+        self.tools_pen(&ctx);
         if here {
             self.modal(&ctx);
         }

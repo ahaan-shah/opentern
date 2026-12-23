@@ -1919,6 +1919,10 @@ msgid "Couldn't open this layout"
 msgstr ""
 
 #, message
+msgid "Couldn't open {file}: {why}."
+msgstr ""
+
+#, message
 msgid "Couldn't paste it: {e}"
 msgstr ""
 
@@ -2415,9 +2419,6 @@ msgid "Download {0}"
 msgstr ""
 
 msgid "Downloading {0}"
-msgstr ""
-
-msgid "Downloading {0} ({1}%)"
 msgstr ""
 
 msgid "Downtrend Highlighter"
@@ -3921,7 +3922,7 @@ msgstr ""
 msgid "Ln {line}"
 msgstr ""
 
-msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
+msgid "Ln {line}, Col {col}      Spaces: {0}      {encoding}      {1}"
 msgstr ""
 
 #, message
@@ -5321,7 +5322,7 @@ msgid "Opentern {0} is installed. Restart to use it."
 msgstr ""
 
 #, message
-msgid "Opentern {0} is ready to install from the rail."
+msgid "Opentern {0} is ready to install."
 msgstr ""
 
 msgid "Opentern {version}"
@@ -8283,6 +8284,12 @@ msgstr ""
 msgid "Updates that don't get stuck"
 msgstr ""
 
+msgid "Updating"
+msgstr ""
+
+msgid "Updating {percent}%"
+msgstr ""
+
 msgid "Upper"
 msgstr ""
 
@@ -9017,6 +9024,9 @@ msgid "is above {0}"
 msgstr ""
 
 msgid "is below {0}"
+msgstr ""
+
+msgid "it isn't text"
 msgstr ""
 
 msgid "list"

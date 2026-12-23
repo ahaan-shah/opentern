@@ -7,6 +7,7 @@
 //! chart reloads when they change.
 
 use crate::app::App;
+use crate::desk::{Side, fold_button};
 use crate::i18n::{msg, tr, trf, trm};
 use crate::icons::ph;
 use crate::keys::{Action, Ed};
@@ -20,6 +21,8 @@ use std::time::SystemTime;
 mod arrange;
 pub(crate) mod ask;
 mod broken;
+mod csv;
+pub(crate) mod encoding;
 pub(crate) mod find;
 mod history;
 pub(crate) mod live;
@@ -34,6 +37,8 @@ pub struct Doc {
     pub lang: Lang,
     pub text: String,
     saved: String,
+    /// How the file holds its text (it's saved the same way).
+    encoding: encoding::Encoding,
     mtime: Option<SystemTime>,
     /// The other edit Save has warned about: once more replaces it.
     warned: Option<SystemTime>,
@@ -56,7 +61,8 @@ impl Doc {
     }
 
     /// Shows `text` as what's on disk (the agent wrote it).
-    pub(crate) fn reload(&mut self, text: String, mtime: Option<SystemTime>) {
+    pub(crate) fn reload(&mut self, (text, encoding): (String, encoding::Encoding), mtime: Option<SystemTime>) {
+        self.encoding = encoding;
         self.saved = text.clone();
         self.text = text;
         self.mtime = mtime;
@@ -71,7 +77,8 @@ impl Doc {
 /// Writes a file so it's always whole: the new text goes beside it and takes
 /// its place, so a full disk or a crash in the middle leaves the old one.
 /// (Where a file can't be made there, it's written in place.)
-fn write_whole(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn write_whole(path: &std::path::Path, text: impl AsRef<[u8]>) -> std::io::Result<()> {
+    let text = text.as_ref();
     use std::io::Write;
     // A link stays one: what it points to is replaced.
     let to = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -80,7 +87,7 @@ fn write_whole(path: &std::path::Path, text: &str) -> std::io::Result<()> {
     let Ok(mut f) = std::fs::File::create(&part) else {
         return std::fs::write(&to, text);
     };
-    let written = f.write_all(text.as_bytes()).and_then(|_| f.sync_all());
+    let written = f.write_all(text).and_then(|_| f.sync_all());
     drop(f);
     if let Err(e) = written {
         let _ = std::fs::remove_file(&part);
@@ -1213,6 +1220,7 @@ impl App {
                 lang,
                 text: b.source.to_string(),
                 saved: b.source.to_string(),
+                encoding: Default::default(),
                 mtime: None,
                 warned: None,
                 readonly: true,
@@ -1227,9 +1235,23 @@ impl App {
         }
         let path = self.scripts_dir().join(file);
         let picture = lang == Lang::Image;
-        let text = match picture {
-            true => String::new(),
-            false => std::fs::read_to_string(&path).unwrap_or_default(),
+        let read = match picture {
+            true => Ok(Default::default()),
+            false => encoding::read(&path),
+        };
+        let (text, encoding) = match read {
+            Ok(x) => x,
+            // Not made yet.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Default::default(),
+            // Never as an empty file: saving it would replace what's there.
+            Err(e) => {
+                let why = match e.kind() {
+                    std::io::ErrorKind::InvalidData => tr("it isn't text").to_string(),
+                    _ => e.to_string(),
+                };
+                self.editor.status = msg!("Couldn't open {file}: {why}.");
+                return;
+            }
         };
         self.editor.docs.push(Doc {
             key: file.to_string(),
@@ -1243,6 +1265,7 @@ impl App {
             // A CSV opens as a table when there's something in it.
             preview: picture || (preview::renders(lang) && !text.trim().is_empty()),
             saved: text.clone(),
+            encoding,
             text,
             history: Default::default(),
             changed: 0.0,
@@ -1266,6 +1289,7 @@ impl App {
             lang: Lang::Pine,
             text: src.to_string(),
             saved: src.to_string(),
+            encoding: Default::default(),
             mtime: None,
             warned: None,
             readonly: true,
@@ -1670,15 +1694,17 @@ impl App {
         if now.is_some()
             && now != d.mtime
             && now != d.warned
-            && std::fs::read_to_string(&path).is_ok_and(|t| t != d.saved && t != d.text)
+            && encoding::read(&path).map_or(true, |(t, _)| t != d.saved && t != d.text)
         {
             self.editor.docs[at].warned = now;
             self.editor.status = msg!("{file} was changed outside Opentern. Save again to replace it with yours.");
             return false;
         }
-        match write_whole(&path, &d.text) {
+        let (bytes, encoding) = encoding::encode(&d.text, d.encoding);
+        match write_whole(&path, bytes) {
             Ok(()) => {
                 let d = &mut self.editor.docs[at];
+                d.encoding = encoding;
                 d.saved = d.text.clone();
                 d.mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
                 // (Not the agent's doing, if it's at work.)
@@ -1771,8 +1797,9 @@ impl App {
             if now.is_some()
                 && now != d.mtime
                 && d.text == d.saved
-                && let Ok(text) = std::fs::read_to_string(dir.join(&d.key))
+                && let Ok((text, encoding)) = encoding::read(&dir.join(&d.key))
             {
+                d.encoding = encoding;
                 d.text = text;
                 d.saved = d.text.clone();
                 d.mtime = now;
@@ -2088,7 +2115,9 @@ impl App {
         );
         bar.spacing_mut().item_spacing.x = 0.0;
         let hide = self.keys.tip(tr("Hide the sidebar"), Action::Editor(Ed::Files));
-        if w::tool_button(&mut bar, t, ph::SIDEBAR_SIMPLE, &hide, false, 26.0).clicked() {
+        let (at, _) = bar.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
+        let id = bar.id().with("hide");
+        if fold_button(&bar, t, id, at.center(), Side::Left, true, &hide).clicked() {
             self.editor.sidebar = false;
         }
         let find = self.editor.filtering;
@@ -2864,18 +2893,9 @@ impl App {
         let tabs_rect = Rect::from_min_max(bar.min, pos2(bar.right() - tools_w, bar.bottom()));
         if !self.editor.sidebar {
             // A way back to the files.
-            let r = Rect::from_min_size(bar.min + vec2(4.0, 4.0), vec2(28.0, 28.0));
-            let mut b = ui.new_child(egui::UiBuilder::new().max_rect(r));
-            if crate::widgets::tool_button(
-                &mut b,
-                t,
-                ph::SIDEBAR_SIMPLE,
-                &self.keys.tip(tr("Show files"), Action::Editor(Ed::Files)),
-                false,
-                28.0,
-            )
-            .clicked()
-            {
+            let tip = self.keys.tip(tr("Show files"), Action::Editor(Ed::Files));
+            let (at, id) = (bar.min + vec2(18.0, 18.0), ui.id().with("show-files"));
+            if fold_button(ui, t, id, at, Side::Left, false, &tip).clicked() {
                 self.editor.sidebar = true;
             }
             self.doc_tabs(
@@ -3153,6 +3173,9 @@ impl App {
         let on_chart = self.runs_here(&file);
         let more = w::tool_button(ui, t, ph::DOTS_THREE, "", false, 28.0);
         self.still_open(ui, &more, "editor");
+        if self.still_menu.as_deref() == Some("run-on") {
+            egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&more));
+        }
         #[cfg(test)]
         {
             self.editor.more_at = more.rect;
@@ -4015,9 +4038,10 @@ impl App {
         };
         let (line, col) = self.editor.caret;
         let right = trf!(
-            "Ln {line}, Col {col}      Spaces: {}      UTF-8      {}",
+            "Ln {line}, Col {col}      Spaces: {}      {encoding}      {}",
             indent_unit(d.lang).len(),
-            lang_name(d.lang)
+            lang_name(d.lang),
+            encoding = d.encoding.name()
         );
         // Short of room, only where the caret is; then nothing.
         let room = r.right() - 12.0 - x;
@@ -5362,6 +5386,56 @@ mod tests {
         settle(&mut d);
         assert!(root.join("alpha/inner/x.pine").exists(), "{}", d.app.editor.status);
         assert_eq!(d.app.editor.doc().unwrap().key, "alpha/inner/x.pine");
+    }
+
+    /// A file in another encoding opens as it reads and is saved the way it
+    /// came; one that isn't text doesn't open, so it can't be emptied.
+    #[test]
+    fn files_that_arent_utf8_are_never_lost() {
+        let settle = |d: &mut crate::drive::Driver| (0..20).for_each(|_| d.frame(vec![]));
+        let mut d = crate::drive::Driver::new("editor-encodings");
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        let excel = dir.join("excel.csv");
+        std::fs::write(&excel, b"name;city\r\nJos\xE9;K\xF6ln\r\n").unwrap();
+        d.app.open_in_editor("excel.csv");
+        settle(&mut d);
+        assert!(
+            d.text_rect("José").is_some() && d.text_rect("Köln").is_some(),
+            "in two columns"
+        );
+        let doc = d.app.editor.active;
+        d.app.editor.docs[doc].text.push_str("Zoë;Rome\r\n");
+        assert!(d.app.save_script());
+        assert_eq!(
+            std::fs::read(&excel).unwrap(),
+            b"name;city\r\nJos\xE9;K\xF6ln\r\nZo\xEB;Rome\r\n"
+        );
+        settle(&mut d);
+        let line = format!("Spaces: {}      Windows-1252      CSV", indent_unit(Lang::Csv).len());
+        assert!(d.text_rect(&line).is_some());
+        // Something it can't hold turns it into UTF-8.
+        d.app.editor.docs[doc].text.push_str("₹;Pune\r\n");
+        assert!(d.app.save_script());
+        assert!(std::fs::read(&excel).unwrap().ends_with("₹;Pune\r\n".as_bytes()));
+        assert_eq!(d.app.editor.docs[doc].encoding, encoding::Encoding::Utf8Mark);
+        // Changed elsewhere, it's read again, in the encoding it has now.
+        std::fs::write(&excel, "name;city\r\n李;北京\r\n").unwrap();
+        d.app.editor.docs[doc].mtime = None;
+        settle(&mut d);
+        assert!(d.app.editor.docs[doc].text.contains("北京"));
+        assert_eq!(d.app.editor.docs[doc].encoding, encoding::Encoding::Utf8);
+        // Not text.
+        let data = b"PK\x03\x04\0\0\xFF\0".to_vec();
+        std::fs::write(dir.join("zip.csv"), &data).unwrap();
+        d.app.open_in_editor("zip.csv");
+        assert!(d.app.doc_index("zip.csv").is_none());
+        assert_eq!(d.app.editor.status, "Couldn't open zip.csv: it isn't text.");
+        assert_eq!(std::fs::read(dir.join("zip.csv")).unwrap(), data);
+        assert_eq!(d.app.panics, 0);
     }
 
     /// The explorer lists text, Markdown and CSV files and shows the last

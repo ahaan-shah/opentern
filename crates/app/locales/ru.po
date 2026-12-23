@@ -1919,6 +1919,10 @@ msgid "Couldn't open this layout"
 msgstr "Не удалось открыть этот макет"
 
 #, message
+msgid "Couldn't open {file}: {why}."
+msgstr "Не удалось открыть {file}: {why}."
+
+#, message
 msgid "Couldn't paste it: {e}"
 msgstr "Не удалось вставить: {e}"
 
@@ -2416,9 +2420,6 @@ msgstr "Скачать {0}"
 
 msgid "Downloading {0}"
 msgstr "Загрузка {0}"
-
-msgid "Downloading {0} ({1}%)"
-msgstr "Загрузка {0} ({1} %)"
 
 msgid "Downtrend Highlighter"
 msgstr "Подсветка нисходящего тренда"
@@ -3921,8 +3922,8 @@ msgstr "Онлайн"
 msgid "Ln {line}"
 msgstr "Стр. {line}"
 
-msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
-msgstr "Стр {line}, стлб {col}      Пробелы: {0}      UTF-8      {1}"
+msgid "Ln {line}, Col {col}      Spaces: {0}      {encoding}      {1}"
+msgstr "Стр {line}, стлб {col}      Пробелы: {0}      {encoding}      {1}"
 
 #, message
 msgid "Loaded {0} of {1}…"
@@ -5321,8 +5322,8 @@ msgid "Opentern {0} is installed. Restart to use it."
 msgstr "Opentern {0} установлен. Перезапустите, чтобы использовать."
 
 #, message
-msgid "Opentern {0} is ready to install from the rail."
-msgstr "Opentern {0} можно установить с боковой панели."
+msgid "Opentern {0} is ready to install."
+msgstr "Opentern {0} готов к установке."
 
 msgid "Opentern {version}"
 msgstr ""
@@ -8283,6 +8284,12 @@ msgstr "Обновления"
 msgid "Updates that don't get stuck"
 msgstr "Обновления, которые не зависают"
 
+msgid "Updating"
+msgstr "Обновление"
+
+msgid "Updating {percent}%"
+msgstr "Обновление {percent} %"
+
 msgid "Upper"
 msgstr "Верхняя"
 
@@ -9018,6 +9025,9 @@ msgstr "выше {0}"
 
 msgid "is below {0}"
 msgstr "ниже {0}"
+
+msgid "it isn't text"
+msgstr "это не текст"
 
 msgid "list"
 msgstr "список"

@@ -17,11 +17,44 @@ pub fn cell(s: &str) -> String {
     } else {
         s.to_string()
     };
-    if s.contains([',', '"', '\n']) {
+    if s.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
         s
     }
+}
+
+/// The rows of a CSV text, its heading first, each with its line break: one
+/// inside a cell's quotes doesn't end a row, as `lines` would have it.
+pub fn rows(csv: &str) -> Vec<&str> {
+    let (mut out, mut from, mut quoted) = (Vec::new(), 0, false);
+    for (i, c) in csv.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            '\n' if !quoted => {
+                out.push(&csv[from..=i]);
+                from = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if from < csv.len() {
+        out.push(&csv[from..]);
+    }
+    out
+}
+
+/// An amount with all the decimals that matter, two at least: 0.00001234
+/// isn't 0.00, and 0.1 + 0.2 is 0.30.
+pub fn amount(v: f64) -> String {
+    if !v.is_finite() {
+        return String::new();
+    }
+    let s = format!("{v:.10}");
+    let (whole, part) = s.split_once('.').unwrap_or((&s, ""));
+    let part = part.trim_end_matches('0');
+    let s = format!("{whole}.{part:0<2}");
+    if s == "-0.00" { "0.00".into() } else { s }
 }
 
 fn num(v: f64) -> String {
@@ -59,7 +92,10 @@ pub fn optimizer_csv(setup: &Setup, out: &Outcome) -> String {
         s.push_str(&cell(&p.title));
         s.push(',');
     }
-    s.push_str(&format!("Score ({}),{SUMMARY_HEAD}\n", setup.objective.name()));
+    s.push_str(&format!(
+        "{},{SUMMARY_HEAD}\n",
+        cell(&format!("Score ({})", setup.objective.name()))
+    ));
     for (k, t) in out.trials.iter().enumerate() {
         s.push_str(&format!("{},", k + 1));
         for v in &t.values {
@@ -173,6 +209,20 @@ mod tests {
     use crate::quant::optimize::tests::{bars, ma_cross};
     use crate::quant::optimize::{Method, optimize};
     use crate::quant::{Objective, Param, Progress, Range};
+
+    #[test]
+    fn rows_amounts_and_cells() {
+        let csv = "a,b\n1,\"two\nlines\"\n2,\"say \"\"hi\"\"\n\"\n3,x";
+        assert_eq!(
+            rows(csv),
+            ["a,b\n", "1,\"two\nlines\"\n", "2,\"say \"\"hi\"\"\n\"\n", "3,x"]
+        );
+        assert_eq!(rows(csv).concat(), csv);
+        let of = [0.1 + 0.2, 0.00001234, -5.0, 1234.5, -0.0, -1e-15, f64::NAN];
+        let want = ["0.30", "0.00001234", "-5.00", "1234.50", "0.00", "0.00", ""];
+        assert_eq!(of.map(amount), want);
+        assert_eq!(cell("a\rb"), "\"a\rb\"");
+    }
 
     #[test]
     fn optimizer_csv_has_a_row_per_trial() {

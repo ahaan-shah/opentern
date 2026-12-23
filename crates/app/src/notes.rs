@@ -26,7 +26,7 @@ pub struct Note {
     /// An alert that fired: its id and the symbol it fired on (a click
     /// shows its chart).
     pub fired: Option<(i64, String)>,
-    /// About an update waiting in the rail (a click points to its button).
+    /// About an update that waits (a click points to its pill).
     pub update: bool,
 }
 
@@ -51,6 +51,9 @@ enum Press {
     Mute,
 }
 
+/// Where the cards start, from the window's top.
+const TOP: f32 = crate::workspaces::BAR_H + 8.0;
+
 impl App {
     /// Adds a notification, and pops it up for a few seconds.
     pub fn notify(&mut self, icon: &'static str, title: &str, body: &str, path: Option<std::path::PathBuf>) {
@@ -68,8 +71,8 @@ impl App {
         self.push_note(n);
     }
 
-    /// The update waiting in the rail: a click on its card makes the rail's
-    /// update button pulse, so it's easy to find.
+    /// The update that waits: a click on its card makes the update pill
+    /// pulse, so it's easy to find.
     pub fn notify_update(&mut self, title: &str, body: &str) {
         let n = Note {
             time: jiff::Timestamp::now().as_millisecond(),
@@ -200,7 +203,8 @@ impl App {
         const W: f32 = 320.0;
         let screen = ctx.content_rect();
         let right = screen.right() - 12.0;
-        let mut y = screen.top() + 12.0;
+        // Clear of the title row: its buttons, and the update pill.
+        let mut y = screen.top() + TOP;
         let mut open = None;
         let mut close = None;
         let mut mute = None;
@@ -449,6 +453,7 @@ fn tint(t: &Theme, n: &Note) -> (egui::Color32, egui::Color32) {
 
 #[cfg(test)]
 mod tests {
+    use super::TOP;
     use crate::proxywatch::Down;
     use std::time::{Duration, Instant};
 
@@ -484,7 +489,7 @@ mod tests {
         d.frame(vec![]);
         assert_eq!(d.app.notes.list[0].title, "Your computer's proxy isn't answering");
         let right = d.ctx.content_rect().right() - 12.0;
-        let top = d.ctx.content_rect().top() + 12.0;
+        let top = d.ctx.content_rect().top() + TOP;
         d.click(egui::pos2(right - 220.0, top + 30.0));
         assert_eq!(alerts(&d), 0, "put away");
         d.app.proxy_changed(Some(Down::Computer));
@@ -495,10 +500,10 @@ mod tests {
         assert_eq!(alerts(&d), 1);
     }
 
-    /// A click on the "Update available" card points out the rail's update
-    /// button: it pulses for a few seconds.
+    /// A click on the "Update available" card points out the update pill:
+    /// it pulses for a few seconds.
     #[test]
-    fn the_update_card_points_to_the_rail_button() {
+    fn the_update_card_points_to_the_pill() {
         let mut d = crate::drive::Driver::new("update-card");
         d.frame(vec![]);
         d.app.updater.phase = crate::updater::Phase::Available(opentern_core::update::Release {
@@ -510,11 +515,11 @@ mod tests {
             gh: false,
         });
         d.app
-            .notify_update("Update available", "Opentern 9.9.9 is ready to install from the rail.");
+            .notify_update("Update available", "Opentern 9.9.9 is ready to install.");
         d.frame(vec![]);
         assert!(d.app.update_pulse.is_none());
         let right = d.ctx.content_rect().right() - 12.0;
-        let top = d.ctx.content_rect().top() + 12.0;
+        let top = d.ctx.content_rect().top() + TOP;
         d.click(egui::pos2(right - 220.0, top + 30.0));
         assert!(d.app.update_pulse.is_some(), "pulsing");
         assert!(d.app.notes.toasts.is_empty(), "the card is put away");
@@ -522,6 +527,85 @@ mod tests {
         d.app.update_pulse = Some(Instant::now() - Duration::from_secs(10));
         d.frame(vec![]);
         assert!(d.app.update_pulse.is_none());
+    }
+
+    /// The update has its own words in the title row, clear of everything
+    /// there, in any language and at the smallest size; a click works it.
+    #[test]
+    fn the_update_pill_is_in_the_title_row() {
+        use crate::i18n::{tr, trf};
+        use crate::updater::Phase;
+        use opentern_core::update::Step;
+        let release = || opentern_core::update::Release {
+            version: "9.9.9".into(),
+            page: String::new(),
+            notes: String::new(),
+            assets: Vec::new(),
+            tag: "v9.9.9".into(),
+            gh: false,
+        };
+        for lang in ["en", "de", "ru", "ja"] {
+            let mut d = crate::drive::Driver::new(&format!("update-pill-{lang}"));
+            d.app.onboarding = None;
+            d.app.modal = None;
+            crate::i18n::set(crate::i18n::Lang::from_code(lang).unwrap());
+            let settle = |d: &mut crate::drive::Driver| (0..40).for_each(|_| d.frame(vec![]));
+            settle(&mut d);
+            assert!(d.text_rect(tr("Update available")).is_none());
+            let mut widths = Vec::new();
+            for (phase, step, progress, says) in [
+                (
+                    Phase::Available(release()),
+                    Step::Checking,
+                    0.0,
+                    tr("Update available").to_string(),
+                ),
+                (
+                    Phase::Installing(release()),
+                    Step::Downloading(0.0),
+                    0.04,
+                    trf!("Updating {percent}%", percent = 4),
+                ),
+                (
+                    Phase::Installing(release()),
+                    Step::Downloading(0.0),
+                    0.62,
+                    trf!("Updating {percent}%", percent = 62),
+                ),
+                (
+                    Phase::Installing(release()),
+                    Step::Installing,
+                    1.0,
+                    tr("Updating").to_string(),
+                ),
+                (
+                    Phase::Retry(release(), "it broke".into()),
+                    Step::Checking,
+                    0.0,
+                    tr("Update failed").to_string(),
+                ),
+                (
+                    Phase::Ready(release()),
+                    Step::Checking,
+                    0.0,
+                    tr("Restart Opentern").to_string(),
+                ),
+            ] {
+                (d.app.updater.phase, d.app.updater.step, d.app.updater.progress) = (phase, step, progress);
+                settle(&mut d);
+                let r = d.text_rect(&says).unwrap_or_else(|| panic!("{lang}: {says}"));
+                assert!(r.bottom() < crate::workspaces::BAR_H, "{lang}: {says} {r:?}");
+                assert!(r.right() < d.screen.x - 100.0, "left of the window's buttons");
+                let own = d
+                    .ctx
+                    .data(|m| m.get_temp::<egui::Rect>(egui::Id::new("update-pill-at")))
+                    .unwrap();
+                assert!(own.contains_rect(r), "{lang}: {says} {r:?} in {own:?}");
+                widths.push(own.width());
+            }
+            assert_eq!(widths[1], widths[2], "the progress doesn't move it");
+            crate::i18n::set(crate::i18n::Lang::from_code("en").unwrap());
+        }
     }
 
     /// An alert with its sound on: its card stays while it rings; Mute

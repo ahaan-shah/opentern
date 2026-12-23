@@ -324,8 +324,7 @@ impl Desks {
         Saved {
             current: self.list.get(main).map_or(MAIN, |d| d.id),
             windows: windows.collect(),
-            // (As they are, not as a workspace has them.)
-            list: self.list.iter().cloned().map(super::Desk::without_own).collect(),
+            list: self.list.clone(),
         }
     }
 }
@@ -599,6 +598,7 @@ impl App {
             self.drawing_bar(&ctx);
         }
         self.favorite_toolbar(&ctx);
+        self.tools_pen(&ctx);
         if self.overlays_here(vp) {
             self.overlays(&ctx);
         }

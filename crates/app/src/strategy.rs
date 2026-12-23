@@ -516,6 +516,7 @@ impl App {
 pub fn trades_csv(b: &Broker, tz: &jiff::tz::TimeZone) -> String {
     let mut out =
         String::from("Trade #,Type,Signal,Date/Time,Price,Contracts,Profit,Profit %,Cum. Profit,Run-up,Drawdown\n");
+    use opentern_engine::quant::export::amount;
     let mut cum = 0.0;
     let q = |s: &str| {
         let s = opentern_engine::quant::export::cell(s);
@@ -535,16 +536,16 @@ pub fn trades_csv(b: &Broker, tz: &jiff::tz::TimeZone) -> String {
                 signal
             };
             out += &format!(
-                "{},{kind} {side},{},{},{price},{},{:.2},{:.2},{:.2},{:.2},{:.2}\n",
+                "{},{kind} {side},{},{},{price},{},{},{:.2},{},{},{}\n",
                 k + 1,
                 q(signal),
                 time_text(time, tz),
-                qty_text(tr.qty),
-                tr.pnl,
+                tr.qty.abs(),
+                amount(tr.pnl),
                 pct,
-                cum,
-                tr.runup,
-                tr.drawdown,
+                amount(cum),
+                amount(tr.runup),
+                amount(tr.drawdown),
             );
         }
     }

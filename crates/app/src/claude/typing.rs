@@ -16,10 +16,15 @@
 //! disk. Settings → General → "Agent animations" turns it off.
 
 use crate::app::App;
+use crate::editor::encoding;
 use crate::scripting::Lang;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::SystemTime;
+
+fn text_of(path: &std::path::Path) -> Option<String> {
+    encoding::read(path).ok().map(|x| x.0)
+}
 
 /// How long the replaced text stays lit before it goes.
 const LIT: f64 = 0.4;
@@ -327,7 +332,7 @@ impl App {
                 _ => Seen {
                     at,
                     text: (meta.len() <= KEPT)
-                        .then(|| std::fs::read_to_string(dir.join(&f)).ok())
+                        .then(|| text_of(&dir.join(&f)))
                         .flatten()
                         .map(Arc::from),
                 },
@@ -445,7 +450,7 @@ impl App {
                 let (Some((old, true)), Some((v, w))) = (get(f, "old_string"), get(f, "new_string")) else {
                     return;
                 };
-                let text = std::fs::read_to_string(self.scripts_dir().join(&file)).unwrap_or_default();
+                let text = text_of(&self.scripts_dir().join(&file)).unwrap_or_default();
                 let Some(at) = text.find(old).filter(|_| !old.is_empty()) else {
                     return;
                 };
@@ -544,7 +549,7 @@ impl App {
                     None => continue,
                 },
             };
-            if let Ok(new) = std::fs::read_to_string(dir.join(&f)) {
+            if let Some(new) = text_of(&dir.join(&f)) {
                 self.typing_play(chat, id, f, &old, &new);
             }
         }
@@ -592,7 +597,7 @@ impl App {
             return;
         };
         if t.result == Some(true)
-            && let Ok(text) = std::fs::read_to_string(&path)
+            && let Ok(text) = encoding::read(&path)
         {
             let at = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
             d.reload(text, at);

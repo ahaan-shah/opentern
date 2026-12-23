@@ -9,6 +9,7 @@ use super::tools::{Then, error, pretty, text};
 use crate::app::App;
 use opentern_core::{Bar, Symbol, Timeframe};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -55,7 +56,7 @@ fn write_csv(dir: &std::path::Path, file: &str, csv: &str) -> Result<String, Str
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("Couldn't make the folder: {e}"))?;
     }
-    std::fs::write(&path, csv).map_err(|e| format!("Couldn't write the file: {e}"))?;
+    crate::editor::write_whole(&path, csv).map_err(|e| format!("Couldn't write the file: {e}"))?;
     Ok(path
         .strip_prefix(dir)
         .unwrap_or(&path)
@@ -97,8 +98,14 @@ fn in_range(bars: &[Bar], a: &Value, most: usize) -> (usize, usize) {
     (lo, hi.min(lo + n))
 }
 
-/// A table of JSON rows as CSV, columns in the order first seen.
-fn rows_csv(rows: &[Value]) -> String {
+/// A time zone, for the agent.
+pub(super) fn zone_name(tz: &jiff::tz::TimeZone) -> String {
+    tz.iana_name().unwrap_or("the chart's time zone").to_string()
+}
+
+/// A table of JSON rows as CSV, columns in the order first seen, those in
+/// `names` under that name.
+fn rows_csv(rows: &[Value], names: &HashMap<String, String>) -> String {
     let mut cols: Vec<String> = Vec::new();
     for r in rows {
         for k in r.as_object().into_iter().flat_map(|o| o.keys()) {
@@ -115,9 +122,14 @@ fn rows_csv(rows: &[Value]) -> String {
     let cell = |v: Option<&Value>| match v {
         None | Some(Value::Null) => String::new(),
         Some(Value::String(s)) => opentern_engine::quant::export::cell(s),
-        Some(v) => v.to_string(),
+        Some(Value::Number(n)) => n.to_string(),
+        Some(v) => opentern_engine::quant::export::cell(&v.to_string()),
     };
-    let mut out = cols.join(",");
+    let head: Vec<String> = cols
+        .iter()
+        .map(|c| opentern_engine::quant::export::cell(names.get(c).unwrap_or(c)))
+        .collect();
+    let mut out = head.join(",");
     out.push('\n');
     for r in rows {
         let line: Vec<String> = cols.iter().map(|c| cell(r.get(c))).collect();
@@ -263,9 +275,17 @@ impl App {
         }
         match write_csv(&self.scripts_dir(), file, &csv) {
             Ok(f) => text(format!(
-                "Wrote {} bars of {symbol} {} to {f} in the scripts folder.",
+                "Wrote {} bars of {symbol} {} to {f} in the scripts folder.{}",
                 hi - lo,
-                st(args, "timeframe")
+                st(args, "timeframe"),
+                // (Never a part taken for the whole.)
+                match hi - lo == most && bars.len() > most {
+                    true => format!(
+                        " That's the most one call writes, of {}: from and to give the rest.",
+                        bars.len()
+                    ),
+                    false => String::new(),
+                }
             )),
             Err(e) => error(e),
         }
@@ -369,8 +389,10 @@ impl App {
             "trades" => match self.strategy_for(a) {
                 Some(run) => {
                     let csv = crate::strategy::trades_csv(&run.broker, &self.chart.tz);
-                    let n = csv.lines().count().saturating_sub(1);
-                    Some(done(write_csv(&dir, file, &csv), format!("{n} rows of trades")))
+                    let n = run.broker.trades.len();
+                    let zone = zone_name(&self.chart.tz);
+                    let what = format!("{n} trades (a row for each entry and exit, times in {zone})");
+                    Some(done(write_csv(&dir, file, &csv), what))
                 }
                 None => Some(error("No strategy on the chart. Add one (add_script_to_chart) first.")),
             },
@@ -386,8 +408,12 @@ impl App {
                         "The screener has no rows: run it first (screener with action run).",
                     ));
                 }
+                // A script's column under the script's name, not "script_2".
+                let own = parsed["scripts"].as_array().into_iter().flatten();
+                let names = own.map(|s| (st(s, "column").to_string(), st(s, "name").to_string()));
+                let names = names.filter(|(_, n)| !n.is_empty()).collect();
                 Some(done(
-                    write_csv(&dir, file, &rows_csv(&rows)),
+                    write_csv(&dir, file, &rows_csv(&rows, &names)),
                     format!("{} screener rows", rows.len()),
                 ))
             }
@@ -575,6 +601,11 @@ mod tests {
             json!({"symbol": "A", "rsi": 50.5}),
             json!({"symbol": "B,C", "change": -1}),
         ];
-        assert_eq!(rows_csv(&rows), "symbol,rsi,change\nA,50.5,\n\"B,C\",,-1\n");
+        assert_eq!(
+            rows_csv(&rows, &HashMap::new()),
+            "symbol,rsi,change\nA,50.5,\n\"B,C\",,-1\n"
+        );
+        let names = [("rsi".to_string(), "RSI (14, 1h)".to_string())].into();
+        assert!(rows_csv(&rows, &names).starts_with("symbol,\"RSI (14, 1h)\",change\nA,50.5,\n"));
     }
 }

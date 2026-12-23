@@ -328,6 +328,16 @@ pub fn elide(text: &str, most: usize) -> String {
     format!("{}…", kept.trim_end())
 }
 
+/// `v` with the digits that say something: at least two decimals, and eight
+/// figures of a small number (0.00001234 isn't 0).
+pub fn sound(v: f64) -> f64 {
+    if v == 0.0 || !v.is_finite() {
+        return v;
+    }
+    let places = (7 - v.abs().log10().floor() as i32).clamp(2, 300) as usize;
+    format!("{v:.places$}").parse().unwrap_or(v)
+}
+
 pub fn elide_to(p: &egui::Painter, text: &str, font: &egui::FontId, max_w: f32) -> String {
     let fits = |s: &str| {
         p.layout_no_wrap(s.to_string(), font.clone(), egui::Color32::WHITE)
@@ -351,6 +361,20 @@ pub fn elide_to(p: &egui::Painter, text: &str, font: &egui::FontId, max_w: f32) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn small_numbers_keep_their_digits() {
+        for (v, want) in [
+            (0.000012345678912, 0.000012345679),
+            (1.20504, 1.20504),
+            (56372.861234, 56372.861),
+            (1234567890.126, 1234567890.13),
+            (-2.51234567891, -2.5123457),
+            (0.0, 0.0),
+        ] {
+            assert_eq!(sound(v), want);
+        }
+    }
 
     #[test]
     fn lakhs_and_crores() {

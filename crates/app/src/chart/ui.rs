@@ -20,7 +20,7 @@ use opentern_core::Bar;
 use opentern_data::Status;
 use opentern_series::study::{Display, FillBetween, Format, LineStyle, Location, Placement, PlotStyle};
 
-const TIME_AXIS_H: f32 = 28.0;
+pub(crate) const TIME_AXIS_H: f32 = 28.0;
 const DIVIDER: f32 = 1.0;
 const LEGEND_ROW: f32 = 20.0;
 
