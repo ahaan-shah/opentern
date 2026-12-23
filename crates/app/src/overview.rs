@@ -279,7 +279,7 @@ pub fn button(ui: &mut Ui, t: &Theme, active: bool, keys: &crate::keys::Keymap) 
         t,
         Some(ph::PRESENTATION_CHART),
         "",
-        &keys.tip(tr("Market overview"), crate::keys::Action::Overview),
+        &keys.tip(tr("Overview"), crate::keys::Action::Overview),
         active,
     )
 }
@@ -492,7 +492,7 @@ impl App {
 
     /// Fresh numbers while the map shows. Every frame.
     pub(crate) fn poll_overview(&mut self, ctx: &egui::Context) {
-        if !self.overview_open() {
+        if !self.overview_shows() {
             return;
         }
         let m = self.overview.market;

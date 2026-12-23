@@ -171,9 +171,7 @@ impl App {
     /// it, from that chart's own feed. None while the chart loads, is
     /// offline or replays.
     pub(crate) fn chart_price(&self, id: &str) -> Option<f64> {
-        let slots = self.slots.iter().flatten().map(|s| &s.chart);
-        std::iter::once(&self.chart)
-            .chain(slots)
+        crate::desk::charts(&self.chart, &self.slots, &self.desks)
             .filter(|c| c.symbol.id == id && c.status == opentern_data::hub::Status::Live)
             .find_map(|c| c.last_price())
     }
@@ -182,9 +180,7 @@ impl App {
     /// chart's, as `last_price` looks, then a watchlist's), else from its
     /// id; "" when unknown.
     pub(crate) fn currency_of(&self, id: &str) -> String {
-        let slots = self.slots.iter().flatten().map(|s| &s.chart);
-        if let Some(c) = std::iter::once(&self.chart)
-            .chain(slots)
+        if let Some(c) = crate::desk::charts(&self.chart, &self.slots, &self.desks)
             .find(|c| c.symbol.id == id && !c.symbol.currency.is_empty())
         {
             return c.symbol.currency.clone();

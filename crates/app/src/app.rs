@@ -121,6 +121,8 @@ pub struct App {
     pub alert_menu: Option<(u64, i64, egui::Pos2)>,
     /// The workspaces above the top bar (`workspaces.rs`).
     pub ws: crate::workspaces::Workspaces,
+    /// The desks, each with its own workspaces (`desk/`).
+    pub desks: crate::desk::Desks,
     /// The chart's right-click menu: (chart, where, the price there).
     pub chart_menu: Option<(u64, egui::Pos2, Option<f64>)>,
     /// The price scale's right-click menu: on which chart, where.
@@ -176,6 +178,7 @@ pub struct App {
     pub(crate) own_titlebar: bool,
     /// A snapshot waiting for the window's screenshot.
     pub(crate) snap: Option<crate::snapshot::Snap>,
+    pub(crate) snap_read: crate::snapshot::Read,
     /// Where the charts were drawn last frame (snapshots cut this out).
     pub(crate) grid_rect: egui::Rect,
     /// For screenshots: a menu to open at launch (`OPENTERN_STILL=menu:<name>`).
@@ -279,12 +282,12 @@ pub struct App {
     pub active: usize,
     pub multi: crate::multi::Multi,
     pub(crate) drawings_saved: u64,
-    last_style_edit: Option<(u64, Instant)>,
+    pub(crate) last_style_edit: Option<(u64, Instant)>,
     pub(crate) search_seq: u64,
     /// Symbols picked in symbol search, newest first (read when the
     /// dialog first needs them; settings key `recent_symbols`).
     recents: Option<Vec<Symbol>>,
-    saved: u64,
+    pub(crate) saved: u64,
     /// The layout as last written (id, name, JSON): new prices and
     /// script results mark the charts changed but rarely the layout, so an
     /// identical one isn't written again.
@@ -294,7 +297,7 @@ pub struct App {
     /// Whether someone starred their own intervals (`intervals_set`), read
     /// once: the top bar asks every frame.
     intervals_set: std::cell::Cell<Option<bool>>,
-    last_save: Instant,
+    pub(crate) last_save: Instant,
     last_frame: Option<Instant>,
     pub(crate) panics: u32,
 }
@@ -404,6 +407,7 @@ impl App {
         let indices = crate::indices::Indices::load(&store);
         let overview = crate::overview::Overview::load(&store);
         crate::format::load_numbers(store.value(crate::format::NUMBERS_KEY).as_deref());
+        let desks = crate::desk::Desks::load(&mut store);
         let mut app = App {
             store,
             theme,
@@ -445,6 +449,7 @@ impl App {
             scale_menu: None,
             interval_menu: None,
             ws: Default::default(),
+            desks,
             settings: None,
             scripts: Vec::new(),
             strategies: Default::default(),
@@ -472,6 +477,7 @@ impl App {
             titlebar_set: None,
             own_titlebar: !headless() && !crate::titlebar::system_wanted(),
             snap: None,
+            snap_read: Default::default(),
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
             still_measure: false,
@@ -546,12 +552,26 @@ impl App {
         // last layout's workspaces become layouts of their own.
         let rows = match app
             .store
-            .value(crate::workspaces::ROWS_KEY)
+            .value(&app.desks.rows_key())
             .and_then(|j| serde_json::from_str::<crate::workspaces::Rows>(&j).ok())
         {
             Some(r) => Some(r),
             None => crate::workspaces::migrate(&mut app.store, app.layout_id),
         };
+        let imported = app.store.value(opentern_core::transfer::RESULT_KEY).is_some()
+            && app.desk_tree().is_none()
+            && !app.desks.has_layout(app.layout_id)
+            && app
+                .store
+                .value("layout_id")
+                .is_some_and(|v| v == app.layout_id.to_string());
+        let rows = rows.map(|r| {
+            if imported {
+                App::with_layout(r, app.layout_id)
+            } else {
+                r
+            }
+        });
         if !rows.is_some_and(|r| app.install_rows(r)) {
             app.layout_drawings = app.legacy_drawings();
             app.load_drawings();
@@ -584,6 +604,7 @@ impl App {
         {
             app.modal = Some(Modal::WhatsNew(Box::new(c)));
         }
+        app.restore_desk_windows();
         app.subscribe_quotes();
         app.alerts_fired_away();
         app.import_outcome();
@@ -619,6 +640,8 @@ impl App {
                 self.still_colors = Some((part.ends_with("custom"), opentern_series::Rgba(0x2FD48A99)));
             } else if let Some(file) = part.strip_prefix("script:") {
                 self.add_script(file);
+            } else if let Some(d) = part.strip_prefix("desk:") {
+                self.desk_still(d);
             } else if let Some(id) = part.strip_prefix("add:") {
                 if let Some(m) = opentern_series::builtins::by_id(id) {
                     self.add_study(m);
@@ -2621,6 +2644,7 @@ impl App {
                     layout_id: self.layout_id,
                     layout_name: self.layout_name.clone(),
                     clean: None,
+                    work: None,
                 });
             }
             if mode == "many" {
@@ -2642,6 +2666,7 @@ impl App {
                         layout_id: self.layout_id,
                         layout_name: self.layout_name.clone(),
                         clean: None,
+                        work: None,
                     });
                 }
                 self.switch_workspace(self.ws.list.len() - 1);
@@ -2935,9 +2960,7 @@ impl App {
         // shows the cached bars first, and their last close is old (it
         // flashed in the watchlist).
         let mut moved = Vec::new();
-        let slots = self.slots.iter().flatten().map(|s| &s.chart);
-        for c in std::iter::once(&self.chart)
-            .chain(slots)
+        for c in crate::desk::charts(&self.chart, &self.slots, &self.desks)
             .filter(|c| c.status == opentern_data::hub::Status::Live)
         {
             if let (Some(p), Some(q)) = (c.last_price(), self.quotes.get_mut(&c.symbol.id))
@@ -2980,8 +3003,7 @@ impl App {
             };
             match e {
                 Event::Extended { id, ext } => {
-                    let slots = self.slots.iter_mut().flatten().map(|s| &mut s.chart);
-                    for c in std::iter::once(&mut self.chart).chain(slots) {
+                    for c in crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks) {
                         if c.symbol.id == id {
                             c.extended = ext;
                         }
@@ -2996,8 +3018,7 @@ impl App {
                 // The legend reads `hub::is_delisted`; this only redraws it.
                 Event::Delisted { .. } => self.egui_ctx.request_repaint(),
                 Event::Funding { id, result } => {
-                    let slots = self.slots.iter_mut().flatten().map(|s| &mut s.chart);
-                    for c in std::iter::once(&mut self.chart).chain(slots) {
+                    for c in crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks) {
                         if c.symbol.id == id {
                             c.funding = result.as_ref().ok().map(|(r, t)| (id.clone(), *r, *t));
                         }
@@ -3009,7 +3030,10 @@ impl App {
                     tf,
                     result,
                 } => self.fetched(seq, &symbol, tf, result),
-                e @ (Event::Hotlist { .. } | Event::News { .. }) => self.side_event(e),
+                e @ (Event::Hotlist { .. } | Event::News { .. }) => {
+                    let mut left = Some(e);
+                    self.each_desk(|a| left = left.take().and_then(|e| a.side_event(e)));
+                }
                 Event::Overview { seq, market, result } => self.overview_event(seq, market, result),
                 Event::OverviewPrices { seq, market, result } => self.overview_prices(seq, market, result),
                 Event::Fundamentals { symbol, result, .. } => self.indices_fundamentals(&symbol, result),
@@ -3051,17 +3075,8 @@ impl App {
                 | Event::Status { chart, .. }
                 | Event::Lot { chart, .. }
                 | Event::Corporate { chart, .. }) => {
-                    if chart == self.chart.id {
-                        self.chart.apply_deferred(e);
-                    } else if self.chart.owns_compare(chart) {
-                        self.chart.apply_compare(e);
-                    } else if let Some(c) = self
-                        .slots
-                        .iter_mut()
-                        .flatten()
-                        .map(|s| &mut s.chart)
-                        .find(|c| c.id == chart || c.owns_compare(chart))
-                    {
+                    let mut charts = crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks);
+                    if let Some(c) = charts.find(|c| c.id == chart || c.owns_compare(chart)) {
                         if c.id == chart {
                             c.apply_deferred(e);
                         } else {
@@ -3073,8 +3088,7 @@ impl App {
         }
         // The batch's ticks step each chart's studies once, and scripts'
         // runs that are back go up.
-        let slots = self.slots.iter_mut().flatten().map(|s| &mut s.chart);
-        for c in std::iter::once(&mut self.chart).chain(slots) {
+        for c in crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks) {
             c.settle();
             c.poll_jobs();
         }
@@ -3088,7 +3102,7 @@ impl App {
         } else if seq >= crate::indices::SEQ_BASE {
             self.indices_fetched(symbol, result);
         } else if seq >= crate::seasonal::SEQ_BASE {
-            self.seasonal_fetched(seq, symbol, result);
+            self.each_desk(|a| a.seasonal_fetched(seq, symbol, result.clone()));
         } else if seq >= crate::onboarding::SEQ_BASE {
             self.onboarding_fetched(symbol, result);
         } else if seq >= crate::feeds::SEQ_BASE {
@@ -3109,7 +3123,7 @@ impl App {
 
     /// Saves the chart when it changed, at most every couple of seconds, and
     /// tries again what couldn't be saved.
-    fn autosave(&mut self, force: bool) {
+    pub(crate) fn autosave(&mut self, force: bool) {
         self.saves.quiet = true;
         self.retry_saves(force);
         self.autosave_layout(force);
@@ -3155,7 +3169,7 @@ impl App {
         {
             return;
         }
-        if self.modal.is_some() || self.asks_to_leave() || ctx.egui_wants_keyboard_input() {
+        if self.modal.is_some() || self.asks_to_leave() || self.desks.building || ctx.egui_wants_keyboard_input() {
             return;
         }
         // Settings has the chart's place: Esc closes it, nothing else
@@ -3175,7 +3189,7 @@ impl App {
         // text), typing goes on in its prompt box, not to symbol search.
         if self.claude.typing_home
             && self.claude.prompt_shown
-            && self.layout.widget == Some(crate::shell::Widget::Claude)
+            && self.widget_shows(crate::shell::Widget::Claude)
             && self.claude_type_on(ctx)
         {
             return;
@@ -3185,7 +3199,7 @@ impl App {
         // Alt+T, …), not to symbol search.
         let chord = ctx.input(|i| i.modifiers.alt || i.modifiers.command || i.modifiers.ctrl);
         // While Claude waits for an answer, 1-3 answer it (claude/mod.rs).
-        let asking = self.layout.widget == Some(crate::shell::Widget::Claude) && self.claude.waiting();
+        let asking = self.widget_shows(crate::shell::Widget::Claude) && self.claude.waiting();
         let mut events = events.into_iter();
         // Once a key opens a dialog, the rest of the frame's keys are the
         // dialog's: what was typed goes into it (several keys share a frame
@@ -3317,6 +3331,9 @@ impl App {
             Action::NextWorkspace => self.step_workspace(1),
             Action::PrevWorkspace => self.step_workspace(-1),
             Action::NewWorkspace => self.new_workspace(),
+            Action::NextDesk => self.step_desk(1),
+            Action::PrevDesk => self.step_desk(-1),
+            Action::DeskWindow => self.open_desk_window(self.desks.current),
             Action::CloseWorkspace => self.close_workspace(self.ws.current),
             Action::ReopenWorkspace => self.reopen_workspace(),
             Action::Workspace(n) => self.switch_workspace(n as usize - 1),
@@ -3568,6 +3585,9 @@ impl App {
         self.editor_note_click(&ctx);
         // Menus and dialogs show in the window they were opened from (this
         // one, or a chart's own window).
+        if ctx.input(|i| i.pointer.any_pressed()) {
+            self.desks.main_in_front();
+        }
         let had = self.overlay_open();
         self.shortcuts(&ctx);
         self.cursor.begin(&ctx);
@@ -3613,6 +3633,7 @@ impl App {
         let t = self.t();
         self.leaving_prompt(&ctx, &t);
         self.chart_windows(&ctx);
+        self.desk_windows(&ctx);
     }
 
     /// The menus that open on a chart (its right-click menu, a study's,
@@ -3772,15 +3793,28 @@ impl App {
         self.poll_alerts();
         self.poll_nearby(ctx);
         self.poll_backup(ctx);
-        self.poll_claude();
+        self.poll_desk_windows(ctx);
+        self.with_front(App::poll_claude);
         self.poll_overview(ctx);
         self.autosave(false);
         self.save_drawings(false);
     }
 
+    /// Everything unsaved, in every window, on the way out.
+    fn save_all_desks(&mut self) {
+        self.back_from_asking();
+        self.each_desk(|a| {
+            a.autosave(true);
+            a.each_chart(|a| a.save_drawings(true));
+        });
+        if !self.desks.windows.is_empty() {
+            self.save_desks();
+        }
+    }
+
     /// Scripts, strategy marks, paper lines and drawing saves for the charts
     /// that aren't active.
-    fn poll_other_charts(&mut self) {
+    pub(crate) fn poll_other_charts(&mut self) {
         for i in 0..self.slots.len() {
             if i == self.active {
                 continue;
@@ -3819,8 +3853,7 @@ impl App {
 impl App {
     /// What closing the window does, for tests (they can't build a Frame).
     pub(crate) fn on_exit_for_tests(&mut self) {
-        self.autosave(true);
-        self.each_chart(|a| a.save_drawings(true));
+        self.save_all_desks();
     }
 }
 
@@ -3904,15 +3937,14 @@ impl eframe::App for App {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         // Stops any Claude Code sessions.
         self.claude.clients.clear();
-        self.autosave(true);
-        self.each_chart(|a| a.save_drawings(true));
+        self.save_all_desks();
         self.updater.on_exit();
         self.alerts_on_exit();
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, "layout", &self.layout);
-        self.autosave(true);
+        self.each_desk(|a| a.autosave(true));
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {

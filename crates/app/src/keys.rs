@@ -42,6 +42,11 @@ pub enum Action {
     NextWorkspace,
     PrevWorkspace,
     NewWorkspace,
+    /// The desks (`desk/`): the next and previous one, and this one into a
+    /// window of its own.
+    NextDesk,
+    PrevDesk,
+    DeskWindow,
     CloseWorkspace,
     ReopenWorkspace,
     /// Workspace 1 to 9.
@@ -262,7 +267,7 @@ impl Action {
         Action::AutoScale,
         Action::InvertScale,
     ];
-    pub const WORKSPACES: [Action; 16] = [
+    pub const WORKSPACES: [Action; 19] = [
         Action::NextWorkspace,
         Action::PrevWorkspace,
         Action::NewWorkspace,
@@ -279,6 +284,9 @@ impl Action {
         Action::Workspace(9),
         Action::NextLayout,
         Action::PrevLayout,
+        Action::NextDesk,
+        Action::PrevDesk,
+        Action::DeskWindow,
     ];
     pub const CHARTS: [Action; 5] = [
         Action::ChartLeft,
@@ -307,7 +315,7 @@ impl Action {
             Action::ResetView => nt!("Reset the chart view"),
             Action::Snapshot => nt!("Save a snapshot"),
             Action::Watch => nt!("Add to watchlist"),
-            Action::Overview => nt!("Market overview"),
+            Action::Overview => nt!("Overview"),
             Action::FullScreen => nt!("Full screen"),
             Action::Undo => nt!("Undo"),
             Action::Redo => nt!("Redo"),
@@ -332,6 +340,9 @@ impl Action {
                 8 => nt!("Workspace 8"),
                 _ => nt!("Workspace 9"),
             },
+            Action::NextDesk => nt!("Next desk"),
+            Action::PrevDesk => nt!("Previous desk"),
+            Action::DeskWindow => nt!("Desk in a new window"),
             Action::NextLayout => nt!("Next layout"),
             Action::PrevLayout => nt!("Previous layout"),
             Action::ChartLeft => nt!("Chart to the left"),
@@ -385,6 +396,9 @@ impl Action {
             Action::CloseWorkspace => "Ctrl W",
             Action::ReopenWorkspace => "Ctrl Shift T",
             Action::Workspace(n) => return Chord::parse(&format!("Alt {n}")),
+            Action::NextDesk => "Ctrl Alt PageDown",
+            Action::PrevDesk => "Ctrl Alt PageUp",
+            Action::DeskWindow => "Ctrl Alt N",
             Action::NextLayout => "Alt PageDown",
             Action::PrevLayout => "Alt PageUp",
             Action::ChartLeft => "Alt ArrowLeft",

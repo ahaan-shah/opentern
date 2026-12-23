@@ -376,6 +376,9 @@ msgstr "Adicionar a uma seção da lista"
 msgid "Add to chart"
 msgstr "Adicionar ao gráfico"
 
+msgid "Add to desk"
+msgstr "Adicionar à mesa"
+
 msgid "Add to favorites"
 msgstr "Adicionar aos favoritos"
 
@@ -1406,6 +1409,9 @@ msgstr "Gráfico à esquerda"
 msgid "Chart to the right"
 msgstr "Gráfico à direita"
 
+msgid "Chart toolbar"
+msgstr "Barra do gráfico"
+
 msgid "Chart type"
 msgstr "Tipo de gráfico"
 
@@ -1587,6 +1593,9 @@ msgstr "Clique em uma barra para começar dela"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Clique na borda esquerda de uma linha para marcar um símbolo com uma de sete cores. Cada cor é uma lista própria."
+
+msgid "Click again to delete"
+msgstr "Clique de novo para excluir"
 
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "Clique no cartão de um alerta ou na linha dele no histórico e o gráfico abre em um novo espaço, assim os gráficos em que você está trabalhando ficam como estão."
@@ -2154,6 +2163,9 @@ msgstr "Data e hora"
 msgid "Date range"
 msgstr "Intervalo de datas"
 
+msgid "Date ranges"
+msgstr "Intervalos de datas"
+
 msgid "Date/Time"
 msgstr "Data/hora"
 
@@ -2293,6 +2305,15 @@ msgstr "Negar"
 
 msgid "Depth"
 msgstr "Profundidade"
+
+msgid "Desk in a new window"
+msgstr "Mesa em nova janela"
+
+msgid "Desk {n}"
+msgstr "Mesa {n}"
+
+msgid "Desks"
+msgstr "Mesas"
 
 msgid "Detrended Price Oscillator"
 msgstr "Oscilador de preço sem tendência"
@@ -4255,9 +4276,6 @@ msgstr "Feriado da bolsa"
 msgid "Market open"
 msgstr "Mercado aberto"
 
-msgid "Market overview"
-msgstr "Visão do mercado"
-
 msgid "Markets"
 msgstr "Mercados"
 
@@ -4672,6 +4690,9 @@ msgstr "Nova conta"
 msgid "New chat"
 msgstr "Novo chat"
 
+msgid "New desk"
+msgstr "Nova mesa"
+
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "Dispositivo novo? Nele, abra Exportar e importar → Importar → Receber."
 
@@ -4722,6 +4743,9 @@ msgstr "Notícias"
 
 msgid "Next bar"
 msgstr "Próxima barra"
+
+msgid "Next desk"
+msgstr "Próxima mesa"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Próximos resultados {0}\nEstimativa {1}"
@@ -5395,6 +5419,9 @@ msgstr "Painel acima"
 msgid "Pane below"
 msgstr "Painel abaixo"
 
+msgid "Panels"
+msgstr "Painéis"
+
 msgid "Paper Trading"
 msgstr "Simulador"
 
@@ -5689,6 +5716,9 @@ msgstr "Últimos 7 dias"
 
 msgid "Previous bar"
 msgstr "Barra anterior"
+
+msgid "Previous desk"
+msgstr "Mesa anterior"
 
 msgid "Previous layout"
 msgstr "Layout anterior"
@@ -5991,6 +6021,9 @@ msgstr "Preços indianos em tempo real com uma conta Upstox. Crie um app em upst
 msgid "Realized"
 msgstr "Realizado"
 
+msgid "Rearrange"
+msgstr "Reorganizar"
+
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "Rebalancear agora: buscar o número de ações de hoje e definir os pesos, mantendo o nível"
 
@@ -6191,6 +6224,9 @@ msgstr "Dia da República"
 
 msgid "Republic Proclamation Day"
 msgstr "Proclamação da República"
+
+msgid "Research"
+msgstr "Pesquisa"
 
 msgid "Reset"
 msgstr "Redefinir"
@@ -6485,6 +6521,9 @@ msgstr "Salvar as alterações em “{name}”?"
 
 msgid "Save chart template"
 msgstr "Salvar modelo de gráfico"
+
+msgid "Save desk"
+msgstr "Salvar mesa"
 
 msgid "Save drawing template"
 msgstr "Salvar modelo de desenho"
@@ -7255,6 +7294,9 @@ msgstr "Parado."
 msgid "Stop|order"
 msgstr "Stop"
 
+msgid "Strategies"
+msgstr "Estratégias"
+
 msgid "Strategies on live bars"
 msgstr "Estratégias em barras ao vivo"
 
@@ -7403,6 +7445,9 @@ msgstr "Fazer uma captura (Alt+S)"
 
 msgid "Take back a change"
 msgstr "Desfazer uma mudança"
+
+msgid "Take off this desk"
+msgstr "Tirar desta mesa"
 
 msgid "Take profit"
 msgstr "Realizar lucro"
@@ -7884,6 +7929,9 @@ msgstr "Análise das operações"
 
 msgid "Trades on chart"
 msgstr "Operações no gráfico"
+
+msgid "Trading"
+msgstr "Trading"
 
 msgid "Trading Sessions"
 msgstr "Sessões de negociação"

@@ -198,6 +198,11 @@ pub struct Editor {
     pins: Option<Vec<String>>,
     /// Closed tabs, the last one at the end, for Ctrl Shift T.
     closed: Vec<String>,
+    /// Files only other workspaces have open (`work.rs`).
+    aside: Vec<Doc>,
+    /// While leaving is asked about: what each window had open
+    /// (`back_from_asking`).
+    had: Vec<crate::work::Work>,
 }
 
 impl Default for Editor {
@@ -253,6 +258,8 @@ impl Default for Editor {
             broken: Default::default(),
             pins: None,
             closed: Vec::new(),
+            aside: Vec::new(),
+            had: Vec::new(),
         }
     }
 }
@@ -270,6 +277,50 @@ impl Editor {
         if let Some(i) = self.docs.iter().position(|d| Some(&d.key) == open.as_ref()) {
             self.active = i;
         }
+    }
+
+    /// Another window's: nothing open, laid out like this one.
+    pub(crate) fn another(&self) -> Editor {
+        Editor {
+            explorer_w: self.explorer_w,
+            sidebar: self.sidebar,
+            panel_h: self.panel_h,
+            open_dirs: self.open_dirs.clone(),
+            ..Default::default()
+        }
+    }
+
+    /// Two windows' editors were swapped: what's common to them goes back.
+    pub(crate) fn keep_common(&mut self, other: &mut Editor) {
+        macro_rules! back {
+            ($($f:ident),*) => { $(std::mem::swap(&mut self.$f, &mut other.$f);)* };
+        }
+        back!(aside, autosave, new_type, new_last, broken, pins, order, clip, leaving);
+    }
+
+    /// The open files' keys, and the shown one's.
+    pub(crate) fn open_files(&self) -> (Vec<String>, Option<String>) {
+        let keys = self.docs.iter().map(|d| d.key.clone()).collect();
+        (keys, self.doc().map(|d| d.key.clone()))
+    }
+
+    /// An open file's title (its name, when no tab has it).
+    pub(crate) fn title_of(&self, key: &str) -> String {
+        let open = self.docs.iter().chain(&self.aside).find(|d| d.key == key);
+        let name = || key.rsplit(['/', ':']).next().unwrap_or(key).to_string();
+        open.map(|d| d.title.clone()).unwrap_or_else(name)
+    }
+
+    /// Files with unsaved changes that only another workspace shows.
+    pub(crate) fn unsaved_aside(&self) -> usize {
+        self.aside.iter().filter(|d| d.dirty()).count()
+    }
+
+    /// Brings those in here, to be asked about.
+    pub(crate) fn gather_unsaved(&mut self) {
+        let (mut unsaved, rest) = self.aside.drain(..).partition(|d| d.dirty());
+        self.docs.append(&mut unsaved);
+        self.aside = rest;
     }
 
     pub fn doc(&self) -> Option<&Doc> {
@@ -1078,6 +1129,50 @@ pub(crate) fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
 }
 
 impl App {
+    /// Opens these files, in this order, and puts the others aside: another
+    /// workspace's (`work.rs`).
+    pub(crate) fn show_files(&mut self, files: &[String], shown: Option<&str>) {
+        let e = &mut self.editor;
+        e.aside.append(&mut e.docs);
+        (e.active, e.complete, e.renaming) = (0, None, None);
+        for f in files {
+            if let Some(k) = self.editor.aside.iter().position(|d| d.key == *f) {
+                let d = self.editor.aside.remove(k);
+                // (Deleted meanwhile, with nothing typed since.)
+                if d.readonly || d.dirty() || self.scripts_dir().join(f).is_file() {
+                    self.editor.docs.push(d);
+                }
+            } else if let Some(id) = f.strip_prefix("builtin:") {
+                self.open_builtin_source(id);
+            } else if crate::sources::BUNDLED.iter().any(|b| b.file == *f) || self.scripts_dir().join(f).is_file() {
+                self.open_in_editor(f);
+            }
+        }
+        // What nothing was typed in is read again when it's wanted.
+        let closed = std::mem::take(&mut self.editor.aside);
+        let wanted = |d: &Doc| d.dirty() || !d.history.is_empty();
+        self.editor.aside = closed.into_iter().filter(wanted).collect();
+        let at = shown.and_then(|k| self.doc_index(k));
+        self.editor.active = at.unwrap_or(self.editor.docs.len().saturating_sub(1));
+        self.editor.started |= !self.editor.docs.is_empty();
+        if self.editor.autosave {
+            self.save_aside();
+        }
+    }
+
+    /// Files that save themselves do so as their workspace is left.
+    fn save_aside(&mut self) {
+        let shown = self.editor.active;
+        let from = self.editor.docs.len();
+        self.editor.gather_unsaved();
+        for i in (from..self.editor.docs.len()).rev() {
+            self.autosave_file(i);
+            let d = self.editor.docs.remove(i);
+            self.editor.aside.push(d);
+        }
+        self.editor.active = shown;
+    }
+
     fn doc_index(&self, key: &str) -> Option<usize> {
         self.editor.docs.iter().position(|d| d.key == key)
     }
@@ -1086,6 +1181,13 @@ impl App {
     pub(crate) fn open_in_editor(&mut self, file: &str) {
         if let Some(i) = self.doc_index(file) {
             self.editor.active = i;
+            return;
+        }
+        // Another workspace has it open: the same one, changes and all.
+        if let Some(k) = self.editor.aside.iter().position(|d| d.key == file) {
+            let d = self.editor.aside.remove(k);
+            self.editor.docs.push(d);
+            self.editor.active = self.editor.docs.len() - 1;
             return;
         }
         let Some(lang) = Lang::of_file(file) else { return };
@@ -1194,7 +1296,11 @@ impl App {
         };
         let had = self.editor.home;
         let inside = self.panel_rect.is_some_and(|r| r.contains(at));
-        if inside && ctx.layer_id_at(at).is_none_or(|l| l.order == egui::Order::Background) {
+        if inside
+            && ctx
+                .layer_id_at(at)
+                .is_none_or(|l| l.order == egui::Order::Background || self.in_tab_drawer(l))
+        {
             self.editor.home = true;
         } else if !inside && !egui::Popup::is_any_open(ctx) && !self.overlay_open() && !self.asks_to_leave() {
             self.editor.home = false;
@@ -1210,7 +1316,7 @@ impl App {
     /// click was there, and they do something anywhere in it.
     pub(crate) fn editor_has_keys(&self, c: crate::keys::Chord) -> bool {
         self.editor.home
-            && self.layout.tab == Some(crate::shell::Tab::Editor)
+            && self.tab_shows(crate::shell::Tab::Editor)
             && ([
                 Ed::Run,
                 Ed::Save,
@@ -1335,7 +1441,8 @@ impl App {
                 k.strip_prefix(&format!("{from}/")).map(|rest| format!("{to}/{rest}"))
             }
         };
-        for d in self.editor.docs.iter_mut().filter(|d| !d.readonly) {
+        let docs = self.editor.docs.iter_mut().chain(&mut self.editor.aside);
+        for d in docs.filter(|d| !d.readonly) {
             if let Some(k) = moved(&d.key) {
                 d.title = base_name(&k).to_string();
                 d.lang = Lang::of_file(&k).unwrap_or(d.lang);
@@ -1468,7 +1575,7 @@ impl App {
     /// a layout's script waiting to start).
     pub(crate) fn script_on_a_chart(&mut self, file: &str) -> bool {
         let mut on = false;
-        self.each_chart(|a| {
+        self.all_charts(|a| {
             on |= a.scripts.iter().any(|r| r.file == file)
                 || a.chart
                     .pending_scripts
@@ -1481,7 +1588,7 @@ impl App {
     /// Takes the script off every chart, then deletes it (the "Delete …?"
     /// dialog's Delete).
     pub(crate) fn delete_script_everywhere(&mut self, file: &str) {
-        self.each_chart(|a| {
+        self.all_charts(|a| {
             let uids: Vec<u64> = a
                 .scripts
                 .iter()
@@ -1515,6 +1622,7 @@ impl App {
                 self.drop_from_notes(shown);
                 self.unpin(file);
                 self.editor.broken.remove(file);
+                self.editor.aside.retain(|d| d.key != file);
                 if let Some(i) = self.doc_index(file) {
                     self.close_doc(i);
                 }
@@ -2082,11 +2190,10 @@ impl App {
                                 if files.is_empty() && dirs.is_empty() && root_open {
                                     ui.horizontal(|ui| {
                                         ui.add_space(30.0);
-                                        ui.label(
-                                            egui::RichText::new(tr("No scripts yet. Press + to start one."))
-                                                .font(theme::regular(12.0))
-                                                .color(c.dim),
-                                        );
+                                        let text = egui::RichText::new(tr("No scripts yet. Press + to start one."))
+                                            .font(theme::regular(12.0))
+                                            .color(c.dim);
+                                        ui.add(egui::Label::new(text).wrap());
                                     });
                                 }
                                 continue;
@@ -2195,7 +2302,8 @@ impl App {
                                 let lang = Lang::of_file(&f).unwrap_or(Lang::Pine);
                                 let on_chart = self.runs_here(&f);
                                 let selected = lit.as_deref() == Some(f.as_str());
-                                let dirty = self.editor.docs.iter().any(|d| d.key == f && d.dirty());
+                                let mut docs = self.editor.docs.iter().chain(&self.editor.aside);
+                                let dirty = docs.any(|d| d.key == f && d.dirty());
                                 // Filtered: the path, so same names in two folders read apart.
                                 let label = if q.is_empty() { base_name(&f) } else { f.as_str() };
                                 let pinned = pins.contains(&f);

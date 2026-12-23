@@ -326,8 +326,7 @@ impl App {
     /// chart (and at once for a new symbol).
     pub(crate) fn poll_funding(&mut self) {
         let mut ask = Vec::new();
-        let slots = self.slots.iter_mut().flatten().map(|s| &mut s.chart);
-        for c in std::iter::once(&mut self.chart).chain(slots) {
+        for c in crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks) {
             if !opentern_data::binance::is_perp(&c.symbol) {
                 continue;
             }
@@ -368,8 +367,7 @@ impl App {
             self.save_flags();
         }
         let mut charts = false;
-        let slots = self.slots.iter_mut().flatten().map(|s| &mut s.chart);
-        for c in std::iter::once(&mut self.chart).chain(slots) {
+        for c in crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks) {
             if c.symbol.id == from.id {
                 c.symbol = to.clone();
                 charts = true;
@@ -420,8 +418,7 @@ impl App {
                 }
             }
         }
-        let charted: Vec<Symbol> = std::iter::once(&self.chart)
-            .chain(self.slots.iter().flatten().map(|s| &s.chart))
+        let charted: Vec<Symbol> = crate::desk::charts(&self.chart, &self.slots, &self.desks)
             .map(|c| c.symbol.clone())
             .chain(self.ext_recent.iter().cloned())
             .collect();
@@ -988,9 +985,7 @@ impl App {
         if self.demo || !self.quotes.contains_key(&s.id) {
             return None;
         }
-        let slots = self.slots.iter().flatten().map(|x| &x.chart);
-        let quiet = std::iter::once(&self.chart)
-            .chain(slots)
+        let quiet = crate::desk::charts(&self.chart, &self.slots, &self.desks)
             .filter(|c| c.symbol.id == s.id)
             .filter_map(|c| c.moved_ago())
             .chain(self.quote_at.get(&s.id).map(|q| q.elapsed()))
@@ -1060,9 +1055,15 @@ impl App {
             .data(|d| d.get_temp::<f32>(right_id))
             .filter(|r| *r <= cols.right() && *r > cols.left())
             .unwrap_or(cols.right());
+        // On a desk the list can be narrower than its columns: the names stay,
+        // and the change, then the price, makes room for them.
         let col_chg = row_right - 4.0;
-        let col_last = col_chg - chg_w - 20.0;
-        let name_right = col_last - last_w - 12.0;
+        let names = cols.left() + 100.0;
+        let with_chg = col_chg - chg_w - 20.0;
+        let show_chg = with_chg - last_w - 12.0 >= names;
+        let col_last = if show_chg { with_chg } else { col_chg };
+        let show_last = col_last - last_w - 12.0 >= names;
+        let name_right = if show_last { col_last - last_w - 12.0 } else { col_chg };
         let header = |ui: &mut Ui, x: f32, align: Align2, text: &str, id: &str| -> bool {
             let r = Rect::from_center_size(pos2(x, cols.center().y), vec2(70.0, 22.0));
             let r = match align {
@@ -1079,10 +1080,10 @@ impl App {
         if header(ui, cols.left() + 4.0, Align2::LEFT_CENTER, tr("Symbol"), "h-sym") {
             sort = Some(SortBy::Symbol);
         }
-        if header(ui, col_last, Align2::RIGHT_CENTER, tr("Last"), "h-last") {
+        if show_last && header(ui, col_last, Align2::RIGHT_CENTER, tr("Last"), "h-last") {
             sort = Some(SortBy::Last);
         }
-        if header(ui, col_chg, Align2::RIGHT_CENTER, tr("Chg%"), "h-chg") {
+        if show_chg && header(ui, col_chg, Align2::RIGHT_CENTER, tr("Chg%"), "h-chg") {
             sort = Some(SortBy::Change);
         }
         if let Some(by) = sort {
@@ -1386,13 +1387,15 @@ impl App {
                             name_font,
                             if active { t.accent } else { t.text },
                         );
-                        p.text(
-                            pos2(col_last, y),
-                            Align2::RIGHT_CENTER,
-                            &last,
-                            theme::regular(13.0),
-                            if stale.is_some() { t.text3 } else { t.text },
-                        );
+                        if show_last {
+                            p.text(
+                                pos2(col_last, y),
+                                Align2::RIGHT_CENTER,
+                                &last,
+                                theme::regular(13.0),
+                                if stale.is_some() { t.text3 } else { t.text },
+                            );
+                        }
                         // The flag at the left edge: its colour when set, an
                         // outline on hover to set one (the colour used last).
                         if flag.is_some() || inside {
@@ -1434,7 +1437,7 @@ impl App {
                                 });
                                 continue;
                             }
-                        } else {
+                        } else if show_chg {
                             p.text(pos2(col_chg, y), Align2::RIGHT_CENTER, &chg, theme::regular(13.0), col);
                         }
                         if resp.drag_started() {

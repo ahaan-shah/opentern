@@ -22,7 +22,7 @@ pub mod update;
 mod venue_days;
 
 pub use model::*;
-pub use store::{Settings, Store};
+pub use store::{LayoutInfo, Settings, Store};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

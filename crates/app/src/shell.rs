@@ -217,25 +217,15 @@ impl App {
     /// take the full width or height.
     pub(crate) fn shell(&mut self, ui: &mut Ui) {
         let t = self.t();
-        // The workspaces, above everything (they hold the rest).
-        egui::Panel::top("workspaces")
-            .exact_size(crate::workspaces::BAR_H)
-            .resizable(false)
-            .show_separator_line(false)
-            // The top bar's colour, so the two read as one band.
-            .frame(
-                egui::Frame::new()
-                    .fill(t.sidebar)
-                    // 8 at the right, as the top bar: the window buttons
-                    // sit over its right end.
-                    .inner_margin(Margin {
-                        left: 10,
-                        right: 8,
-                        top: 0,
-                        bottom: 0,
-                    }),
-            )
-            .show(ui, |ui| self.workspace_bar(ui, &t));
+        // A desk of one's own arranges the window itself (`desk/`); what
+        // follows is the main desk.
+        if self.desks.building {
+            return self.desk_builder(ui, &t);
+        }
+        if self.desk_tree().is_some() {
+            return self.desk_shell(ui, &t);
+        }
+        self.workspace_panel(ui, &t);
         egui::Panel::top("top-bar")
             .exact_size(TOP_H)
             .resizable(false)
@@ -268,8 +258,6 @@ impl App {
         // the same size. Closing it brings them back as they were.
         let set = self.settings.is_some();
         let covered = ov || set;
-        // The bottom panel's height, worked out first: beside it maximized,
-        // the side panel's card starts level with its card.
         let pk = motion::toggle(
             ui.ctx(),
             Id::new("panel-open"),
@@ -290,14 +278,7 @@ impl App {
                 .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin {
                     left: GAP as i8,
                     right: 0,
-                    // Beside a maximized bottom panel, the card starts
-                    // level with that panel's card, under its tab strip.
-                    top: if full && !covered {
-                        let room = ui.available_rect_before_wrap().height();
-                        (room - panel_h * pk).clamp(GAP, 127.0) as i8
-                    } else {
-                        GAP as i8
-                    },
+                    top: GAP as i8,
                     bottom: GAP as i8,
                 }))
                 .show(ui, |ui| {
@@ -316,11 +297,7 @@ impl App {
                 .resizable(false)
                 .show_separator_line(false)
                 .frame(egui::Frame::new().fill(t.sidebar))
-                .show(ui, |ui| {
-                    if let Some(r) = self.bottom_panel(ui, &t, k) {
-                        cards.push(r);
-                    }
-                });
+                .show(ui, |ui| cards.push(self.bottom_panel(ui, &t, k)));
         }
 
         if !full && !covered {
@@ -352,7 +329,7 @@ impl App {
                     let full = Rect::from_min_size(pos2(r.right() - TOOLBAR_W, r.top()), vec2(TOOLBAR_W, r.height()));
                     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(full));
                     child.set_clip_rect(r.intersect(ui.clip_rect()));
-                    self.drawing_toolbar(&mut child, &t)
+                    self.drawing_toolbar(&mut child, &t, false)
                 });
         }
 
@@ -396,25 +373,35 @@ impl App {
         }
     }
 
+    /// The workspaces, above everything (they hold the rest).
+    pub(crate) fn workspace_panel(&mut self, ui: &mut Ui, t: &Theme) {
+        egui::Panel::top("workspaces")
+            .exact_size(crate::workspaces::BAR_H)
+            .resizable(false)
+            .show_separator_line(false)
+            // The top bar's colour, so the two read as one band.
+            .frame(
+                egui::Frame::new()
+                    .fill(t.sidebar)
+                    // 8 at the right, as the top bar: the window buttons
+                    // sit over its right end.
+                    .inner_margin(Margin {
+                        left: 10,
+                        right: 8,
+                        top: 0,
+                        bottom: 0,
+                    }),
+            )
+            .show(ui, |ui| self.workspace_bar(ui, t));
+    }
+
     // ------------------------------------------------------------ top bar
 
-    /// The app's own buttons, at the right of the top bar: the market
-    /// overview, the multi-chart view, the layout menu, full screen,
-    /// snapshot and Settings. Laid out right to left.
-    pub(crate) fn app_buttons(&mut self, ui: &mut Ui, t: &Theme, compact: bool) {
-        // Settings, snapshot and full screen in columns: Settings over the
-        // right rail, the window buttons above all three (`titlebar.rs`).
+    /// The charts' own buttons, at the right of the chart toolbar: the
+    /// multi-chart view, the layout menu and snapshot. Laid out right to
+    /// left. (The app's are in the title row: `window_buttons`.)
+    fn chart_buttons(&mut self, ui: &mut Ui, t: &Theme, compact: bool) {
         ui.spacing_mut().item_spacing.x = w::SQUARE_GAP;
-        let open = self.settings.is_some();
-        let gear = w::bar_square(ui, t, ph::GEAR_SIX, "", open);
-        cursor::mark(ui, Spot::Bar("settings"), gear.rect);
-        if gear.clicked() {
-            if open {
-                self.settings = None;
-            } else {
-                self.open_settings(crate::settings::Cat::General);
-            }
-        }
         let snap = w::bar_square(ui, t, ph::CAMERA, tr("Take a snapshot (Alt+S)"), false);
         cursor::mark(ui, Spot::Bar("snapshot"), snap.rect);
         egui::Popup::menu(&snap).show(|ui| {
@@ -435,17 +422,11 @@ impl App {
                 ui.close();
             }
         });
-        let full = ui.ctx().input(|i| i.viewport().fullscreen.unwrap_or(false));
-        let glyph = if full { ph::CORNERS_IN } else { ph::CORNERS_OUT };
-        if w::bar_square(ui, t, glyph, tr("Fullscreen mode (Shift F)"), full).clicked() {
-            crate::titlebar::toggle_fullscreen(ui.ctx(), self.own_titlebar);
-        }
-        w::vdivider(ui, t);
         // The layout's name with a caret, as on TradingView; a folder
         // icon when the bar is short of room.
         let name = elide(&self.layout_name, 18);
         let resp = if compact {
-            w::bar_button(ui, t, Some(ph::FOLDER_SIMPLE), "", tr("Layouts"), false)
+            w::bar_square(ui, t, ph::FOLDER_SIMPLE, tr("Layouts"), false)
         } else {
             w::bar_button(
                 ui,
@@ -461,28 +442,56 @@ impl App {
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| self.layout_menu(ui, t));
-        let resp = w::bar_button(
-            ui,
-            t,
-            Some(ph::LAYOUT),
-            "",
-            tr("Multi-chart view"),
-            self.chart_count() > 1,
-        );
+        let resp = w::bar_square(ui, t, ph::LAYOUT, tr("Multi-chart view"), self.chart_count() > 1);
         cursor::mark(ui, Spot::Bar("grid"), resp.rect);
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| self.grid_menu(ui, t));
-        let ov = self.overview_open();
-        let resp = crate::overview::button(ui, t, ov, &self.keys);
-        self.overview.drawn.borrow_mut().button = Some(resp.rect);
-        cursor::mark(ui, Spot::Bar("overview"), resp.rect);
-        if resp.clicked() {
-            self.set_overview(!ov);
+    }
+
+    /// The app's own buttons, in the title row before the window's: the
+    /// overview, the theme, Settings and full screen, on every desk. Laid
+    /// out right to left.
+    pub(crate) fn window_buttons(&mut self, ui: &mut Ui, t: &Theme) {
+        ui.spacing_mut().item_spacing.x = w::SQUARE_GAP;
+        let full = ui.ctx().input(|i| i.viewport().fullscreen.unwrap_or(false));
+        let glyph = if full { ph::CORNERS_IN } else { ph::CORNERS_OUT };
+        if w::bar_square(ui, t, glyph, tr("Fullscreen mode (Shift F)"), full).clicked() {
+            crate::titlebar::toggle_fullscreen(ui.ctx(), self.own_titlebar);
+        }
+        let open = self.settings.is_some();
+        let gear = w::bar_square(ui, t, ph::GEAR_SIX, tr("Settings"), open);
+        cursor::mark(ui, Spot::Bar("settings"), gear.rect);
+        if gear.clicked() {
+            if open {
+                self.settings = None;
+            } else {
+                self.open_settings(crate::settings::Cat::General);
+            }
+        }
+        let (glyph, tip) = if t.dark {
+            (ph::SUN, tr("Switch to light theme"))
+        } else {
+            (ph::MOON, tr("Switch to dark theme"))
+        };
+        let other = w::bar_square(ui, t, glyph, tip, false);
+        cursor::mark(ui, Spot::Theme, other.rect);
+        if other.clicked() {
+            self.toggle_dark(ui.ctx());
+        }
+        // A desk with the overview on it has it there.
+        if self.desk_tree().is_none_or(|n| !n.has(crate::desk::Piece::Overview)) {
+            let ov = self.overview_open();
+            let resp = crate::overview::button(ui, t, ov, &self.keys);
+            self.overview.drawn.borrow_mut().button = Some(resp.rect);
+            cursor::mark(ui, Spot::Bar("overview"), resp.rect);
+            if resp.clicked() {
+                self.set_overview(!ov);
+            }
         }
     }
 
-    fn top_bar(&mut self, ui: &mut Ui, t: &Theme) {
+    pub(crate) fn top_bar(&mut self, ui: &mut Ui, t: &Theme) {
         // Narrow windows drop the labels next to icons first.
         let compact = ui.available_width() < 1240.0;
         let label = |s: &'static str| if compact { "" } else { s };
@@ -490,7 +499,7 @@ impl App {
         // take the space that's left and never runs underneath it.
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            self.app_buttons(ui, t, compact);
+            self.chart_buttons(ui, t, compact);
 
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
@@ -1041,19 +1050,37 @@ impl App {
 
     // ---------------------------------------------------- drawing toolbar
 
-    fn drawing_toolbar(&mut self, ui: &mut Ui, t: &Theme) {
-        egui::ScrollArea::vertical()
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-            .show(ui, |ui| self.drawing_tools(ui, t));
+    /// The drawing tools, one under another, or in a row when `flat`.
+    pub(crate) fn drawing_toolbar(&mut self, ui: &mut Ui, t: &Theme, flat: bool) {
+        let area = if flat {
+            egui::ScrollArea::horizontal()
+        } else {
+            egui::ScrollArea::vertical()
+        };
+        area.scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show(ui, |ui| {
+                if flat {
+                    ui.horizontal_centered(|ui| self.drawing_tools(ui, t, true));
+                } else {
+                    ui.vertical_centered(|ui| self.drawing_tools(ui, t, false));
+                }
+            });
     }
 
-    fn drawing_tools(&mut self, ui: &mut Ui, t: &Theme) {
-        ui.vertical_centered(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
+    fn drawing_tools(&mut self, ui: &mut Ui, t: &Theme, flat: bool) {
+        let rule = |ui: &mut Ui| {
+            if flat {
+                w::vdivider(ui, t);
+            } else {
+                w::hdivider(ui, t, TOOLBAR_W);
+            }
+        };
+        {
+            ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
             for group in Group::ALL {
                 self.tool_group(ui, t, group);
             }
-            w::hdivider(ui, t, TOOLBAR_W);
+            rule(ui);
             let measure = Tool::Measure;
             let m_resp = w::tool_button(
                 ui,
@@ -1104,7 +1131,7 @@ impl App {
                     ui.close();
                 }
             });
-            w::hdivider(ui, t, TOOLBAR_W);
+            rule(ui);
             let tip = self
                 .keys
                 .tip(tr("Magnet mode: snap to open, high, low, close"), Action::Magnet);
@@ -1165,7 +1192,7 @@ impl App {
             if w::tool_button(ui, t, ph::STAR, fav_tip, l.fav_toolbar, 36.0).clicked() {
                 l.fav_toolbar = !l.fav_toolbar;
             }
-            w::hdivider(ui, t, TOOLBAR_W);
+            rule(ui);
             let resp = w::tool_button(ui, t, ph::TRASH, tr("Remove drawings or indicators"), false, 36.0);
             egui::Popup::menu(&resp).show(|ui| {
                 ui.set_width(220.0);
@@ -1196,7 +1223,7 @@ impl App {
                     ui.close();
                 }
             });
-        });
+        }
     }
 
     /// The tool a group shows: the last one picked from it (one of its
@@ -1311,17 +1338,6 @@ impl App {
             }
             ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
-                let dark = t.dark;
-                let tip = if dark {
-                    tr("Switch to light theme")
-                } else {
-                    tr("Switch to dark theme")
-                };
-                let other = w::tool_button(ui, t, if dark { ph::SUN } else { ph::MOON }, tip, false, 34.0);
-                crate::claude::cursor::mark(ui, crate::claude::cursor::Spot::Theme, other.rect);
-                if other.clicked() {
-                    self.toggle_dark(ui.ctx());
-                }
                 let on = self
                     .settings
                     .as_ref()
@@ -1339,7 +1355,7 @@ impl App {
     /// The quiet update prompt: an icon with an accent dot. Click to update;
     /// while it downloads, a ring around it fills with the progress; once
     /// installed, a full ring and a restart icon. Never installs on its own.
-    fn update_button(&mut self, ui: &mut Ui, t: &Theme) {
+    pub(crate) fn update_button(&mut self, ui: &mut Ui, t: &Theme) {
         use crate::updater::Phase;
         let tip = match &self.updater.phase {
             Phase::Available(r) => trf!("Opentern {} is available. Click to update.", r.version),
@@ -1473,6 +1489,11 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(full));
         child.set_clip_rect(full.intersect(ui.clip_rect()));
         let ui = &mut child;
+        self.widget_body(ui, t, widget);
+    }
+
+    /// A widget's title and contents, filling `ui`.
+    pub(crate) fn widget_body(&mut self, ui: &mut Ui, t: &Theme, widget: Widget) {
         egui::Frame::new()
             // Scrolled lists fade into this.
             .fill(t.bg)
@@ -1543,7 +1564,7 @@ impl App {
         self.chart.log = false;
     }
 
-    fn range_bar(&mut self, ui: &mut Ui, t: &Theme) {
+    pub(crate) fn range_bar(&mut self, ui: &mut Ui, t: &Theme) {
         let roomy = ui.available_width() > 760.0;
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
@@ -1622,19 +1643,22 @@ impl App {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 ui.spacing_mut().item_spacing.x = 0.0;
                 // Under the toolbar's column: hide or show the drawing toolbar.
-                // The ranges then start where the chart does.
-                let shown = self.layout.toolbar;
-                let (glyph, tip) = if shown {
-                    (ph::CARET_DOUBLE_LEFT, tr("Hide the drawing toolbar"))
-                } else {
-                    (ph::CARET_DOUBLE_RIGHT, tr("Show the drawing toolbar"))
-                };
-                let col = TOOLBAR_W - 8.0;
-                ui.add_space(((col - 26.0) / 2.0).max(0.0));
-                if w::tool_button(ui, t, glyph, tip, false, 26.0).clicked() {
-                    self.layout.toolbar = !shown;
+                // The ranges then start where the chart does. (A desk of
+                // one's own has the toolbar where it was put.)
+                if self.desk_tree().is_none() {
+                    let shown = self.layout.toolbar;
+                    let (glyph, tip) = if shown {
+                        (ph::CARET_DOUBLE_LEFT, tr("Hide the drawing toolbar"))
+                    } else {
+                        (ph::CARET_DOUBLE_RIGHT, tr("Show the drawing toolbar"))
+                    };
+                    let col = TOOLBAR_W - 8.0;
+                    ui.add_space(((col - 26.0) / 2.0).max(0.0));
+                    if w::tool_button(ui, t, glyph, tip, false, 26.0).clicked() {
+                        self.layout.toolbar = !shown;
+                    }
+                    ui.add_space(((col - 26.0) / 2.0).max(0.0) + if shown { 0.0 } else { 4.0 });
                 }
-                ui.add_space(((col - 26.0) / 2.0).max(0.0) + if shown { 0.0 } else { 4.0 });
                 // TradingView's date ranges: each picks an interval and
                 // fits that much history on screen.
                 for (label, tf, days) in [
@@ -1698,12 +1722,19 @@ impl App {
         })
     }
 
-    /// The tab strip and, when a tab is open, its body. Returns the body's
-    /// card rect.
-    fn bottom_panel(&mut self, ui: &mut Ui, t: &Theme, k: f32) -> Option<Rect> {
+    /// The tab strip and, when a tab is open, its body, all one card: a slim
+    /// one while it's closed. Returns the card's rect.
+    fn bottom_panel(&mut self, ui: &mut Ui, t: &Theme, k: f32) -> Rect {
         let full = ui.max_rect();
         self.panel_rect = None;
-        let mut card = None;
+        let card = Rect::from_min_max(
+            pos2(full.left() + GAP, full.top()),
+            pos2(
+                full.right() - if self.layout.widget.is_some() { 0.0 } else { GAP },
+                full.bottom() - GAP,
+            ),
+        );
+        ui.painter().rect_filled(card, CornerRadius::ZERO, t.bg);
         if k > 0.0 {
             let edge = pos2(full.center().x, full.top());
             cursor::mark_free(ui, Spot::PanelEdge, Rect::from_center_size(edge, vec2(30.0, 8.0)));
@@ -1728,8 +1759,8 @@ impl App {
                 self.layout.panel_h = (self.layout.panel_h.min(most) - d).clamp(140.0, most);
             }
         }
-        let strip = Rect::from_min_size(full.min, vec2(full.width(), TABS_H));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(strip.shrink2(vec2(8.0, 0.0))), |ui| {
+        let strip = card.with_max_y(card.top() + TABS_H - GAP);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(strip.shrink2(vec2(6.0, 0.0))), |ui| {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let room = (ui.available_width() - 64.0).max(60.0);
@@ -1776,46 +1807,48 @@ impl App {
             self.last_tab = tab;
         }
         if k > 0.01 {
-            let body = Rect::from_min_max(
-                pos2(full.left() + GAP, strip.bottom()),
-                pos2(
-                    full.right() - if self.layout.widget.is_some() { 0.0 } else { GAP },
-                    full.bottom() - GAP,
-                ),
+            let body = card.with_min_y(strip.bottom());
+            ui.painter().hline(
+                body.x_range(),
+                body.top() - 0.5,
+                Stroke::new(1.0, motion::with_alpha(t.border, k)),
             );
-            ui.painter().rect_filled(body, CornerRadius::ZERO, t.bg);
-            card = Some(body);
-            self.panel_rect = (self.last_tab == Tab::Editor).then_some(body);
-            // A child that can't grow the panel: content taller than the
-            // panel is clipped (and scrolls where it's long), never pushes
-            // the tab strip under the range bar.
-            // The editor runs edge to edge, like an IDE; the rest get a margin.
-            let inner = if self.last_tab == Tab::Editor {
-                body
-            } else {
-                body.shrink(12.0)
-            };
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-            child.set_clip_rect(body.intersect(ui.clip_rect()));
-            {
-                let ui = &mut child;
+            ui.scope(|ui| {
                 ui.set_opacity(k);
-                match self.last_tab {
-                    Tab::Screener => self.screener_tab(ui, t),
-                    Tab::Seasonality => {
-                        let body = cursor::clip(ui, cursor::Scene::Seasonality, ui.clip_rect());
-                        ui.set_clip_rect(body);
-                        self.seasonal_tab(ui, t)
-                    }
-                    Tab::Indices => self.indices_tab(ui, t),
-                    Tab::Editor => self.editor_tab(ui, t),
-                    Tab::Report => self.report_tab(ui, t),
-                    Tab::Lab => self.lab_tab(ui, t),
-                    Tab::Paper => self.paper_tab(ui, t),
-                }
-            }
+                self.tab_body(ui, t, self.last_tab, body);
+            });
         }
         card
+    }
+
+    /// A tab's contents in `body`.
+    pub(crate) fn tab_body(&mut self, ui: &mut Ui, t: &Theme, tab: Tab, body: Rect) {
+        // A child that can't grow the panel: content taller than the panel
+        // is clipped (and scrolls where it's long), never pushes the tab
+        // strip under the range bar.
+        // The editor runs edge to edge, like an IDE; the rest get a margin.
+        let inner = if tab == Tab::Editor {
+            self.panel_rect = Some(body);
+            body
+        } else {
+            body.shrink(12.0)
+        };
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+        child.set_clip_rect(body.intersect(ui.clip_rect()));
+        let ui = &mut child;
+        match tab {
+            Tab::Screener => self.screener_tab(ui, t),
+            Tab::Seasonality => {
+                let body = cursor::clip(ui, cursor::Scene::Seasonality, ui.clip_rect());
+                ui.set_clip_rect(body);
+                self.seasonal_tab(ui, t)
+            }
+            Tab::Indices => self.indices_tab(ui, t),
+            Tab::Editor => self.editor_tab(ui, t),
+            Tab::Report => self.report_tab(ui, t),
+            Tab::Lab => self.lab_tab(ui, t),
+            Tab::Paper => self.paper_tab(ui, t),
+        }
     }
 
     // ------------------------------------------------------------- chart
@@ -1844,6 +1877,7 @@ impl App {
             && self.price_menu.is_none()
             && self.chart_menu.is_none()
             && self.interval_menu.is_none()
+            && !self.desks.building
             && !egui::Popup::is_any_open(ui.ctx());
         let saved = self.draw_styles.clone();
         let styles = move |tool| {

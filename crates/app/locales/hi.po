@@ -376,6 +376,9 @@ msgstr "वॉचलिस्ट के सेक्शन में जोड�
 msgid "Add to chart"
 msgstr "चार्ट पर जोड़ें"
 
+msgid "Add to desk"
+msgstr "डेस्क में जोड़ें"
+
 msgid "Add to favorites"
 msgstr "पसंदीदा में जोड़ें"
 
@@ -1406,6 +1409,9 @@ msgstr "बाईं ओर का चार्ट"
 msgid "Chart to the right"
 msgstr "दाईं ओर का चार्ट"
 
+msgid "Chart toolbar"
+msgstr "चार्ट टूलबार"
+
 msgid "Chart type"
 msgstr "चार्ट प्रकार"
 
@@ -1587,6 +1593,9 @@ msgstr "जहाँ से शुरू करना हो उस बार �
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "किसी पंक्ति के बाएँ किनारे पर क्लिक करके सिंबल पर सात में से एक रंग का झंडा लगाएँ। हर रंग अपनी एक सूची है।"
+
+msgid "Click again to delete"
+msgstr "हटाने के लिए फिर से क्लिक करें"
 
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "किसी अलर्ट के कार्ड या इतिहास में उसकी लाइन पर क्लिक करें, उसका चार्ट नए वर्कस्पेस में खुलता है, ताकि जिन चार्ट पर आप काम कर रहे हैं वे वैसे ही रहें।"
@@ -2154,6 +2163,9 @@ msgstr "तारीख और समय"
 msgid "Date range"
 msgstr "तारीख सीमा"
 
+msgid "Date ranges"
+msgstr "तारीख की सीमाएँ"
+
 msgid "Date/Time"
 msgstr "तारीख/समय"
 
@@ -2293,6 +2305,15 @@ msgstr "मना करें"
 
 msgid "Depth"
 msgstr "गहराई"
+
+msgid "Desk in a new window"
+msgstr "डेस्क नई विंडो में"
+
+msgid "Desk {n}"
+msgstr "डेस्क {n}"
+
+msgid "Desks"
+msgstr "डेस्क"
 
 msgid "Detrended Price Oscillator"
 msgstr "डीट्रेंडेड प्राइस ऑसिलेटर"
@@ -4255,9 +4276,6 @@ msgstr "बाज़ार अवकाश"
 msgid "Market open"
 msgstr "बाज़ार खुला"
 
-msgid "Market overview"
-msgstr "बाज़ार अवलोकन"
-
 msgid "Markets"
 msgstr "बाज़ार"
 
@@ -4672,6 +4690,9 @@ msgstr "नया खाता"
 msgid "New chat"
 msgstr "नई चैट"
 
+msgid "New desk"
+msgstr "नया डेस्क"
+
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "नया डिवाइस? उस पर निर्यात और आयात → आयात → प्राप्त करें खोलें।"
 
@@ -4722,6 +4743,9 @@ msgstr "समाचार"
 
 msgid "Next bar"
 msgstr "अगला बार"
+
+msgid "Next desk"
+msgstr "अगला डेस्क"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "अगले नतीजे {0}\nअनुमान {1}"
@@ -5395,6 +5419,9 @@ msgstr "ऊपर का पेन"
 msgid "Pane below"
 msgstr "नीचे का पेन"
 
+msgid "Panels"
+msgstr "पैनल"
+
 msgid "Paper Trading"
 msgstr "पेपर ट्रेडिंग"
 
@@ -5689,6 +5716,9 @@ msgstr "पिछले 7 दिन"
 
 msgid "Previous bar"
 msgstr "पिछला बार"
+
+msgid "Previous desk"
+msgstr "पिछला डेस्क"
 
 msgid "Previous layout"
 msgstr "पिछला लेआउट"
@@ -5991,6 +6021,9 @@ msgstr "Upstox खाते से भारतीय रियल-टाइम 
 msgid "Realized"
 msgstr "प्राप्त"
 
+msgid "Rearrange"
+msgstr "फिर से जमाएं"
+
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "अभी पुनर्संतुलन: आज की शेयर संख्या लाकर उससे भार तय करें, स्तर वही रहता है"
 
@@ -6191,6 +6224,9 @@ msgstr "गणतंत्र दिवस"
 
 msgid "Republic Proclamation Day"
 msgstr "गणतंत्र घोषणा दिवस"
+
+msgid "Research"
+msgstr "रिसर्च"
 
 msgid "Reset"
 msgstr "रीसेट"
@@ -6485,6 +6521,9 @@ msgstr "“{name}” में बदलाव सेव करें?"
 
 msgid "Save chart template"
 msgstr "चार्ट टेम्पलेट सहेजें"
+
+msgid "Save desk"
+msgstr "डेस्क सहेजें"
 
 msgid "Save drawing template"
 msgstr "ड्रॉइंग टेम्पलेट सहेजें"
@@ -7255,6 +7294,9 @@ msgstr "रुका।"
 msgid "Stop|order"
 msgstr "स्टॉप"
 
+msgid "Strategies"
+msgstr "स्ट्रैटेजी"
+
 msgid "Strategies on live bars"
 msgstr "लाइव बार पर स्ट्रैटेजी"
 
@@ -7403,6 +7445,9 @@ msgstr "स्नैपशॉट लें (Alt+S)"
 
 msgid "Take back a change"
 msgstr "एक बदलाव वापस लें"
+
+msgid "Take off this desk"
+msgstr "इस डेस्क से हटाएं"
 
 msgid "Take profit"
 msgstr "टेक प्रॉफ़िट"
@@ -7884,6 +7929,9 @@ msgstr "ट्रेड विश्लेषण"
 
 msgid "Trades on chart"
 msgstr "चार्ट पर ट्रेड"
+
+msgid "Trading"
+msgstr "ट्रेडिंग"
 
 msgid "Trading Sessions"
 msgstr "ट्रेडिंग सत्र"

@@ -28,6 +28,7 @@ mod claude;
 mod complete;
 mod daemon;
 mod debugger;
+mod desk;
 mod diag;
 mod dialogs;
 mod dom;
@@ -88,6 +89,7 @@ mod widgets;
 #[cfg(windows)]
 mod win;
 mod windows;
+mod work;
 mod workspaces;
 
 use opentern_core::Store;

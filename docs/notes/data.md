@@ -775,7 +775,7 @@ asked again at once.
   while caps are in the listing's; `fundamentals::parse` converts at the
   rate the P/E implies (no positive P/E: left out) and recomputes
   EV/EBITDA (Yahoo's mixes the two: 976 for Infosys).
-- **Market overview sector change** = change of the sector's total cap:
+- **Overview sector change** = change of the sector's total cap:
   weights are caps at the period's start (cap ÷ (1 + change)),
   `overview::weighted`.
 
@@ -809,7 +809,7 @@ asked again at once.
   aren't asked for (`earnings::applies` leaves B3 out).
 - Onboarding has Brazilian Markets (PETR4, VALE3, ITUB4, BBAS3, BBDC4, B3SA3,
   ABEV3); Phosphor has no real sign, so its tile shows "R$". Not yet: a B3
-  board in the market overview, B3 hotlists, logos for B3 companies.
+  board in the Overview, B3 hotlists, logos for B3 companies.
 - Verified live by `live::yahoo_b3`.
 
 ## Proxy (Dec 2026, issue #36)

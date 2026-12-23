@@ -376,6 +376,9 @@ msgstr "添加到自选分组"
 msgid "Add to chart"
 msgstr "添加到图表"
 
+msgid "Add to desk"
+msgstr "添加到工作台"
+
 msgid "Add to favorites"
 msgstr "加入收藏"
 
@@ -1406,6 +1409,9 @@ msgstr "左侧图表"
 msgid "Chart to the right"
 msgstr "右侧图表"
 
+msgid "Chart toolbar"
+msgstr "图表工具栏"
+
 msgid "Chart type"
 msgstr "图表类型"
 
@@ -1587,6 +1593,9 @@ msgstr "点击一根 K 线从那里开始"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "点击某行的左边缘，可用七种颜色之一为品种加旗标。每种颜色都是一个独立的列表。"
+
+msgid "Click again to delete"
+msgstr "再次点击以删除"
 
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "点击警报卡片或历史中的那一行，它的图表会在新工作区打开，你正在用的图表保持不变。"
@@ -2154,6 +2163,9 @@ msgstr "日期和时间"
 msgid "Date range"
 msgstr "日期范围"
 
+msgid "Date ranges"
+msgstr "日期范围"
+
 msgid "Date/Time"
 msgstr "日期/时间"
 
@@ -2293,6 +2305,15 @@ msgstr "拒绝"
 
 msgid "Depth"
 msgstr "深度"
+
+msgid "Desk in a new window"
+msgstr "在新窗口中打开工作台"
+
+msgid "Desk {n}"
+msgstr "工作台 {n}"
+
+msgid "Desks"
+msgstr "工作台"
 
 msgid "Detrended Price Oscillator"
 msgstr "去趋势价格震荡指标"
@@ -4255,9 +4276,6 @@ msgstr "市场假日"
 msgid "Market open"
 msgstr "开市"
 
-msgid "Market overview"
-msgstr "市场概览"
-
 msgid "Markets"
 msgstr "市场"
 
@@ -4672,6 +4690,9 @@ msgstr "新建账户"
 msgid "New chat"
 msgstr "新对话"
 
+msgid "New desk"
+msgstr "新建工作台"
+
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "新设备？请在该设备上打开 导出与导入 → 导入 → 接收。"
 
@@ -4722,6 +4743,9 @@ msgstr "新闻"
 
 msgid "Next bar"
 msgstr "下一根 K 线"
+
+msgid "Next desk"
+msgstr "下一个工作台"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "下次财报 {0}\n预期 {1}"
@@ -5395,6 +5419,9 @@ msgstr "上方窗格"
 msgid "Pane below"
 msgstr "下方窗格"
 
+msgid "Panels"
+msgstr "面板"
+
 msgid "Paper Trading"
 msgstr "模拟交易"
 
@@ -5689,6 +5716,9 @@ msgstr "过去 7 天"
 
 msgid "Previous bar"
 msgstr "上一根 K 线"
+
+msgid "Previous desk"
+msgstr "上一个工作台"
 
 msgid "Previous layout"
 msgstr "上一个布局"
@@ -5991,6 +6021,9 @@ msgstr "使用 Upstox 账户获取印度实时价格。在 upstox.com/developer 
 msgid "Realized"
 msgstr "已实现"
 
+msgid "Rearrange"
+msgstr "重新排列"
+
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "立即再平衡：获取今日股本并据此设定权重，指数点位不变"
 
@@ -6191,6 +6224,9 @@ msgstr "共和国日"
 
 msgid "Republic Proclamation Day"
 msgstr "共和国宣言日"
+
+msgid "Research"
+msgstr "分析"
 
 msgid "Reset"
 msgstr "重置"
@@ -6485,6 +6521,9 @@ msgstr "保存对“{name}”的更改？"
 
 msgid "Save chart template"
 msgstr "保存图表模板"
+
+msgid "Save desk"
+msgstr "保存工作台"
 
 msgid "Save drawing template"
 msgstr "保存绘图模板"
@@ -7255,6 +7294,9 @@ msgstr "已停止。"
 msgid "Stop|order"
 msgstr "止损单"
 
+msgid "Strategies"
+msgstr "策略"
+
 msgid "Strategies on live bars"
 msgstr "实时 K 线上的策略"
 
@@ -7403,6 +7445,9 @@ msgstr "截取快照 (Alt+S)"
 
 msgid "Take back a change"
 msgstr "撤销一项更改"
+
+msgid "Take off this desk"
+msgstr "从此工作台移除"
 
 msgid "Take profit"
 msgstr "止盈"
@@ -7884,6 +7929,9 @@ msgstr "交易分析"
 
 msgid "Trades on chart"
 msgstr "图表上的交易"
+
+msgid "Trading"
+msgstr "交易"
 
 msgid "Trading Sessions"
 msgstr "交易时段"

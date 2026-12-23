@@ -117,9 +117,9 @@ indicators and alerts. Its board shows the index's returns, P/E, EV/EBITDA,
 revenue growth, margins, returns from a month to a year, RSI and moving averages, then every member's, as a
 colour-coded table or a treemap. **Compare** puts all your indices side by side.
 
-<img src="site/media/overview.webp" alt="The market overview: the S&P 500 as a heatmap, grouped by sector" width="900">
+<img src="site/media/overview.webp" alt="The Overview: the S&P 500 as a heatmap, grouped by sector" width="900">
 
-**Market overview.** One click beside the layout button swaps the charts for a
+**Overview.** One click beside the theme switch swaps the charts for a
 heatmap of a whole market: the S&P 500, the NIFTY 500 or the 150 most traded coins.
 Tiles are sized by market cap (coins by 24-hour volume), grouped by sector and coloured by the day's
 change, or the week's, month's, quarter's, six months', year to date or year's. Click a
@@ -301,8 +301,8 @@ if ta.crossunder(f, s)
 ## Keyboard
 
 The shortcuts are TradingView's, and every drawing tool has one. The full list
-is in Settings → Keyboard shortcuts (the keyboard button beside the theme
-switch), where you can change any of them.
+is in Settings → Keyboard shortcuts (the keyboard button at the bottom
+right), where you can change any of them.
 
 | Keys | Does |
 |---|---|
@@ -315,11 +315,12 @@ switch), where you can change any of them.
 | `Alt A` | Create an alert |
 | `Alt R` | Reset the chart view |
 | `Alt S` | Save a snapshot |
-| `Alt M` | Market overview |
+| `Alt M` | Overview |
 | `Ctrl Alt H` | Hide all drawings |
 | `Ctrl T` · `Ctrl W` · `Ctrl Shift T` | New · close · reopen a workspace |
 | `Ctrl Tab` · `Alt 1`…`9` | Next workspace · go to one |
 | `Alt` + arrows · `Alt Enter` | Move to the chart beside · show the active chart alone |
+| `Ctrl Alt PageDown` · `Ctrl Alt PageUp` · `Ctrl Alt N` | Next desk · previous desk · desk in a new window |
 | `Shift F` | Full screen |
 | `Ctrl Z` / `Ctrl Y` | Undo / redo |
 | `←` `→` | Step one bar |
@@ -337,7 +338,7 @@ check for a new release on GitHub (you can turn it off in Settings), symbol
 logos (also optional), and the agent CLI you choose, when you send it a message.
 The Fed funds rate comes from the New York Fed (`markets.newyorkfed.org`), only
 while it's on a chart, in a watchlist or in an alert, a few times a day.
-The market overview, while it's open, also fetches the S&P 500 and NIFTY 500
+The Overview, while it's open, also fetches the S&P 500 and NIFTY 500
 member lists (weekly).
 Sending your setup to another computer (Settings → Export and import) stays on
 your local network and is encrypted. Opentern listens for nearby devices only

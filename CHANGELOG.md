@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Desks:** build your own Opentern. **New desk** (click the desk's name at the top left) opens a blank one; drag in the charts, the Editor, the agent, a watchlist or anything else, and each piece snaps where you hold it. Drop one on the middle of another and they share tabs. Press Enter and it's your desk, with its own workspaces and layouts. Make as many as you like, or start from a ready-made one.
+- **Rearrange a desk any time:** drag a panel by its tab, drag the gaps to resize, and double-click a tab to fill the window with it.
+- **Desks in their own windows:** open one in a new window (`Ctrl Alt N`), say on another monitor. It comes back there the next time you start Opentern. `Ctrl Alt PageDown` and `Ctrl Alt PageUp` go through your desks.
+- **Workspaces remember their Editor files and agent chat,** so one can be a script and another a chat. A new one doesn't ask for a symbol.
+- **Desks in Export and import,** with the layouts saved on them.
+
+### Changed
+- **The bottom panels are one rounded card,** like the side panel.
+- **Market overview is now Overview.** It sits with the theme switch and Settings at the top right.
+
 ## 0.3.30 (2026-12-22)
 
 Agents can change far more of the app, with a glowing dot showing where they work, their own modes and `/` commands, and lighter, quicker messages; symbol search opens exactly what you type; hotlists cover every crypto exchange; indicator lines can be dashed or dotted; Telegram alerts are easier to read.

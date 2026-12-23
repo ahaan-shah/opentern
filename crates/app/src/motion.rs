@@ -75,9 +75,19 @@ pub fn tween(ctx: &Context, id: Id, target: f32, dur: f32) -> f32 {
     tween_eased(ctx, id, target, dur, ease_out)
 }
 
+/// Where a tween is kept. Windows share egui's memory, and the same thing
+/// can be on in one and off in another: each has its own.
+fn key(ctx: &Context, id: Id) -> Id {
+    let id = id.with("tween");
+    match ctx.viewport_id() {
+        egui::ViewportId::ROOT => id,
+        window => id.with(window),
+    }
+}
+
 fn tween_eased(ctx: &Context, id: Id, target: f32, dur: f32, ease: fn(f32) -> f32) -> f32 {
     let now = ctx.input(|i| i.time);
-    let id = id.with("tween");
+    let id = key(ctx, id);
     let tw: Option<Tween> = ctx.data(|d| d.get_temp(id));
     let Some(mut tw) = tw else {
         ctx.data_mut(|d| {
@@ -119,13 +129,14 @@ fn tween_eased(ctx: &Context, id: Id, target: f32, dur: f32, ease: fn(f32) -> f3
 /// Forgets a [`tween`]/[`toggle`]'s state, so its next value jumps straight
 /// to the target (for changes made out of sight).
 pub fn snap(ctx: &Context, id: Id) {
-    ctx.data_mut(|d| d.remove::<Tween>(id.with("tween")));
+    let id = key(ctx, id);
+    ctx.data_mut(|d| d.remove::<Tween>(id));
 }
 
 /// Like [`tween`] but starts from `from` the first time it's seen — used for
 /// things that should animate in on first appearance (chart bars growing).
 pub fn tween_from(ctx: &Context, id: Id, from: f32, target: f32, dur: f32) -> f32 {
-    let key = id.with("tween");
+    let key = key(ctx, id);
     let seen = ctx.data(|d| d.get_temp::<Tween>(key).is_some());
     if !seen {
         let now = ctx.input(|i| i.time);

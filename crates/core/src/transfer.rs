@@ -62,6 +62,7 @@ pub const PYTHON_HELD_KEY: &str = "python_held";
 pub enum Item {
     Watchlists,
     Layouts,
+    Desks,
     Drawings,
     Templates,
     Favorites,
@@ -74,9 +75,11 @@ pub enum Item {
 }
 
 impl Item {
-    pub const ALL: [Item; 11] = [
+    pub const ALL: [Item; 12] = [
         Item::Watchlists,
         Item::Layouts,
+        // (After the layouts, which they name.)
+        Item::Desks,
         Item::Drawings,
         Item::Templates,
         Item::Favorites,
@@ -92,6 +95,7 @@ impl Item {
         match self {
             Item::Watchlists => "watchlists",
             Item::Layouts => "layouts",
+            Item::Desks => "desks",
             Item::Drawings => "drawings",
             Item::Templates => "templates",
             Item::Favorites => "favorites",
@@ -108,6 +112,7 @@ impl Item {
         match self {
             Item::Watchlists => "Watchlists",
             Item::Layouts => "Layouts",
+            Item::Desks => "Desks",
             Item::Drawings => "Drawings",
             Item::Templates => "Templates",
             Item::Favorites => "Favorites",
@@ -190,6 +195,16 @@ struct Lists {
     /// Watchlists: the flagged symbols (the app's `flags` setting).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     flags: Option<String>,
+}
+
+/// A desk as the app saves it (opaque apart from `id`, `name` and
+/// `layouts`), and the names of the layouts saved on it: their ids are
+/// another computer's.
+#[derive(Serialize, Deserialize)]
+struct DeskRow {
+    desk: Desk,
+    #[serde(default)]
+    layouts: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -402,6 +417,27 @@ fn gather(conn: &Connection, dir: &Path, item: Item) -> Result<(String, usize)> 
             let n = l.rows.len();
             (serde_json::to_string(&l)?, n)
         }
+        Item::Desks => {
+            let names: HashMap<i64, String> = lists(conn, "layouts", "layout_id")?
+                .rows
+                .into_iter()
+                .map(|r| (r.id, r.name))
+                .collect();
+            let mut out = Vec::new();
+            for mut desk in desks_saved(conn)?.1 {
+                let ids = desk_layouts(&desk);
+                desk.remove("layouts");
+                // The usual one is everywhere: only its name travels.
+                if desk_id(&desk) == 0 && desk_name(&desk).is_empty() {
+                    continue;
+                }
+                out.push(DeskRow {
+                    desk,
+                    layouts: ids.iter().filter_map(|i| names.get(i).cloned()).collect(),
+                });
+            }
+            (serde_json::to_string(&out)?, out.len())
+        }
         Item::Drawings => {
             let mut q = conn.prepare("SELECT symbol, json FROM drawings ORDER BY symbol")?;
             let rows = q
@@ -506,6 +542,77 @@ fn gather(conn: &Connection, dir: &Path, item: Item) -> Result<(String, usize)> 
             (v.unwrap_or_else(|| "null".into()), n)
         }
     })
+}
+
+type Desk = serde_json::Map<String, serde_json::Value>;
+
+/// The app's `desks` setting: all of it, and the list in it.
+fn desks_saved(conn: &Connection) -> Result<(Desk, Vec<Desk>)> {
+    let all: Desk = value(conn, "desks")?
+        .and_then(|v| serde_json::from_str(&v).ok())
+        .unwrap_or_default();
+    let list = all.get("list").and_then(|l| l.as_array()).cloned().unwrap_or_default();
+    let list = list.into_iter().filter_map(|d| match d {
+        serde_json::Value::Object(o) => Some(o),
+        _ => None,
+    });
+    Ok((all, list.collect()))
+}
+
+fn desk_id(d: &Desk) -> i64 {
+    d.get("id").and_then(|v| v.as_i64()).unwrap_or(-1)
+}
+
+fn desk_name(d: &Desk) -> &str {
+    d.get("name").and_then(|v| v.as_str()).unwrap_or_default()
+}
+
+fn desk_layouts(d: &Desk) -> Vec<i64> {
+    let ids = d.get("layouts").and_then(|l| l.as_array());
+    ids.into_iter().flatten().filter_map(|v| v.as_i64()).collect()
+}
+
+/// Desks by name: one here already gets the file's pieces, and keeps its
+/// workspaces. Replace leaves only the usual one and the file's.
+fn apply_desks(tx: &Transaction, incoming: Vec<DeskRow>, mode: Mode) -> Result<()> {
+    let (mut all, mut list) = desks_saved(tx)?;
+    if mode == Mode::Replace {
+        list.retain(|d| desk_id(d) == 0);
+        tx.execute("DELETE FROM settings WHERE key LIKE 'workspaces:%'", [])?;
+        all.insert("current".into(), 0.into());
+        all.remove("windows");
+    }
+    let ids: HashMap<String, i64> = {
+        let mut q = tx.prepare("SELECT name, id FROM layouts ORDER BY id DESC")?;
+        q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?
+    };
+    for row in incoming {
+        let (usual, name) = (desk_id(&row.desk) == 0, desk_name(&row.desk).to_string());
+        let found = |d: &Desk| (desk_id(d) == 0) == usual && (usual || desk_name(d) == name);
+        let at = match list.iter().position(found) {
+            Some(k) => k,
+            None => {
+                let id = list.iter().map(desk_id).max().unwrap_or(0).max(0) + 1;
+                let at = if usual { 0 } else { list.len() };
+                let id = if usual { 0 } else { id };
+                list.insert(at, Desk::from_iter([("id".to_string(), id.into())]));
+                at
+            }
+        };
+        let mut layouts = desk_layouts(&list[at]);
+        let taken: HashSet<i64> = list.iter().flat_map(desk_layouts).collect();
+        let named = row.layouts.iter().filter_map(|n| ids.get(n));
+        layouts.extend(named.filter(|i| !usual && !taken.contains(i)));
+        let id = desk_id(&list[at]);
+        list[at] = row.desk;
+        list[at].insert("id".into(), id.into());
+        list[at].insert("layouts".into(), layouts.into());
+    }
+    let list = list.into_iter().map(serde_json::Value::Object).collect::<Vec<_>>();
+    all.entry("current").or_insert(0.into());
+    all.insert("list".into(), list.into());
+    upsert_setting(tx, "desks", &serde_json::to_string(&all)?)
 }
 
 /// Paper accounts, including the single-account form older versions saved.
@@ -972,6 +1079,7 @@ fn apply_item(tx: &Transaction, item: Item, json: &str, mode: Mode) -> Result<()
     match item {
         Item::Watchlists => apply_lists(tx, "watchlists", "watchlist_id", serde_json::from_str(json)?, mode)?,
         Item::Layouts => apply_lists(tx, "layouts", "layout_id", serde_json::from_str(json)?, mode)?,
+        Item::Desks => apply_desks(tx, serde_json::from_str(json)?, mode)?,
         Item::Drawings => {
             if mode == Mode::Replace {
                 tx.execute("DELETE FROM drawings", [])?;
@@ -1516,6 +1624,58 @@ mod tests {
         std::fs::write(scripts.join("sub/py.py"), "print(1)").unwrap();
         std::fs::write(scripts.join("notes.txt"), "a note").unwrap();
         std::fs::write(scripts.join("sub/pic.png"), [0u8, 159, 146]).unwrap();
+    }
+
+    /// Desks go over with the layouts saved on them, whatever ids those get;
+    /// one of the same name is updated and keeps its workspaces.
+    #[test]
+    fn desks_travel_with_their_layouts() {
+        let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let mut s = Store::open(a.path()).unwrap();
+        s.create_layout("Main", "{}").unwrap();
+        let swing = s.create_layout("Swing", "{}").unwrap();
+        let list = format!(
+            "{{\"id\":0,\"name\":\"\"}},{{\"id\":4,\"name\":\"Code\",\"tree\":\"new\",\"layouts\":[{swing},99]}},\
+             {{\"id\":7,\"name\":\"Watch\",\"tree\":\"w\"}}"
+        );
+        s.set_value("desks", &format!("{{\"current\":4,\"list\":[{list}]}}"))
+            .unwrap();
+        drop(s);
+        let file = file_in(a.path());
+        export(a.path(), &Item::ALL, &file).unwrap();
+        assert_eq!(counts(a.path()).unwrap()[&Item::Desks], 2);
+
+        let mut s = Store::open(b.path()).unwrap();
+        for n in ["One", "Two", "Three"] {
+            s.create_layout(n, "{}").unwrap();
+        }
+        s.set_value(
+            "desks",
+            "{\"current\":0,\"list\":[{\"id\":0,\"name\":\"Home\"},{\"id\":2,\"name\":\"Code\",\"tree\":\"old\",\"layouts\":[1]}]}",
+        )
+        .unwrap();
+        s.set_value("workspaces:2", "mine").unwrap();
+        drop(s);
+        let read = |mode| {
+            apply(b.path(), &file, &Item::ALL, mode).unwrap();
+            let s = Store::open(b.path()).unwrap();
+            let v: serde_json::Value = serde_json::from_str(&s.value("desks").unwrap()).unwrap();
+            let swing = s.layouts().iter().find(|l| l.name == "Swing").unwrap().id;
+            (v, swing, s.value("workspaces:2"))
+        };
+        let (v, swing, rows) = read(Mode::Merge);
+        assert_eq!(v["list"][0]["name"], "Home");
+        assert_eq!((&v["list"][1]["id"], &v["list"][1]["tree"]), (&2.into(), &"new".into()));
+        assert_eq!(v["list"][1]["layouts"], serde_json::json!([1, swing]));
+        assert_eq!(
+            (&v["list"][2]["name"], &v["list"][2]["id"]),
+            (&"Watch".into(), &3.into())
+        );
+        assert_eq!(rows.as_deref(), Some("mine"));
+        let (v, swing, rows) = read(Mode::Replace);
+        assert_eq!(v["list"].as_array().unwrap().len(), 3);
+        assert_eq!(v["list"][1]["layouts"], serde_json::json!([swing]));
+        assert_eq!(rows, None);
     }
 
     fn file_in(dir: &Path) -> PathBuf {

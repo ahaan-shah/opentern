@@ -5129,14 +5129,14 @@ mod formula_tests {
 
         // Workspace 1's own changes stay there.
         d.app.chart.style.show_grid_vert = false;
-        // Ctrl+T: a new, blank one, shown, with symbol search open, on the
+        // Ctrl+T: a new, blank one, shown, asking nothing, on the
         // throwaway Untitled layout: the default chart settings, nothing on
         // it, and no layout made.
         let layouts = d.app.store.layouts().len();
         d.key(Key::T, ctrl);
         assert_eq!((d.app.ws.list.len(), d.app.ws.current), (2, 1));
         assert!(d.app.chart.symbol.id.is_empty(), "blank until a symbol is picked");
-        assert!(matches!(d.app.modal, Some(crate::dialogs::Modal::Symbol(_))));
+        assert!(d.app.modal.is_none());
         assert_eq!(d.app.ws_title(1), tr("New"));
         assert!(d.app.untitled());
         assert_eq!(d.app.store.layouts().len(), layouts, "no layout made");
@@ -5265,13 +5265,15 @@ mod formula_tests {
     fn our_title_bar_moves_maximizes_and_closes_the_window() {
         use egui::ViewportCommand as V;
         let mut d = Driver::new("own-titlebar");
+        // (Narrower than where the layout's name shows.)
+        d.screen = vec2(1100.0, 700.0);
         d.app.modal = None;
         d.app.own_titlebar = true;
         d.app.rename_workspace(0, "First");
         d.frame(vec![]);
         let y = crate::workspaces::BAR_H / 2.0;
-        // The window buttons stand in columns over the top bar's full
-        // screen, snapshot and Settings, and Settings over the right rail.
+        // The window buttons stand in columns over the top bar's layouts and
+        // snapshot, and over the right rail.
         use crate::icons::ph;
         let below = |d: &mut Driver, glyph: &str| {
             d.text_rects(glyph)
@@ -5284,9 +5286,9 @@ mod formula_tests {
                 .max_by(|a, b| a.x.total_cmp(&b.x))
                 .unwrap_or_else(|| panic!("{glyph:?} isn't in the top bar"))
         };
-        let gear = below(&mut d, ph::GEAR_SIX);
+        let grid = below(&mut d, ph::LAYOUT);
+        let folder = below(&mut d, ph::FOLDER_SIMPLE);
         let camera = below(&mut d, ph::CAMERA);
-        let full = below(&mut d, ph::CORNERS_OUT);
         let rail = d
             .text_rects(crate::shell::Widget::ALL[0].icon())
             .into_iter()
@@ -5294,14 +5296,14 @@ mod formula_tests {
             .max_by(|a, b| a.x.total_cmp(&b.x))
             .unwrap();
         assert!(
-            (gear.x - rail.x).abs() < 1.0,
-            "Settings, the rail: {} against {}",
-            gear.x,
+            (camera.x - rail.x).abs() < 1.0,
+            "the snapshot, the rail: {} against {}",
+            camera.x,
             rail.x
         );
-        assert!(gear.x > d.screen.x - 40.0);
+        assert!(camera.x > d.screen.x - 40.0);
         // Their glyphs are drawn shapes: each button is found by its column.
-        let (min, max, close) = (pos2(full.x, y), pos2(camera.x, y), pos2(gear.x, y));
+        let (min, max, close) = (pos2(grid.x, y), pos2(folder.x, y), pos2(camera.x, y));
         for (at, want) in [(min, V::Minimized(true)), (max, V::Maximized(true)), (close, V::Close)] {
             d.window_cmds.clear();
             d.click(at);
@@ -5328,14 +5330,17 @@ mod formula_tests {
         d.window_cmds.clear();
         d.drag(pill.center(), pill.center() + vec2(5.0, 30.0));
         assert!(!d.window_cmds.contains(&V::StartDrag), "a pill keeps its drags");
-        // Off: no buttons, and the row moves nothing.
+        // Off: Opentern's own stand there instead, and the row moves nothing.
         d.app.own_titlebar = false;
         d.frame(vec![]);
         d.window_cmds.clear();
         for at in [min, max, close] {
             d.click(at);
         }
-        assert!(d.window_cmds.is_empty(), "{:?}", d.window_cmds);
+        d.app.settings = None;
+        let ours = |c: &V| matches!(c, V::Minimized(_) | V::Maximized(_) | V::Close | V::StartDrag);
+        assert!(!d.window_cmds.iter().any(ours), "{:?}", d.window_cmds);
+        d.window_cmds.clear();
         d.drag(empty, empty + vec2(60.0, 40.0));
         assert!(!d.window_cmds.contains(&V::StartDrag));
     }
@@ -5362,7 +5367,10 @@ mod formula_tests {
         assert!(!d.app.titlebar_drag, "a pill takes its own drags");
         let right = pos2(d.screen.x - 20.0, pill.center().y);
         d.move_to(right);
-        assert!(d.app.titlebar_drag, "the right end is empty on macOS");
+        assert!(
+            !d.app.titlebar_drag,
+            "the app's own buttons at the right end take theirs"
+        );
         d.app.own_titlebar = true;
         d.move_to(right + vec2(1.0, 0.0));
         assert!(!d.app.titlebar_drag, "our window buttons take their own presses");
@@ -5388,7 +5396,8 @@ mod formula_tests {
         for _ in 0..40 {
             d.app.new_workspace();
         }
-        // (Each opens symbol search: over the row, it takes the presses.)
+        // (Symbol search, over the row, takes the presses.)
+        d.app.modal = Some(crate::dialogs::Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
         d.frame(vec![]);
         d.move_to(pos2(2.0, pill.center().y));
         assert!(!d.app.titlebar_drag);

@@ -983,3 +983,36 @@ them. Picking it zooms in (`Chart::zoom_for_kind`), bars go up to 260 points wid
 right margin shrinks to half a bar. Text outside the 70% value area is dimmer. Bars under 40
 points wide, or without a footprint, are candles; the legend says why (`print_note`).
 Demo mode makes rows up from the bar.
+
+## Desks (0.4.0, Dec 2026)
+
+The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
+`crates/app/src/desk/`.
+
+- **TernDesk** (id 0) is the usual arrangement (`shell.rs`), without a tree. It can be
+  renamed, never deleted or rearranged (its copy can). Every other desk has a tree
+  (`tree.rs`, `Node`): splits, stacks of panels, and bars (the chart toolbar, drawing
+  tools, date ranges). `Node::sound` puts right whatever a file could hold.
+- **Saved** under the setting `desks`; each desk's workspaces under `workspaces:<id>`
+  (TernDesk's is still `workspaces`). A layout belongs to the desk in whose `layouts` it
+  is, else to TernDesk. In an export layouts go by name, as their ids change
+  (`core/src/transfer.rs` → `apply_desks`).
+- **The builder** (`build.rs`) works on a copy of the tree; Enter saves, Esc drops it.
+  Middle of a panel or its tabs = another tab, near an edge = beside it. The charts bring
+  the toolbar, drawing tools and date ranges with them.
+- **A panel that isn't on the desk** still opens when something asks for it (a shortcut,
+  an alert, the agent): as a drawer over the desk, resizable, with "Add to desk".
+- **Workspaces** (`work.rs`) also hold the Editor's files and the agent's chat. A file is
+  open once, whoever shows it: those only other workspaces have wait in `Editor::aside`
+  with their unsaved changes, and everything that asks about unsaved files covers them.
+- **Windows** (`window.rs`): `App` holds one desk at a time. The others wait in `Live`
+  and are swapped in (`with_desk`) to draw or work. **Anything that must reach every
+  chart uses `App::each_desk`, `all_charts` or `desk::charts`**, not `self.chart` and
+  `self.slots`. A desk is on screen once at most. `with_front` runs the agent on the
+  window last clicked.
+- egui's temp data with a fixed id is shared by all windows: salt it with the viewport
+  (`motion::key`) when each window needs its own.
+- eframe takes screenshots of the main window only; snapshots in the others read the
+  pixels back (`snapshot::Read`).
+- While the main window is minimized, the others stand still where the system says so
+  (Windows, macOS), like charts in their own windows.

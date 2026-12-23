@@ -142,7 +142,7 @@ impl App {
         });
         self.notes.list.insert(0, n);
         self.notes.list.truncate(200);
-        if self.layout.widget != Some(crate::shell::Widget::Notifications) {
+        if !self.widget_shows(crate::shell::Widget::Notifications) {
             self.notes.unread += 1;
         }
         self.egui_ctx.request_repaint();

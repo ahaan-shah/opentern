@@ -15,6 +15,7 @@ use crate::multi::{Grid, LayoutState};
 use crate::saving::Unsaved;
 use crate::theme::{self, Theme};
 use crate::widgets as w;
+use crate::work::Work;
 use egui::{Align2, CornerRadius, Sense, Stroke, Ui, pos2, vec2};
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +38,9 @@ pub struct Ws {
     pub layout_name: String,
     /// How its layout was when opened or last saved (`App::layout_clean`).
     pub clean: Option<serde_json::Value>,
+    /// The files and the chat it has open (while it isn't shown). None, as
+    /// saved before 0.4: it leaves the panels as they are.
+    pub work: Option<Work>,
 }
 
 /// Settings key: the row of workspaces (`Rows`).
@@ -59,6 +63,12 @@ pub struct Row {
     /// them).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<LayoutState>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::saving::if_it_reads"
+    )]
+    pub work: Option<Work>,
 }
 
 /// The layout id of a workspace's throwaway Untitled layout: never saved
@@ -102,6 +112,7 @@ pub fn migrate(store: &mut opentern_core::Store, open: i64) -> Option<Rows> {
                 name: w.name,
                 layout,
                 state: None,
+                work: None,
             });
         }
         if id == open {
@@ -123,8 +134,10 @@ pub struct Workspaces {
     renaming: Option<(usize, String)>,
     /// The pill being dragged to a new place.
     dragging: Option<usize>,
-    /// `changed` as the row was last saved (`save_rows`).
+    /// `changed` as the row was last saved (`save_rows`), and the shown
+    /// one's files and chat then.
     rows_saved: u64,
+    work_saved: Option<Work>,
     /// Scroll the shown pill into sight (after a switch).
     reveal: bool,
     /// The row's rect as last drawn: a watchlist symbol dropped there
@@ -145,10 +158,21 @@ impl Default for Workspaces {
             renaming: None,
             dragging: None,
             rows_saved: 0,
+            work_saved: None,
             reveal: true,
             bar: egui::Rect::NOTHING,
             incoming: None,
         }
+    }
+}
+
+impl Workspaces {
+    /// A row of one Untitled workspace holding `state`, not shown yet.
+    pub(crate) fn untitled(state: LayoutState) -> Workspaces {
+        let mut row = Workspaces::default();
+        row.list[0].saved = Some(state);
+        row.list[0].layout_name = tr("Untitled").to_string();
+        row
     }
 }
 
@@ -209,6 +233,7 @@ impl App {
                     name: w.name.clone(),
                     layout,
                     state,
+                    work: if shown { Some(self.work_now()) } else { w.work.clone() },
                 }
             })
             .collect();
@@ -222,17 +247,43 @@ impl App {
     /// charts changed: they're kept with it). Whatever Autosave says.
     pub(crate) fn save_rows(&mut self, force: bool) {
         // One that failed is tried again by `retry_saves`, not every frame.
-        if !force && (self.ws.changed == self.ws.rows_saved || self.is_unsaved(Unsaved::Rows)) {
+        let work = self.work_now();
+        let same_work = match &self.ws.work_saved {
+            Some(w) => *w == work,
+            // Nothing was opened yet, so there's nothing to keep.
+            None => work.is_clean(),
+        };
+        let same = self.ws.changed == self.ws.rows_saved && same_work;
+        if !force && (same || self.is_unsaved(Unsaved::Rows)) {
             return;
         }
         if let Ok(j) = serde_json::to_string(&self.rows()) {
-            let result = self.store.set_value(ROWS_KEY, &j);
+            let key = self.desks.rows_key();
+            let result = self.store.set_value(&key, &j);
             if !self.saving(Unsaved::Rows, result.map_err(|e| e.to_string())) {
                 return;
             }
-            self.save_value("layout_id", &self.layout_id.to_string());
+            if self.desks.who.is_none() {
+                self.save_value("layout_id", &self.layout_id.to_string());
+            }
         }
         self.ws.rows_saved = self.ws.changed;
+        self.ws.work_saved = Some(work);
+    }
+
+    /// An import's layout is the one to look at: in the row, and shown.
+    pub(crate) fn with_layout(mut rows: Rows, layout: i64) -> Rows {
+        let at = rows.list.iter().position(|r| r.layout == layout);
+        rows.current = at.unwrap_or_else(|| {
+            rows.list.push(Row {
+                name: None,
+                layout,
+                state: None,
+                work: None,
+            });
+            rows.list.len() - 1
+        });
+        rows
     }
 
     /// Puts the saved row on screen: each workspace's layout, the shown
@@ -250,6 +301,7 @@ impl App {
                     layout_id: UNTITLED,
                     layout_name: tr("Untitled").to_string(),
                     clean: None,
+                    work: r.work,
                 });
                 continue;
             }
@@ -267,6 +319,7 @@ impl App {
                     layout_id: info.id,
                     layout_name: info.name,
                     clean: None,
+                    work: r.work,
                 }),
                 (info, _) => {
                     unreadable.extend(info.map(|l| l.name));
@@ -284,6 +337,7 @@ impl App {
         }
         let current = current.min(list.len() - 1);
         let shown = list[current].saved.take();
+        let work = list[current].work.take();
         self.layout_id = list[current].layout_id;
         self.layout_name = list[current].layout_name.clone();
         self.ws = Workspaces {
@@ -296,7 +350,68 @@ impl App {
             self.install_layout(l);
         }
         self.mark_clean();
+        if let Some(w) = work {
+            self.show_work(&w);
+        }
         true
+    }
+
+    /// Takes the whole row off the screen, the shown workspace as its state
+    /// like the rest (another desk's row comes next).
+    pub(crate) fn park_row(&mut self) -> Workspaces {
+        let state = self.layout_state();
+        let clean = self.layout_clean.take();
+        let work = self.work_now();
+        self.nothing_unsaved(Unsaved::Layout);
+        let w = &mut self.ws.list[self.ws.current];
+        w.saved = Some(state);
+        w.clean = clean;
+        w.layout_id = self.layout_id;
+        w.layout_name = self.layout_name.clone();
+        w.work = Some(work);
+        // The count goes on, so what comes next is seen as a change.
+        let next = Workspaces {
+            changed: self.ws.changed + 1,
+            ..Workspaces::default()
+        };
+        std::mem::replace(&mut self.ws, next)
+    }
+
+    /// Puts a row that was parked back, its shown workspace live.
+    pub(crate) fn show_row(&mut self, mut row: Workspaces) {
+        let k = row.current;
+        let shown = row.list[k].saved.take();
+        let clean = row.list[k].clean.take();
+        let work = row.list[k].work.take();
+        self.layout_id = row.list[k].layout_id;
+        self.layout_name = row.list[k].layout_name.clone();
+        row.changed = self.ws.changed.max(row.changed) + 1;
+        row.renaming = None;
+        row.dragging = None;
+        row.reveal = true;
+        self.ws = row;
+        if let Some(l) = shown {
+            self.install_layout(l);
+        }
+        match clean {
+            Some(c) => self.layout_clean = Some(c),
+            None => self.mark_clean(),
+        }
+        if let Some(w) = work {
+            self.show_work(&w);
+        }
+    }
+
+    /// The charts on screen stay as they are, live, as the Untitled layout
+    /// of a new row's one workspace (a new desk's). They're new charts: the
+    /// row that was parked has the ones they were.
+    pub(crate) fn keep_charts_as_untitled(&mut self) {
+        self.layout_id = UNTITLED;
+        self.layout_name = tr("Untitled").to_string();
+        self.each_chart(|a| a.chart.key = crate::chart::new_session_id());
+        self.multi.dormant.iter_mut().flatten().for_each(|c| c.key = 0);
+        self.ws.changed += 1;
+        self.mark_clean();
     }
 
     /// A new layout in the store holding `state`; its id and name. None
@@ -304,7 +419,10 @@ impl App {
     pub(crate) fn create_layout_with(&mut self, name: String, state: &LayoutState) -> Option<(i64, String)> {
         let json = serde_json::to_string(state).unwrap_or_default();
         match self.store.create_layout(&name, &json) {
-            Ok(id) => Some((id, name)),
+            Ok(id) => {
+                self.layout_made(id);
+                Some((id, name))
+            }
             Err(e) => {
                 self.couldnt_save(e);
                 None
@@ -350,7 +468,9 @@ impl App {
         self.nothing_unsaved(Unsaved::Layout);
         let state = self.layout_state();
         let clean = self.layout_clean.take();
+        let work = self.work_now();
         let leaving = &mut self.ws.list[cur];
+        leaving.work = Some(work);
         leaving.saved = Some(state);
         leaving.clean = clean;
         leaving.layout_id = self.layout_id;
@@ -365,6 +485,9 @@ impl App {
             Some(c) => self.layout_clean = Some(c),
             None => self.mark_clean(),
         }
+        if let Some(w) = self.ws.list[i].work.take() {
+            self.show_work(&w);
+        }
         self.ws.changed += 1;
     }
 
@@ -376,12 +499,11 @@ impl App {
         }
     }
 
-    /// Ctrl+T: a new workspace at the end of the row: a blank chart (on the
-    /// active chart's interval, with volume) and symbol search open to
-    /// fill it.
+    /// Ctrl+T: a new workspace at the end of the row, for whatever the desk
+    /// is for: a blank chart (typing picks its symbol) with the files and
+    /// the chat there were, or on a desk without charts, none open yet.
     pub fn new_workspace(&mut self) {
         self.add_blank_workspace();
-        self.modal = Some(crate::dialogs::Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
     }
 
     /// A new workspace at the end of the row with `symbol`'s chart (a
@@ -394,7 +516,17 @@ impl App {
 
     /// Adds and shows a workspace with the throwaway Untitled layout.
     fn add_blank_workspace(&mut self) {
-        let layout = self.blank_state();
+        let mut layout = self.blank_state();
+        let mut work = Work::clean();
+        if self.desk_has_charts() {
+            work = self.work_now();
+        } else {
+            // Out of sight, scripts still run on a market.
+            layout
+                .charts
+                .iter_mut()
+                .for_each(|c| c.symbol = self.chart.symbol.clone());
+        }
         self.insert_workspace(
             self.ws.list.len(),
             Ws {
@@ -403,6 +535,7 @@ impl App {
                 layout_id: UNTITLED,
                 layout_name: tr("Untitled").to_string(),
                 clean: None,
+                work: Some(work),
             },
         );
     }
@@ -438,6 +571,10 @@ impl App {
             None => None,
         };
         let name = self.ws.list.get(i).and_then(|w| w.name.clone());
+        let work = match self.ws.list.get(i) {
+            Some(w) if i != self.ws.current => w.work.clone(),
+            _ => Some(self.work_now()),
+        };
         if let Some(mut layout) = layout {
             // New charts, not the same ones twice.
             layout.all_charts_mut().for_each(|c| c.key = 0);
@@ -449,6 +586,7 @@ impl App {
                     layout_id: UNTITLED,
                     layout_name: tr("Untitled").to_string(),
                     clean: None,
+                    work,
                 },
             );
         }
@@ -630,10 +768,32 @@ impl App {
         }
     }
 
-    /// What its pill says: the name given, else its main chart's symbol.
+    /// On a desk without charts: the file or the chat it has open.
+    fn work_title(&self, i: usize) -> Option<String> {
+        use crate::shell::{Tab, Widget};
+        let work = if i == self.ws.current {
+            self.work_now()
+        } else {
+            self.ws.list.get(i)?.work.clone()?
+        };
+        let has = |p| self.desk_tree().is_some_and(|n| n.has(p));
+        let file = work.file.filter(|_| has(crate::desk::Piece::Tab(Tab::Editor)));
+        let chat = work.chat.filter(|_| has(crate::desk::Piece::Widget(Widget::Claude)));
+        let name = match file {
+            Some(f) => self.editor.title_of(&f),
+            None => self.claude.title_of(chat?)?.to_string(),
+        };
+        Some(crate::format::elide(&name, 26))
+    }
+
+    /// What its pill says: the name given, else its main chart's symbol
+    /// (without charts, its file or chat).
     pub fn ws_title(&self, i: usize) -> String {
         if let Some(n) = self.ws.list.get(i).and_then(|w| w.name.clone()) {
             return n;
+        }
+        if !self.desk_has_charts() {
+            return self.work_title(i).unwrap_or_else(|| tr("New").to_string());
         }
         self.ws_main(i)
             .map(|m| m.0)
@@ -644,6 +804,7 @@ impl App {
     /// The row above the top bar.
     pub(crate) fn workspace_bar(&mut self, ui: &mut Ui, t: &Theme) {
         let n = self.ws.list.len();
+        let charts = self.desk_has_charts();
         // The whole row, its side margins too, takes a dropped symbol.
         self.ws.bar = ui.max_rect().expand2(vec2(10.0, 0.0));
         // Set by the watchlist, drawn after this row: last pass's, while
@@ -680,10 +841,21 @@ impl App {
                 crate::titlebar::buttons(ui, t);
                 solid.push(ui.min_rect());
             }
+            if own {
+                w::vdivider(ui, t);
+            }
+            self.window_buttons(ui, t);
+            // Off the main desk: what its rail had.
+            if self.desk_tree().is_some() {
+                self.desk_side_buttons(ui, t);
+            }
+            solid.push(ui.min_rect());
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 // Room for the window buttons (macOS, while windowed).
                 ui.add_space(traffic_lights_room(ui.ctx()));
+                solid.push(self.desk_button(ui, t));
+                w::vdivider(ui, t);
                 // More pills than room: they scroll sideways (the wheel
                 // too), and the shown one is kept in sight.
                 let reveal = std::mem::take(&mut self.ws.reveal);
@@ -830,7 +1002,8 @@ impl App {
                                     drop = Some((from, x.x));
                                 }
                                 let tip = {
-                                    let main = self.ws_main(i).map(|(s, tf)| format!("{s} · {tf}")).unwrap_or_default();
+                                    let main = self.ws_main(i).filter(|(s, _)| charts && !s.is_empty());
+                                    let main = main.map(|(s, tf)| format!("{s} · {tf}")).unwrap_or_default();
                                     let key = if i < 9 {
                                         self.keys.label(Action::Workspace(i as u8 + 1))
                                     } else {
@@ -982,6 +1155,10 @@ fn incoming_pill(ui: &mut Ui, t: &Theme, number: usize, ticker: &str) -> egui::R
 /// row while windowed (they span about 70 of the system's points, whatever
 /// egui's zoom). None in fullscreen or elsewhere.
 fn traffic_lights_room(ctx: &egui::Context) -> f32 {
+    // (Other windows have the system's title bar there.)
+    if ctx.viewport_id() != egui::ViewportId::ROOT {
+        return 0.0;
+    }
     if cfg!(target_os = "macos") && !ctx.input(|i| i.viewport().fullscreen.unwrap_or(false)) {
         (80.0 / ctx.zoom_factor() - 10.0).max(0.0)
     } else {

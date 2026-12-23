@@ -1,8 +1,8 @@
-# Notes: market overview, custom indices, Seasonality
+# Notes: Overview, custom indices, Seasonality
 
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
-## Market overview (0.2.7, Nov 2026)
+## Overview (0.2.7, Nov 2026; called Market overview until 0.4.0)
 - **Top-bar button** (`ph::PRESENTATION_CHART`, left of the grid button; `Alt M`;
   `Arrangement::overview`, saved). Open, it takes the chart area *and* the
   bottom panel's place (no drawing toolbar, range bar or bottom panel); the
@@ -93,7 +93,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Performance needs 1W and Correlation 1M: shorter periods are dimmed in
   `analysis::periods`. Every chart eases in; tooltips on the picker's rows
   say what each one shows.
-- **Market overview:** the market is a dropdown; the treemap button (the
+- **Overview:** the market is a dropdown; the treemap button (the
   heatmap) and the chart picker sit before the periods; the chart is saved
   in the `overview` setting (`chart`). By sector, or a zoomed sector's
   stocks (`market_set`: sectors and the market are `analysis::basket`s of

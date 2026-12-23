@@ -2197,7 +2197,7 @@ impl App {
     /// Files dropped now go to the open note, not the agent's prompt.
     pub(crate) fn drop_is_for_note(&self, ctx: &egui::Context) -> bool {
         let at = ctx.input(|i| i.pointer.latest_pos());
-        let open = self.layout.tab == Some(crate::shell::Tab::Editor) && self.settings.is_none();
+        let open = self.tab_shows(crate::shell::Tab::Editor) && self.settings.is_none();
         open && self.editor.live.area.zip(at).is_some_and(|(r, p)| r.contains(p))
     }
 

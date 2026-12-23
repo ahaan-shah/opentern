@@ -1391,7 +1391,7 @@ impl App {
             }
             done.push(s.id);
         }
-        if self.agent_anim && self.layout.widget == Some(crate::shell::Widget::Watchlist) {
+        if self.agent_anim && self.widget_shows(crate::shell::Widget::Watchlist) {
             self.agent_steps(chat, steps);
         }
         let missed = match missed.is_empty() {

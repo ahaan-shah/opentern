@@ -1104,8 +1104,7 @@ impl App {
     /// Fills an alert's symbol details and study from the charts showing
     /// them (unchanged when no chart has them).
     pub(crate) fn fill_alert_context(&self, a: &mut Alert) {
-        let slots = self.slots.iter().flatten().map(|s| &s.chart);
-        for c in std::iter::once(&self.chart).chain(slots) {
+        for c in crate::desk::charts(&self.chart, &self.slots, &self.desks) {
             if c.symbol.id == a.symbol {
                 a.sym = Some(c.symbol.clone());
             }

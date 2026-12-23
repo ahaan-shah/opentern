@@ -638,7 +638,7 @@ impl App {
         };
         let o = &self.overview;
         let mut v = Vec::new();
-        if !self.overview_open() {
+        if !self.overview_shows() {
             v.push(Spot::Bar("overview"));
         }
         let market = p.market.unwrap_or(o.market);

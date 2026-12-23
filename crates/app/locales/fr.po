@@ -376,6 +376,9 @@ msgstr "Ajouter à une section de la liste"
 msgid "Add to chart"
 msgstr "Ajouter au graphique"
 
+msgid "Add to desk"
+msgstr "Ajouter au bureau"
+
 msgid "Add to favorites"
 msgstr "Ajouter aux favoris"
 
@@ -1406,6 +1409,9 @@ msgstr "Graphique à gauche"
 msgid "Chart to the right"
 msgstr "Graphique à droite"
 
+msgid "Chart toolbar"
+msgstr "Barre du graphique"
+
 msgid "Chart type"
 msgstr "Type de graphique"
 
@@ -1587,6 +1593,9 @@ msgstr "Cliquez sur une barre pour démarrer là"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Cliquez sur le bord gauche d’une ligne pour marquer un symbole d’une de sept couleurs. Chaque couleur est une liste à part."
+
+msgid "Click again to delete"
+msgstr "Cliquez à nouveau pour supprimer"
 
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "Cliquez sur la carte d'une alerte ou sa ligne dans l'historique : son graphique s'ouvre dans un nouvel espace, et les graphiques sur lesquels vous travaillez restent tels quels."
@@ -2154,6 +2163,9 @@ msgstr "Date et heure"
 msgid "Date range"
 msgstr "Plage de dates"
 
+msgid "Date ranges"
+msgstr "Plages de dates"
+
 msgid "Date/Time"
 msgstr "Date/heure"
 
@@ -2293,6 +2305,15 @@ msgstr "Refuser"
 
 msgid "Depth"
 msgstr "Profondeur"
+
+msgid "Desk in a new window"
+msgstr "Bureau dans une nouvelle fenêtre"
+
+msgid "Desk {n}"
+msgstr "Bureau {n}"
+
+msgid "Desks"
+msgstr "Bureaux"
 
 msgid "Detrended Price Oscillator"
 msgstr "Oscillateur de prix sans tendance"
@@ -4255,9 +4276,6 @@ msgstr "Jour férié boursier"
 msgid "Market open"
 msgstr "Marché ouvert"
 
-msgid "Market overview"
-msgstr "Vue du marché"
-
 msgid "Markets"
 msgstr "Marchés"
 
@@ -4672,6 +4690,9 @@ msgstr "Nouveau compte"
 msgid "New chat"
 msgstr "Nouveau chat"
 
+msgid "New desk"
+msgstr "Nouveau bureau"
+
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "Nouvel appareil ? Sur celui-ci, ouvrez Exporter et importer → Importer → Recevoir."
 
@@ -4722,6 +4743,9 @@ msgstr "Actualités"
 
 msgid "Next bar"
 msgstr "Barre suivante"
+
+msgid "Next desk"
+msgstr "Bureau suivant"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Prochains résultats {0}\nEstimation {1}"
@@ -5395,6 +5419,9 @@ msgstr "Volet au-dessus"
 msgid "Pane below"
 msgstr "Volet en dessous"
 
+msgid "Panels"
+msgstr "Panneaux"
+
 msgid "Paper Trading"
 msgstr "Trading fictif"
 
@@ -5689,6 +5716,9 @@ msgstr "7 derniers jours"
 
 msgid "Previous bar"
 msgstr "Barre précédente"
+
+msgid "Previous desk"
+msgstr "Bureau précédent"
 
 msgid "Previous layout"
 msgstr "Disposition précédente"
@@ -5991,6 +6021,9 @@ msgstr "Prix indiens en temps réel avec un compte Upstox. Créez une app sur up
 msgid "Realized"
 msgstr "Réalisé"
 
+msgid "Rearrange"
+msgstr "Réorganiser"
+
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "Rééquilibrer maintenant : récupérer le nombre d'actions du jour et en déduire les poids, en gardant le niveau"
 
@@ -6191,6 +6224,9 @@ msgstr "Jour de la République"
 
 msgid "Republic Proclamation Day"
 msgstr "Proclamation de la République"
+
+msgid "Research"
+msgstr "Recherche"
 
 msgid "Reset"
 msgstr "Réinitialiser"
@@ -6485,6 +6521,9 @@ msgstr "Enregistrer les modifications de « {name} » ?"
 
 msgid "Save chart template"
 msgstr "Enregistrer le modèle de graphique"
+
+msgid "Save desk"
+msgstr "Enregistrer le bureau"
 
 msgid "Save drawing template"
 msgstr "Enregistrer le modèle de dessin"
@@ -7255,6 +7294,9 @@ msgstr "Arrêté."
 msgid "Stop|order"
 msgstr "Stop"
 
+msgid "Strategies"
+msgstr "Stratégies"
+
 msgid "Strategies on live bars"
 msgstr "Stratégies sur les barres en direct"
 
@@ -7403,6 +7445,9 @@ msgstr "Prendre une capture (Alt+S)"
 
 msgid "Take back a change"
 msgstr "Annuler une modification"
+
+msgid "Take off this desk"
+msgstr "Retirer de ce bureau"
 
 msgid "Take profit"
 msgstr "Prise de profit"
@@ -7884,6 +7929,9 @@ msgstr "Analyse des transactions"
 
 msgid "Trades on chart"
 msgstr "Transactions sur le graphique"
+
+msgid "Trading"
+msgstr "Trading"
 
 msgid "Trading Sessions"
 msgstr "Séances de négociation"

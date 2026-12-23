@@ -48,7 +48,7 @@ impl App {
             self.store.set_value(&key, &over.to_string())
         };
         let file = file.to_string();
-        self.each_chart(|a| {
+        self.all_charts(|a| {
             for i in 0..a.scripts.len() {
                 if a.scripts[i].file == file && a.scripts[i].lang.in_process() {
                     a.compile_pine(i);
@@ -73,7 +73,7 @@ impl App {
             serde_json::to_string(&style).expect("booleans")
         };
         if self.store.set_value(&key, &json).is_ok() {
-            self.each_chart(|a| a.strategies.key = (0, 0, 0, false));
+            self.all_charts(|a| a.strategies.key = (0, 0, 0, false));
         }
     }
 
@@ -160,7 +160,7 @@ impl StrategyProps {
                         crate::equity::colors_json(&self.colors)
                     };
                     let _ = app.store.set_value(crate::equity::COLORS_KEY, &json);
-                    app.each_chart(|a| a.strategies.colors = Some(self.colors));
+                    app.all_charts(|a| a.strategies.colors = Some(self.colors));
                     done = Done::Close;
                 }
             });

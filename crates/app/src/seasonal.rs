@@ -75,6 +75,16 @@ pub struct Seasonal {
     pub years: Option<i16>,
 }
 
+impl Seasonal {
+    /// Another window's, the `n`th: its answers aren't mixed up with others'.
+    pub(crate) fn apart(n: u64) -> Seasonal {
+        Seasonal {
+            seq: n << 32,
+            ..Default::default()
+        }
+    }
+}
+
 impl App {
     /// Asks for the chart symbol's monthly bars when they aren't here.
     pub(crate) fn seasonal_want(&mut self) {

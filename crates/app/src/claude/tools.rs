@@ -893,7 +893,7 @@ impl App {
 
     /// The user is in the middle of a script.
     pub(super) fn writing_script(&self) -> bool {
-        self.layout.tab == Some(crate::shell::Tab::Editor) && self.editor.docs.iter().any(|d| d.dirty())
+        self.tab_shows(crate::shell::Tab::Editor) && self.editor.docs.iter().any(|d| d.dirty())
     }
 
     /// The strategy run a call names by its file, else the current one.

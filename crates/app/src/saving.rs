@@ -55,6 +55,17 @@ where
     Ok(read)
 }
 
+/// A saved part that can be left out when it doesn't read, instead of
+/// losing what it's in (`deserialize_with`).
+pub(crate) fn if_it_reads<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let v: serde_json::Value = serde::Deserialize::deserialize(d)?;
+    Ok(serde_json::from_value(v).ok())
+}
+
 /// [`each_that_reads`] for a layout's drawings, by symbol.
 pub(crate) fn drawings_that_read<'de, D, T>(
     d: D,

@@ -78,6 +78,16 @@ impl Default for Side {
     }
 }
 
+impl Side {
+    /// Another window's, the `n`th: its answers aren't mixed up with others'.
+    pub(crate) fn apart(n: u64) -> Side {
+        let mut s = Side::default();
+        s.hot_seq += n << 32;
+        s.news_seq += n << 32;
+        s
+    }
+}
+
 /// Seconds before a failed list asks again.
 const RETRY: u64 = 15;
 
@@ -91,7 +101,8 @@ fn ago(ms: i64) -> String {
 }
 
 impl App {
-    pub(crate) fn side_event(&mut self, e: opentern_data::Event) {
+    /// Hands back an answer that isn't for this window.
+    pub(crate) fn side_event(&mut self, e: opentern_data::Event) -> Option<opentern_data::Event> {
         match e {
             opentern_data::Event::Hotlist { seq, result } if seq == self.side.hot_seq => {
                 self.side.hot = Some(result);
@@ -105,8 +116,9 @@ impl App {
             opentern_data::Event::News { seq, result } if seq >= crate::claude::news::NEWS_BASE => {
                 self.claude.news.insert(seq, result);
             }
-            _ => {}
+            other => return Some(other),
         }
+        None
     }
 
     pub(crate) fn hotlists_widget(&mut self, ui: &mut Ui, t: &Theme) {

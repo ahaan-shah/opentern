@@ -115,6 +115,10 @@ impl History {
         true
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.past.is_empty() && self.future.is_empty()
+    }
+
     pub(crate) fn can_undo(&self) -> bool {
         !self.past.is_empty()
     }

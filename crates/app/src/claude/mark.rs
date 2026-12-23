@@ -144,7 +144,13 @@ pub fn face(ui: &Ui, center: egui::Pos2, radius: f32, t: &Theme, alpha: f32, bli
 /// The rail button: like `widgets::tool_button`, with the face for a
 /// glyph. It blinks as the pointer arrives and leaves.
 pub fn rail_button(ui: &mut Ui, t: &Theme, tip: &str, active: bool, size: f32) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+    let (_, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+    rail_look(ui, t, resp, tip, active)
+}
+
+/// Its look on a response the caller made (a desk's tab, dragged too).
+pub fn rail_look(ui: &Ui, t: &Theme, resp: Response, tip: &str, active: bool) -> Response {
+    let (rect, size) = (resp.rect, resp.rect.height());
     let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::STANDARD);
     let on = motion::toggle(ui.ctx(), resp.id.with("on"), active, motion::MICRO);
     if ui.is_rect_visible(rect) {

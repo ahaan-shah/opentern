@@ -187,7 +187,7 @@ impl App {
     /// Opens the saved layout `by` places on from this one (in the layout
     /// menu's order, wrapping round).
     pub fn step_layout(&mut self, by: isize) {
-        let ids: Vec<i64> = self.store.layouts().iter().map(|l| l.id).collect();
+        let ids: Vec<i64> = self.layouts_here().iter().map(|l| l.id).collect();
         let Some(k) = ids.iter().position(|id| *id == self.layout_id) else {
             return;
         };
@@ -204,7 +204,7 @@ impl App {
         let name = match name.map(str::trim).filter(|n| !n.is_empty()) {
             Some(n) => n.to_string(),
             None => {
-                let n = self.store.layouts().len() + 1;
+                let n = self.layouts_here().len() + 1;
                 trf!("Layout {n}")
             }
         };
@@ -332,7 +332,7 @@ impl App {
             self.new_layout();
             ui.close();
         }
-        let others: Vec<_> = self.store.layouts().to_vec();
+        let others = self.layouts_here();
         let mut open = None;
         let mut delete = None;
         if others.len() > 1 {

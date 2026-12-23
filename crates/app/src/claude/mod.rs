@@ -481,6 +481,8 @@ pub struct Claude {
     /// Each agent's sign-in, checked when its panel first shows.
     auth: HashMap<Agent, auth::Auth>,
     loaded: bool,
+    /// The chat to show once they're read (`Work::chat`).
+    to_show: Option<u64>,
     dirty: bool,
 }
 
@@ -540,7 +542,102 @@ fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 
+/// What the panel has open, each window its own (`desk/window.rs`). The
+/// chats themselves are everyone's.
+#[derive(Default)]
+pub(crate) struct Panel {
+    agent: Option<Agent>,
+    anim: Option<Anim>,
+    header_logo: Option<egui::Rect>,
+    view: View,
+    chat_query: String,
+    renaming: Option<(u64, String)>,
+    composer: Option<egui::Rect>,
+    attached: Vec<String>,
+    active: Option<u64>,
+    to_show: Option<u64>,
+    input: String,
+    panel: Option<egui::Rect>,
+    prompt_shown: bool,
+    typing_home: bool,
+    to_end: bool,
+    end_y: f32,
+}
+
 impl Claude {
+    pub(crate) fn another_panel(&self) -> Panel {
+        Panel {
+            agent: self.agent,
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn swap_panel(&mut self, p: &mut Panel) {
+        macro_rules! swap_all {
+            ($($f:ident),* $(,)?) => { $(std::mem::swap(&mut self.$f, &mut p.$f);)* };
+        }
+        swap_all!(
+            agent,
+            anim,
+            header_logo,
+            view,
+            chat_query,
+            renaming,
+            composer,
+            attached,
+            active,
+            to_show,
+            input,
+            panel,
+            prompt_shown,
+            typing_home,
+            to_end,
+            end_y,
+        );
+        // The chats were read while another window's panel was in.
+        if self.loaded {
+            self.agent = self.agent.or(p.agent);
+            if let Some(id) = self.to_show.take() {
+                self.show_chat(id);
+            }
+        }
+    }
+
+    /// The open chat for a workspace to keep (`Work::chat`).
+    pub(crate) fn chat_shown(&self) -> Option<u64> {
+        if self.loaded {
+            Some(self.active.unwrap_or(0))
+        } else {
+            self.to_show
+        }
+    }
+
+    /// Shows the chat a workspace had open; one that's gone, a new one's box.
+    pub(crate) fn show_chat(&mut self, id: u64) {
+        if !self.loaded {
+            self.to_show = Some(id);
+            return;
+        }
+        if self.active == Some(id) || (id == 0 && self.active.is_none()) {
+            return;
+        }
+        if let (Some(a), Some(was)) = (self.agent, self.active) {
+            self.last.insert(a, was);
+        }
+        let agent = self.chats.iter().find(|c| c.id == id).map(|c| c.agent);
+        self.active = agent.map(|_| id);
+        self.agent = agent.or(self.agent);
+        self.view = View::Chat;
+        self.renaming = None;
+        self.to_end = true;
+        self.dirty = true;
+    }
+
+    pub(crate) fn title_of(&self, id: u64) -> Option<&str> {
+        let chat = self.chats.iter().find(|c| c.id == id)?;
+        (!chat.title.is_empty()).then_some(chat.title.as_str())
+    }
+
     /// Whether the open chat is waiting for a permission answer.
     pub fn waiting(&self) -> bool {
         self.view == View::Chat
@@ -1045,6 +1142,9 @@ impl App {
             && c.chat().is_some_and(|x| x.agent != a)
         {
             c.active = c.last.get(&a).copied().filter(|id| c.chats.iter().any(|x| x.id == *id));
+        }
+        if let Some(id) = c.to_show.take() {
+            c.show_chat(id);
         }
     }
 
@@ -1811,7 +1911,7 @@ impl App {
             | Event::ToolDelta { .. } => {}
         }
         self.claude.dirty = true;
-        if (done || exited) && self.layout.widget != Some(crate::shell::Widget::Claude) {
+        if (done || exited) && !self.widget_shows(crate::shell::Widget::Claude) {
             self.claude.unseen = true;
         }
         if done {
@@ -1962,8 +2062,8 @@ impl App {
         let Some(at) = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()).flatten()) else {
             return;
         };
-        self.claude.typing_home = self.layout.widget == Some(crate::shell::Widget::Claude)
-            && self.claude.panel.is_some_and(|r| r.contains(at));
+        self.claude.typing_home =
+            self.widget_shows(crate::shell::Widget::Claude) && self.claude.panel.is_some_and(|r| r.contains(at));
     }
 
     /// Text typed with nothing focused, after a click in the panel: the

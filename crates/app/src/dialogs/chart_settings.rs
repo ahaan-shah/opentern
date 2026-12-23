@@ -120,9 +120,9 @@ impl ChartSettings {
         app.set_app_chart_look(&self.style);
         app.set_app_chart_ext(self.ext);
         if self.all {
-            app.style_everywhere(&self.style);
+            app.each_desk(|a| a.style_everywhere(&self.style));
             if ext_changed {
-                app.ext_everywhere(self.ext);
+                app.each_desk(|a| a.ext_everywhere(self.ext));
             }
         }
     }

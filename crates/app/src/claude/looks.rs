@@ -542,7 +542,7 @@ impl App {
                         Scope::Workspace => self.style_in_workspace(&style),
                         Scope::All => {
                             self.set_app_chart_look(&style);
-                            self.style_everywhere(&style);
+                            self.each_desk(|a| a.style_everywhere(&style));
                         }
                     }
                     text(format!("{name} is on {}.", scope.on()))

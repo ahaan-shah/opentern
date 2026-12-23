@@ -158,7 +158,7 @@ impl App {
 
 /// A chart window's builder: only where it opened, never where it is now
 /// (see `ChartWindow::opened`).
-fn builder(w: &ChartWindow, title: String) -> ViewportBuilder {
+pub(crate) fn builder(w: &ChartWindow, title: String) -> ViewportBuilder {
     let builder = ViewportBuilder::default()
         .with_title(title)
         .with_app_id(opentern_core::app_name())
@@ -176,7 +176,7 @@ fn builder(w: &ChartWindow, title: String) -> ViewportBuilder {
 /// and whether it's maximized. While it's maximized, minimized or
 /// fullscreen the place it had before is kept, so it opens back at its
 /// normal size; minimized or fullscreen, so is whether it was maximized.
-fn kept(info: &egui::ViewportInfo, was: (Option<[f32; 4]>, bool)) -> (Option<[f32; 4]>, bool) {
+pub(crate) fn kept(info: &egui::ViewportInfo, was: (Option<[f32; 4]>, bool)) -> (Option<[f32; 4]>, bool) {
     let aside = info.minimized.unwrap_or(false) || info.fullscreen.unwrap_or(false);
     let maximized = if aside { was.1 } else { info.maximized.unwrap_or(false) };
     let now = info.outer_rect.filter(|_| !aside && !maximized).map(|r| {

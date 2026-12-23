@@ -686,7 +686,7 @@ After a TradingView-style "AI marks up the chart" video. Settings →
 General → "Agent animations" (`App::agent_anim`, store key
 `agent_animations`) turns all of it off.
 - **The rest of the app** (`claude/cursor.rs`): the same pointer works the
-  Screener, Strategy Lab, Strategy Report, Indices, the market overview,
+  Screener, Strategy Lab, Strategy Report, Indices, the Overview,
   Seasonality, the watchlist, the panels' tabs and edges, the replay and
   alerts. The maintainer's rule (17 Dec 2026): **a thing happens as the cursor
   presses it, never before**, and it presses only what changes.

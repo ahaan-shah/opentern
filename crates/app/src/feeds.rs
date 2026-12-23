@@ -496,13 +496,13 @@ impl App {
         match catch_up {
             // The feed's history is new or was corrected: run those scripts
             // from the first bar (on a worker, so this is quick).
-            CatchUp::Replay => self.each_chart(|a| {
+            CatchUp::Replay => self.all_charts(|a| {
                 a.lend_daily();
                 let uids = a.feed_readers(&key);
                 a.rerun_pine(&uids);
             }),
             // Only the newest bars are new: step the forming bar again.
-            CatchUp::Step => self.each_chart(|a| {
+            CatchUp::Step => self.all_charts(|a| {
                 a.lend_daily();
                 if !a.feed_readers(&key).is_empty() {
                     a.update_pine();

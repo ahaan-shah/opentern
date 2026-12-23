@@ -376,6 +376,9 @@ msgstr ""
 msgid "Add to chart"
 msgstr ""
 
+msgid "Add to desk"
+msgstr ""
+
 msgid "Add to favorites"
 msgstr ""
 
@@ -1406,6 +1409,9 @@ msgstr ""
 msgid "Chart to the right"
 msgstr ""
 
+msgid "Chart toolbar"
+msgstr ""
+
 msgid "Chart type"
 msgstr ""
 
@@ -1586,6 +1592,9 @@ msgid "Click a bar to start from it"
 msgstr ""
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr ""
+
+msgid "Click again to delete"
 msgstr ""
 
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
@@ -2154,6 +2163,9 @@ msgstr ""
 msgid "Date range"
 msgstr ""
 
+msgid "Date ranges"
+msgstr ""
+
 msgid "Date/Time"
 msgstr ""
 
@@ -2292,6 +2304,15 @@ msgid "Deny"
 msgstr ""
 
 msgid "Depth"
+msgstr ""
+
+msgid "Desk in a new window"
+msgstr ""
+
+msgid "Desk {n}"
+msgstr ""
+
+msgid "Desks"
 msgstr ""
 
 msgid "Detrended Price Oscillator"
@@ -4255,9 +4276,6 @@ msgstr ""
 msgid "Market open"
 msgstr ""
 
-msgid "Market overview"
-msgstr ""
-
 msgid "Markets"
 msgstr ""
 
@@ -4672,6 +4690,9 @@ msgstr ""
 msgid "New chat"
 msgstr ""
 
+msgid "New desk"
+msgstr ""
+
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr ""
 
@@ -4721,6 +4742,9 @@ msgid "News"
 msgstr ""
 
 msgid "Next bar"
+msgstr ""
+
+msgid "Next desk"
 msgstr ""
 
 msgid "Next earnings {0}\nEstimate {1}"
@@ -5395,6 +5419,9 @@ msgstr ""
 msgid "Pane below"
 msgstr ""
 
+msgid "Panels"
+msgstr ""
+
 msgid "Paper Trading"
 msgstr ""
 
@@ -5688,6 +5715,9 @@ msgid "Previous 7 days"
 msgstr ""
 
 msgid "Previous bar"
+msgstr ""
+
+msgid "Previous desk"
 msgstr ""
 
 msgid "Previous layout"
@@ -5991,6 +6021,9 @@ msgstr ""
 msgid "Realized"
 msgstr ""
 
+msgid "Rearrange"
+msgstr ""
+
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr ""
 
@@ -6190,6 +6223,9 @@ msgid "Republic Day"
 msgstr ""
 
 msgid "Republic Proclamation Day"
+msgstr ""
+
+msgid "Research"
 msgstr ""
 
 msgid "Reset"
@@ -6484,6 +6520,9 @@ msgid "Save changes to “{name}”?"
 msgstr ""
 
 msgid "Save chart template"
+msgstr ""
+
+msgid "Save desk"
 msgstr ""
 
 msgid "Save drawing template"
@@ -7255,6 +7294,9 @@ msgstr ""
 msgid "Stop|order"
 msgstr ""
 
+msgid "Strategies"
+msgstr ""
+
 msgid "Strategies on live bars"
 msgstr ""
 
@@ -7402,6 +7444,9 @@ msgid "Take a snapshot (Alt+S)"
 msgstr ""
 
 msgid "Take back a change"
+msgstr ""
+
+msgid "Take off this desk"
 msgstr ""
 
 msgid "Take profit"
@@ -7883,6 +7928,9 @@ msgid "Trades analysis"
 msgstr ""
 
 msgid "Trades on chart"
+msgstr ""
+
+msgid "Trading"
 msgstr ""
 
 msgid "Trading Sessions"

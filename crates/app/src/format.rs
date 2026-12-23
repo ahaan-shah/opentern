@@ -320,6 +320,14 @@ pub fn countdown(ms: i64) -> String {
 }
 
 /// `text` cut to fit `max_w` points in `font`, ending in "…" when cut.
+pub fn elide(text: &str, most: usize) -> String {
+    if text.chars().count() <= most {
+        return text.to_string();
+    }
+    let kept: String = text.chars().take(most - 1).collect();
+    format!("{}…", kept.trim_end())
+}
+
 pub fn elide_to(p: &egui::Painter, text: &str, font: &egui::FontId, max_w: f32) -> String {
     let fits = |s: &str| {
         p.layout_no_wrap(s.to_string(), font.clone(), egui::Color32::WHITE)

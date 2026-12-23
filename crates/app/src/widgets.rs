@@ -179,17 +179,30 @@ pub fn tab_scroll<K: Copy + PartialEq + Send + Sync + 'static>(
     room: f32,
     tabs: impl FnOnce(&mut Ui, bool),
 ) {
-    let seen_id = egui::Id::new((id, "seen"));
+    // Each row its own (a desk has several): two sharing it undid each
+    // other's every frame.
+    let seen_id = ui.id().with((id, "seen"));
     let now = (open, crate::i18n::current() as u8, room as i32);
     let reveal = ui.data(|d| d.get_temp(seen_id)) != Some(now);
     ui.data_mut(|d| d.insert_temp(seen_id, now));
+    // The fade at an end that scrolls on only when there is one: it was
+    // drawn over the last tab and the line under the row.
+    let more_id = seen_id.with("more");
+    let more = ui.data(|d| d.get_temp(more_id)).unwrap_or(false);
     ui.scope(|ui| {
         ui.style_mut().always_scroll_the_only_direction = true;
-        egui::ScrollArea::horizontal()
+        if !more {
+            ui.spacing_mut().scroll.fade.strength = 0.0;
+        }
+        let out = egui::ScrollArea::horizontal()
             .id_salt(id)
             .max_width(room)
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
             .show(ui, |ui| tabs(ui, reveal));
+        let now_more = out.content_size.x > out.inner_rect.width() + 1.0;
+        if now_more != more {
+            ui.data_mut(|d| d.insert_temp(more_id, now_more));
+        }
     });
 }
 

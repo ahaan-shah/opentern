@@ -261,6 +261,7 @@ fn icon(item: Item) -> &'static str {
     match item {
         Item::Watchlists => ph::LIST_BULLETS,
         Item::Layouts => ph::LAYOUT,
+        Item::Desks => ph::SQUARES_FOUR,
         Item::Drawings => ph::PENCIL_SIMPLE_LINE,
         Item::Templates => ph::STACK,
         Item::Favorites => ph::STAR,
@@ -831,7 +832,7 @@ impl Transfer {
             .show(ui, |ui| pick_list(ui, t, &rows, &mut self.picks));
         ui.add_space(10.0);
         line(ui, t, tr("API keys and passwords aren't included."));
-        let unsaved = app.editor.docs.iter().filter(|d| d.dirty()).count();
+        let unsaved = app.editor.docs.iter().filter(|d| d.dirty()).count() + app.editor.unsaved_aside();
         if unsaved > 0 && self.picks.get(&Item::Scripts).copied().unwrap_or(true) {
             ui.add_space(4.0);
             line(
@@ -1608,8 +1609,10 @@ impl Review {
 impl App {
     /// Saves what's only in memory, so what's exported is what's on screen.
     pub(crate) fn save_for_transfer(&mut self) {
-        self.save_layout_now();
-        self.each_chart(|a| a.save_drawings(true));
+        self.each_desk(|a| {
+            a.save_layout_now();
+        });
+        self.all_charts(|a| a.save_drawings(true));
         self.save_watchlists();
         self.save_paper_now();
         self.refresh_alert_context();
@@ -2426,6 +2429,30 @@ mod tests {
         drop(reopened);
         let again = Driver::open(dir);
         assert!(again.app.notes.list.is_empty(), "and only once");
+    }
+
+    /// Merged onto a device with workspaces of its own, the import's layout
+    /// opens beside them.
+    #[test]
+    fn an_imported_layout_opens_beside_what_is_here() {
+        let mut from = Driver::new("transfer-beside-from");
+        seed(&mut from);
+        from.app.on_exit_for_tests();
+        let file = from.dir.join("x.opentern");
+        transfer::export(&from.dir, &Item::ALL, &file).unwrap();
+        let mut to = Driver::new("transfer-beside-to");
+        to.app.new_workspace();
+        to.frame(Vec::new());
+        to.app.on_exit_for_tests();
+        let dir = to.dir.clone();
+        transfer::stage(&dir, &file, &Item::ALL, Mode::Merge).unwrap();
+        transfer::apply_pending(&dir);
+        let again = Driver::open(dir);
+        assert_eq!(again.app.ws.list.len(), 3);
+        assert_eq!(
+            (again.app.ws.current, again.app.layout_name.as_str()),
+            (2, "Desktop layout")
+        );
     }
 
     /// The whole device-to-device flow with two real apps over a socket.

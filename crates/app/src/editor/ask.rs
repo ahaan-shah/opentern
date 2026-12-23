@@ -263,7 +263,7 @@ impl App {
         self.editor.closing = None;
         if answer == Answer::Cancel {
             self.updater.stay();
-            return;
+            return self.back_from_asking();
         }
         for f in &files {
             let Some(i) = self.doc_index(f) else { continue };
@@ -305,13 +305,14 @@ impl App {
         if self.editor.leaving || !ctx.input(|i| i.viewport().close_requested()) {
             return;
         }
+        self.gather_for_leaving();
         if self.editor.autosave {
             for i in self.unsaved_files() {
                 self.autosave_file(i);
             }
         }
         if self.unsaved_files().is_empty() {
-            return;
+            return self.back_from_asking();
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
@@ -321,12 +322,42 @@ impl App {
         ctx.request_repaint();
     }
 
+    /// Every window's and workspace's unsaved files, to this Editor: they're
+    /// asked about together.
+    pub(crate) fn gather_for_leaving(&mut self) {
+        self.back_from_asking();
+        let mut had = Vec::new();
+        self.each_desk(|a| {
+            had.push(a.work_now());
+            if a.desks.who.is_some() {
+                a.show_files(&[], None);
+            }
+        });
+        self.editor.had = had;
+        self.editor.gather_unsaved();
+    }
+
+    /// The files gathered to be asked about go back to the windows and the
+    /// workspaces they're from.
+    pub(crate) fn back_from_asking(&mut self) {
+        let had = std::mem::take(&mut self.editor.had);
+        if had.is_empty() {
+            return;
+        }
+        let mut had = had.into_iter();
+        self.each_desk(|a| {
+            if let Some(w) = had.next() {
+                a.show_files(&w.files, w.file.as_deref());
+            }
+        });
+    }
+
     /// The question on the way out, over the whole window.
     pub(crate) fn leaving_prompt(&mut self, ctx: &egui::Context, t: &Theme) {
         if self.editor.closing == Some(Closing::App) {
             if self.unsaved_files().is_empty() {
                 self.editor.closing = None;
-                return;
+                return self.back_from_asking();
             }
             self.unsaved_prompt(ctx, t, ctx.content_rect(), Closing::App);
         }
@@ -338,7 +369,7 @@ impl App {
 
     /// Saves a file by itself, unless it changed on disk meanwhile (then
     /// it's for the user to say).
-    fn autosave_file(&mut self, i: usize) -> bool {
+    pub(super) fn autosave_file(&mut self, i: usize) -> bool {
         let d = &self.editor.docs[i];
         let path = self.scripts_dir().join(&d.key);
         let on_disk = std::fs::metadata(&path).and_then(|m| m.modified()).ok();

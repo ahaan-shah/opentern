@@ -304,7 +304,7 @@ impl App {
                 Scope::Workspace => self.each_chart(|a| a.set_ext(on)),
                 Scope::All => {
                     self.set_app_chart_ext(on);
-                    self.ext_everywhere(on);
+                    self.each_desk(|a| a.ext_everywhere(on));
                 }
             }
         }

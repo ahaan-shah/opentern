@@ -514,7 +514,7 @@ impl App {
                 .then(|| moved(file).map(|f| format!("{lang}:{f}")))?
         };
         let (root, sdk) = (self.scripts_dir(), self.sdk_dir());
-        self.each_chart(|a| {
+        self.all_charts(|a| {
             for i in 0..a.scripts.len() {
                 let Some(dest) = moved(&a.scripts[i].file) else {
                     continue;

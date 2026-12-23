@@ -376,6 +376,9 @@ msgstr "Добавление в раздел списка"
 msgid "Add to chart"
 msgstr "Добавить на график"
 
+msgid "Add to desk"
+msgstr "Добавить на стол"
+
 msgid "Add to favorites"
 msgstr "Добавить в избранное"
 
@@ -1406,6 +1409,9 @@ msgstr "График слева"
 msgid "Chart to the right"
 msgstr "График справа"
 
+msgid "Chart toolbar"
+msgstr "Панель графика"
+
 msgid "Chart type"
 msgstr "Тип графика"
 
@@ -1587,6 +1593,9 @@ msgstr "Щёлкните бар, чтобы начать с него"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Щёлкните по левому краю строки, чтобы отметить символ флажком одного из семи цветов. Каждый цвет — отдельный список."
+
+msgid "Click again to delete"
+msgstr "Нажмите ещё раз, чтобы удалить"
 
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "Нажмите на карточку оповещения или его строку в истории, и его график откроется в новой рабочей области, а графики, с которыми вы работаете, останутся как есть."
@@ -2154,6 +2163,9 @@ msgstr "Дата и время"
 msgid "Date range"
 msgstr "Диапазон дат"
 
+msgid "Date ranges"
+msgstr "Диапазоны дат"
+
 msgid "Date/Time"
 msgstr "Дата/время"
 
@@ -2293,6 +2305,15 @@ msgstr "Отклонить"
 
 msgid "Depth"
 msgstr "Глубина"
+
+msgid "Desk in a new window"
+msgstr "Стол в новом окне"
+
+msgid "Desk {n}"
+msgstr "Стол {n}"
+
+msgid "Desks"
+msgstr "Столы"
 
 msgid "Detrended Price Oscillator"
 msgstr "Осциллятор цены без тренда"
@@ -4255,9 +4276,6 @@ msgstr "Биржевой выходной"
 msgid "Market open"
 msgstr "Рынок открыт"
 
-msgid "Market overview"
-msgstr "Обзор рынка"
-
 msgid "Markets"
 msgstr "Рынки"
 
@@ -4672,6 +4690,9 @@ msgstr "Новый счёт"
 msgid "New chat"
 msgstr "Новый чат"
 
+msgid "New desk"
+msgstr "Новый стол"
+
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "Новое устройство? Откройте на нём Экспорт и импорт → Импорт → Получить."
 
@@ -4722,6 +4743,9 @@ msgstr "Новости"
 
 msgid "Next bar"
 msgstr "Следующий бар"
+
+msgid "Next desk"
+msgstr "Следующий стол"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Следующий отчёт {0}\nПрогноз {1}"
@@ -5395,6 +5419,9 @@ msgstr "Панель выше"
 msgid "Pane below"
 msgstr "Панель ниже"
 
+msgid "Panels"
+msgstr "Панели"
+
 msgid "Paper Trading"
 msgstr "Демоторговля"
 
@@ -5689,6 +5716,9 @@ msgstr "Последние 7 дней"
 
 msgid "Previous bar"
 msgstr "Предыдущий бар"
+
+msgid "Previous desk"
+msgstr "Предыдущий стол"
 
 msgid "Previous layout"
 msgstr "Предыдущий макет"
@@ -5991,6 +6021,9 @@ msgstr "Цены Индии в реальном времени со счётом
 msgid "Realized"
 msgstr "Реализовано"
 
+msgid "Rearrange"
+msgstr "Переставить"
+
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "Ребалансировать сейчас: загрузить текущее число акций и задать по нему веса, сохранив уровень"
 
@@ -6191,6 +6224,9 @@ msgstr "День Республики"
 
 msgid "Republic Proclamation Day"
 msgstr "День провозглашения Республики"
+
+msgid "Research"
+msgstr "Исследования"
 
 msgid "Reset"
 msgstr "Сбросить"
@@ -6485,6 +6521,9 @@ msgstr "Сохранить изменения в «{name}»?"
 
 msgid "Save chart template"
 msgstr "Сохранить шаблон графика"
+
+msgid "Save desk"
+msgstr "Сохранить стол"
 
 msgid "Save drawing template"
 msgstr "Сохранить шаблон рисунка"
@@ -7255,6 +7294,9 @@ msgstr "Остановлено."
 msgid "Stop|order"
 msgstr "Стоп"
 
+msgid "Strategies"
+msgstr "Стратегии"
+
 msgid "Strategies on live bars"
 msgstr "Стратегии на живых барах"
 
@@ -7403,6 +7445,9 @@ msgstr "Сделать снимок (Alt+S)"
 
 msgid "Take back a change"
 msgstr "Отменить изменение"
+
+msgid "Take off this desk"
+msgstr "Убрать с этого стола"
 
 msgid "Take profit"
 msgstr "Тейк-профит"
@@ -7884,6 +7929,9 @@ msgstr "Анализ сделок"
 
 msgid "Trades on chart"
 msgstr "Сделки на графике"
+
+msgid "Trading"
+msgstr "Торговля"
 
 msgid "Trading Sessions"
 msgstr "Торговые сессии"

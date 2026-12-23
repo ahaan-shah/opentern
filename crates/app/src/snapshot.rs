@@ -13,11 +13,62 @@ pub enum Snap {
     Agent,
 }
 
+/// The picture of a window that isn't the main one, once it's drawn.
+#[derive(Clone, Default)]
+pub(crate) struct Read(std::sync::Arc<std::sync::Mutex<Option<egui::ColorImage>>>);
+
+impl Read {
+    fn take(&self) -> Option<egui::ColorImage> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }
+
+    /// eframe only takes the main window's screenshot: the others' pixels
+    /// are read back at the end of a frame, after everything is drawn.
+    fn ask(&self, ctx: &egui::Context) {
+        use eframe::glow::HasContext as _;
+        let to = self.0.clone();
+        let read = eframe::egui_glow::CallbackFn::new(move |info, painter| {
+            let [w, h] = info.screen_size_px;
+            let mut px = vec![0u8; w as usize * h as usize * 4];
+            // SAFETY: the buffer has room for every pixel of the window,
+            // four bytes each, and the context is this window's.
+            unsafe {
+                painter.gl().read_pixels(
+                    0,
+                    0,
+                    w as i32,
+                    h as i32,
+                    eframe::glow::RGBA,
+                    eframe::glow::UNSIGNED_BYTE,
+                    eframe::glow::PixelPackData::Slice(Some(&mut px)),
+                );
+            }
+            // GL's rows start at the bottom.
+            let rows = px.chunks_exact(w.max(1) as usize * 4).rev();
+            let pixels = rows.flat_map(|r| r.as_chunks::<4>().0);
+            let pixels = pixels.map(|&[r, g, b, _]| egui::Color32::from_rgb(r, g, b)).collect();
+            let image = egui::ColorImage::new([w as usize, h as usize], pixels);
+            *to.lock().unwrap_or_else(|e| e.into_inner()) = Some(image);
+        });
+        let last = egui::LayerId::new(egui::Order::Debug, egui::Id::new("snapshot-read"));
+        ctx.layer_painter(last).add(egui::PaintCallback {
+            rect: ctx.content_rect(),
+            callback: std::sync::Arc::new(read),
+        });
+        ctx.request_repaint();
+    }
+}
+
 impl App {
     /// Asks the window for a screenshot; the chart area is cut from it
     /// when it arrives (next frame or so).
     pub fn take_snapshot(&mut self, kind: Snap) {
         self.snap = Some(kind);
+        if self.desks.who.is_some() {
+            self.snap_read = Read::default();
+            self.egui_ctx.request_repaint();
+            return;
+        }
         self.egui_ctx
             .send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
         self.egui_ctx.request_repaint();
@@ -25,12 +76,20 @@ impl App {
 
     pub(crate) fn poll_snapshot(&mut self, ctx: &egui::Context) {
         let Some(kind) = self.snap else { return };
-        let image = ctx.input(|i| {
-            i.events.iter().find_map(|e| match e {
-                egui::Event::Screenshot { image, .. } => Some(image.clone()),
-                _ => None,
+        let image = if self.desks.who.is_some() {
+            let read = self.snap_read.take().map(std::sync::Arc::new);
+            if read.is_none() && self.desks.faded_in(ctx) >= 1.0 {
+                self.snap_read.ask(ctx);
+            }
+            read
+        } else {
+            ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
             })
-        });
+        };
         let Some(image) = image else { return };
         self.snap = None;
         let ppp = ctx.pixels_per_point();

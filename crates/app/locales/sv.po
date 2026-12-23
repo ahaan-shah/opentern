@@ -376,6 +376,9 @@ msgstr "Lägg till i ett avsnitt i bevakningslistan"
 msgid "Add to chart"
 msgstr "Lägg till i diagrammet"
 
+msgid "Add to desk"
+msgstr "Lägg till på skrivbordet"
+
 msgid "Add to favorites"
 msgstr "Lägg till i favoriter"
 
@@ -1406,6 +1409,9 @@ msgstr "Diagrammet till vänster"
 msgid "Chart to the right"
 msgstr "Diagrammet till höger"
 
+msgid "Chart toolbar"
+msgstr "Diagramfält"
+
 msgid "Chart type"
 msgstr "Diagramtyp"
 
@@ -1587,6 +1593,9 @@ msgstr "Klicka på en stapel för att börja där"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Klicka på en rads vänstra kant för att flagga en symbol i en av sju färger. Varje färg är en egen lista."
+
+msgid "Click again to delete"
+msgstr "Klicka igen för att ta bort"
 
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "Klicka på ett larms kort eller dess rad i historiken, så öppnas dess diagram i en ny arbetsyta och diagrammen du arbetar med får vara i fred."
@@ -2154,6 +2163,9 @@ msgstr "Datum och tid"
 msgid "Date range"
 msgstr "Datumintervall"
 
+msgid "Date ranges"
+msgstr "Datumintervall"
+
 msgid "Date/Time"
 msgstr "Datum/tid"
 
@@ -2293,6 +2305,15 @@ msgstr "Neka"
 
 msgid "Depth"
 msgstr "Djup"
+
+msgid "Desk in a new window"
+msgstr "Skrivbord i nytt fönster"
+
+msgid "Desk {n}"
+msgstr "Skrivbord {n}"
+
+msgid "Desks"
+msgstr "Skrivbord"
 
 msgid "Detrended Price Oscillator"
 msgstr "Trendrensad prisoscillator"
@@ -4255,9 +4276,6 @@ msgstr "Börsfri dag"
 msgid "Market open"
 msgstr "Marknaden öppen"
 
-msgid "Market overview"
-msgstr "Marknadsöversikt"
-
 msgid "Markets"
 msgstr "Marknader"
 
@@ -4672,6 +4690,9 @@ msgstr "Nytt konto"
 msgid "New chat"
 msgstr "Ny chatt"
 
+msgid "New desk"
+msgstr "Nytt skrivbord"
+
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "Ny enhet? Öppna Exportera och importera → Importera → Ta emot på den."
 
@@ -4722,6 +4743,9 @@ msgstr "Nyheter"
 
 msgid "Next bar"
 msgstr "Nästa stapel"
+
+msgid "Next desk"
+msgstr "Nästa skrivbord"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Nästa rapport {0}\nPrognos {1}"
@@ -5395,6 +5419,9 @@ msgstr "Rutan ovanför"
 msgid "Pane below"
 msgstr "Rutan nedanför"
 
+msgid "Panels"
+msgstr "Paneler"
+
 msgid "Paper Trading"
 msgstr "Övningshandel"
 
@@ -5689,6 +5716,9 @@ msgstr "Senaste 7 dagarna"
 
 msgid "Previous bar"
 msgstr "Föregående stapel"
+
+msgid "Previous desk"
+msgstr "Föregående skrivbord"
 
 msgid "Previous layout"
 msgstr "Föregående layout"
@@ -5991,6 +6021,9 @@ msgstr "Indiska realtidspriser med ett Upstox-konto. Skapa en app på upstox.com
 msgid "Realized"
 msgstr "Realiserat"
 
+msgid "Rearrange"
+msgstr "Ordna om"
+
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "Vikta om nu: hämta dagens antal aktier och sätt vikterna efter dem, med samma nivå"
 
@@ -6191,6 +6224,9 @@ msgstr "Republikens dag"
 
 msgid "Republic Proclamation Day"
 msgstr "Republikens utropande"
+
+msgid "Research"
+msgstr "Analys"
 
 msgid "Reset"
 msgstr "Återställ"
@@ -6485,6 +6521,9 @@ msgstr "Spara ändringarna i ”{name}”?"
 
 msgid "Save chart template"
 msgstr "Spara diagrammall"
+
+msgid "Save desk"
+msgstr "Spara skrivbordet"
 
 msgid "Save drawing template"
 msgstr "Spara ritmall"
@@ -7255,6 +7294,9 @@ msgstr "Stoppat."
 msgid "Stop|order"
 msgstr "Stopp"
 
+msgid "Strategies"
+msgstr "Strategier"
+
 msgid "Strategies on live bars"
 msgstr "Strategier på live-staplar"
 
@@ -7403,6 +7445,9 @@ msgstr "Ta en ögonblicksbild (Alt+S)"
 
 msgid "Take back a change"
 msgstr "Ångra en ändring"
+
+msgid "Take off this desk"
+msgstr "Ta bort från skrivbordet"
 
 msgid "Take profit"
 msgstr "Ta hem vinst"
@@ -7884,6 +7929,9 @@ msgstr "Affärsanalys"
 
 msgid "Trades on chart"
 msgstr "Affärer i diagrammet"
+
+msgid "Trading"
+msgstr "Handel"
 
 msgid "Trading Sessions"
 msgstr "Handelssessioner"
