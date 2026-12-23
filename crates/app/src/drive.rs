@@ -426,6 +426,10 @@ mod tests {
     fn prices_read_with_see_through_candles() {
         let mut d = Driver::new("solid-prices");
         d.wait(|a| a.chart.bars.len() > 80);
+        // (Once the desk has faded in.)
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
         let c = opentern_series::Rgba::hex(0x2962FF);
         let s = &mut d.app.chart.style;
         (s.up_body, s.down_body) = (c.transp(90), c.transp(90));
@@ -3635,7 +3639,7 @@ mod formula_tests {
         for _ in 0..40 {
             d.frame(vec![]);
         }
-        let top = 900.0 - crate::shell::TABS_H - d.app.layout.panel_h;
+        let top = 900.0 - crate::shell::GAP - crate::shell::STRIP_H - d.app.layout.panel_h;
         d.drag(pos2(700.0, top), pos2(700.0, 2.0));
         for _ in 0..5 {
             d.frame(vec![]);
@@ -3821,7 +3825,7 @@ mod formula_tests {
     fn settings_shows_over_a_maximized_bottom_panel() {
         let mut d = Driver::new("settings-over-max");
         d.app.layout.tab = Some(crate::shell::Tab::Screener);
-        d.app.layout.panel_max = true;
+        d.app.size_panel(crate::claude::control::PanelSize::Max);
         d.frame(vec![]);
         assert!(d.texts().iter().any(|t| t == "Screener"));
         d.app.open_settings(crate::settings::Cat::General);
@@ -3832,7 +3836,7 @@ mod formula_tests {
         assert!(!texts.iter().any(|t| t == "Screener"), "{texts:?}");
         d.app.settings = None;
         d.frame(vec![]);
-        assert!(d.app.layout.panel_max);
+        assert!(d.app.panel_whole());
         assert!(d.texts().iter().any(|t| t == "Screener"));
     }
 
@@ -4132,7 +4136,6 @@ mod formula_tests {
     /// clear of the panel's own buttons.
     #[test]
     fn the_open_panel_tab_is_in_view_in_a_narrow_window() {
-        use crate::icons::ph;
         use crate::shell::Tab;
         let mut d = Driver::new("narrow-tabs");
         d.screen = vec2(760.0, 640.0);
@@ -4142,12 +4145,13 @@ mod formula_tests {
             for _ in 0..60 {
                 d.frame(vec![]);
             }
+            // (Short of room, the tabs are their icons.)
+            let icon = crate::desk::Piece::Tab(tab).icon();
             let title = crate::i18n::tr(tab.title());
-            let max = d.text_rects(ph::ARROWS_OUT_SIMPLE);
             let shown = d
                 .labelled_rects()
                 .into_iter()
-                .any(|(s, r, clip)| s == title && clip.contains_rect(r) && max.iter().any(|m| r.right() < m.left()));
+                .any(|(s, r, clip)| (s == title || s == icon) && clip.contains_rect(r));
             assert!(shown, "{tab:?}");
         }
     }
@@ -5360,7 +5364,17 @@ mod formula_tests {
             .into_iter()
             .find(|r| r.top() < crate::workspaces::BAR_H)
             .unwrap();
-        let empty = pos2(pill.right() + 100.0, pill.center().y);
+        // Between the chart's buttons, which sit in the row too.
+        let y = pill.center().y;
+        let free: Vec<f32> = (0..(d.screen.x / 10.0) as usize)
+            .map(|k| k as f32 * 10.0)
+            .filter(|x| {
+                d.move_to(pos2(*x, y));
+                d.app.titlebar_drag
+            })
+            .collect();
+        assert!(free.len() > 10, "there's room to take the window by: {free:?}");
+        let empty = pos2(free[free.len() / 2], y);
         d.move_to(empty);
         assert!(d.app.titlebar_drag, "empty row moves the window");
         d.move_to(pill.center());

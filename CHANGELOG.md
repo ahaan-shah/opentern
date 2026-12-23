@@ -4,14 +4,19 @@
 
 ### Added
 - **Desks:** build your own Opentern. **New desk** (click the desk's name at the top left) opens a blank one; drag in the charts, the Editor, the agent, a watchlist or anything else, and each piece snaps where you hold it. Drop one on the middle of another and they share tabs. Press Enter and it's your desk, with its own workspaces and layouts. Make as many as you like, or start from a ready-made one.
-- **Rearrange a desk any time:** drag a panel by its tab, drag the gaps to resize, and double-click a tab to fill the window with it.
+- **Rearrange a desk any time:** drag a panel by its tab, drag the gaps to resize, and double-click a tab to fill the window with it. TernDesk, the one with everything, works the same way: drag the side panel below the chart or the bottom panel beside it.
+- **Collapse any panel** beside the main one: click its open tab and it folds to its icons, click an icon to open it again. A panel on its own has a button for it.
 - **Desks in their own windows:** open one in a new window (`Ctrl Alt N`), say on another monitor. It comes back there the next time you start Opentern. `Ctrl Alt PageDown` and `Ctrl Alt PageUp` go through your desks.
-- **Workspaces remember their Editor files and agent chat,** so one can be a script and another a chat. A new one doesn't ask for a symbol.
+- **Every workspace is its own:** it remembers its panels and what they show (the Overview's market, the Screener's filters), its Editor files and its agent chat. A new one doesn't ask for a symbol.
+- **The agent knows your desks:** ask it to add, move, resize or remove a panel, or to make, switch or rename a desk. When a job needs a panel your desk doesn't have, it works in the background and tells you the result. If you have a desk for that job, it can take you there and bring you back when it's done.
 - **Desks in Export and import,** with the layouts saved on them.
 
 ### Changed
-- **The bottom panels are one rounded card,** like the side panel.
+- **A clearer Screener:** every row has the symbol's logo, its change in a green or red pill and a small chart of its last bars, and Add indicator sits beside Add filter.
+- The rows at the top stand closer together, for a taller chart.
+- **The bottom panels are one rounded card,** like the side panel. Short of room, its tabs are icons.
 - **Market overview is now Overview.** It sits with the theme switch and Settings at the top right.
+- Log, auto and % are only on the price scale now, not in the date range bar too.
 
 ## 0.3.30 (2026-12-22)
 

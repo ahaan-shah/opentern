@@ -220,10 +220,10 @@ fn it_shows_only_over_the_charts() {
     assert!(shown(&d));
 
     d.app.layout.tab = Some(Tab::Report);
-    d.app.layout.panel_max = true;
+    d.app.size_panel(crate::claude::control::PanelSize::Max);
     settle(&mut d);
     assert!(!shown(&d), "not over a maximized bottom panel");
-    d.app.layout.panel_max = false;
+    d.app.leave_whole();
     settle(&mut d);
     assert!(shown(&d));
 

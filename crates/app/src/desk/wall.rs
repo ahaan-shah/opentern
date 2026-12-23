@@ -1,7 +1,7 @@
 //! What a blank desk shows: Opentern's bird and name as a drawing on a
-//! drafting board. A grid of dots, the letters in outline over their
-//! guides, and the logo in its construction lines, all drawn on as it
-//! opens. The dots wake near a held piece.
+//! drafting board. A grid of dots, and the logo in its construction lines
+//! over the name: a pen draws the letters as it opens, then they fill up
+//! from their feet. The dots wake near a held piece.
 
 use crate::motion;
 use crate::shell::{CARD_R, GAP};
@@ -20,10 +20,7 @@ const FONT: &[u8] = include_bytes!("../../assets/fonts/InterDisplay-SemiBold.ttf
 struct Letters {
     /// Each letter's lines.
     each: Vec<Vec<Vec<Pos2>>>,
-    /// Corners and the ends of curves, for the little nodes.
-    nodes: Vec<Vec<Pos2>>,
     width: f32,
-    x_height: f32,
     cap: f32,
     foot: f32,
 }
@@ -32,6 +29,8 @@ struct Letters {
 struct Pen {
     lines: Vec<Vec<Pos2>>,
     x: f32,
+    /// The font's units in an em.
+    em: f32,
     at: Pos2,
 }
 
@@ -44,7 +43,7 @@ impl Pen {
     }
 
     fn map(&self, x: f32, y: f32) -> Pos2 {
-        pos2(self.x + x, -y)
+        pos2(self.x + x / self.em, -y / self.em)
     }
 
     fn curve(&mut self, n: usize, f: impl Fn(f32) -> Pos2) {
@@ -66,7 +65,7 @@ impl skrifa::outline::OutlinePen for Pen {
 
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
         let (a, b, c) = (self.at, self.map(cx, cy), self.map(x, y));
-        self.curve(5, |t| {
+        self.curve(14, |t| {
             let (p, q) = (a.lerp(b, t), b.lerp(c, t));
             p.lerp(q, t)
         });
@@ -74,7 +73,7 @@ impl skrifa::outline::OutlinePen for Pen {
 
     fn curve_to(&mut self, ax: f32, ay: f32, bx: f32, by: f32, x: f32, y: f32) {
         let (a, b, c, d) = (self.at, self.map(ax, ay), self.map(bx, by), self.map(x, y));
-        self.curve(8, |t| {
+        self.curve(18, |t| {
             let (p, q, r) = (a.lerp(b, t), b.lerp(c, t), c.lerp(d, t));
             p.lerp(q, t).lerp(q.lerp(r, t), t)
         });
@@ -98,31 +97,34 @@ fn letters() -> &'static Letters {
         use skrifa::outline::DrawSettings;
         let mut out = Letters {
             each: Vec::new(),
-            nodes: Vec::new(),
             width: 1.0,
-            x_height: 0.55,
             cap: 0.73,
             foot: 0.2,
         };
         let Ok(font) = skrifa::FontRef::new(FONT) else {
             return out;
         };
-        let (one, plain) = (Size::new(1.0), LocationRef::default());
+        // (In the font's own units: at a size of 1 its points are rounded to
+        // 64ths of an em, and the curves come out lumpy.)
+        let (own, plain) = (Size::unscaled(), LocationRef::default());
         let (map, shapes) = (font.charmap(), font.outline_glyphs());
-        let wide = font.glyph_metrics(one, plain);
-        let m = font.metrics(one, plain);
-        out.x_height = m.x_height.unwrap_or(out.x_height);
-        out.cap = m.cap_height.unwrap_or(out.cap);
+        let wide = font.glyph_metrics(own, plain);
+        let m = font.metrics(own, plain);
+        let em = f32::from(m.units_per_em.max(1));
+        out.cap = m.cap_height.map_or(out.cap, |c| c / em);
         let mut x = 0.0;
         for c in "Opentern".chars() {
             let Some(g) = map.map(c) else { continue };
-            let mut pen = Pen { x, ..Pen::default() };
+            let mut pen = Pen {
+                x,
+                em,
+                ..Pen::default()
+            };
             if let Some(shape) = shapes.get(g) {
-                let _ = shape.draw(DrawSettings::unhinted(one, plain), &mut pen);
+                let _ = shape.draw(DrawSettings::unhinted(own, plain), &mut pen);
             }
             // A touch closer than the font sets it, as large titles are.
-            x += wide.advance_width(g).unwrap_or(0.6) - 0.012;
-            out.nodes.push(pen.lines.iter().flat_map(|l| nodes(l)).collect());
+            x += wide.advance_width(g).map_or(0.6, |w| w / em) - 0.012;
             out.each.push(pen.lines);
         }
         // From ink to ink.
@@ -132,33 +134,8 @@ fn letters() -> &'static Letters {
         out.width = right - left;
         let shift = |p: &mut Pos2| p.x -= left;
         out.each.iter_mut().flatten().flatten().for_each(shift);
-        out.nodes.iter_mut().flatten().for_each(shift);
         out
     })
-}
-
-/// A closed line's corners, and where its curves turn back (its furthest
-/// points each way).
-fn nodes(l: &[Pos2]) -> Vec<Pos2> {
-    let n = l.len().saturating_sub(1);
-    let mut out: Vec<Pos2> = Vec::new();
-    for k in 0..n {
-        let (a, b, c) = (l[(k + n - 1) % n], l[k], l[(k + 1) % n]);
-        let (u, v) = ((b - a).normalized(), (c - b).normalized());
-        let turn = u.dot(v).clamp(-1.0, 1.0).acos().to_degrees();
-        if turn > 34.0 {
-            out.push(b);
-        }
-    }
-    if out.is_empty() {
-        let by = |f: fn(&Pos2) -> f32| {
-            let least = l.iter().min_by(|a, b| f(a).total_cmp(&f(b)));
-            least.copied()
-        };
-        let ends = [by(|p| p.x), by(|p| -p.x), by(|p| p.y), by(|p| -p.y)];
-        out.extend(ends.into_iter().flatten());
-    }
-    out
 }
 
 /// How far a part of the drawing has come: it starts at `from` seconds and
@@ -168,7 +145,7 @@ fn part(since: f32, from: f32, long: f32) -> f32 {
 }
 
 /// All drawn by then.
-const DRAWN: f32 = 1.5;
+const DRAWN: f32 = 1.7;
 
 /// `hand`: where a piece is held; `since`: seconds since it opened; `k`: how
 /// much of the wall there is; `bare`: how much of the name.
@@ -182,7 +159,14 @@ pub(super) fn wall(ui: &Ui, t: &Theme, desk: Rect, hand: Option<Pos2>, since: f3
     let r = desk.shrink(GAP);
     let p = ui.painter().with_clip_rect(r);
     let round = CornerRadius::same(CARD_R as u8);
-    p.rect_filled(r, round, motion::with_alpha(t.bg, k));
+    // A light theme's board is white paper: its grey ground looked murky
+    // under the green.
+    let paper = if t.dark {
+        t.bg
+    } else {
+        motion::lerp_color(t.card, Color32::WHITE, 0.6)
+    };
+    p.rect_filled(r, round, motion::with_alpha(paper, k));
     let c = r.center() - vec2(0.0, r.height() * 0.09);
     // Daylight on the board, from its middle.
     let light = |far: Vec2, ink: Color32, a: f32| {
@@ -194,12 +178,12 @@ pub(super) fn wall(ui: &Ui, t: &Theme, desk: Rect, hand: Option<Pos2>, since: f3
         );
     };
     let far = vec2(r.width() * 0.62, r.height() * 0.95);
-    light(far, t.accent, if t.dark { 1.0 } else { 0.9 });
-    light(
-        far * 0.55,
-        motion::lerp_color(t.accent, t.text, 0.45),
-        if t.dark { 0.75 } else { 0.4 },
-    );
+    if t.dark {
+        light(far, t.accent, 1.0);
+        light(far * 0.55, motion::lerp_color(t.accent, t.text, 0.45), 0.75);
+    } else {
+        light(far, t.accent, 0.55);
+    }
     board(&p, t, r, hand, k);
     if bare > 0.0 {
         let size = (r.width() * 0.115).min(r.height() * 0.23).clamp(36.0, 150.0);
@@ -218,7 +202,7 @@ fn board(p: &Painter, t: &Theme, r: Rect, hand: Option<Pos2>, k: f32) {
     let half = |len: f32| (len / 2.0 / STEP).floor() as i32;
     let (nx, ny) = (half(r.width()), half(r.height()));
     let c = r.center();
-    let ink = motion::lerp_color(t.text3, t.accent, 0.35);
+    let ink = motion::lerp_color(t.text3, t.accent, if t.dark { 0.35 } else { 0.2 });
     let fine = Stroke::new(1.0, motion::with_alpha(ink, 0.07 * k));
     for i in (-nx..=nx).filter(|i| i % MAJOR == 0) {
         p.vline(c.x + i as f32 * STEP, r.y_range(), fine);
@@ -254,140 +238,120 @@ fn board(p: &Painter, t: &Theme, r: Rect, hand: Option<Pos2>, k: f32) {
     }
 }
 
-/// The bird over the name, both in their construction lines.
+/// A line that fades out towards both ends.
+fn guide(p: &Painter, a: Pos2, b: Pos2, ink: Color32) {
+    let side = (b - a).normalized().rot90() * 0.5;
+    let mut m = egui::Mesh::default();
+    for (at, on) in [(0.0, 0.0), (0.3, 1.0), (0.7, 1.0), (1.0, 0.0)] {
+        let q = a.lerp(b, at);
+        let ink = motion::with_alpha(ink, on);
+        m.colored_vertex(q - side, ink);
+        m.colored_vertex(q + side, ink);
+    }
+    for n in 0..3 {
+        let k = n * 2;
+        m.add_triangle(k, k + 1, k + 2);
+        m.add_triangle(k + 1, k + 2, k + 3);
+    }
+    p.add(egui::Shape::mesh(m));
+}
+
+/// The bird over the name.
 fn name(ui: &Ui, p: &Painter, t: &Theme, c: Pos2, size: f32, since: f32, k: f32) {
     let l = letters();
-    let mark = size * 0.92;
-    let gap = size * 0.42;
+    let mark = size * 0.98;
+    let gap = size * 0.46;
     let tall = mark + gap + size * (l.cap + l.foot);
     let top = c.y - tall / 2.0;
     let base = top + mark + gap + size * l.cap;
     let left = c.x - l.width * size / 2.0;
     let right = left + l.width * size;
 
-    let guide = |a: f32| Stroke::new(1.0, motion::with_alpha(t.accent, a * k));
-    // The name's guides grow out from the middle.
-    let grow = part(since, 0.0, 0.55);
-    let reach = (l.width * size / 2.0 + size * 0.62) * grow;
-    for (y, a) in [(0.0, 0.5), (l.x_height, 0.3), (l.cap, 0.4), (-l.foot, 0.22)] {
+    // What the letters stand on and reach up to, growing out from the
+    // middle and out of sight before their ends.
+    let line = |a: f32| motion::with_alpha(t.accent, a * k);
+    let grow = part(since, 0.0, 0.6);
+    let reach = l.width * size * 0.82 * grow;
+    for (y, a) in [(0.0, 0.6), (l.cap, 0.32)] {
         let y = base - y * size;
-        let ends = [pos2(c.x - reach, y), pos2(c.x + reach, y)];
-        if a > 0.35 {
-            p.line_segment(ends, guide(a));
-        } else {
-            p.extend(egui::Shape::dashed_line(&ends, guide(a), 5.0, 4.0));
-        }
-        for e in ends {
-            p.circle_stroke(e, 2.2, guide(a * 1.4));
-        }
-    }
-    let up = size * (l.cap + 0.24) * grow;
-    let down = size * (l.foot + 0.34) * grow;
-    for x in [left, right] {
-        p.extend(egui::Shape::dashed_line(
-            &[pos2(x, base - up), pos2(x, base + down)],
-            guide(0.3),
-            5.0,
-            4.0,
-        ));
-    }
-    // How wide it is, under it.
-    let y = base + size * (l.foot + 0.24);
-    let half = (l.width * size / 2.0) * part(since, 0.35, 0.5);
-    p.hline(c.x - half..=c.x + half, y, guide(0.55));
-    for (x, way) in [(c.x - half, 1.0), (c.x + half, -1.0)] {
-        for dy in [-3.0, 3.0] {
-            p.line_segment([pos2(x, y), pos2(x + 6.0 * way, y + dy)], guide(0.55));
-        }
+        guide(p, pos2(c.x - reach, y), pos2(c.x + reach, y), line(a));
     }
 
-    // The letters: filled softly from above, then their lines.
-    let fill = part(since, 0.75, 0.6);
+    // The letters: the pen's line, then solid from their feet up.
+    let fill = part(since, 0.7, 0.85);
+    let place = |q: &Pos2| pos2(left + q.x * size, base + q.y * size);
+    let pen = motion::lerp_color(t.text, t.accent, 0.5);
+    let pen = Stroke::new(1.25, motion::with_alpha(pen, 0.95 * (1.0 - fill) * k));
+    if fill < 1.0 {
+        for (i, lines) in l.each.iter().enumerate() {
+            let go = part(since, 0.08 + i as f32 * 0.06, 0.65);
+            for line in lines {
+                let pts: Vec<Pos2> = line.iter().map(place).collect();
+                if go >= 1.0 {
+                    p.add(egui::Shape::closed_line(pts[..pts.len() - 1].to_vec(), pen));
+                } else if go > 0.0 {
+                    p.add(egui::Shape::line(first_part(&pts, go), pen));
+                }
+            }
+        }
+    }
     if fill > 0.0 {
         let tex = ink(ui.ctx());
         let area = Rect::from_min_max(pos2(left, base - l.cap * size), pos2(right, base + l.foot * size));
         let area = area.expand2(vec2(PAD * size, PAD * size));
+        let shade = |v: f32| {
+            let deep = motion::lerp_color(t.text, t.accent, if t.dark { 0.62 } else { 0.8 });
+            motion::with_alpha(motion::lerp_color(t.text, deep, v), 0.9 * k)
+        };
+        // Its top edge is soft while it rises.
+        const SOFT: f32 = 0.3;
+        let level = 1.0 - fill * (1.0 + SOFT);
         let mut m = egui::Mesh::with_texture(tex.id());
-        let shade = |a: f32| motion::with_alpha(motion::lerp_color(t.text, t.accent, 0.25), a * fill * k);
-        let (hi, lo) = (shade(if t.dark { 0.34 } else { 0.26 }), shade(0.07));
-        for (at, uv, c) in [
-            (area.left_top(), pos2(0.0, 0.0), hi),
-            (area.right_top(), pos2(1.0, 0.0), hi),
-            (area.right_bottom(), pos2(1.0, 1.0), lo),
-            (area.left_bottom(), pos2(0.0, 1.0), lo),
-        ] {
-            m.vertices.push(egui::epaint::Vertex { pos: at, uv, color: c });
+        for (n, v) in [level.max(0.0), (level + SOFT).clamp(0.0, 1.0), 1.0]
+            .into_iter()
+            .enumerate()
+        {
+            let on = ((v - level) / SOFT).clamp(0.0, 1.0);
+            let color = motion::with_alpha(shade(v), on);
+            let y = motion::lerp(area.top(), area.bottom(), v);
+            for (x, u) in [(area.left(), 0.0), (area.right(), 1.0)] {
+                m.vertices.push(egui::epaint::Vertex {
+                    pos: pos2(x, y),
+                    uv: pos2(u, v),
+                    color,
+                });
+            }
+            if n > 0 {
+                let k = n as u32 * 2;
+                m.add_triangle(k - 2, k - 1, k);
+                m.add_triangle(k - 1, k, k + 1);
+            }
         }
-        m.indices = vec![0, 1, 2, 0, 2, 3];
         p.add(egui::Shape::mesh(m));
     }
-    let place = |q: &Pos2| pos2(left + q.x * size, base + q.y * size);
-    let edge = Stroke::new(
-        1.5,
-        motion::with_alpha(motion::lerp_color(t.text, t.accent, 0.12), 0.92 * k),
-    );
-    for (i, lines) in l.each.iter().enumerate() {
-        let go = part(since, 0.12 + i as f32 * 0.06, 0.7);
-        for line in lines {
-            let pts: Vec<Pos2> = line.iter().map(place).collect();
-            if go >= 1.0 {
-                p.add(egui::Shape::closed_line(pts[..pts.len() - 1].to_vec(), edge));
-            } else if go > 0.0 {
-                p.add(egui::Shape::line(first_part(&pts, go), edge));
-            }
-        }
-        let pop = part(since, 0.7 + i as f32 * 0.05, 0.3);
-        if pop > 0.0 {
-            for n in &l.nodes[i] {
-                let r = Rect::from_center_size(place(n), Vec2::splat(4.6 * pop));
-                p.rect_filled(r, 0.0, motion::with_alpha(t.bg, k));
-                p.rect_stroke(r, 0.0, guide(0.95 * pop), StrokeKind::Inside);
-            }
-        }
-    }
 
-    // The bird: its square, the circle in it and the lines through both.
+    // The bird, in the circles it's drawn from.
     let o = pos2(c.x, top + mark / 2.0);
-    let come = part(since, 0.1, 0.5);
-    let far = mark * 0.86 * come;
-    p.extend(egui::Shape::dashed_line(
-        &[o - vec2(far, 0.0), o + vec2(far, 0.0)],
-        guide(0.3),
-        5.0,
-        4.0,
-    ));
-    p.extend(egui::Shape::dashed_line(
-        &[o - vec2(0.0, far.min(mark * 0.7)), o + vec2(0.0, far.min(mark * 0.66))],
-        guide(0.3),
-        5.0,
-        4.0,
-    ));
-    let ring = mark * 0.64;
-    let turn = std::f32::consts::TAU * come;
-    let arc: Vec<Pos2> = (0..=64)
-        .map(|n| {
-            let a = -std::f32::consts::FRAC_PI_2 + turn * n as f32 / 64.0;
-            o + vec2(a.cos(), a.sin()) * ring
-        })
-        .collect();
-    p.add(egui::Shape::line(arc, guide(0.38)));
-    let b = Rect::from_center_size(o, Vec2::splat(mark * 1.1));
-    let arm = mark * 0.13 * come;
-    for (q, way) in [
-        (b.left_top(), vec2(1.0, 1.0)),
-        (b.right_top(), vec2(-1.0, 1.0)),
-        (b.right_bottom(), vec2(-1.0, -1.0)),
-        (b.left_bottom(), vec2(1.0, -1.0)),
-    ] {
-        let line = guide(0.8);
-        p.line_segment([q, q + vec2(arm * way.x, 0.0)], line);
-        p.line_segment([q, q + vec2(0.0, arm * way.y)], line);
+    let come = part(since, 0.1, 0.6);
+    let far = mark * 1.55 * come;
+    guide(p, o - vec2(far, 0.0), o + vec2(far, 0.0), line(0.4));
+    let far = mark * 0.98 * come;
+    guide(p, o - vec2(0.0, far), o + vec2(0.0, far), line(0.4));
+    for (ring, a, from) in [(0.68, 0.45, -0.25), (0.86, 0.2, 0.25)] {
+        let turn = std::f32::consts::TAU * come;
+        let arc: Vec<Pos2> = (0..=96)
+            .map(|n| {
+                let a = from * std::f32::consts::TAU + turn * n as f32 / 96.0;
+                o + vec2(a.cos(), a.sin()) * ring * mark
+            })
+            .collect();
+        p.add(egui::Shape::line(arc, Stroke::new(1.0, line(a))));
     }
     let seen = part(since, 0.2, 0.5);
     let logo = crate::settings::app_logo(ui.ctx());
     p.image(
         logo.id(),
-        Rect::from_center_size(o, Vec2::splat(mark * 0.86 * motion::lerp(0.9, 1.0, seen))),
+        Rect::from_center_size(o, Vec2::splat(mark * 0.92 * motion::lerp(0.9, 1.0, seen))),
         Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
         motion::with_alpha(Color32::WHITE, seen * k),
     );
@@ -481,9 +445,9 @@ mod tests {
     #[test]
     fn the_name_has_its_eight_letters() {
         let l = letters();
-        assert_eq!((l.each.len(), l.nodes.len()), (8, 8));
-        assert!(l.each.iter().all(|x| !x.is_empty()) && l.nodes.iter().all(|x| !x.is_empty()));
+        assert_eq!(l.each.len(), 8);
+        assert!(l.each.iter().all(|x| !x.is_empty()));
         assert!(l.width > 3.5 && l.width < 6.0, "{}", l.width);
-        assert!(l.cap > l.x_height && l.foot > 0.1);
+        assert!(l.cap > 0.6 && l.foot > 0.1);
     }
 }

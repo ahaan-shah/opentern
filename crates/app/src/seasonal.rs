@@ -43,7 +43,7 @@ const NAMES: [&str; 12] = [
     nt!("December"),
 ];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum View {
     Chart,
     #[default]

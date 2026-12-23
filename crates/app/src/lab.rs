@@ -1139,7 +1139,8 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             // Run keeps its room; the modes scroll in what's left.
-            let run = crate::widgets::widest(ui, theme::medium(13.0), [tr("Run"), tr("Stop")]) + 56.0;
+            let run =
+                crate::widgets::widest(ui, theme::medium(13.0), [tr("Run"), tr("Stop")]) + 56.0 + self.desks.corner;
             let room = (ui.available_width() - run).max(60.0);
             crate::widgets::tab_scroll(ui, "lab-modes", self.lab.setup.mode as u8, room, |ui, reveal| {
                 ui.horizontal(|ui| {
@@ -1164,6 +1165,7 @@ impl App {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
+                ui.add_space(self.desks.corner);
                 if running {
                     let stop = small_button(ui, t, tr("Stop"), false);
                     // The agent pressed Run, which is this by now.
@@ -2600,10 +2602,15 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
         let study = d.app.chart.studies.iter().find(|s| s.uid == uid).unwrap();
         let (meta, mut ins) = (study.inst.meta, study.inst.inputs.clone());
         ins.set(meta.inputs[0].id, Value::Text(format!("study:{rsi}:0")));
-        let before = d.app.strategies.runs[0].broker.trades.len();
+        // (As many trades by chance isn't the same ones.)
+        let made = |a: &crate::app::App| -> Vec<i64> {
+            let t = &a.strategies.runs[0].broker.trades;
+            t.iter().map(|t| t.entry_time).collect()
+        };
+        let before = made(&d.app);
         d.app.chart.set_inputs(uid, &ins);
         d.app.chart.tz = jiff::tz::TimeZone::get("Asia/Kolkata").unwrap();
-        d.wait(|a| a.strategies.runs[0].broker.trades.len() != before);
+        d.wait(|a| made(a) != before);
         for _ in 0..5 {
             d.frame(vec![]);
         }

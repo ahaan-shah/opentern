@@ -8,7 +8,7 @@
 use crate::app::App;
 use crate::claude::cursor;
 use crate::dialogs::{Modal, TemplateKind};
-use crate::i18n::{msg, nt, tr, trm};
+use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
 use egui::{Align, Layout, Sense, Ui, vec2};
@@ -176,6 +176,18 @@ impl Field {
         }
     }
 
+    /// Its heading in the table: the cells say what's a %, and the full name
+    /// is on hover.
+    fn head(self) -> &'static str {
+        match self {
+            Field::PerfWeek => "1W",
+            Field::PerfMonth => "1M",
+            Field::PerfHalf => "6M",
+            Field::PerfYear => "1Y",
+            f => tr(f.name()).trim_end_matches('%').trim_end(),
+        }
+    }
+
     fn pct(self) -> bool {
         matches!(
             self,
@@ -234,6 +246,8 @@ pub const MAX_WITHIN: u32 = 20;
 /// Values kept per column: enough for a cross `MAX_WITHIN` bars back,
 /// one more when the forming bar is skipped.
 const KEEP: usize = MAX_WITHIN as usize + 2;
+/// How many bars a row's small chart shows.
+const TREND: usize = 30;
 
 fn one() -> u32 {
     1
@@ -441,6 +455,8 @@ pub struct Row {
     /// Each column's last values, oldest first, all the same length and
     /// ending on the latest bar (NaN where there's none).
     pub series: HashMap<Field, Vec<f64>>,
+    /// The last `TREND` closes, for the small chart.
+    pub trend: Vec<f64>,
     /// The latest bar is still forming.
     pub forming: bool,
     pub error: Option<String>,
@@ -514,12 +530,15 @@ struct Computed {
 struct Measured {
     values: HashMap<Field, f64>,
     series: HashMap<Field, Vec<f64>>,
+    trend: Vec<f64>,
     forming: bool,
 }
 
 pub struct Screener {
     pub setup: ScreenSetup,
     pub rows: Vec<Row>,
+    /// Other workspaces' screens as they were left, results and all.
+    shelf: Vec<Shelved>,
     /// The run whose answers are wanted (older ones are dropped).
     run: u64,
     seq_base: u64,
@@ -546,7 +565,56 @@ pub struct Screener {
     metas: HashMap<String, (Option<std::time::SystemTime>, &'static opentern_series::Meta)>,
 }
 
+/// A screen that was run, while another workspace shows its own.
+struct Shelved {
+    setup: ScreenSetup,
+    rows: Vec<Row>,
+    sort: (Field, bool),
+    status: String,
+}
+
 impl Screener {
+    /// Another window's, the `n`th: its answers aren't mixed up with others'.
+    pub(crate) fn apart(n: u64) -> Screener {
+        Screener {
+            run: n << 16,
+            ..Default::default()
+        }
+    }
+
+    /// Puts `setup` on screen with the results it had, if it was run before.
+    fn show(&mut self, setup: &ScreenSetup) {
+        if self.setup == *setup {
+            return;
+        }
+        let was = std::mem::replace(&mut self.setup, setup.clone());
+        let rows = std::mem::take(&mut self.rows);
+        let status = std::mem::take(&mut self.status);
+        // (One still running is run again when it's back.)
+        if self.pending == 0 && !rows.is_empty() {
+            self.shelf.retain(|s| s.setup != was);
+            self.shelf.push(Shelved {
+                setup: was,
+                rows,
+                sort: self.sort,
+                status,
+            });
+            if self.shelf.len() > 12 {
+                self.shelf.remove(0);
+            }
+        }
+        // Answers on their way are for the other one.
+        self.run += 1;
+        self.seq_base = (1 << 40) + self.run * 10_000;
+        self.pending = 0;
+        self.sort = (Field::Change, true);
+        (self.editing, self.panel, self.born, self.dying) = (None, None, None, None);
+        if let Some(k) = self.shelf.iter().position(|s| s.setup == *setup) {
+            let s = self.shelf.remove(k);
+            (self.rows, self.sort, self.status) = (s.rows, s.sort, s.status);
+        }
+    }
+
     /// The table's rows, in its order: those that pass the filters, and
     /// those still loading or that couldn't load.
     fn shown(&self) -> Vec<&Row> {
@@ -601,6 +669,7 @@ impl Default for Screener {
         Screener {
             setup: ScreenSetup::default(),
             rows: Vec::new(),
+            shelf: Vec::new(),
             run: 0,
             seq_base: 1 << 40,
             pending: 0,
@@ -904,6 +973,7 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
     Ok(Measured {
         values,
         series,
+        trend: bars[n.saturating_sub(TREND)..].iter().map(|b| b.close).collect(),
         forming,
     })
 }
@@ -964,6 +1034,7 @@ impl App {
                 symbol: s.clone(),
                 values: HashMap::new(),
                 series: HashMap::new(),
+                trend: Vec::new(),
                 forming: false,
                 error: None,
                 done: false,
@@ -979,6 +1050,12 @@ impl App {
             });
         }
         self.save_screener();
+    }
+
+    /// A workspace's screen.
+    pub(crate) fn show_screen(&mut self, setup: &ScreenSetup) {
+        self.screener_load();
+        self.screener.show(setup);
     }
 
     pub(crate) fn save_screener(&mut self) {
@@ -1161,6 +1238,11 @@ impl App {
                 .and_then(|j| serde_json::from_str::<ScreenSetup>(&j).ok())
             {
                 self.screener.setup = s.migrated();
+                // (A box nothing was picked in says nothing.)
+                let scripts = &mut self.screener.setup.scripts;
+                if scripts.iter().all(|c| c.script == ScreenScript::None) {
+                    scripts.clear();
+                }
             }
         }
     }
@@ -1177,6 +1259,7 @@ impl App {
             if let Some(r) = sc.rows.iter_mut().find(|r| r.symbol.id == c.id && !r.done) {
                 r.values = c.measured.values;
                 r.series = c.measured.series;
+                r.trend = c.measured.trend;
                 r.forming = c.measured.forming;
                 r.error = c.error;
                 r.done = true;
@@ -1199,9 +1282,6 @@ impl App {
     pub(crate) fn screener_tab(&mut self, ui: &mut Ui, t: &Theme) {
         // ---- toolbar: where, how often, the indicator boxes, Run (wraps
         // onto more rows as boxes are added or the panel narrows)
-        if self.screener.setup.scripts.is_empty() {
-            self.screener.setup.scripts.push(ScriptCol::new(ScreenScript::None));
-        }
         // The setup scrolls on its own past half the panel, so the table
         // always has room however many indicators and filters there are.
         // The row of buttons under it stays put.
@@ -1228,7 +1308,10 @@ impl App {
                     }
                 }
                 // A line between the indicators and the filters.
-                crate::widgets::form_rule(ui, t);
+                let setup = &self.screener.setup;
+                if !setup.scripts.is_empty() && !setup.filters.is_empty() {
+                    crate::widgets::form_rule(ui, t);
+                }
                 // ---- filters
                 let field_names: Vec<(Field, String)> = Field::all(&self.screener.setup.scripts)
                     .into_iter()
@@ -1357,25 +1440,36 @@ impl App {
             .filter(|f| !hidden.contains(f))
             .collect();
         let name_of = |f: &Field| {
-            field_names
-                .iter()
-                .find(|(x, _)| x == f)
-                .map_or(String::new(), |(_, n)| n.clone())
+            let found = field_names.iter().find(|(x, _)| x == f);
+            found.map_or(String::new(), |(_, n)| n.clone())
         };
-        let sym_w = 130.0;
+        let sym_w = 150.0;
         // Headings fit, with the sort arrow, in any language (a script's
         // long name is cut short instead).
         let heads = crate::widgets::widest(
             ui,
             theme::medium(12.0),
-            cols.iter()
-                .filter(|f| !matches!(f, Field::Script(_)))
-                .map(|f| tr(f.name())),
+            cols.iter().filter(|f| !matches!(f, Field::Script(_))).map(|f| f.head()),
         ) + 28.0;
-        let least = heads.max(96.0);
-        let col_w = ((ui.available_width() - sym_w) / cols.len() as f32).clamp(least, least.max(130.0));
-        let table_w = sym_w + col_w * cols.len() as f32;
-        let row_h = 24.0;
+        let least = heads.max(88.0);
+        // The small chart, after the price and its change: a narrow panel
+        // ends with it (the rest scrolls sideways), or has no room for it.
+        let trend_at = cols
+            .iter()
+            .take_while(|f| matches!(f, Field::Last | Field::Change))
+            .count();
+        let room = ui.available_width() - sym_w - least * trend_at as f32;
+        let mut trend_w = if room > 84.0 { room.min(128.0) } else { 0.0 };
+        let wide = ui.available_width() - sym_w - trend_w;
+        let col_w = (wide / cols.len().max(1) as f32).clamp(least, least.max(140.0));
+        if trend_w > 0.0 {
+            // It takes some of the room the numbers don't need.
+            trend_w += (wide - col_w * cols.len() as f32).clamp(0.0, 100.0);
+        }
+        let table_w = sym_w + trend_w + col_w * cols.len() as f32;
+        let row_h = 26.0;
+        // Where column k ends.
+        let ends = |k: usize| sym_w + col_w * (k + 1) as f32 + if k >= trend_at { trend_w } else { 0.0 } - 6.0;
         let mut open = None;
         egui::ScrollArea::horizontal().id_salt("screener-h").show(ui, |ui| {
             ui.set_min_width(table_w);
@@ -1389,14 +1483,21 @@ impl App {
                     theme::medium(12.0),
                     t.text3,
                 );
-                for f in &cols {
+                for (k, f) in cols.iter().enumerate() {
+                    if k == trend_at {
+                        self.trend_head(ui, t, vec2(trend_w, row_h));
+                    }
                     let (r, resp) = ui.allocate_exact_size(vec2(col_w, row_h), Sense::click());
                     let (sf, desc) = self.screener.sort;
                     let name = name_of(f);
+                    let head = match f {
+                        Field::Script(_) => name.clone(),
+                        f => f.head().to_string(),
+                    };
                     let label = if sf == *f {
-                        format!("{name} {}", if desc { "↓" } else { "↑" })
+                        format!("{head} {}", if desc { "↓" } else { "↑" })
                     } else {
-                        name.clone()
+                        head.clone()
                     };
                     let galley = ui.painter().layout(
                         label,
@@ -1419,7 +1520,7 @@ impl App {
                         galley,
                         t.text3,
                     );
-                    let resp = if matches!(f, Field::Script(_)) {
+                    let resp = if head != name || matches!(f, Field::Script(_)) {
                         resp.on_hover_text(name)
                     } else {
                         resp
@@ -1428,7 +1529,13 @@ impl App {
                         self.screener.sort = (*f, if sf == *f { !desc } else { true });
                     }
                 }
+                if trend_at == cols.len() {
+                    self.trend_head(ui, t, vec2(trend_w, row_h));
+                }
             });
+            // One hairline between rows, so nothing else is needed there.
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let row_h = 36.0;
             let rows = self.screener.shown();
             // ↑ ↓ walk the rows, Enter opens one.
             let claim = crate::listnav::Claim::default();
@@ -1462,19 +1569,22 @@ impl App {
                         cursor::wash(ui, t, rect, cursor::part(ui, cursor::Scene::Screened, nth));
                         first.get_or_insert(rect);
                         keys.row(ui, t, r.symbol.id.clone(), rect, false);
-                        ui.painter().rect_filled(
-                            rect,
-                            4,
+                        let p = ui.painter();
+                        p.hline(
+                            rect.x_range(),
+                            rect.top(),
+                            egui::Stroke::new(1.0, crate::motion::with_alpha(t.border, 0.7)),
+                        );
+                        p.rect_filled(
+                            rect.shrink2(vec2(0.0, 1.0)),
+                            6,
                             crate::motion::with_alpha(t.hover_wash(), crate::motion::hover(&resp)),
                         );
-                        let p = ui.painter();
-                        p.text(
-                            rect.left_center() + vec2(6.0, 0.0),
-                            egui::Align2::LEFT_CENTER,
-                            r.symbol.ticker(),
-                            theme::medium(12.5),
-                            t.text,
-                        );
+                        let logo = rect.left_center() + vec2(17.0, 0.0);
+                        self.logos.paint(p, t, &r.symbol, logo, 11.0);
+                        let font = theme::medium(13.0);
+                        let name = crate::format::elide_to(p, r.symbol.ticker(), &font, sym_w - 42.0);
+                        p.text(logo + vec2(19.0, 0.0), egui::Align2::LEFT_CENTER, name, font, t.text);
                         if let Some(e) = &r.error {
                             p.text(
                                 rect.left_center() + vec2(sym_w, 0.0),
@@ -1492,8 +1602,18 @@ impl App {
                                 t.text3,
                             );
                         } else {
+                            if trend_w > 0.0 {
+                                let left = rect.left() + sym_w + col_w * trend_at as f32;
+                                let at = egui::Rect::from_x_y_ranges(left..=left + trend_w, rect.y_range());
+                                crate::widgets::trend(p, t, at.shrink2(vec2(20.0, 8.0)), &r.trend);
+                            }
                             for (k, f) in cols.iter().enumerate() {
                                 let v = r.get(*f);
+                                let end = egui::pos2(rect.left() + ends(k), rect.center().y);
+                                if *f == Field::Change && v.is_finite() {
+                                    crate::widgets::change_pill(p, t, end, v);
+                                    continue;
+                                }
                                 let text = if !v.is_finite() {
                                     "—".to_string()
                                 } else if f.pct() {
@@ -1505,19 +1625,16 @@ impl App {
                                 } else {
                                     format!("{v:.2}")
                                 };
-                                let col = if f.pct() && v.is_finite() && *f != Field::Atr {
-                                    if v >= 0.0 { t.up() } else { t.down() }
+                                // The price stands out; the rest stays quiet.
+                                let (font, col) = if *f == Field::Last {
+                                    (theme::semibold(13.0), t.text)
+                                } else if f.pct() && v.is_finite() && *f != Field::Atr {
+                                    let ink = if v >= 0.0 { t.up() } else { t.down() };
+                                    (theme::regular(12.5), crate::motion::lerp_color(t.text2, ink, 0.7))
                                 } else {
-                                    t.text
+                                    (theme::regular(12.5), t.text2)
                                 };
-                                let x = rect.left() + sym_w + col_w * (k + 1) as f32 - 6.0;
-                                p.text(
-                                    egui::pos2(x, rect.center().y),
-                                    egui::Align2::RIGHT_CENTER,
-                                    text,
-                                    theme::regular(12.5),
-                                    col,
-                                );
+                                p.text(end, egui::Align2::RIGHT_CENTER, text, font, col);
                             }
                         }
                         ui.set_opacity(before);
@@ -1540,13 +1657,43 @@ impl App {
         }
     }
 
-    /// Between the setup and the table: Add filter, Save template, and
+    fn trend_head(&self, ui: &mut Ui, t: &Theme, size: egui::Vec2) {
+        if size.x > 0.0 {
+            let (r, resp) = ui.allocate_exact_size(size, Sense::hover());
+            let at = r.left_center() + vec2(20.0, 0.0);
+            ui.painter()
+                .text(at, egui::Align2::LEFT_CENTER, tr("Trend"), theme::medium(12.0), t.text3);
+            resp.on_hover_text(trf!("The last {} bars", TREND));
+        }
+    }
+
+    fn screener_list_button(&mut self, ui: &mut Ui) {
+        use crate::widgets::{Kind, button};
+        let found = self.screener.matches();
+        let some = !found.is_empty();
+        if button(ui, Kind::Secondary, some, Some(ph::LIST_PLUS), tr("Create new list")).clicked() {
+            self.new_watchlist_of(ui.ctx(), found);
+            self.layout.widget = Some(crate::shell::Widget::Watchlist);
+        }
+    }
+
+    /// Between the setup and the table: Add indicator, Add filter, Save
+    /// template, and
     /// (right, under Hidden at `right`) a new watchlist of the symbols that
     /// match.
     fn screener_actions(&mut self, ui: &mut Ui, right: f32) {
         use crate::widgets::{Kind, button};
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
+        // (In a narrow panel the new list's button goes under the others.)
+        let narrow = ui.available_width() < 580.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+            let more = self.screener.setup.scripts.len() < MAX_SCRIPTS;
+            if button(ui, Kind::Secondary, more, Some(ph::PLUS), tr("Add indicator")).clicked() {
+                let now = ui.input(|i| i.time);
+                self.screener.born = Some((self.screener.setup.scripts.len(), now));
+                self.screener.setup.scripts.push(ScriptCol::new(ScreenScript::None));
+                self.save_screener();
+            }
             if button(ui, Kind::Secondary, true, Some(ph::FUNNEL), tr("Add filter")).clicked() {
                 self.screener
                     .setup
@@ -1563,23 +1710,16 @@ impl App {
                     look: None,
                 });
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space((ui.max_rect().right() - right).max(0.0));
-                let found = self.screener.matches();
-                if button(
-                    ui,
-                    Kind::Secondary,
-                    !found.is_empty(),
-                    Some(ph::LIST_PLUS),
-                    tr("Create new list"),
-                )
-                .clicked()
-                {
-                    self.new_watchlist_of(ui.ctx(), found);
-                    self.layout.widget = Some(crate::shell::Widget::Watchlist);
-                }
-            });
+            if !narrow {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.add_space((ui.max_rect().right() - right).max(0.0));
+                    self.screener_list_button(ui);
+                });
+            }
         });
+        if narrow {
+            ui.horizontal(|ui| self.screener_list_button(ui));
+        }
     }
 
     /// Templates (beside Hidden): the saved screens, the one in use lit;
@@ -1661,12 +1801,11 @@ impl App {
             Universe,
             Tf,
             Box(usize),
-            Plus,
             Run,
         }
         // Where and how often, and Run, on the first row (Hidden at its
         // right); then each indicator box on a row of its own, one under
-        // the other, and Add indicator under them.
+        // the other. (Add indicator is with Add filter, under it all.)
         let n = self.screener.setup.scripts.len();
         let gap = 6.0;
         let width_of = |ui: &Ui, p: Piece| -> f32 {
@@ -1676,11 +1815,20 @@ impl App {
                     _ => 120.0,
                 })
         };
-        let mut rows: Vec<Vec<Piece>> = vec![vec![Piece::Universe, Piece::Tf, Piece::Run]];
-        rows.extend((0..n).map(|k| vec![Piece::Box(k)]));
-        if n < MAX_SCRIPTS {
-            rows.push(vec![Piece::Plus]);
+        // Too narrow for both sides of the first row (the panel at the
+        // side): Templates and Hidden go under it.
+        let right_w = ui
+            .data(|d| d.get_temp::<f32>(egui::Id::new("screen-right-w")))
+            .unwrap_or(270.0);
+        let first = [Piece::Universe, Piece::Tf, Piece::Run];
+        let left_w: f32 = first.iter().map(|p| width_of(ui, *p) + gap).sum();
+        let narrow = left_w + right_w + self.desks.corner > ui.available_width();
+        let mut rows: Vec<Vec<Piece>> = vec![first.to_vec()];
+        if narrow {
+            rows.push(Vec::new());
         }
+        let tools = usize::from(narrow);
+        rows.extend((0..n).map(|k| vec![Piece::Box(k)]));
         let mut remove = None;
         let mut pick = None;
         for (r, row) in rows.iter().enumerate() {
@@ -1736,7 +1884,6 @@ impl App {
                         Piece::Universe => Some(cursor::Spot::ScreenUniverse),
                         Piece::Tf => Some(cursor::Spot::ScreenInterval),
                         Piece::Box(k) => Some(cursor::Spot::ScreenScript(k)),
-                        Piece::Plus => None,
                         Piece::Run => Some(cursor::Spot::ScreenRun),
                     };
                     let rect = ui
@@ -1757,22 +1904,6 @@ impl App {
                                         }
                                     }
                                 }
-                                Piece::Plus => {
-                                    if crate::widgets::button(
-                                        ui,
-                                        crate::widgets::Kind::Secondary,
-                                        true,
-                                        Some(ph::PLUS),
-                                        tr("Add indicator"),
-                                    )
-                                    .clicked()
-                                    {
-                                        let now = ui.input(|i| i.time);
-                                        self.screener.born = Some((self.screener.setup.scripts.len(), now));
-                                        self.screener.setup.scripts.push(ScriptCol::new(ScreenScript::None));
-                                        self.save_screener();
-                                    }
-                                }
                                 Piece::Run => self.screener_run_bar(ui, t),
                             }
                         })
@@ -1786,13 +1917,23 @@ impl App {
                         ui.data_mut(|d| d.insert_temp(egui::Id::new("screen-piece-h"), rect.height()));
                     }
                 }
-                if r == 0 {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if r == tools {
+                    let way = if narrow {
+                        Layout::left_to_right(Align::Center)
+                    } else {
+                        Layout::right_to_left(Align::Center)
+                    };
+                    ui.with_layout(way, |ui| {
+                        if !narrow {
+                            ui.add_space(self.desks.corner);
+                        }
+
                         let rect = ui.scope(|ui| self.hidden_picker(ui, t)).response.rect;
                         cursor::mark(ui, cursor::Spot::ScreenHidden, rect);
-                        ui.data_mut(|d| d.insert_temp(egui::Id::new("screen-hidden-w"), rect.width()));
                         ui.spacing_mut().item_spacing.x = gap;
                         pick = self.screener_templates(ui, t);
+                        let used = ui.min_rect().width() - if narrow { 0.0 } else { self.desks.corner };
+                        ui.data_mut(|d| d.insert_temp(egui::Id::new("screen-right-w"), used));
                     });
                 }
             });
@@ -1943,7 +2084,6 @@ impl App {
     /// with several), its settings and (with more than one box) a ×.
     /// Returns whether × was pressed.
     fn box_group(&mut self, ui: &mut Ui, t: &Theme, k: usize) -> bool {
-        let n = self.screener.setup.scripts.len();
         let mut remove = false;
         self.script_box(ui, t, k);
         let col = self.screener.setup.scripts[k].clone();
@@ -1988,13 +2128,9 @@ impl App {
                 self.screener.editing = if open { None } else { Some(k) };
             }
         }
-        if n > 1
-            && crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, Some(ph::X), "")
-                .on_hover_text(tr("Remove"))
-                .clicked()
-        {
-            remove = true;
-        }
+        remove |= crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, Some(ph::X), "")
+            .on_hover_text(tr("Remove"))
+            .clicked();
         remove
     }
 
@@ -2263,6 +2399,7 @@ mod tests {
             symbol: Symbol::bare("X"),
             values: v,
             series: HashMap::new(),
+            trend: Vec::new(),
             forming: false,
             error: None,
             done: true,
@@ -2418,6 +2555,7 @@ mod tests {
             symbol: Symbol::bare("X"),
             values: series.iter().map(|(f, s)| (*f, *s.last().unwrap())).collect(),
             series: series.iter().map(|(f, s)| (*f, s.to_vec())).collect(),
+            trend: Vec::new(),
             forming,
             error: None,
             done: true,
@@ -2619,7 +2757,7 @@ mod tests {
         d.frame(vec![]);
         press(&mut d, tr("Save template"));
         assert!(d.app.modal.is_some(), "asks for a name");
-        d.frame(vec![Event::Text("Trend".into())]);
+        d.frame(vec![Event::Text("Dips".into())]);
         d.key(Key::Enter, Modifiers::NONE);
         assert!(d.app.modal.is_none(), "saved");
 
@@ -2631,7 +2769,7 @@ mod tests {
         for _ in 0..30 {
             d.frame(vec![]);
         }
-        press(&mut d, "Trend");
+        press(&mut d, "Dips");
         assert_eq!(d.app.screener.setup.template(), saved);
         assert!(!d.app.screener.rows.is_empty(), "it runs");
         d.wait(|a| a.screener.pending == 0);

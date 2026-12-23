@@ -47,6 +47,15 @@ fn built(d: &Driver) -> Vec<Piece> {
         .unwrap_or_default()
 }
 
+/// After a restart.
+fn again(d: &mut Driver) -> Driver {
+    d.app.save_all_desks();
+    let mut d = Driver::open(d.dir.clone());
+    d.app.onboarding = None;
+    d.app.modal = None;
+    d
+}
+
 fn blank(name: &str) -> Driver {
     let mut d = Driver::new(name);
     d.app.onboarding = None;
@@ -69,8 +78,8 @@ fn a_desk_is_made_by_dragging_and_kept_with_enter() {
     pull(&mut d, WATCH, 0.95, 0.5);
     pull(&mut d, EDITOR, 0.4, 0.92);
     pull(&mut d, Piece::DrawBar, 0.03, 0.4);
-    // (The charts brought their toolbar.)
-    assert_eq!(built(&d).len(), 5, "{:?}", built(&d));
+    // (The charts brought their toolbar and date ranges.)
+    assert_eq!(built(&d).len(), 6, "{:?}", built(&d));
 
     let bars = d.app.chart.bars.len();
     d.key(Key::Enter, Modifiers::NONE);
@@ -106,10 +115,10 @@ fn a_piece_can_be_moved_taken_off_and_brought_back() {
     let tray = pos2(d.screen.x / 2.0, d.screen.y - 6.0);
     d.drag(on, tray);
     settle(&mut d, 30);
-    assert_eq!(built(&d), [Piece::ChartBar, Piece::Charts]);
+    assert_eq!(built(&d), [Piece::ChartBar, Piece::Charts, Piece::RangeBar]);
     d.key(Key::Z, Modifiers::COMMAND);
     settle(&mut d, 5);
-    assert_eq!(built(&d).len(), 3, "undone");
+    assert_eq!(built(&d).len(), 4, "undone");
     // A click in the tray puts a piece in its usual place, and again off.
     let c = chip(&mut d, EDITOR);
     d.click(c);
@@ -255,6 +264,17 @@ fn plain(name: &str, all: &[Piece]) -> Driver {
     d
 }
 
+/// Where the panel or bar with `p` is on the desk.
+fn tile(d: &Driver, p: Piece) -> Rect {
+    let fit = d.app.desk_fit(&d.ctx);
+    let (tiles, _) = d.app.arrangement().lay_fit(d.app.desks.area, &fit);
+    let all = |t: &super::tree::Tile| match &t.what {
+        super::tree::Shown::Bar(x, _) => *x == p,
+        w => w.stack().contains(&p),
+    };
+    tiles.iter().find(|t| all(t)).unwrap_or_else(|| panic!("no {p:?}")).rect
+}
+
 fn tab_at(d: &Driver, p: Piece) -> Pos2 {
     let found = d.app.desks.tabs.iter().find(|(x, _)| *x == p);
     found.unwrap_or_else(|| panic!("no tab for {p:?}")).1.center()
@@ -315,7 +335,8 @@ fn the_main_desk_takes_a_name_and_stays() {
 #[test]
 fn the_drawing_tools_can_be_hidden_on_a_desk() {
     let mut d = plain("desk-tools", &[Piece::Charts, Piece::DrawBar]);
-    let hide = pos2(24.0, d.screen.y - super::FOLD_ROOM / 2.0);
+    let bar = tile(&d, Piece::DrawBar);
+    let hide = pos2(bar.center().x, bar.bottom() - super::FOLD_ROOM / 2.0);
     d.click(hide);
     settle(&mut d, 30);
     assert!(d.app.desks.list[1].tools_away);
@@ -465,4 +486,555 @@ fn leaving_asks_about_every_windows_files() {
     assert_eq!(all(&d), ["here.pine"]);
     let there = d.app.with_window(0, |a| (a.work_now().files, a.editor.docs[0].dirty()));
     assert_eq!(there, (vec!["there.pine".to_string()], true));
+}
+
+/// Each workspace has its own panels: which is in front, and what they
+/// show. Switching brings them back, and so does a restart.
+#[test]
+fn workspaces_keep_their_own_panels() {
+    use opentern_data::overview::Market;
+    let screener = Piece::Tab(Tab::Screener);
+    let mut d = plain("desk-own", &[Piece::Overview]);
+    let mut n = Node::one(Piece::Overview);
+    n.put(screener, &super::tree::Place::Into(Vec::new(), super::tree::LAST));
+    let k = d.app.desks.current;
+    d.app.desks.list[k].tree = Some(n);
+    settle(&mut d, 10);
+    d.app.overview.market = Market::India;
+    let at = tab_at(&d, Piece::Overview);
+    d.click(at);
+    settle(&mut d, 5);
+    let front = |d: &Driver, p: Piece| d.app.desk_tree().is_some_and(|n| n.in_front(p));
+    assert!(front(&d, Piece::Overview));
+
+    // A second one, on the Screener and another market.
+    d.app.new_workspace();
+    settle(&mut d, 10);
+    let at = tab_at(&d, screener);
+    d.click(at);
+    settle(&mut d, 5);
+    d.app.overview.market = Market::Crypto;
+    d.app.screener.setup.tf = "4h".into();
+    d.app.side.cal_tab = crate::side::CalTab::Holidays;
+    assert!(front(&d, screener));
+
+    d.app.switch_workspace(0);
+    settle(&mut d, 10);
+    assert!(front(&d, Piece::Overview), "the first is as it was");
+    assert_eq!(d.app.overview.market, Market::India);
+    assert_ne!(d.app.screener.setup.tf, "4h");
+    assert_eq!(d.app.side.cal_tab, crate::side::CalTab::Sessions);
+    d.app.switch_workspace(1);
+    settle(&mut d, 10);
+    assert!(front(&d, screener));
+    assert_eq!(
+        (d.app.overview.market, d.app.screener.setup.tf.as_str()),
+        (Market::Crypto, "4h")
+    );
+
+    // On the main desk too: the docks.
+    d.app.switch_desk(0);
+    settle(&mut d, 10);
+    d.app.layout.tab = Some(Tab::Lab);
+    settle(&mut d, 5);
+    let btc = d.app.chart.symbol.clone();
+    d.app.new_workspace();
+    d.app.open_symbol(btc);
+    d.app.layout.tab = None;
+    d.app.layout.widget = Some(Widget::News);
+    settle(&mut d, 5);
+    let at = d.app.ws.current;
+    d.app.switch_workspace(0);
+    settle(&mut d, 5);
+    assert_eq!(d.app.layout.tab, Some(Tab::Lab));
+    d.app.switch_workspace(at);
+    settle(&mut d, 5);
+    assert_eq!((d.app.layout.tab, d.app.layout.widget), (None, Some(Widget::News)));
+
+    let mut d = again(&mut d);
+    settle(&mut d, 10);
+    assert_eq!((d.app.layout.tab, d.app.layout.widget), (None, Some(Widget::News)));
+    d.app.switch_workspace(0);
+    assert_eq!(d.app.layout.tab, Some(Tab::Lab), "after a restart too");
+    d.app.switch_desk(1);
+    settle(&mut d, 10);
+    assert_eq!(d.app.ws.current, 1);
+    assert!(front(&d, screener));
+    d.app.switch_workspace(0);
+    settle(&mut d, 5);
+    assert!(front(&d, Piece::Overview));
+    assert_eq!(d.app.overview.market, Market::India);
+    assert_eq!(d.app.panics, 0);
+}
+
+/// A panel beside the main one folds to its icons and opens again; the
+/// others stay open, and the last one can't go.
+#[test]
+fn side_panels_fold_to_their_icons() {
+    let mut d = plain("desk-fold", &[Piece::Charts, WATCH, EDITOR]);
+    let wide = |d: &Driver| d.app.panel_rect.map_or(0.0, |r| r.width());
+    let before = wide(&d);
+    d.app.fold_panel(WATCH, true);
+    settle(&mut d, 40);
+    let n = d.app.desk_tree().unwrap().clone();
+    assert!(n.is_folded(WATCH) && n.in_front(EDITOR));
+    assert!(wide(&d) >= before, "the rest take its room");
+    d.app.fold_panel(EDITOR, true);
+    settle(&mut d, 40);
+    assert!(d.app.desk_tree().unwrap().in_front(Piece::Charts));
+    d.app.fold_panel(Piece::Charts, true);
+    settle(&mut d, 5);
+    assert!(
+        !d.app.desk_tree().unwrap().is_folded(Piece::Charts),
+        "something stays open"
+    );
+    // Asked for, it opens.
+    d.app.layout.tab = Some(Tab::Editor);
+    settle(&mut d, 40);
+    assert!(d.app.desk_tree().unwrap().in_front(EDITOR));
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Tabs side by side need no button: a click on the one in front folds the
+/// panel, another opens it, and a double-click still gives it the desk. The
+/// main panel's tabs don't fold it.
+#[test]
+fn a_click_on_the_front_tab_folds_the_panel() {
+    let screener = Piece::Tab(Tab::Screener);
+    let mut d = plain("desk-tab-fold", &[Piece::Charts, EDITOR, screener]);
+    settle(&mut d, 30);
+    let folded = |d: &Driver| d.app.desk_tree().unwrap().is_folded(EDITOR);
+    let press = |d: &mut Driver, p: Piece| {
+        let at = tab_at(d, p);
+        d.click(at);
+        settle(d, 60);
+    };
+    d.app.layout.tab = Some(Tab::Editor);
+    settle(&mut d, 30);
+    press(&mut d, screener);
+    assert!(d.app.desk_tree().unwrap().in_front(screener) && !folded(&d), "shown");
+    press(&mut d, screener);
+    assert!(folded(&d));
+    press(&mut d, EDITOR);
+    assert!(!folded(&d) && d.app.desk_tree().unwrap().in_front(EDITOR));
+    let at = tab_at(&d, EDITOR);
+    d.click(at);
+    d.click(at);
+    settle(&mut d, 60);
+    assert_eq!(d.app.desks.max, Some(EDITOR), "the whole desk");
+    assert!(!folded(&d));
+    // Alone on the desk, they've nothing to make room for.
+    let mut d = plain("desk-tab-stays", &[EDITOR, screener]);
+    press(&mut d, screener);
+    press(&mut d, screener);
+    assert!(!folded(&d));
+    assert_eq!(d.app.panics, 0);
+}
+
+/// One click on a desk's bin deletes it; a double-click doesn't take the
+/// next one with it.
+#[test]
+fn one_click_deletes_a_desk() {
+    let mut d = plain("desk-bin", &[Piece::Charts, WATCH]);
+    for _ in 0..2 {
+        let tree = d.app.desk_tree().cloned();
+        let k = d.app.desks.list.len();
+        d.app.add_desk(&format!("Desk {}", k + 1), tree.unwrap());
+        settle(&mut d, 10);
+    }
+    let names = |d: &Driver| d.app.desks.list.iter().map(|x| x.title()).collect::<Vec<_>>();
+    let had = names(&d);
+    assert_eq!(had.len(), 4, "{had:?}");
+    let find = |d: &mut Driver, name: &str| {
+        let all = d.labelled_rects();
+        all.iter()
+            .find(|(s, ..)| s == name)
+            .unwrap_or_else(|| panic!("no {name}"))
+            .1
+    };
+    let at = find(&mut d, &had[3]).center();
+    d.click(at);
+    settle(&mut d, 20);
+    let card = find(&mut d, &had[1]);
+    d.move_to(card.center() - vec2(0.0, 50.0));
+    settle(&mut d, 5);
+    // The bin is in the top right corner of its map.
+    let bin = pos2(card.left() + 172.0 - 4.0 - 18.0, card.center().y - 115.0 + 18.0);
+    d.click(bin);
+    d.click(bin);
+    settle(&mut d, 20);
+    let mut left = had.clone();
+    left.remove(1);
+    assert_eq!(names(&d), left);
+    assert_eq!(d.app.panics, 0);
+}
+
+/// The main desk's docks are tiles: dragged to another side they stay
+/// there after a restart, and a double-click gives one the whole desk.
+#[test]
+fn the_main_desks_docks_move() {
+    let mut d = Driver::new("desk-docks");
+    d.app.onboarding = None;
+    d.app.modal = None;
+    d.app.layout.tab = Some(Tab::Screener);
+    settle(&mut d, 30);
+    let screener = Piece::Tab(Tab::Screener);
+    assert!(!d.app.dock_upright(screener));
+    let from = tab_at(&d, screener);
+    // To the left edge.
+    d.drag(from, pos2(14.0, d.screen.y * 0.4));
+    settle(&mut d, 60);
+    assert!(d.app.dock_upright(screener), "{:?}", d.app.desks.list[0].plan);
+    assert!(d.app.desk_tree().is_none(), "it's still the main desk");
+    let mut d = again(&mut d);
+    settle(&mut d, 30);
+    assert!(d.app.dock_upright(screener));
+    assert_eq!(d.app.layout.tab, Some(Tab::Screener));
+    let at = tab_at(&d, screener);
+    d.click(at);
+    d.click(at);
+    settle(&mut d, 3);
+    assert_eq!(d.app.desks.max, Some(screener));
+    d.key(Key::Escape, Modifiers::NONE);
+    settle(&mut d, 3);
+    assert_eq!(d.app.desks.max, None);
+    assert_eq!(d.app.layout.tab, Some(Tab::Screener), "open, as before");
+    assert_eq!(d.app.panics, 0);
+}
+
+/// A click on a dock's tab opens it and one more folds it; the side panel
+/// dragged below shares the bottom, whose tabs become icons for room.
+#[test]
+fn the_docks_share_the_room() {
+    let mut d = Driver::new("desk-dock-room");
+    d.app.onboarding = None;
+    d.app.modal = None;
+    settle(&mut d, 30);
+    let (lab, screener) = (Piece::Tab(Tab::Lab), Piece::Tab(Tab::Screener));
+    for p in [lab, screener] {
+        let at = tab_at(&d, p);
+        d.click(at);
+        settle(&mut d, 30);
+        assert!(!d.app.desks.building);
+        assert_eq!(d.app.layout.tab.map(Piece::Tab), Some(p), "by its name");
+    }
+    let at = tab_at(&d, screener);
+    d.click(at);
+    settle(&mut d, 60);
+    assert_eq!(d.app.layout.tab, None, "folded");
+    let at = tab_at(&d, screener);
+    d.click(at);
+    settle(&mut d, 30);
+    d.app.layout.widget = Some(Widget::Watchlist);
+    settle(&mut d, 30);
+    let name = |d: &mut Driver| {
+        d.labelled_rects()
+            .iter()
+            .filter(|(s, ..)| s == Tab::Lab.title())
+            .count()
+    };
+    assert_eq!(name(&mut d), 1);
+    let wide = tile(&d, Piece::Charts).width();
+    let from = tab_at(&d, WATCH);
+    let at = tile(&d, screener);
+    // At the window's bottom, over the right half of the panel there.
+    d.drag(from, pos2(at.right() - 20.0, d.screen.y - 8.0));
+    settle(&mut d, 80);
+    assert!(!d.app.desks.building);
+    let (a, b) = (tile(&d, screener), tile(&d, WATCH));
+    assert!(
+        (a.top() - b.top()).abs() < 2.0 && a.right() <= b.left() + 1.0,
+        "{a:?} {b:?}"
+    );
+    assert!(
+        tile(&d, Piece::Charts).width() > wide + 200.0,
+        "the charts have the side"
+    );
+    assert_eq!(
+        (d.app.layout.tab, d.app.layout.widget),
+        (Some(Tab::Screener), Some(Widget::Watchlist))
+    );
+    assert_eq!(name(&mut d), 0, "icons now");
+    assert_eq!(d.app.panics, 0);
+}
+
+/// The Panels menu lists what isn't on the desk, the chart's bars too.
+#[test]
+fn the_panels_menu_has_what_is_missing() {
+    let d = plain("desk-missing", &[Piece::Charts, WATCH]);
+    let all = super::missing(d.app.desk_tree().unwrap());
+    assert!(!all.contains(&WATCH) && !all.contains(&Piece::Charts) && !all.contains(&Piece::ChartBar));
+    assert!(all.contains(&Piece::DrawBar) && all.contains(&EDITOR));
+    // The charts and their bars too, where there are none yet; a bar brings
+    // the charts it's for.
+    let screener = Piece::Tab(Tab::Screener);
+    let mut d = plain("desk-missing-charts", &[screener]);
+    let all = super::missing(d.app.desk_tree().unwrap());
+    let every = Piece::ALL.iter().filter(|p| **p != screener);
+    assert!(every.clone().all(|p| all.contains(p)), "{all:?}");
+    d.app.open_missing(Piece::DrawBar);
+    settle(&mut d, 40);
+    let tree = d.app.desk_tree().unwrap();
+    for p in [
+        Piece::DrawBar,
+        Piece::Charts,
+        Piece::ChartBar,
+        Piece::RangeBar,
+        screener,
+    ] {
+        assert!(tree.has(p), "{p:?}");
+    }
+    assert!(tile(&d, Piece::Charts).width() > 300.0);
+    assert_eq!(d.app.panics, 0);
+}
+
+mod agent {
+    //! The agent's `desk` tool.
+    use super::*;
+    use serde_json::{Value, json};
+
+    #[track_caller]
+    fn call(d: &mut Driver, name: &str, a: Value) -> (bool, String) {
+        let n = d.app.claude.answers.len();
+        let r = match d.app.claude_tool(1, "r", &json!(1), name, &a) {
+            Some(r) => d.app.aside(1, r),
+            None => {
+                d.wait(|a| a.claude.answers.len() > n);
+                d.app.claude.answers[n].clone()
+            }
+        };
+        let t = r["content"][0]["text"].as_str().unwrap_or("").to_string();
+        (!r["isError"].as_bool().unwrap_or(false), t)
+    }
+
+    #[track_caller]
+    fn ok(d: &mut Driver, a: Value) -> String {
+        let (went, t) = call(d, "desk", a.clone());
+        assert!(went, "{a}: {t}");
+        settle(d, 20);
+        t
+    }
+
+    #[track_caller]
+    fn fails(d: &mut Driver, a: Value) -> String {
+        let (went, t) = call(d, "desk", a.clone());
+        assert!(!went, "{a} went through: {t}");
+        t
+    }
+
+    fn busy(d: &mut Driver, on: bool) {
+        d.app.claude.at_work(on);
+    }
+
+    #[test]
+    fn it_puts_panels_exactly_where_it_is_asked() {
+        let mut d = plain("desk-agent-add", &[Piece::Charts]);
+        ok(
+            &mut d,
+            json!({"action": "add", "panel": "watchlist", "where": "right", "size": 25}),
+        );
+        ok(
+            &mut d,
+            json!({"action": "add", "panel": "news", "where": "tab", "beside": "right"}),
+        );
+        ok(
+            &mut d,
+            json!({"action": "add", "panel": "editor", "where": "bottom", "beside": "charts"}),
+        );
+        ok(&mut d, json!({"action": "add", "panel": "drawing tools"}));
+        let n = d.app.desk_tree().unwrap().clone();
+        let news = Piece::Widget(Widget::News);
+        assert_eq!(n.stack_of(news), [WATCH, news]);
+        use super::super::tree::Side;
+        assert_eq!(
+            (n.side_of(news), n.side_of(EDITOR)),
+            (Some(Side::Right), Some(Side::Bottom))
+        );
+        assert!(n.has(Piece::DrawBar));
+        let got: Value = serde_json::from_str(&ok(&mut d, json!({"action": "get"}))).unwrap();
+        let right = got["stacks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["at"] == "right")
+            .unwrap();
+        let wide = right["width_pct"].as_u64().unwrap();
+        assert!((20..=30).contains(&wide), "{got}");
+
+        // The whole right stack to the left, then News on its own below.
+        ok(&mut d, json!({"action": "move", "panel": "right", "where": "left"}));
+        assert_eq!(d.app.desk_tree().unwrap().side_of(WATCH), Some(Side::Left));
+        assert_eq!(d.app.desk_tree().unwrap().stack_of(news), [WATCH, news]);
+        ok(
+            &mut d,
+            json!({"action": "move", "panel": "news", "where": "bottom", "beside": "watchlist"}),
+        );
+        assert_eq!(d.app.desk_tree().unwrap().stack_of(news), [news]);
+        ok(&mut d, json!({"action": "resize", "panel": "watchlist", "size": "40%"}));
+        ok(&mut d, json!({"action": "fold", "panel": "editor"}));
+        assert!(d.app.desk_tree().unwrap().is_folded(EDITOR));
+        ok(&mut d, json!({"action": "unfold", "panel": "editor"}));
+        ok(&mut d, json!({"action": "maximize", "panel": "editor"}));
+        assert_eq!(d.app.desks.max, Some(EDITOR));
+        ok(&mut d, json!({"action": "restore"}));
+        ok(&mut d, json!({"action": "remove", "panel": "news"}));
+        assert!(!d.app.desk_tree().unwrap().has(news));
+        // Taken back.
+        let (went, t) = call(&mut d, "undo", json!({"action": "undo"}));
+        assert!(went, "{t}");
+        assert!(d.app.desk_tree().unwrap().has(news), "{t}");
+
+        fails(&mut d, json!({"action": "add", "panel": "kitchen"}));
+        fails(
+            &mut d,
+            json!({"action": "add", "panel": "date ranges", "where": "left"}),
+        );
+        fails(&mut d, json!({"action": "remove", "panel": "seasonality"}));
+        fails(
+            &mut d,
+            json!({"action": "add", "panel": "lab", "where": "tab", "beside": "drawing tools"}),
+        );
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
+    fn it_makes_switches_and_deletes_desks() {
+        let mut d = plain("desk-agent-new", &[Piece::Charts]);
+        busy(&mut d, true);
+        ok(
+            &mut d,
+            json!({"action": "new", "name": "Quant", "panels": [
+                "editor", {"panel": "lab", "where": "right", "size": 50}, {"panel": "report", "where": "tab", "beside": "lab"}
+            ]}),
+        );
+        assert_eq!(d.app.desks.now().title(), "Quant");
+        let n = d.app.desk_tree().unwrap();
+        assert_eq!(
+            n.stack_of(Piece::Tab(Tab::Lab)),
+            [Piece::Tab(Tab::Lab), Piece::Tab(Tab::Report)]
+        );
+        assert!(d.app.widget_shows(Widget::Claude), "the chat is still in sight");
+        assert!(d.app.claude_context().contains("Desk: Quant ("));
+        assert!(d.app.claude_context().contains("Mine (Charts)"));
+        ok(&mut d, json!({"action": "switch", "desk": "mine"}));
+        assert_eq!(d.app.desks.now().title(), "Mine");
+        let why = fails(&mut d, json!({"action": "delete", "desk": "quant"}));
+        assert!(why.contains("Ask the user first"), "{why}");
+        ok(&mut d, json!({"action": "delete", "desk": "quant", "confirm": true}));
+        assert_eq!(d.app.desks.list.len(), 2);
+        fails(&mut d, json!({"action": "delete", "desk": "terndesk", "confirm": true}));
+
+        // The main desk: its docks move, nothing comes off.
+        ok(&mut d, json!({"action": "switch", "desk": "TernDesk"}));
+        fails(&mut d, json!({"action": "remove", "panel": "screener"}));
+        ok(&mut d, json!({"action": "move", "panel": "screener", "where": "left"}));
+        assert!(d.app.dock_upright(Piece::Tab(Tab::Screener)));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A tool whose panel isn't on the desk: nothing opens over it, and the
+    /// answer says so, once.
+    #[test]
+    fn it_works_in_the_background_on_a_desk_without_the_panel() {
+        let mut d = plain("desk-agent-aside", &[Piece::Charts, AGENT]);
+        d.wait(|a| a.chart.bars.len() > 80);
+        let (went, t) = call(&mut d, "screener", json!({"action": "run"}));
+        settle(&mut d, 10);
+        assert!(
+            went && t.contains("in the background: Screener isn't on the desk \"Mine\""),
+            "{t}"
+        );
+        assert_eq!(d.app.layout.tab, None, "nothing opened over the desk");
+        let (_, t) = call(&mut d, "screener", json!({"action": "run"}));
+        assert!(!t.contains("in the background"), "said once: {t}");
+        // On the desk, it comes to the front.
+        ok(&mut d, json!({"action": "add", "panel": "screener", "where": "bottom"}));
+        ok(&mut d, json!({"action": "fold", "panel": "screener"}));
+        call(&mut d, "screener", json!({"action": "run"}));
+        settle(&mut d, 10);
+        assert!(d.app.desk_tree().unwrap().in_front(Piece::Tab(Tab::Screener)));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Optimizing on a desk without the Strategy Lab: it runs out of sight,
+    /// the results come back, and the answer names the desk that has one.
+    #[test]
+    fn it_optimizes_without_the_lab_on_screen() {
+        let mut d = plain("desk-agent-lab", &[Piece::Charts, AGENT]);
+        d.app.add_desk("Quant", Node::one(Piece::Tab(Tab::Lab)));
+        let here = d.app.desks.list.iter().position(|x| x.title() == "Mine").unwrap();
+        d.app.switch_desk(here);
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = "//@version=6\nstrategy(\"Cross\", overlay = true)\nfast = input.int(5, \"Fast\", minval = 1)\n\
+                      f = ta.sma(close, fast)\ns = ta.sma(close, 20)\n\
+                      if ta.crossover(f, s)\n    strategy.entry(\"L\", strategy.long)\n\
+                      if ta.crossunder(f, s)\n    strategy.close(\"L\")\n";
+        std::fs::write(dir.join("cross.pine"), script).unwrap();
+        let (went, t) = call(&mut d, "add_script_to_chart", json!({"file": "cross.pine"}));
+        assert!(went, "{t}");
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+        let tree = d.app.desk_tree().cloned();
+        let (went, t) = call(
+            &mut d,
+            "strategy_lab",
+            json!({"action": "run", "mode": "optimize", "params": [{"input": "Fast", "from": 3, "to": 9, "step": 2}]}),
+        );
+        assert!(went && t.contains("\"runs\":4"), "{t}");
+        assert!(t.contains("in the background") && t.contains("Quant"), "{t}");
+        settle(&mut d, 10);
+        assert_eq!(
+            (d.app.desks.current, d.app.layout.tab),
+            (here, None),
+            "the desk stays as it was"
+        );
+        assert_eq!(d.app.desk_tree().cloned(), tree);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// To a desk made for the job, with the chart, and home by itself once
+    /// the agent is done; what changed on the chart is on it at home.
+    #[test]
+    fn a_visit_goes_there_and_comes_back() {
+        let lab = Piece::Tab(Tab::Lab);
+        let mut d = plain("desk-agent-visit", &[lab]);
+        d.app.add_desk(
+            "Focus",
+            Node::with_usual(Some(Node::one(AGENT)), Piece::Charts).unwrap(),
+        );
+        d.wait(|a| a.chart.bars.len() > 80);
+        busy(&mut d, true);
+        let (key, charts) = (d.app.chart.key, d.app.chart.studies.len());
+        let there = d.app.desks.list.iter().position(|x| x.title() == "Mine").unwrap();
+
+        ok(&mut d, json!({"action": "visit", "desk": "Mine"}));
+        assert_eq!(d.app.desks.current, there);
+        assert!(d.app.visiting() && d.app.widget_shows(Widget::Claude));
+        assert_eq!(d.app.ws.list.len(), 2, "in a workspace of its own");
+        assert_ne!(d.app.chart.key, key);
+        let (went, t) = call(&mut d, "add_indicator", json!({"id": "rsi"}));
+        assert!(went, "{t}");
+        settle(&mut d, 10);
+        assert_eq!(d.app.desks.current, there, "it stays while the agent works");
+
+        busy(&mut d, false);
+        d.wait(|a| !a.visiting());
+        settle(&mut d, 10);
+        assert_eq!(d.app.desks.now().title(), "Focus");
+        assert_eq!((d.app.chart.key, d.app.chart.studies.len()), (key, charts + 1));
+        d.app.switch_desk(there);
+        settle(&mut d, 5);
+        assert_eq!(d.app.ws.list.len(), 1, "and its workspace there is gone");
+
+        // Gone somewhere else meanwhile: nobody is taken back.
+        d.app.switch_desk(d.app.desks.list.len() - 1);
+        busy(&mut d, true);
+        ok(&mut d, json!({"action": "visit", "desk": "Mine"}));
+        d.app.switch_desk(0);
+        busy(&mut d, false);
+        settle(&mut d, 5);
+        assert!(!d.app.visiting());
+        assert_eq!(d.app.desks.current, 0);
+        assert_eq!(d.app.panics, 0);
+    }
 }

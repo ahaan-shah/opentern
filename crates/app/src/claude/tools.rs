@@ -402,6 +402,22 @@ pub fn specs() -> Value {
             &[]
         ),
         tool(
+            "desk",
+            "Desks: each is an arrangement of the app's panels with workspaces and layouts of its own. The main one has every panel, in two docks round the charts (its docks and charts can move to another side; nothing comes off); the others have the panels the user put on them. The context names the one the user is on, what's on it and the other desks; everything you do happens there. A tool whose panel isn't on the desk works in the background and answers the same: give the user the results, and offer to add the panel if they'd want it in view. Actions: get {desk?}: its panels, where they are and how big. add {panel, where?: left|right|top|bottom|tab, beside?, size?}: puts a panel on it: along that side of the desk, or of beside; tab makes it a tab of beside's (beside alone does too); without where it goes to its usual place. move takes the same. remove {panel}. resize {panel, size}. fold and unfold {panel} collapse it to its icons and open it. maximize {panel} gives it the whole desk for now, restore brings the rest back. switch {desk}: takes the user there to stay. visit {desk}: takes the user, this chat and a copy of the chart to a desk made for the job (e.g. one with the Strategy Lab, for optimizing); when you've answered they go back by themself, with what you changed on the chart; back returns sooner. new {name?, panels}: makes one and shows it; panels: names, or {panel, where, beside, size}, the first being the main one. rename {desk?, name}, duplicate {desk?, name?}, delete {desk} (asks for confirm), window {desk?} (a window of its own, for another monitor). A panel is named by its title, or by where it is: left, right, top, bottom, middle (that whole stack of tabs). size: its share of the desk in percent.",
+            json!({
+                "action": s("get, add, move, remove, resize, fold, unfold, maximize, restore, switch, visit, back, new, rename, duplicate, delete or window."),
+                "desk": s("A desk's name (default: the one the user is on)."),
+                "panel": s("Charts, Watchlist, Agent, Editor, Strategy Report, Strategy Lab, Paper Trading, Order flow, Alerts, Screener, Hotlists, Overview, Indices, Seasonality, News, Calendar or Object tree; or the charts' bars: Chart toolbar, Drawing tools, Date ranges."),
+                "where": s("left, right, top, bottom or tab."),
+                "beside": s("A panel on the desk, or a side."),
+                "size": t("number"),
+                "name": t("string"),
+                "panels": {"type": "array", "description": "For new, e.g. [\"Charts\", {\"panel\": \"Editor\", \"where\": \"bottom\", \"size\": 40}]."},
+                "confirm": t("boolean"),
+            }),
+            &["action"]
+        ),
+        tool(
             "calendar",
             "The Calendar panel (read only): market holidays, early closes and special sessions (e.g. Muhurat trading) in the next days, and the active chart symbol's dividends, splits and earnings (reported EPS against the estimate, and the next report). Without markets: the chart's exchange, the US and India.",
             json!({
@@ -483,17 +499,17 @@ pub fn specs() -> Value {
     ])
 }
 
-pub(super) fn text(t: impl Into<String>) -> Value {
+pub(crate) fn text(t: impl Into<String>) -> Value {
     json!({"content": [{"type": "text", "text": t.into()}]})
 }
 
-pub(super) fn error(t: impl Into<String>) -> Value {
+pub(crate) fn error(t: impl Into<String>) -> Value {
     json!({"content": [{"type": "text", "text": t.into()}], "isError": true})
 }
 
 /// JSON for the agent: compact, as indentation is a fifth or more of a
 /// big answer's tokens and models read it just as well.
-pub(super) fn json_text(v: &Value) -> Value {
+pub(crate) fn json_text(v: &Value) -> Value {
     text(serde_json::to_string(v).unwrap_or_default())
 }
 
@@ -544,7 +560,10 @@ impl App {
                     return reply(self.tool_help(chat, &args));
                 }
                 match self.claude_tool(chat, request, &id, &name, &args) {
-                    Some(r) => reply(self.with_usage(chat, &public, r)),
+                    Some(r) => {
+                        let r = self.with_usage(chat, &public, r);
+                        reply(self.aside(chat, r))
+                    }
                     None => None,
                 }
             }
@@ -747,8 +766,7 @@ impl App {
                     // Shown to the user too, unless they're writing a script.
                     if !self.writing_script() {
                         self.strategies.selected = Some(uid);
-                        self.layout.tab = Some(crate::shell::Tab::Report);
-                        self.last_tab = crate::shell::Tab::Report;
+                        self.agent_opens(chat, crate::desk::Piece::Tab(crate::shell::Tab::Report));
                     }
                     report
                 }
@@ -813,6 +831,7 @@ impl App {
             "news" => return self.tool_news((chat, request, id), a),
             "undo" => self.tool_undo(chat, a),
             "open_panel" => self.tool_open_panel(a),
+            "desk" => return self.tool_desk((chat, request, id), a),
             "seasonality" => return self.tool_seasonality((chat, request, id), a),
             "calendar" => self.tool_calendar(a),
             "order_flow" => return self.tool_order_flow((chat, request, id), a),

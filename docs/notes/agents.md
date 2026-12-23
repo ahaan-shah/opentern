@@ -575,7 +575,7 @@ The maintainer (21 Dec 2026): a chat should be as close to the CLI in a terminal
 as it can be, with Opentern's tools on; cheaper, and able to do everything the
 user can with mouse and keyboard. Before: 40 tools, 39 KB of schema (27 KB of it
 descriptions) sent with every request, about 9k tokens.
-- **What's sent each turn:** `surface::PUBLIC`, 34 tools, a one-line `short`
+- **What's sent each turn:** `surface::PUBLIC`, 35 tools, a one-line `short`
   each and argument names with only non-string types (about 12 KB). The same
   list for every agent and every turn, so prompt caching keeps working (a list
   that changed per turn was tried on paper and rejected for that). Merged tools
@@ -864,3 +864,19 @@ inside the agent's desktop app (`Places::desktop`):
   turn of its own: every turn is a message the user sent.
 - One strategy over many symbols is the Strategy Lab's portfolio mode
   (`strategy_lab {mode: portfolio, universe}`).
+
+## Desks (Dec 2026, `desk/agent.rs`)
+The maintainer (23 Dec 2026): the agent knows which desk it's on, works inside it, and
+never takes it off screen for a job.
+- **`desk` tool:** get, add, move, remove, resize, fold, unfold, maximize, restore, switch,
+  visit, back, new, rename, duplicate, delete (with `confirm`), window. Panels go by name
+  (`piece_named`), places by left/right/top/bottom/tab and `beside`. A change to panels can
+  be undone (`Kept::Desk`).
+- **The context** names the desk, its panels and the other desks (`desk_context`).
+- **A tool whose panel isn't on the desk** (`agent_opens`) runs out of sight; its answer
+  says so once per chat (`aside`), with the desks that have the panel, so the agent can
+  read out the results, offer to add the panel, or visit. New tools that open a panel call
+  `agent_opens(chat, piece)`, never set `layout.tab` themselves.
+- **A visit** (`Visit`) opens a workspace of its own on the other desk with a copy of the
+  chart, and goes home 2.5 s after the turn ends, taking changes to the chart along. A chip
+  in the title row goes home at once. If the user went elsewhere meanwhile, nobody is moved.

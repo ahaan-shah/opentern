@@ -37,7 +37,7 @@ pub struct Side {
 }
 
 /// The Object tree widget's views.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ObjTab {
     #[default]
     Tree,
@@ -45,7 +45,7 @@ pub enum ObjTab {
 }
 
 /// The Calendar's views.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CalTab {
     /// Trading sessions: the forex sessions' clock and the markets'
     /// hours (`sessions.rs`).

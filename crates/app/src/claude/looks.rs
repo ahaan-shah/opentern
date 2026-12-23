@@ -550,8 +550,7 @@ impl App {
                 TemplateKind::Screener => {
                     // Runs, as picking it in the menu does.
                     self.apply_screen_template(&name);
-                    self.layout.tab = Some(Tab::Screener);
-                    self.last_tab = Tab::Screener;
+                    self.agent_opens(chat, crate::desk::Piece::Tab(Tab::Screener));
                     if self.screener.pending == 0 {
                         return Some(self.screener_results(50));
                     }

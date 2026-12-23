@@ -70,7 +70,32 @@ pub(crate) struct Drawn {
     pub button: Option<Rect>,
 }
 
+/// Which market it shows, and how.
+#[derive(Clone)]
+pub(crate) struct Shown {
+    market: Market,
+    period: Period,
+    sector: Option<String>,
+    chart: Option<Chart>,
+    from_all: bool,
+}
+
 impl Overview {
+    pub(crate) fn shown(&self) -> Shown {
+        Shown {
+            market: self.market,
+            period: self.period,
+            sector: self.sector.clone(),
+            chart: self.chart,
+            from_all: self.from_all,
+        }
+    }
+
+    pub(crate) fn show(&mut self, s: Shown) {
+        (self.market, self.period, self.sector) = (s.market, s.period, s.sector);
+        (self.chart, self.from_all) = (s.chart, s.from_all);
+    }
+
     pub fn load(store: &opentern_core::Store) -> Overview {
         let v: serde_json::Value = store
             .value("overview")
@@ -555,7 +580,10 @@ impl App {
         let head = Rect::from_min_size(area.min, vec2(area.width(), HEADER_H));
         let mut child = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(head.shrink2(vec2(10.0, 0.0)))
+                .max_rect(
+                    head.shrink2(vec2(10.0, 0.0))
+                        .with_max_x(head.right() - 10.0 - self.desks.corner),
+                )
                 .layout(Layout::left_to_right(Align::Center)),
         );
         child.set_clip_rect(head.intersect(ui.clip_rect()));

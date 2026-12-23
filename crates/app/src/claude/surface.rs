@@ -155,6 +155,11 @@ const PUBLIC: &[Public] = &[
         from: &["settings"],
     },
     Public {
+        name: "desk",
+        short: "Desks (panel layouts). Actions: get, add {panel, where: left|right|top|bottom|tab, beside?, size?}, move, remove, resize, fold, unfold, maximize, restore, switch, visit {desk} (for a job), back, new {name, panels}, rename, duplicate, delete.",
+        from: &["desk"],
+    },
+    Public {
         name: "open_panel",
         short: "Shows or sizes a panel: a bottom tab (screener, editor, report, lab, paper, alerts, …; a file in the editor) or a side one (watchlist, news, calendar, order flow, …).",
         from: &["open_panel", "open_in_editor"],

@@ -493,6 +493,7 @@ impl App {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     self.ticket(ui, t);
+                    self.desks.corner = 0.0;
                     ui.add_space(10.0);
                     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
                     ui.painter()
@@ -504,6 +505,7 @@ impl App {
                 });
             return;
         }
+        let corner = std::mem::take(&mut self.desks.corner);
         ui.horizontal_top(|ui| {
             let h = ui.available_height();
             ui.allocate_ui_with_layout(vec2(250.0, h), Layout::top_down(Align::Min), |ui| {
@@ -515,6 +517,7 @@ impl App {
             let (r, _) = ui.allocate_exact_size(vec2(17.0, h), Sense::hover());
             ui.painter()
                 .vline(r.center().x, r.y_range(), Stroke::new(1.0, t.border));
+            self.desks.corner = corner;
             ui.vertical(|ui| self.account_view(ui, t));
         });
     }
@@ -546,6 +549,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(short(&sym)).font(theme::semibold(14.0)));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(self.desks.corner);
                 ui.label(egui::RichText::new(last.map(num).unwrap_or("—".into())).color(t.text2));
             });
         });
@@ -746,6 +750,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 6.0;
             self.account_menu(ui, t);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(self.desks.corner);
                 if self.paper.confirm_reset {
                     if small_button(ui, t, tr("Cancel"), false).clicked() {
                         self.paper.confirm_reset = false;

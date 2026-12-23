@@ -869,6 +869,9 @@ msgstr ""
 msgid "Back to the indicator's defaults"
 msgstr ""
 
+msgid "Back to {home}"
+msgstr ""
+
 msgid "Back up automatically"
 msgstr ""
 
@@ -1594,9 +1597,6 @@ msgstr ""
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr ""
 
-msgid "Click again to delete"
-msgstr ""
-
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr ""
 
@@ -2236,6 +2236,10 @@ msgid "Delete only triggered"
 msgstr ""
 
 #, message
+msgid "Delete the desk {0}"
+msgstr ""
+
+#, message
 msgid "Delete the layout {0}"
 msgstr ""
 
@@ -2261,6 +2265,10 @@ msgid "Delete {f}? Choose Delete again to confirm."
 msgstr ""
 
 msgid "Delete {name}?"
+msgstr ""
+
+#, message
+msgid "Deleted the desk {0}"
 msgstr ""
 
 #, message
@@ -3097,7 +3105,14 @@ msgstr ""
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr ""
 
+msgid "Go back to the desk"
+msgstr ""
+
 msgid "Go to line"
+msgstr ""
+
+#, message
+msgid "Go to the desk {0}"
 msgstr ""
 
 msgid "Good Friday"
@@ -3980,6 +3995,9 @@ msgstr ""
 msgid "Look at the colours"
 msgstr ""
 
+msgid "Look at the desk"
+msgstr ""
+
 msgid "Look at the drawings"
 msgstr ""
 
@@ -4012,6 +4030,9 @@ msgid "Looked at the chart"
 msgstr ""
 
 msgid "Looked at the colours"
+msgstr ""
+
+msgid "Looked at the desk"
 msgstr ""
 
 msgid "Looked at the drawings"
@@ -4157,6 +4178,10 @@ msgid "MR"
 msgstr ""
 
 #, message
+msgid "Made the desk {0}"
+msgstr ""
+
+#, message
 msgid "Made the index {0}"
 msgstr ""
 
@@ -4201,6 +4226,10 @@ msgid "Make a copy to edit"
 msgstr ""
 
 msgid "Make another account first"
+msgstr ""
+
+#, message
+msgid "Make the desk {0}"
 msgstr ""
 
 #, message
@@ -5833,6 +5862,10 @@ msgstr ""
 msgid "Put the best inputs on the chart's strategy"
 msgstr ""
 
+#, message
+msgid "Put {0} on the desk"
+msgstr ""
+
 msgid "Pyramiding"
 msgstr ""
 
@@ -6022,6 +6055,12 @@ msgid "Realized"
 msgstr ""
 
 msgid "Rearrange"
+msgstr ""
+
+msgid "Rearrange the desk"
+msgstr ""
+
+msgid "Rearranged the desk"
 msgstr ""
 
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
@@ -7452,6 +7491,10 @@ msgstr ""
 msgid "Take profit"
 msgstr ""
 
+#, message
+msgid "Take {0} off the desk"
+msgstr ""
+
 msgid "Takes it out of Opentern. Its chats stay."
 msgstr ""
 
@@ -7666,6 +7709,9 @@ msgstr ""
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr ""
 
+msgid "The last {0} bars"
+msgstr ""
+
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr ""
 
@@ -7874,6 +7920,10 @@ msgid "Took a picture of the chart"
 msgstr ""
 
 msgid "Took back a change"
+msgstr ""
+
+#, message
+msgid "Took {0} off the desk"
 msgstr ""
 
 msgid "Top"
@@ -8535,6 +8585,13 @@ msgstr ""
 msgid "Weighting"
 msgstr ""
 
+msgid "Went back to the desk"
+msgstr ""
+
+#, message
+msgid "Went to the desk {0}"
+msgstr ""
+
 msgid "What do you trade?"
 msgstr ""
 
@@ -8828,9 +8885,6 @@ msgstr ""
 msgid "above"
 msgstr ""
 
-msgid "auto"
-msgstr ""
-
 msgid "bars"
 msgstr ""
 
@@ -8929,9 +8983,6 @@ msgid "is below {0}"
 msgstr ""
 
 msgid "list"
-msgstr ""
-
-msgid "log"
 msgstr ""
 
 msgid "low"

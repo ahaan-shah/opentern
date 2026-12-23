@@ -4,7 +4,8 @@
 //! gives. The pieces are the real ones, live, only not to be used yet.
 //! Enter keeps the desk: the tray goes, everything settles to its place.
 
-use super::tree::{Path, Place, Shown, Tile, place_at};
+use super::dock::Drawn;
+use super::tree::{Fit, Path, Place, Shown, Tile, place_at};
 use super::wall::wall;
 use super::{Drag, Node, Piece, drag_seams, mini_map};
 use crate::app::App;
@@ -135,7 +136,7 @@ fn key(what: &Shown) -> Option<Piece> {
     match what {
         Shown::Empty => None,
         Shown::Bar(p, _) => Some(*p),
-        Shown::Stack(v, _) => v.first().copied(),
+        stack => stack.stack().first().copied(),
     }
 }
 
@@ -150,6 +151,9 @@ impl App {
     /// Opens the builder on `tree` (none: a blank desk), to change desk `of`
     /// or make a new one.
     pub(crate) fn open_builder(&mut self, tree: Option<Node>, of: Option<usize>) {
+        // (Everything open: folded panels are for using a desk.)
+        let tree = tree.map(Node::unfolded);
+        self.leave_whole();
         self.settings = None;
         self.layout.overview = false;
         self.modal = None;
@@ -185,12 +189,14 @@ impl App {
     /// move it without opening the builder: `from` is where it was taken.
     pub(super) fn grab_panel(&mut self, pieces: &[Piece], from: Rect) {
         let k = self.desks.current;
-        let Some(tree) = self.desks.list[k].tree.clone() else {
+        if self.settings.is_some() || self.overview_open() {
             return;
-        };
-        self.desks.max = None;
+        }
+        self.leave_whole();
+        self.desks.fold_at = None;
         self.chart_ui.draw.cancel();
         let ctx = self.egui_ctx.clone();
+        let tree = self.arrangement();
         let mut b = Builder {
             name: self.desks.list[k].title(),
             given: String::new(),
@@ -210,7 +216,7 @@ impl App {
         // The rest slide over from where they are.
         let area = self.desks.area;
         if let Some(n) = &b.tree {
-            let tiles = n.lay(area).0;
+            let tiles = n.lay_fit(area, &self.desk_fit(&ctx)).0;
             b.shown = tiles
                 .iter()
                 .filter_map(|x| Some((key(&x.what)?, Spring::new(x.rect))))
@@ -235,7 +241,19 @@ impl App {
             return self.close_builder();
         };
         self.close_builder();
+        // From where everything is now to its place on the desk itself.
+        let from: Vec<_> = b.shown.iter().map(|(p, s)| (*p, s.rect())).collect();
         match b.of {
+            Some(k) if self.desks.list[k].tree.is_none() => {
+                // The main desk's docks: what's open in them is the layout's.
+                self.desks.list[k].plan = Some(tree.unfolded()).filter(|n| !n.same_places(&Node::main()));
+                self.save_desks();
+            }
+            Some(k) if b.quick => {
+                self.desks.list[k].tree = Some(tree);
+                self.ws.changed += 1;
+                self.save_desks();
+            }
             Some(k) => {
                 self.rename_desk(k, &b.name);
                 self.desks.list[k].tree = Some(tree);
@@ -251,6 +269,7 @@ impl App {
         }
         // It's on screen already: no fade.
         self.desks.shown_at = f64::NEG_INFINITY;
+        self.desks.glide.start_from(from.into_iter());
     }
 
     /// The builder, over the whole window.
@@ -314,14 +333,18 @@ impl App {
         }
 
         // What letting go now would give.
+        let fit = if b.quick { self.desk_fit(&ctx) } else { Fit::default() };
+        self.desks.docked = fit.docks.is_some();
         if let Some(h) = b.held.as_mut() {
-            h.place = pointer.and_then(|p| place_at(h.base.as_ref(), h.piece, p, desk));
+            h.place = pointer.and_then(|p| place_at(h.base.as_ref(), h.piece, p, desk, &fit));
         }
         let view = match &b.held {
             Some(h) => with_held(h),
             None => b.tree.clone(),
         };
-        let (tiles, seams) = view.as_ref().map(|n| n.lay(desk)).unwrap_or_default();
+        let (tiles, seams) = view.as_ref().map(|n| n.lay_fit(desk, &fit)).unwrap_or_default();
+        self.desks.area = desk;
+        self.desks.view = view.unwrap_or(Node::Empty);
         self.builder_tiles(ui, t, &mut b, &tiles, dt, out);
         if b.held.is_none() && b.kept.is_none() && !b.quick {
             self.builder_seams(ui, t, &mut b, &seams);
@@ -389,8 +412,8 @@ impl App {
         for tile in tiles {
             let Some(k) = key(&tile.what) else { continue };
             let all_held = match &tile.what {
-                Shown::Stack(v, _) => v.iter().all(|p| held.contains(p)),
-                _ => held.contains(&k),
+                Shown::Bar(..) => held.contains(&k),
+                other => other.stack().iter().all(|p| held.contains(p)),
             };
             if all_held {
                 // Its place is lit instead.
@@ -416,14 +439,15 @@ impl App {
             child.set_clip_rect(rect.intersect(ui.clip_rect()));
             child.disable();
             // Nothing of the wall through it.
-            if !matches!(tile.what, Shown::Bar(..)) {
+            if self.desks.docked {
+            } else if !matches!(tile.what, Shown::Bar(..)) {
                 ui.painter().rect_filled(rect, CornerRadius::same(CARD_R as u8), t.bg);
             } else {
                 ui.painter().rect_filled(rect, CornerRadius::ZERO, t.sidebar);
             }
             // There, but not the point yet: the handles are.
             child.set_opacity(motion::lerp(if b.quick { 0.8 } else { 0.62 }, 1.0, out));
-            self.desk_tile(&mut child, t, &tile.what, rect);
+            self.desk_tile(&mut child, t, &Drawn::still(tile.what.clone(), rect));
         }
     }
 
@@ -431,7 +455,9 @@ impl App {
         let Some(mut tree) = b.tree.take() else { return };
         let before = tree.clone();
         let started = b.seam.is_none();
-        let state = drag_seams(ui, t, &mut tree, seams, &mut b.seam);
+        let state = drag_seams(ui, t, seams, &mut b.seam, |s, to, free| {
+            tree.slide(s, to.unwrap_or((s.span.0 + s.span.1) / 2.0), free)
+        });
         if started && b.seam.is_some() || (state == Drag::Done && started) {
             b.undo.push(Some(before));
         }
@@ -451,9 +477,8 @@ impl App {
         };
         let load = h.load.pieces();
         let mine = |x: &&Tile| match &x.what {
-            Shown::Bar(p, _) => load.contains(p),
-            Shown::Stack(v, _) => v.iter().any(|p| load.contains(p)),
-            Shown::Empty => false,
+            Shown::Bar(p, _) => load.contains(p) && x.rect.height() > 0.0,
+            other => other.stack().iter().any(|p| load.contains(p)),
         };
         let all = tiles.iter().filter(mine).map(|x| x.rect);
         let Some(whole) = all.reduce(Rect::union).filter(|_| h.place.is_some()) else {
@@ -503,7 +528,7 @@ impl App {
             };
             let (pieces, on) = match &tile.what {
                 Shown::Bar(p, _) => (vec![*p], 0),
-                Shown::Stack(v, on) => (v.clone(), *on),
+                Shown::Stack(v, on) | Shown::Folded(v, on, _) => (v.clone(), *on),
                 Shown::Empty => continue,
             };
             // The held piece is joining these: its place is lit instead.

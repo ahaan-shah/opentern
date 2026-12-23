@@ -869,6 +869,9 @@ msgstr "Voltar ao cursor"
 msgid "Back to the indicator's defaults"
 msgstr "Voltar aos padrões do indicador"
 
+msgid "Back to {home}"
+msgstr "Voltar para {home}"
+
 msgid "Back up automatically"
 msgstr "Fazer backup automaticamente"
 
@@ -1594,9 +1597,6 @@ msgstr "Clique em uma barra para começar dela"
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Clique na borda esquerda de uma linha para marcar um símbolo com uma de sete cores. Cada cor é uma lista própria."
 
-msgid "Click again to delete"
-msgstr "Clique de novo para excluir"
-
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "Clique no cartão de um alerta ou na linha dele no histórico e o gráfico abre em um novo espaço, assim os gráficos em que você está trabalhando ficam como estão."
 
@@ -2236,6 +2236,10 @@ msgid "Delete only triggered"
 msgstr "Excluir somente disparados"
 
 #, message
+msgid "Delete the desk {0}"
+msgstr "Excluir a mesa {0}"
+
+#, message
 msgid "Delete the layout {0}"
 msgstr "Excluir o layout {0}"
 
@@ -2262,6 +2266,10 @@ msgstr "Excluir {f}? Escolha Excluir de novo para confirmar."
 
 msgid "Delete {name}?"
 msgstr "Excluir {name}?"
+
+#, message
+msgid "Deleted the desk {0}"
+msgstr "Excluiu a mesa {0}"
 
 #, message
 msgid "Deleted the folder {dir}."
@@ -3097,8 +3105,15 @@ msgstr "Dê a cada linha de indicador seu próprio estilo, ao lado da cor e da e
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook e a maioria dos provedores exigem uma senha de app: crie uma nas configurações de segurança da sua conta."
 
+msgid "Go back to the desk"
+msgstr "Voltar para a mesa"
+
 msgid "Go to line"
 msgstr "Ir para a linha"
+
+#, message
+msgid "Go to the desk {0}"
+msgstr "Ir para a mesa {0}"
 
 msgid "Good Friday"
 msgstr "Sexta-feira Santa"
@@ -3980,6 +3995,9 @@ msgstr "Ver o gráfico"
 msgid "Look at the colours"
 msgstr "Ver as cores"
 
+msgid "Look at the desk"
+msgstr "Ver a mesa"
+
 msgid "Look at the drawings"
 msgstr "Ver os desenhos"
 
@@ -4013,6 +4031,9 @@ msgstr "Viu o gráfico"
 
 msgid "Looked at the colours"
 msgstr "Viu as cores"
+
+msgid "Looked at the desk"
+msgstr "Viu a mesa"
 
 msgid "Looked at the drawings"
 msgstr "Viu os desenhos"
@@ -4157,6 +4178,10 @@ msgid "MR"
 msgstr ""
 
 #, message
+msgid "Made the desk {0}"
+msgstr "Criou a mesa {0}"
+
+#, message
 msgid "Made the index {0}"
 msgstr "Criou o índice {0}"
 
@@ -4202,6 +4227,10 @@ msgstr "Fazer uma cópia para editar"
 
 msgid "Make another account first"
 msgstr "Crie outra conta antes"
+
+#, message
+msgid "Make the desk {0}"
+msgstr "Criar a mesa {0}"
 
 #, message
 msgid "Make the index {0}"
@@ -5833,6 +5862,10 @@ msgstr "Lista roxa"
 msgid "Put the best inputs on the chart's strategy"
 msgstr "Levar os melhores parâmetros à estratégia do gráfico"
 
+#, message
+msgid "Put {0} on the desk"
+msgstr "Colocou {0} na mesa"
+
 msgid "Pyramiding"
 msgstr "Piramidação"
 
@@ -6023,6 +6056,12 @@ msgstr "Realizado"
 
 msgid "Rearrange"
 msgstr "Reorganizar"
+
+msgid "Rearrange the desk"
+msgstr "Reorganizar a mesa"
+
+msgid "Rearranged the desk"
+msgstr "Reorganizou a mesa"
 
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "Rebalancear agora: buscar o número de ações de hoje e definir os pesos, mantendo o nível"
@@ -7452,6 +7491,10 @@ msgstr "Tirar desta mesa"
 msgid "Take profit"
 msgstr "Realizar lucro"
 
+#, message
+msgid "Take {0} off the desk"
+msgstr "Tirar {0} da mesa"
+
 msgid "Takes it out of Opentern. Its chats stay."
 msgstr "Remove do Opentern. As conversas continuam."
 
@@ -7666,6 +7709,9 @@ msgstr "A URL do gateway deve ser como https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "O comando de instalação tenta de novo quando a conexão cai e baixa em outro lugar quando a pasta temporária está cheia."
 
+msgid "The last {0} bars"
+msgstr "As últimas {0} barras"
+
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "A visão geral do mercado e a aba Índices ganham gráficos: desempenho, maiores altas e baixas, rotação, correlação, valuation e mais. Escolha um ao lado do mapa de calor."
 
@@ -7875,6 +7921,10 @@ msgstr "Tirou uma imagem do gráfico"
 
 msgid "Took back a change"
 msgstr "Desfez uma mudança"
+
+#, message
+msgid "Took {0} off the desk"
+msgstr "Tirou {0} da mesa"
 
 msgid "Top"
 msgstr "Superior"
@@ -8535,6 +8585,13 @@ msgstr "Pesos iguais por enquanto: falta o número de ações de um membro."
 msgid "Weighting"
 msgstr "Ponderação"
 
+msgid "Went back to the desk"
+msgstr "Voltou para a mesa"
+
+#, message
+msgid "Went to the desk {0}"
+msgstr "Foi para a mesa {0}"
+
 msgid "What do you trade?"
 msgstr "O que você negocia?"
 
@@ -8828,9 +8885,6 @@ msgstr "um desenho"
 msgid "above"
 msgstr "acima"
 
-msgid "auto"
-msgstr "auto"
-
 msgid "bars"
 msgstr "barras"
 
@@ -8930,9 +8984,6 @@ msgstr "está abaixo de {0}"
 
 msgid "list"
 msgstr "lista"
-
-msgid "log"
-msgstr "log"
 
 msgid "low"
 msgstr "mínima"

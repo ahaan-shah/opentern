@@ -1,18 +1,22 @@
 //! Desks: the outermost level. A desk is a whole interface, made of the
 //! pieces someone put on it (`tree.rs`) with their own row of workspaces,
-//! and so their own layouts. The first one, TernDesk, is Opentern's usual
-//! arrangement (`shell.rs`) and always there; the rest are made in the
-//! builder (`build.rs`). Only those on screen are live: the main window's,
-//! and those with a window of their own (`window.rs`).
+//! and so their own layouts. The first one, TernDesk, has everything and is
+//! always there: the charts and two docks, one with every widget, one with
+//! every tab (`dock.rs`). The rest are made in the builder (`build.rs`).
+//! Only those on screen are live: the main window's, and those with a window
+//! of their own (`window.rs`).
 //!
 //! What asks for a panel that isn't on the desk (a shortcut, the agent, an
 //! alert) still gets it: it opens as a drawer over the desk.
 
+mod agent;
 mod build;
+mod dock;
 mod tree;
 mod wall;
 mod window;
 
+pub(crate) use agent::Visit;
 pub(crate) use build::Builder;
 pub use tree::{Node, Piece};
 pub(crate) use window::{charts, charts_mut};
@@ -26,6 +30,7 @@ use crate::shell::{CARD_R, GAP, SIDE_MAX, SIDE_MIN, Tab, Widget, round_corners, 
 use crate::theme::{self, Theme};
 use crate::widgets as w;
 use crate::workspaces::Workspaces;
+use dock::{CORNER, Drawn};
 use egui::{Align, Align2, CornerRadius, Id, Layout, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use opentern_core::Store;
 use serde::{Deserialize, Serialize};
@@ -47,11 +52,11 @@ const DRAWER_H: f32 = 34.0;
 const FOLD_ROOM: f32 = 38.0;
 
 /// What was open in the panels, kept while another desk shows.
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-struct Open {
-    widget: Option<Widget>,
-    tab: Option<Tab>,
+pub(crate) struct Open {
+    pub(crate) widget: Option<Widget>,
+    pub(crate) tab: Option<Tab>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -60,9 +65,12 @@ pub struct Desk {
     /// Empty for Main until it's renamed.
     #[serde(default)]
     pub name: String,
-    /// What's on it; none is Opentern's usual arrangement.
+    /// What's on it; none is the main desk, which has everything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tree: Option<Node>,
+    /// The main desk's own arrangement, once its docks were moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    plan: Option<Node>,
     /// The layouts saved on it (the main desk has every other one).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     layouts: Vec<i64>,
@@ -79,10 +87,17 @@ impl Desk {
             id: MAIN,
             name: String::new(),
             tree: None,
+            plan: None,
             layouts: Vec::new(),
             open: Open::default(),
             tools_away: false,
         }
+    }
+
+    /// What its small pictures show: its panels where they are.
+    fn picture(&self) -> Node {
+        let own = self.tree.as_ref().or(self.plan.as_ref());
+        own.cloned().unwrap_or_else(Node::classic)
     }
 
     pub fn title(&self) -> String {
@@ -178,7 +193,24 @@ pub struct Desks {
     /// Where the desk was last drawn.
     area: Rect,
     /// The panel shown over the whole desk for now (and its stack's tabs).
-    max: Option<Piece>,
+    pub(crate) max: Option<Piece>,
+    /// What the main desk's docks showed before one of them (or the charts)
+    /// got all of it.
+    pub(crate) before: Open,
+    /// The arrangement as last drawn, whole.
+    view: Node,
+    /// The main desk is drawn: its docks, not a desk of one's own.
+    docked: bool,
+    /// What was asked for last frame (`desk_follow`).
+    asked_for: Open,
+    /// The widget the main desk's side panel opens with.
+    pub(crate) last_widget: Widget,
+    glide: dock::Glide,
+    /// The open icon that was clicked, and when that folds its dock.
+    fold_at: Option<(Piece, f64)>,
+    /// The room a panel's first row leaves at its right for the button that
+    /// folds it.
+    pub(crate) corner: f32,
     /// The desk being renamed in the menu, and its name so far.
     renaming: Option<(u64, String)>,
     /// The window whose desk this is (`window.rs`); none is the main one.
@@ -194,6 +226,8 @@ pub struct Desks {
     asked: Vec<window::Ask>,
     /// The ones to bring back, until the app is up.
     to_open: Vec<window::SavedWindow>,
+    /// The agent took the user somewhere for a job (`agent.rs`).
+    pub(crate) visit: Option<Visit>,
 }
 
 impl Desks {
@@ -223,6 +257,7 @@ impl Desks {
         // file (an import) can hold anything.
         for d in &mut list {
             d.tree = d.tree.take().filter(|_| d.id != MAIN).and_then(Node::sound);
+            d.plan = d.plan.take().filter(|_| d.id == MAIN).and_then(Node::main_sound);
         }
         list.retain(|d| d.id == MAIN || d.tree.is_some());
         if list.iter().all(|d| d.id != MAIN) {
@@ -241,6 +276,14 @@ impl Desks {
             tabs: Vec::new(),
             area: Rect::NOTHING,
             max: None,
+            before: Open::default(),
+            view: Node::main(),
+            docked: true,
+            asked_for: Open::default(),
+            last_widget: Widget::Watchlist,
+            glide: dock::Glide::default(),
+            fold_at: None,
+            corner: 0.0,
             renaming: None,
             who: None,
             windows: Vec::new(),
@@ -249,6 +292,7 @@ impl Desks {
             moved: None,
             asked: Vec::new(),
             to_open: saved.windows,
+            visit: None,
         }
     }
 
@@ -377,9 +421,13 @@ impl App {
         self.desks.seam = None;
         self.desks.drawer = Open::default();
         self.desks.max = None;
+        self.desks.before = Open::default();
+        self.desks.glide = dock::Glide::default();
+        self.desks.fold_at = None;
         let open = self.desks.list[k].open;
         self.layout.widget = open.widget;
         self.layout.tab = open.tab;
+        self.desks.asked_for = open;
         self.panel_rect = None;
         self.save_desks();
         self.egui_ctx.request_repaint();
@@ -462,9 +510,13 @@ impl App {
     }
 
     /// For screenshots: `desk:blank` (the builder with nothing on it),
-    /// `desk:build` (a few pieces on it), `desk:hold` (one more in the
-    /// hand; `desk:tab` one over the Editor, to join it), and `desk:watch`, `desk:agent`, `desk:code` or `desk:tabs`
-    /// (a desk in use), `desk:window` (one in a window of its own).
+    /// `desk:build` (a few pieces on it), `desk:hold` (one more in the hand;
+    /// `desk:tab` one over the Editor, to join it), `desk:watch`,
+    /// `desk:agent`, `desk:code`, `desk:tabs` or `desk:scan` (a desk in use),
+    /// `desk:window` (one in a window of its own), `desk:folded` (a side
+    /// panel folded), `desk:below`, `desk:side` or `desk:swap` (the main
+    /// desk's docks moved), and `desk:visit` (the agent on another desk;
+    /// look within two seconds).
     pub(crate) fn desk_still(&mut self, what: &str) {
         use tree::{Place, Side};
         const WATCH: Piece = Piece::Widget(Widget::Watchlist);
@@ -504,6 +556,7 @@ impl App {
                 n.put(AGENT, &Place::Beside(Vec::new(), Side::Right));
                 self.add_desk("Strategies", n);
             }
+            "scan" => self.add_desk("Scan", Node::one(Piece::Tab(Tab::Screener))),
             "tabs" => {
                 let all = [
                     Piece::Charts,
@@ -528,6 +581,46 @@ impl App {
                     self.with_desk(0, |a| a.take_snapshot(crate::snapshot::Snap::Save));
                 }
             }
+            // The main desk's docks moved: the side panel below, or the
+            // bottom one at the side; or both.
+            "below" | "side" | "swap" => {
+                let mut n = self.arrangement();
+                if what != "side" {
+                    let v = n.stack_of(WATCH);
+                    let load = n.carry(&v);
+                    n = n.without_all(&v).unwrap_or(n);
+                    let (tiles, _) = n.lay(Rect::from_min_size(egui::Pos2::ZERO, vec2(1400.0, 800.0)));
+                    let there = tiles.iter().find(|x| x.what.stack().contains(&EDITOR));
+                    let path = there.map(|x| x.path.clone()).unwrap_or_default();
+                    n.place(load, &Place::Beside(path, Side::Right));
+                }
+                if what != "below" {
+                    let v = n.stack_of(EDITOR);
+                    let load = n.carry(&v);
+                    n = n.without_all(&v).unwrap_or(n);
+                    n.place(load, &Place::Beside(Vec::new(), Side::Right));
+                }
+                self.arrange_desk(0, n);
+                self.layout.tab = Some(Tab::Screener);
+                self.layout.widget = Some(Widget::Watchlist);
+            }
+            // The agent took the chart to the desk made for the job (for a
+            // moment: no agent is at work).
+            "visit" => {
+                if let Some(n) = made(&[Piece::Tab(Tab::Lab), AGENT]) {
+                    self.add_desk("Optimize", n);
+                }
+                if let Some(n) = made(&[Piece::Charts, AGENT]) {
+                    self.add_desk("Focus", n);
+                }
+                let _ = self.desk_visit(0, &serde_json::json!({"desk": "Optimize"}));
+            }
+            "folded" => {
+                if let Some(n) = build {
+                    self.add_desk("Watch", n);
+                    self.fold_panel(WATCH, true);
+                }
+            }
             _ => {
                 if let Some(n) = build {
                     self.add_desk("Watch", n);
@@ -538,17 +631,22 @@ impl App {
 
     // ---------------------------------------------------------- drawing
 
-    /// The whole window, on any desk but the main one.
+    /// The whole window: the title row, and the desk under it.
     pub(crate) fn desk_shell(&mut self, ui: &mut Ui, t: &Theme) {
+        self.fold_when_due(ui.ctx());
+        self.desk_follow();
         self.workspace_panel(ui, t);
         let area = ui.available_rect_before_wrap();
         self.desks.area = area;
-        self.desk_follow();
+        self.desks.docked = self.desk_tree().is_none();
         egui::CentralPanel::no_frame()
             .frame(egui::Frame::new().fill(t.sidebar))
             .show(ui, |ui| {
-                // Settings and the overview take the desk's place for now.
-                if self.settings.is_some() || self.overview_open() {
+                self.panel_rect = None;
+                // Settings and the overview take the desk's place for now
+                // (on the main one, the charts': its icons stay).
+                let page = self.settings.is_some() || self.overview_open();
+                if page && !self.desks.docked {
                     let card = area.shrink(GAP);
                     let mut child = ui.new_child(egui::UiBuilder::new().id_salt("desk-page").max_rect(card));
                     child.set_clip_rect(card);
@@ -560,36 +658,73 @@ impl App {
                     desk_card(ui, t, card);
                     return;
                 }
-                let Some(tree) = self.desk_tree().cloned() else { return };
+                let whole = self.arrangement();
+                self.desks.max = self.desks.max.filter(|p| whole.has(*p));
+                self.desks.view = whole;
+                let fit = self.desk_fit(ui.ctx());
                 ui.multiply_opacity(self.desks.faded_in(ui.ctx()).max(0.02));
-                self.panel_rect = None;
-                let away = self.desks.now().tools_away;
-                let open = motion::toggle(ui.ctx(), Id::new("desk-tools"), !away, motion::STANDARD);
-                self.desks.max = self.desks.max.filter(|p| tree.has(*p));
-                if let Some(p) = self.desks.max {
-                    // One panel over the whole desk, with its tabs (the
-                    // charts keep their bars).
-                    let (tiles, _) = tree.carry(&tree.stack_of(p)).lay_open(area, open);
-                    self.desk_tiles(ui, t, &tiles);
-                } else {
-                    let (tiles, seams) = tree.lay_open(area, open);
-                    self.desk_tiles(ui, t, &tiles);
+                let tree = self.shown_tree(page);
+                let (tiles, seams) = tree.lay_fit(area, &fit);
+                let tiles = self.desks.glide.step(ui.ctx(), tiles);
+                self.desk_tiles(ui, t, &tiles);
+                if self.desks.docked {
+                    self.mark_edges(ui, &seams);
+                }
+                if self.desks.max.is_none() || self.desks.docked {
                     self.desk_seams(ui, t, &seams);
                 }
                 self.desk_drawers(ui.ctx(), t, area);
             });
     }
 
-    fn desk_tiles(&mut self, ui: &mut Ui, t: &Theme, tiles: &[tree::Tile]) {
+    /// The arrangement with only what shows for now: a maximized panel, or
+    /// what a page (Settings, the overview) on the main desk leaves.
+    fn shown_tree(&self, page: bool) -> Node {
+        use tree::{Place, Side};
+        let view = &self.desks.view;
+        if !self.desks.docked {
+            return match self.desks.max {
+                // One panel over the whole desk, with its tabs (the charts
+                // keep their bars).
+                Some(p) => view.carry(&view.stack_of(p)),
+                None => view.clone(),
+            };
+        }
+        const WIDGETS: Piece = Piece::Widget(Widget::Watchlist);
+        const TABS: Piece = Piece::Tab(Tab::Editor);
+        let dock = |p: Piece| view.carry(&view.stack_of(p));
+        // One thing in the middle, with a dock where it is on the desk.
+        let with = |mut n: Node, p: Piece, folded: bool| {
+            let mut d = dock(p);
+            if folded || view.is_folded(p) {
+                d.fold(p, true);
+            }
+            n.place(d, &Place::Beside(Vec::new(), view.side_of(p).unwrap_or(Side::Right)));
+            n
+        };
+        match self.desks.max {
+            // (Under the toolbar, whose search leads back to a chart.)
+            _ if page => {
+                let n = with(Node::one(Piece::Charts), WIDGETS, self.settings.is_some());
+                Node::split(false, vec![(0.0, Node::Bar(Piece::ChartBar)), (1.0, n)])
+            }
+            Some(p @ Piece::Widget(_)) => with(dock(p), TABS, false),
+            Some(p @ Piece::Tab(_)) => with(dock(p), WIDGETS, false),
+            // (The charts have their docks folded, not gone.)
+            _ => view.clone(),
+        }
+    }
+
+    fn desk_tiles(&mut self, ui: &mut Ui, t: &Theme, tiles: &[Drawn]) {
         self.desks.tabs.clear();
         for tile in tiles {
-            self.desk_tile(ui, t, &tile.what, tile.rect);
+            self.desk_tile(ui, t, tile);
         }
-        // The drawing tools fold towards the side away from the charts.
-        let charts = tiles
-            .iter()
-            .find(|x| matches!(&x.what, Shown::Stack(v, _) if v.contains(&Piece::Charts)));
-        for tile in tiles {
+        // The drawing tools fold towards the side away from the charts. (The
+        // main desk's button for it is in the bar below.)
+        let charts = tiles.iter().find(|x| x.what.stack().contains(&Piece::Charts));
+        let folds = !self.desks.docked;
+        for tile in tiles.iter().filter(|_| folds) {
             if let Shown::Bar(Piece::DrawBar, upright) = tile.what {
                 let c = charts.map_or(ui.max_rect(), |x| x.rect).center() - tile.rect.center();
                 let first = if upright { c.x > 0.0 } else { c.y > 0.0 };
@@ -597,12 +732,11 @@ impl App {
             }
         }
         // Esc gives the desk back, when nothing else wants it.
-        if self.desks.max.is_some()
-            && self.layout.widget.is_none_or(|x| self.desk_shows(Piece::Widget(x)))
-            && self.layout.tab.is_none_or(|x| self.desk_shows(Piece::Tab(x)))
-            && self.esc_is_free(ui.ctx())
-        {
-            self.desks.max = None;
+        let drawers = !self.desks.docked
+            && (self.layout.widget.is_some_and(|x| !self.desk_shows(Piece::Widget(x)))
+                || self.layout.tab.is_some_and(|x| !self.desk_shows(Piece::Tab(x))));
+        if self.desks.max.is_some() && !self.desks.building && !drawers && self.esc_is_free(ui.ctx()) {
+            self.leave_whole();
         }
     }
 
@@ -614,6 +748,19 @@ impl App {
             && !self.asks_to_leave()
             && !egui::Popup::is_any_open(ctx)
             && self.layout.tool == crate::chart::draw::Tool::Cross
+    }
+
+    /// What a workspace had open: the main desk's docks, or the fronts of
+    /// another's stacks.
+    pub(crate) fn show_open(&mut self, open: Open, max: Option<Piece>, before: Open, fronts: &[(Piece, bool)]) {
+        (self.layout.widget, self.layout.tab) = (open.widget, open.tab);
+        self.desks.asked_for = open;
+        self.desks.fold_at = None;
+        (self.desks.max, self.desks.before) = (max, before);
+        let k = self.desks.current;
+        if let Some(tree) = self.desks.list.get_mut(k).and_then(|d| d.tree.as_mut()) {
+            tree.show_fronts(fronts);
+        }
     }
 
     /// The button that folds the drawing tools away, at their end, or the
@@ -663,18 +810,53 @@ impl App {
     /// Panels asked for elsewhere (`layout.tab`, `layout.widget`) that are
     /// on the desk come to the front of their stack.
     fn desk_follow(&mut self) {
+        if let Some(x) = self.layout.tab {
+            self.last_tab = x;
+        }
+        if let Some(x) = self.layout.widget {
+            self.desks.last_widget = x;
+        }
+        let was = self.desks.asked_for;
+        let now = Open {
+            widget: self.layout.widget,
+            tab: self.layout.tab,
+        };
+        self.desks.asked_for = now;
+        // The whole desk is one panel's: asking for another gives it back.
+        // (On the main one it opens beside a dock, in the charts' place.)
+        let main = self.desk_tree().is_none();
+        match self.desks.max {
+            Some(Piece::Charts) if main => {
+                if now.widget.is_some() || now.tab.is_some() {
+                    self.desks.max = None;
+                    self.desks.before = Open::default();
+                }
+            }
+            Some(Piece::Tab(_)) if main && now.tab.is_none() => self.leave_whole(),
+            Some(Piece::Widget(_)) if main && now.widget.is_none() => self.leave_whole(),
+            Some(p) if !main => {
+                let asked = [
+                    now.tab.filter(|_| now.tab != was.tab).map(Piece::Tab),
+                    now.widget.filter(|_| now.widget != was.widget).map(Piece::Widget),
+                ];
+                let with = self.arrangement().stack_of(p);
+                let tree = self.desk_tree();
+                let other = |x: Piece| !with.contains(&x) && tree.is_some_and(|n| n.has(x));
+                if asked.into_iter().flatten().any(other) {
+                    self.desks.max = None;
+                }
+            }
+            _ => {}
+        }
         let k = self.desks.current;
         let Some(tree) = self.desks.list[k].tree.as_mut() else {
             return;
         };
         let asked = [self.layout.tab.map(Piece::Tab), self.layout.widget.map(Piece::Widget)];
         for p in asked.into_iter().flatten() {
-            if !tree.in_front(p) {
-                tree.bring(p);
+            if !tree.in_front(p) && tree.bring(p) {
+                tree.fold(p, false);
             }
-        }
-        if let Some(x) = self.layout.tab {
-            self.last_tab = x;
         }
     }
 
@@ -700,43 +882,66 @@ impl App {
         self.save_desks();
     }
 
-    /// One tile of a desk, at `rect`.
-    fn desk_tile(&mut self, ui: &mut Ui, t: &Theme, what: &Shown, rect: Rect) {
-        match what {
-            Shown::Empty => {}
-            Shown::Bar(p, upright) => self.desk_bar(ui, t, *p, *upright, rect),
-            Shown::Stack(pieces, on) => {
-                if rect.width() < 24.0 || rect.height() < 24.0 {
-                    return;
-                }
-                ui.painter().rect_filled(rect, CornerRadius::ZERO, t.bg);
-                let front = pieces[*on];
-                let mut body = rect;
-                if pieces.len() > 1 {
-                    body.min.y += STACK_H;
-                    self.desk_tabs(ui, t, pieces, front, rect.with_max_y(body.top()));
-                }
-                self.desk_piece(ui, t, front, body);
-                if pieces.len() > 1 {
-                    // Over the panel, level with a toolbar's lower edge.
-                    let line = Stroke::new(1.0, t.border);
-                    ui.painter().hline(rect.x_range(), body.top() + 0.5, line);
-                } else if !self.desks.building {
-                    self.desk_grip(ui, t, front, rect);
-                }
-                desk_card(ui, t, rect);
+    /// One tile of a desk.
+    fn desk_tile(&mut self, ui: &mut Ui, t: &Theme, d: &Drawn) {
+        let rect = d.rect;
+        let (pieces, on) = match &d.what {
+            Shown::Empty => return,
+            Shown::Bar(p, upright) => return self.desk_bar(ui, t, *p, *upright, rect),
+            Shown::Folded(v, on, upright) if self.desks.docked => return self.dock(ui, t, d, v, *on, Some(*upright)),
+            Shown::Folded(v, on, upright) => return self.folded(ui, t, d, v, *on, *upright),
+            Shown::Stack(v, on) if self.desks.docked && !v.contains(&Piece::Charts) => {
+                return self.dock(ui, t, d, v, *on, None);
             }
+            Shown::Stack(v, on) => (v, *on),
+        };
+        if rect.width() < 24.0 || rect.height() < 24.0 {
+            return;
         }
+        // (The main desk's tiles go to the window's edges, for its rails.)
+        let area = self.desks.area.shrink2(vec2(GAP, 0.0));
+        let rect = if self.desks.docked { rect.intersect(area) } else { rect };
+        ui.painter().rect_filled(rect, CornerRadius::ZERO, t.bg);
+        let front = pieces[on];
+        let tabs = pieces.len() > 1;
+        let under = |r: Rect| if tabs { r.with_min_y(r.top() + STACK_H) } else { r };
+        let body = under(rect);
+        if tabs {
+            self.desk_tabs(ui, t, pieces, front, rect.with_max_y(body.top()));
+        }
+        // A panel on its own keeps room in its first row for the button that
+        // folds it; nothing folds while one has the whole desk.
+        let corner = (!tabs && !self.desks.building && self.desks.max.is_none() && self.fold_side(front).is_some())
+            .then(|| rect.right_top() + corner_at(front));
+        self.desks.corner = if corner.is_some() { CORNER } else { 0.0 };
+        let mut child = ui.new_child(egui::UiBuilder::new().id_salt(("desk-body", front)).max_rect(body));
+        child.set_clip_rect(body.intersect(ui.clip_rect()));
+        child.multiply_opacity(d.fade());
+        self.desk_piece(&mut child, t, front, d.body(body, under));
+        self.desks.corner = 0.0;
+        if tabs {
+            // Over the panel, level with a toolbar's lower edge.
+            let line = Stroke::new(1.0, t.border);
+            ui.painter().hline(rect.x_range(), body.top() + 0.5, line);
+        } else if !self.desks.building {
+            if let Some(c) = corner {
+                self.fold_corner(ui, t, front, c);
+            }
+            self.desk_grip(ui, t, front, rect);
+        }
+        desk_card(ui, t, rect);
     }
 
-    /// A stack's tabs: an icon each. A click shows one, a double-click
-    /// gives it the whole desk, and dragging one moves it (the strip beside
-    /// them moves the whole stack).
+    /// A stack's tabs: an icon each. A click shows one (on the one in front
+    /// it folds the panel to its icons), a double-click gives it the whole
+    /// desk, and dragging one moves it (the strip beside them moves the
+    /// whole stack).
     fn desk_tabs(&mut self, ui: &mut Ui, t: &Theme, pieces: &[Piece], front: Piece, strip: Rect) {
         let all = ui.interact(strip, ui.id().with(("desk-strip", pieces[0])), Sense::click_and_drag());
         let mut picked = None;
         let mut grab = None;
         let mut whole = None;
+        let folds = !self.desks.building && self.desks.max.is_none() && self.fold_side(front).is_some();
         let place = egui::UiBuilder::new()
             .id_salt(("desk-tabs", pieces[0]))
             .max_rect(strip.shrink2(vec2(TAB_PAD, 0.0)));
@@ -754,6 +959,10 @@ impl App {
                         }
                         if resp.clicked() && *p != front {
                             picked = Some(*p);
+                        } else if resp.clicked() && folds {
+                            // The one in front again: it folds, unless a
+                            // second click comes.
+                            self.desks.fold_at = Some((*p, ui.input(|i| i.time) + dock::SECOND_CLICK));
                         }
                         if resp.double_clicked() {
                             whole = Some(*p);
@@ -784,7 +993,13 @@ impl App {
     }
 
     fn desk_tab(&self, ui: &mut Ui, t: &Theme, p: Piece, on: bool) -> egui::Response {
-        let (r, resp) = ui.allocate_exact_size(vec2(TAB, TAB), Sense::click_and_drag());
+        let (_, resp) = ui.allocate_exact_size(vec2(TAB, TAB), Sense::click_and_drag());
+        self.desk_tab_look(ui, t, p, on, resp)
+    }
+
+    /// A piece's icon on `resp`, with a dot when there's something new in it.
+    fn desk_tab_look(&self, ui: &Ui, t: &Theme, p: Piece, on: bool, resp: egui::Response) -> egui::Response {
+        let r = resp.rect;
         let tip = tr(p.title());
         let agent = p == Piece::Widget(Widget::Claude);
         let resp = if agent {
@@ -792,7 +1007,6 @@ impl App {
         } else {
             w::tool_button_look(ui, t, resp, p.icon(), tip, on)
         };
-        // Something new in there, as on the rail.
         let dot = match p {
             _ if agent => self.claude.dot(t),
             Piece::Widget(Widget::Notifications) => (self.notes.unread > 0).then_some(t.accent),
@@ -840,11 +1054,33 @@ impl App {
     }
 
     /// A panel over the whole desk, or back in its place.
-    fn toggle_whole(&mut self, p: Piece) {
-        self.desks.max = match self.desks.max {
-            Some(_) => None,
-            None => Some(p),
-        };
+    pub(crate) fn toggle_whole(&mut self, p: Piece) {
+        self.desks.fold_at = None;
+        if self.desks.max.is_some() {
+            return self.leave_whole();
+        }
+        self.desks.max = Some(p);
+        if self.desk_tree().is_none() {
+            // The main desk's other dock folds; its icons can open it again.
+            self.desks.before = Open {
+                widget: self.layout.widget.filter(|_| !matches!(p, Piece::Widget(_))),
+                tab: self.layout.tab.filter(|_| !matches!(p, Piece::Tab(_))),
+            };
+            if self.desks.before.widget.is_some() {
+                self.layout.widget = None;
+            }
+            if self.desks.before.tab.is_some() {
+                self.layout.tab = None;
+            }
+        }
+    }
+
+    /// Gives the desk back from the panel that has all of it.
+    pub(crate) fn leave_whole(&mut self) {
+        self.desks.max = None;
+        let before = std::mem::take(&mut self.desks.before);
+        self.layout.widget = self.layout.widget.or(before.widget);
+        self.layout.tab = self.layout.tab.or(before.tab);
     }
 
     /// The right-click menu on a panel's tab or handle.
@@ -862,6 +1098,18 @@ impl App {
                 self.toggle_whole(p);
                 ui.close();
             }
+            if self.fold_side(p).is_some() && !whole {
+                let away = self.desks.view.is_folded(p);
+                let label = if away { tr("Open panel") } else { tr("Collapse panel") };
+                if w::menu_item(ui, t, Some(ph::SIDEBAR_SIMPLE), label, "", false).clicked() {
+                    self.fold_panel(p, !away);
+                    ui.close();
+                }
+            }
+            // The main desk keeps everything.
+            if self.desk_tree().is_none() {
+                return;
+            }
             // The last one stays: a desk isn't empty.
             let rest = self.desk_tree().and_then(|n| n.dropped(p)).filter(Node::has_panel);
             if w::menu_row(ui, t, Some(ph::X), tr("Take off this desk"), "", false, rest.is_some()).clicked() {
@@ -871,7 +1119,7 @@ impl App {
         });
     }
 
-    fn take_off(&mut self, p: Piece) {
+    pub(crate) fn take_off(&mut self, p: Piece) {
         let k = self.desks.current;
         let left = self.desks.list[k].tree.as_ref().and_then(|n| n.dropped(p));
         let Some(tree) = left.filter(Node::has_panel) else {
@@ -888,6 +1136,9 @@ impl App {
     }
 
     fn desk_bar(&mut self, ui: &mut Ui, t: &Theme, p: Piece, upright: bool, rect: Rect) {
+        if rect.width() < 1.0 || rect.height() < 1.0 {
+            return;
+        }
         let mut inner = if upright {
             rect.shrink2(vec2(0.0, 6.0))
         } else {
@@ -897,25 +1148,29 @@ impl App {
         if p == Piece::DrawBar {
             // Full size under the edge it slides behind, and room at its
             // end for the button that folds it.
-            let full = p.thickness(upright, 1.0);
+            let full = p.thickness(upright, &tree::Fit::default());
+            let stub = if self.desks.docked { 0.0 } else { FOLDED };
             let wide = if upright { rect.width() } else { rect.height() };
-            shown = ((wide - FOLDED) / (full - FOLDED)).clamp(0.0, 1.0);
+            shown = ((wide - stub) / (full - stub)).clamp(0.0, 1.0);
             if shown < 0.01 {
                 return;
             }
+            let end = if self.desks.docked { 0.0 } else { FOLD_ROOM };
             if upright {
                 inner = Rect::from_center_size(inner.center(), vec2(full, inner.height()));
-                inner.max.y -= FOLD_ROOM - 6.0;
+                inner.max.y -= (end - 6.0).max(0.0);
             } else {
                 inner = Rect::from_center_size(inner.center(), vec2(inner.width(), full));
-                inner.max.x -= FOLD_ROOM - 8.0;
+                inner.max.x -= (end - 8.0).max(0.0);
             }
         }
         let mut child = ui.new_child(egui::UiBuilder::new().id_salt(("desk", p)).max_rect(inner));
         child.set_clip_rect(rect.intersect(inner.expand(2.0)).intersect(ui.clip_rect()));
         child.multiply_opacity(shown);
         match p {
-            Piece::ChartBar => self.top_bar(&mut child, t),
+            Piece::ChartBar => {
+                self.top_bar(&mut child, t);
+            }
             Piece::RangeBar => self.range_bar(&mut child, t),
             _ => self.drawing_toolbar(&mut child, t, !upright),
         }
@@ -927,6 +1182,8 @@ impl App {
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         let ui = &mut child;
         match p {
+            Piece::Charts if self.desks.docked && self.settings.is_some() => self.settings_page(ui, t),
+            Piece::Charts if self.desks.docked && self.overview_open() => self.overview_page(ui, t),
             Piece::Charts => self.chart_grid(ui, t),
             Piece::Overview => self.overview_page(ui, t),
             Piece::Widget(x) => self.widget_body(ui, t, x),
@@ -938,15 +1195,19 @@ impl App {
     /// The gaps between panels, dragged to share the room differently.
     fn desk_seams(&mut self, ui: &mut Ui, t: &Theme, seams: &[Seam]) {
         let k = self.desks.current;
-        // (Gone if a drag on a panel has just begun: the builder has it.)
-        let Some(mut tree) = self.desks.list[k].tree.take() else {
-            return;
-        };
-        if drag_seams(ui, t, &mut tree, seams, &mut self.desks.seam) == Drag::Done {
-            self.desks.list[k].tree = Some(tree);
+        let mut held = self.desks.seam.take();
+        let drag = drag_seams(ui, t, seams, &mut held, |s, to, free| {
+            if self.desk_tree().is_none() {
+                return self.slide_dock(s, to, free);
+            }
+            let to = to.unwrap_or((s.span.0 + s.span.1) / 2.0);
+            let tree = self.desks.list[k].tree.as_mut();
+            tree.is_some_and(|n| n.slide(s, to, free))
+        });
+        self.desks.seam = held;
+        // (The main desk's sizes are the layout's, which saves itself.)
+        if drag == Drag::Done && self.desk_tree().is_some() {
             self.save_desks();
-        } else {
-            self.desks.list[k].tree = Some(tree);
         }
     }
 
@@ -1039,9 +1300,7 @@ impl App {
                 pulled = w::quiet_handle(ui, t, edge, "desk-drawer-edge", side);
             });
         if keep {
-            let k = self.desks.current;
-            self.desks.list[k].tree = Node::with_usual(self.desks.list[k].tree.take(), p);
-            self.save_desks();
+            self.put_on_desk(p, None);
         }
         if shut {
             if side {
@@ -1066,7 +1325,7 @@ impl App {
     pub(crate) fn desk_button(&mut self, ui: &mut Ui, t: &Theme) -> Rect {
         let desk = self.desks.now();
         let name = desk.title();
-        let tree = desk.tree.clone().unwrap_or_else(Node::classic);
+        let tree = desk.picture();
         let font = theme::semibold(12.5);
         let galley = ui.painter().layout_no_wrap(name, font, t.text);
         let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 59.0, 26.0), Sense::click());
@@ -1110,8 +1369,6 @@ impl App {
         }
         let mut act = None;
         let n = self.desks.list.len();
-        let armed_id = Id::new("desk-delete-armed");
-        let armed: Option<u64> = ui.data(|d| d.get_temp(armed_id)).flatten();
         ui.spacing_mut().item_spacing = vec2(BETWEEN, BETWEEN);
         ui.set_width(2.0 * CARD.x + BETWEEN);
         for row in 0..n / 2 + 1 {
@@ -1150,7 +1407,7 @@ impl App {
                     // On screen in another window: a click goes there.
                     let away = self.desks.elsewhere(k);
                     let may_open = self.desks.may_have_window(k);
-                    let tree = desk.tree.clone().unwrap_or_else(Node::classic);
+                    let tree = desk.picture();
                     mini_map(&p, t, map, &tree, lit);
                     let edge = if on {
                         Stroke::new(1.6, t.accent)
@@ -1195,14 +1452,8 @@ impl App {
                     }
                     // Its buttons, in the map's corner while it's pointed at.
                     if over {
-                        let sure = armed == Some(id);
-                        let trash = if sure {
-                            tr("Click again to delete")
-                        } else {
-                            tr("Delete")
-                        };
                         let all = [
-                            (ph::TRASH, trash, mine, 0),
+                            (ph::TRASH, tr("Delete"), mine, 0),
                             (ph::COPY, tr("Duplicate"), true, 1),
                             (ph::SQUARES_FOUR, tr("Rearrange"), mine && !away, 2),
                             (ph::ARROW_SQUARE_OUT, tr("Open in new window"), may_open, 3),
@@ -1216,7 +1467,7 @@ impl App {
                             x -= 27.0;
                             let br = ui.interact(b, resp.id.with(icon), Sense::click()).on_hover_text(tip);
                             let h = motion::hover(&br);
-                            let red = what == 0 && (sure || h > 0.0);
+                            let red = what == 0 && h > 0.0;
                             p.rect_filled(b, CornerRadius::same(6), motion::with_alpha(t.popup(), 0.94));
                             p.rect_filled(b, CornerRadius::same(6), motion::with_alpha(t.hover_wash(), h));
                             let ink = if red {
@@ -1228,9 +1479,15 @@ impl App {
                             if br.clicked() {
                                 pressed = true;
                                 match what {
-                                    0 if sure => act = Some(Do::Delete(k)),
+                                    // (The next desk moves up under the pointer: a
+                                    // double-click deletes only the one.)
                                     0 => {
-                                        ui.data_mut(|d| d.insert_temp(armed_id, Some(id)));
+                                        let (id, now) = (Id::new("desk-deleted"), ui.input(|i| i.time));
+                                        let last: Option<f64> = ui.data(|d| d.get_temp(id));
+                                        if last.is_none_or(|t| now - t > 0.5) {
+                                            ui.data_mut(|d| d.insert_temp(id, now));
+                                            act = Some(Do::Delete(k));
+                                        }
                                     }
                                     1 => act = Some(Do::Copy(k)),
                                     3 => act = Some(Do::Window(k)),
@@ -1238,8 +1495,6 @@ impl App {
                                 }
                             }
                         }
-                    } else if armed == Some(id) {
-                        ui.data_mut(|d| d.insert_temp(armed_id, None::<u64>));
                     }
                     if resp.clicked() && !pressed {
                         act = Some(Do::Show(k));
@@ -1309,34 +1564,97 @@ impl App {
         done
     }
 
-    /// In the title row on a desk of one's own: every panel that isn't in
-    /// front, and the update button (the main desk has both in its rail).
-    pub(crate) fn desk_side_buttons(&mut self, ui: &mut Ui, t: &Theme) {
-        let Some(tree) = self.desk_tree().cloned() else { return };
-        let resp = w::bar_square(ui, t, ph::DOTS_NINE, tr("Panels"), false);
-        egui::Popup::menu(&resp).show(|ui| {
-            ui.set_width(220.0);
-            ui.spacing_mut().item_spacing.y = 1.0;
-            let mut list: Vec<Piece> = Piece::ALL.into_iter().filter(|p| !p.is_bar()).collect();
-            list.push(Piece::Widget(Widget::Notifications));
-            for p in list {
-                if p == Piece::Charts || tree.in_front(p) {
-                    continue;
-                }
-                if w::menu_item(ui, t, Some(p.icon()), tr(p.title()), "", false).clicked() {
-                    match p {
-                        Piece::Tab(x) => self.layout.tab = Some(x),
-                        Piece::Widget(x) => self.layout.widget = Some(x),
-                        _ => self.set_overview(true),
-                    }
-                    self.settings = None;
-                    ui.close();
+    /// A piece that isn't on the desk: a panel opens over it, the charts and
+    /// their bars take their usual place on it.
+    fn open_missing(&mut self, p: Piece) {
+        self.settings = None;
+        match p {
+            Piece::Tab(x) => self.layout.tab = Some(x),
+            Piece::Widget(x) => self.layout.widget = Some(x),
+            Piece::Overview => self.set_overview(true),
+            // The charts' bars come with the charts.
+            _ if p.is_bar() && !self.desk_has_charts() => {
+                self.put_on_desk(Piece::Charts, None);
+                if !self.on_desk(p) {
+                    self.put_on_desk(p, None);
                 }
             }
-        });
+            _ => self.put_on_desk(p, None),
+        }
+    }
+
+    /// Puts `p` on the desk (one of one's own) at `place`, or where it
+    /// usually goes.
+    pub(crate) fn put_on_desk(&mut self, p: Piece, place: Option<tree::Place>) {
+        let k = self.desks.current;
+        let Some(tree) = self.desks.list[k].tree.take() else {
+            return;
+        };
+        let old = tree.clone();
+        let new = match place {
+            None => Node::with_usual(Some(tree), p),
+            Some(place) => {
+                let load = Node::fresh(p, Some(&tree));
+                let mut n = tree;
+                n.place(load, &place);
+                n.tidy(false)
+            }
+        };
+        self.desks.list[k].tree = Some(new.unwrap_or(old));
+        self.desks.max = None;
+        self.ws.changed += 1;
+        self.save_desks();
+    }
+
+    /// In the title row on a desk of one's own: what isn't on it, and the
+    /// update button (the main desk has both in its rail).
+    pub(crate) fn desk_side_buttons(&mut self, ui: &mut Ui, t: &Theme) {
+        let Some(tree) = self.desk_tree() else { return };
+        let list = missing(tree);
+        if !list.is_empty() {
+            let resp = w::bar_square(ui, t, ph::DOTS_NINE, tr("Panels"), false);
+            self.still_open(ui, &resp, "panels");
+            egui::Popup::menu(&resp).show(|ui| {
+                ui.set_width(220.0);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                // (A small window hasn't the height for all of them.)
+                let most = ui.ctx().content_rect().height() - 80.0;
+                let all = egui::ScrollArea::vertical().max_height(most).min_scrolled_height(most);
+                all.show(ui, |ui| {
+                    for p in &list {
+                        if w::menu_item(ui, t, Some(p.icon()), tr(p.title()), "", false).clicked() {
+                            self.open_missing(*p);
+                            ui.close();
+                        }
+                    }
+                });
+            });
+        }
         if self.updater.prompt() {
             self.update_button(ui, t);
         }
+    }
+}
+
+/// What a desk of one's own doesn't have, in the tray's order.
+fn missing(tree: &Node) -> Vec<Piece> {
+    let mut all = Piece::ALL.to_vec();
+    all.push(Piece::Widget(Widget::Notifications));
+    all.retain(|p| !tree.has(*p));
+    all
+}
+
+/// Where the button that folds a panel sits, from its top right corner: in
+/// line with the panel's own first row.
+fn corner_at(p: Piece) -> egui::Vec2 {
+    match p {
+        Piece::Widget(Widget::Watchlist) => vec2(-25.0, 25.0),
+        Piece::Widget(Widget::Claude) => vec2(-25.0, 32.0),
+        Piece::Widget(_) => vec2(-25.0, 23.0),
+        Piece::Tab(Tab::Editor) => vec2(-19.0, 18.0),
+        Piece::Tab(Tab::Lab | Tab::Screener | Tab::Indices) => vec2(-25.0, 28.0),
+        Piece::Overview => vec2(-23.0, 22.0),
+        _ => vec2(-25.0, 25.0),
     }
 }
 
@@ -1376,7 +1694,15 @@ enum Drag {
 }
 
 /// Lets the seams be dragged; `held` is the one that is.
-fn drag_seams(ui: &mut Ui, t: &Theme, tree: &mut Node, seams: &[Seam], held: &mut Option<(tree::Path, usize)>) -> Drag {
+/// `slide` moves one to a place along its split (none: a double-click, back
+/// to where it was at first) and says whether something caught it there.
+fn drag_seams(
+    ui: &mut Ui,
+    t: &Theme,
+    seams: &[Seam],
+    held: &mut Option<(tree::Path, usize)>,
+    mut slide: impl FnMut(&Seam, Option<f32>, bool) -> bool,
+) -> Drag {
     let mut state = Drag::None;
     for s in seams {
         let key = (s.path.clone(), s.at);
@@ -1400,12 +1726,12 @@ fn drag_seams(ui: &mut Ui, t: &Theme, tree: &mut Node, seams: &[Seam], held: &mu
         {
             // Alt moves it freely, past the halves and thirds.
             let free = ui.input(|i| i.modifiers.alt);
-            caught = tree.slide(s, if s.across { p.x } else { p.y }, free);
+            caught = slide(s, Some(if s.across { p.x } else { p.y }), free);
             state = Drag::Moving;
             ui.ctx().request_repaint();
         }
         if resp.double_clicked() {
-            tree.slide(s, (s.span.0 + s.span.1) / 2.0, false);
+            slide(s, None, false);
             state = Drag::Done;
         }
         if mine && !ui.input(|i| i.pointer.any_down()) {
@@ -1461,7 +1787,7 @@ fn mini_map(p: &egui::Painter, t: &Theme, r: Rect, tree: &Node, lit: f32) {
                 });
                 p.rect_filled(s, CornerRadius::same(2), c);
             }
-            Shown::Stack(v, on) => {
+            Shown::Stack(v, on) | Shown::Folded(v, on, _) => {
                 let s = s.shrink(0.8);
                 let fill = motion::lerp_color(t.card, t.elevated, 0.35 + lit * 0.4);
                 p.rect_filled(s, CornerRadius::same(4), fill);
@@ -1475,17 +1801,20 @@ fn mini_map(p: &egui::Painter, t: &Theme, r: Rect, tree: &Node, lit: f32) {
     }
 }
 
-/// The same as an icon: outlines only.
+/// The same as an icon: a block for each panel, the charts in green.
 fn mini_glyph(p: &egui::Painter, t: &Theme, r: Rect, tree: &Node, ink: egui::Color32) {
-    for (s, what) in scaled(tree, r) {
-        if let Shown::Stack(v, on) = what {
-            let s = s.shrink(0.6);
-            if v[on] == Piece::Charts {
-                p.rect_filled(s, CornerRadius::same(2), t.accent);
-            } else {
-                p.rect_filled(s, CornerRadius::same(2), motion::with_alpha(ink, 0.55));
-            }
-        }
+    let px = 1.0 / p.pixels_per_point();
+    let snap = |v: f32| (v / px).round() * px;
+    let r = Rect::from_min_size(
+        pos2(snap(r.left()), snap(r.top())),
+        vec2(snap(r.width()), snap(r.height())),
+    );
+    for (s, piece) in tree.blocks(r, snap(2.0).max(px), px) {
+        let fill = match piece {
+            Piece::Charts => t.accent,
+            _ => motion::with_alpha(ink, 0.55),
+        };
+        p.rect_filled(s, CornerRadius::same(2), fill);
     }
 }
 

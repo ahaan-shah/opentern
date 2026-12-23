@@ -1579,6 +1579,7 @@ impl App {
             };
             ui.label(egui::RichText::new(title).font(theme::semibold(14.0)));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(self.desks.corner);
                 if history {
                     if crate::widgets::tool_button(ui, t, ph::CLOCK_COUNTER_CLOCKWISE, tr("Back to alerts"), true, 26.0)
                         .clicked()

@@ -20,6 +20,7 @@
 use super::control::{PanelSize, norm, num, st};
 use crate::app::App;
 use crate::chart::ChartStyle;
+use crate::desk::Piece;
 use crate::lab::ParamRow;
 use crate::motion;
 use crate::screener::ScreenSetup;
@@ -79,7 +80,6 @@ const LEAD_MOST: Duration = Duration::from_millis(3500);
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Spot {
     PanelTab(Tab),
-    PanelSize,
     /// The bottom panel's top edge and the side panel's left one.
     PanelEdge,
     SideEdge,
@@ -1023,9 +1023,9 @@ impl App {
     pub(super) fn agent_leads(&mut self, tool: &str, a: &Value) -> Vec<Step> {
         let (tool, action) = alias(tool, a);
         let has = |k: &str| a.get(k).is_some_and(|v| !v.is_null());
-        let on = self.layout.tab;
+        let on = self.tab_about(tool);
         let tab = |t: Tab| -> Vec<Step> {
-            (on != Some(t))
+            (on != Some(t) && self.on_desk(Piece::Tab(t)))
                 .then(|| Step::press(Spot::PanelTab(t)))
                 .into_iter()
                 .collect()
@@ -1196,6 +1196,22 @@ impl App {
         }
     }
 
+    /// The tab a call is about, if it's in sight (a desk of one's own can
+    /// have several); else the one that was opened last.
+    fn tab_about(&self, tool: &str) -> Option<Tab> {
+        let about = match tool {
+            "screener" => Tab::Screener,
+            "strategy_lab" => Tab::Lab,
+            "strategy_report" | "strategy_settings" => Tab::Report,
+            "custom_index" => Tab::Indices,
+            "paper_trading" => Tab::Paper,
+            "open_in_editor" => Tab::Editor,
+            "seasonality" => Tab::Seasonality,
+            _ => return self.layout.tab,
+        };
+        Some(about).filter(|t| self.tab_shows(*t)).or(self.layout.tab)
+    }
+
     /// The bottom panel's tab or edge, and the side panel's edge.
     fn agent_leads_panel(&mut self, a: &Value) -> Vec<Step> {
         let Ok(p) = self.panel_plan(a) else { return Vec::new() };
@@ -1207,7 +1223,9 @@ impl App {
                 steps.push(Step::press(Spot::PanelTab(t)));
             } else if on.is_some() {
                 steps.extend(match p.size {
-                    Some(PanelSize::Max) if !self.layout.panel_max => Some(Step::press(Spot::PanelSize)),
+                    Some(PanelSize::Max) if !self.panel_whole() => {
+                        Some(Step::press(Spot::PanelTab(on.unwrap_or(self.last_tab))))
+                    }
                     Some(PanelSize::Share(_)) => Some(Step::new(Spot::PanelEdge, Act::Hold)),
                     _ => None,
                 });
@@ -1222,7 +1240,13 @@ impl App {
         if steps.is_empty() && p.side.is_some() && self.layout.widget.is_some() {
             steps.push(Step::new(Spot::SideEdge, Act::Hold));
         }
-        steps
+        // A panel this desk doesn't have opens over it: no button to press.
+        let here = steps.iter().all(|s| match s.spot {
+            Spot::PanelTab(t) => self.on_desk(Piece::Tab(t)),
+            Spot::Rail(w) => self.on_desk(Piece::Widget(w)),
+            _ => true,
+        });
+        if here { steps } else { Vec::new() }
     }
 
     /// The bar a replay starts from (the chart scrolls there first), or the
@@ -1383,8 +1407,8 @@ impl App {
     fn agent_plays(&mut self, chat: u64, tool: &str, a: &Value, before: Before, tab: Option<Tab>) {
         let (tool, action) = alias(tool, a);
         let has = |k: &str| a.get(k).is_some_and(|v| !v.is_null());
-        let on = self.layout.tab;
-        let opened = on.is_some() && on != tab;
+        let on = self.tab_about(tool);
+        let opened = on.is_some() && self.layout.tab != tab;
         let mut steps: Vec<Step> = Vec::new();
         match tool {
             "screener" if matches!(action.as_str(), "set" | "run") && on == Some(Tab::Screener) => {
@@ -1821,9 +1845,9 @@ mod drive_tests {
         let half = chart(&mut d);
         assert!(half < small && half > 60.0, "{half} of {small}");
         call(&mut d, "open_panel", json!({"size": "max"}));
-        assert!(d.app.layout.panel_max);
+        assert!(d.app.panel_whole());
         call(&mut d, "open_panel", json!({"size": 50}));
-        assert!(!d.app.layout.panel_max);
+        assert!(!d.app.panel_whole());
         assert!((chart(&mut d) - half).abs() < 1.0);
         let r = d
             .app

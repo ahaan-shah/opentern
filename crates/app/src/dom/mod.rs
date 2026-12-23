@@ -116,6 +116,11 @@ enum Col {
 }
 
 impl Dom {
+    /// The tab it's on, once it has been open.
+    pub(crate) fn tab(&self) -> Option<DomTab> {
+        self.settings.as_ref().map(|s| s.tab)
+    }
+
     /// For screenshots: open on `tab` (not saved).
     pub(crate) fn still(&mut self, tab: DomTab, trade: bool) {
         self.settings = Some(DomSettings {
@@ -133,6 +138,14 @@ impl App {
         if self.dom.feed.is_some() && self.dom.seen.is_none_or(|t| t.elapsed() > Duration::from_secs(3)) {
             self.dom.feed = None;
             self.dom.trade = false;
+        }
+    }
+
+    /// The panel on tab `tab`, as a workspace had it.
+    pub(crate) fn show_flow_tab(&mut self, tab: DomTab) {
+        self.dom_settings();
+        if let Some(s) = self.dom.settings.as_mut() {
+            s.tab = tab;
         }
     }
 

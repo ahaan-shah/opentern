@@ -386,6 +386,10 @@ impl App {
     /// Opens `file` in the editor, its tab up front. False when
     /// it can't be shown (unsaved changes there).
     fn typing_open(&mut self, file: &str) -> bool {
+        // Not over a desk without the Editor: the file is just written.
+        if !self.on_desk(crate::desk::Piece::Tab(crate::shell::Tab::Editor)) {
+            return false;
+        }
         self.open_in_editor(file);
         let Some(d) = self.editor.docs.get(self.editor.active).filter(|d| d.key == file) else {
             return false;

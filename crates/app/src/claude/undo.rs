@@ -80,6 +80,12 @@ pub enum Kept {
         width: f32,
         overview: Overview,
     },
+    /// The desk's panels: a desk of the user's own, or where the main one's
+    /// docks are.
+    Desk {
+        id: u64,
+        tree: Box<crate::desk::Node>,
+    },
     /// (kind, name, JSON).
     Templates(Vec<(&'static str, String, String)>),
 }
@@ -167,6 +173,7 @@ impl Kept {
                     overview: o,
                 },
             ) => tab == t && height == h && max == m && widget == w && width == x && overview == o,
+            (Kept::Desk { id, tree, .. }, Kept::Desk { id: i, tree: t, .. }) => id == i && tree.plain() == t.plain(),
             (Kept::Templates(a), Kept::Templates(b)) => a == b,
             _ => false,
         }
@@ -183,6 +190,7 @@ impl Kept {
             Kept::Screen(_) => "the screener's setup",
             Kept::Alerts(_) => "the alerts",
             Kept::Panel { .. } => "the panels",
+            Kept::Desk { .. } => "the desk",
             Kept::Templates(_) => "the templates",
         }
     }
@@ -214,6 +222,7 @@ enum Area {
     Screen,
     Alerts,
     Panel,
+    Desk,
     Templates,
 }
 
@@ -236,6 +245,7 @@ fn areas(tool: &str, a: &Value) -> &'static [Area] {
         ("screener", _) => &[Screen],
         ("alerts", _) => &[Alerts],
         ("open_panel" | "market_overview", _) => &[Panel],
+        ("desk", "add" | "move" | "remove" | "resize") => &[Desk, Panel],
         _ => &[],
     }
 }
@@ -304,7 +314,7 @@ impl App {
             Area::Panel => Kept::Panel {
                 tab: self.layout.tab,
                 height: self.layout.panel_h,
-                max: self.layout.panel_max,
+                max: self.panel_whole(),
                 widget: self.layout.widget,
                 width: self.layout.widget_w,
                 overview: Overview {
@@ -316,6 +326,13 @@ impl App {
                     lines: self.overview.charts.shown.clone(),
                 },
             },
+            Area::Desk => {
+                let tree = self.desk_kept(chart)?;
+                Kept::Desk {
+                    id: chart,
+                    tree: Box::new(tree),
+                }
+            }
             Area::Templates => {
                 let of = |kind: &'static str| {
                     let list = self.store.templates(kind).iter();
@@ -370,6 +387,7 @@ impl App {
             Kept::Screen(_) => self.keep(Area::Screen, 0),
             Kept::Alerts(_) => self.keep(Area::Alerts, 0),
             Kept::Panel { .. } => self.keep(Area::Panel, 0),
+            Kept::Desk { id, .. } => self.keep(Area::Desk, *id),
             Kept::Templates(_) => self.keep(Area::Templates, 0),
         }
     }
@@ -382,7 +400,10 @@ impl App {
         if areas.is_empty() || self.claude.doing.iter().any(known) {
             return;
         }
-        let chart = self.chart.key;
+        let chart = match tool {
+            "desk" => self.desk_asked(a),
+            _ => self.chart.key,
+        };
         let before = areas.iter().filter_map(|x| self.keep(*x, chart)).collect();
         let what = super::tool_label(tool, a, false).unwrap_or_else(|| tool.to_string());
         self.claude.doing.push(Doing {
@@ -581,12 +602,18 @@ impl App {
                     self.set_overview(v.open);
                 }
                 let l = &mut self.layout;
-                (l.tab, l.panel_h, l.panel_max) = (*tab, *height, *max);
+                (l.tab, l.panel_h) = (*tab, *height);
                 (l.widget, l.widget_w) = (*widget, *width);
                 if let Some(t) = tab {
                     self.last_tab = *t;
                 }
+                if *max && !self.panel_whole() {
+                    self.size_panel(super::control::PanelSize::Max);
+                } else if !*max && self.panel_whole() {
+                    self.leave_whole();
+                }
             }
+            Kept::Desk { id, tree, .. } => self.desk_back(*id, tree),
             Kept::Templates(was) => {
                 let Kept::Templates(then) = after else { return };
                 for (kind, name, _) in then {
@@ -602,6 +629,24 @@ impl App {
                     }
                 }
             }
+        }
+    }
+
+    /// A chart as it is: symbol and interval, indicators, drawings.
+    pub(crate) fn chart_kept(&mut self, key: u64) -> Vec<Kept> {
+        let areas = [Area::Series, Area::Studies, Area::Drawings];
+        areas.into_iter().filter_map(|a| self.keep(a, key)).collect()
+    }
+
+    /// What changed on a copy of the chart with key `to`, put on the chart
+    /// itself.
+    pub(crate) fn chart_took(&mut self, was: &[Kept], now: &[Kept], to: u64) {
+        for (a, b) in was.iter().zip(now).filter(|(a, b)| !a.same(b)) {
+            let mut b = b.clone();
+            if let Kept::Studies { chart, .. } | Kept::Drawings { chart, .. } | Kept::Series { chart, .. } = &mut b {
+                *chart = to;
+            }
+            self.put_back(&b, a);
         }
     }
 

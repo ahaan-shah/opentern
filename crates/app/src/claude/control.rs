@@ -11,6 +11,7 @@
 use super::tools::{Then, error, pretty, text};
 use crate::app::App;
 use crate::chart::draw::{Anchor, DrawStyle, Drawing, Tool};
+use crate::desk::Piece;
 use crate::shell::Tab;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -168,16 +169,16 @@ pub fn iso(ms: i64) -> String {
         .unwrap_or_default()
 }
 
-pub(super) fn num(a: &Value, k: &str) -> Option<f64> {
+pub(crate) fn num(a: &Value, k: &str) -> Option<f64> {
     a.get(k)
         .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())))
 }
 
-pub(super) fn flag(a: &Value, k: &str) -> Option<bool> {
+pub(crate) fn flag(a: &Value, k: &str) -> Option<bool> {
     a.get(k).and_then(Value::as_bool)
 }
 
-pub(super) fn st<'a>(a: &'a Value, k: &str) -> &'a str {
+pub(crate) fn st<'a>(a: &'a Value, k: &str) -> &'a str {
     a.get(k).and_then(Value::as_str).unwrap_or("").trim()
 }
 
@@ -249,6 +250,7 @@ impl App {
     }
 
     pub(crate) fn tool_answer(&mut self, chat: u64, request: &str, id: &Value, result: Value) {
+        let result = self.aside(chat, result);
         self.undo_after(chat, request, id);
         match self.claude.clients.get(&chat) {
             Some(c) => c.mcp_reply(request, json!({"jsonrpc": "2.0", "id": id, "result": result})),
@@ -1755,8 +1757,7 @@ impl App {
         Some(match action {
             "run" => {
                 self.run_screener();
-                self.layout.tab = Some(Tab::Screener);
-                self.last_tab = Tab::Screener;
+                self.agent_opens(chat, Piece::Tab(Tab::Screener));
                 if self.screener.pending == 0 {
                     return Some(self.screener_results(50));
                 }
@@ -1866,8 +1867,7 @@ impl App {
                     return Some(error("The lab is already running."));
                 }
                 self.lab_run();
-                self.layout.tab = Some(Tab::Lab);
-                self.last_tab = Tab::Lab;
+                self.agent_opens(chat, Piece::Tab(Tab::Lab));
                 if !self.lab_busy() {
                     // It didn't start: the status says why.
                     return Some(error(self.lab.status.clone()));

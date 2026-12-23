@@ -4,13 +4,15 @@
 
 use crate::i18n::nt;
 use crate::icons::ph;
-use crate::shell::{GAP, RANGE_H, TOOLBAR_W, TOP_H, Tab, Widget};
+use crate::shell::{GAP, RAIL_W, RANGE_H, STRIP_H, TOOLBAR_W, TOP_H, Tab, Widget};
 use egui::{Pos2, Rect, pos2, vec2};
 use serde::{Deserialize, Serialize};
 
 /// The height of a stack's tabs, when it holds more than one piece, and of
-/// the chart toolbar: side by side their lower edges are one line.
-pub const STACK_H: f32 = TOP_H + 4.0;
+/// the chart toolbar beside them: their lower edges are one line.
+pub const STACK_H: f32 = TOP_H + 1.0;
+/// Between the title row and the panels: it has room of its own.
+const TOP_GAP: f32 = 2.0;
 /// A stack's tabs: squares with an icon, this far apart and from its edge.
 pub const TAB: f32 = 28.0;
 pub const TAB_GAP: f32 = 2.0;
@@ -18,6 +20,13 @@ pub const TAB_PAD: f32 = 5.0;
 /// What stays of the drawing tools while they're hidden: a strip to bring
 /// them back by.
 pub const FOLDED: f32 = 14.0;
+/// A folded panel standing upright: a rail with its icon. (Lying flat it's
+/// as tall as a stack's tabs.)
+pub const RAIL: f32 = 40.0;
+/// What a rail has besides its icons, along it: one panel's has the button
+/// that opens it too.
+const RAIL_ENDS: f32 = 10.0;
+const RAIL_BUTTON: f32 = 42.0;
 /// How near the desk's own edge a drop goes along the whole of it.
 const RIM: f32 = 30.0;
 /// How far into a panel its middle starts, as a share of its size: a piece
@@ -109,12 +118,13 @@ impl Piece {
         self == Piece::DrawBar
     }
 
-    /// `open`: how far out the drawing tools are, 0 to 1.
-    pub fn thickness(self, upright: bool, open: f32) -> f32 {
+    pub fn thickness(self, upright: bool, fit: &Fit) -> f32 {
+        let tools = |full: f32| fit.stub + (full - fit.stub) * fit.tools;
         match self {
-            Piece::DrawBar if upright => FOLDED + (TOOLBAR_W - FOLDED) * open,
-            Piece::DrawBar => FOLDED + (44.0 - FOLDED) * open,
+            Piece::DrawBar if upright => tools(TOOLBAR_W),
+            Piece::DrawBar => tools(44.0),
             Piece::RangeBar => RANGE_H,
+            _ if fit.snug => TOP_H,
             _ => STACK_H,
         }
     }
@@ -133,6 +143,38 @@ impl Piece {
     }
 }
 
+/// What a desk is laid out by, besides what's on it and the room there is.
+#[derive(Clone, Copy, Debug)]
+pub struct Fit {
+    /// How far out the drawing tools are, 0 to 1, and what's left at 0.
+    pub tools: f32,
+    pub stub: f32,
+    /// The chart toolbar has the desk's whole top edge, right under the
+    /// title row (`lay_fit` sees to it).
+    pub snug: bool,
+    /// The main desk's two docks keep a size in points, whatever the window's
+    /// (the charts take the rest).
+    pub docks: Option<Docks>,
+}
+
+impl Default for Fit {
+    fn default() -> Fit {
+        Fit {
+            tools: 1.0,
+            stub: FOLDED,
+            snug: false,
+            docks: None,
+        }
+    }
+}
+
+/// How wide and how tall each dock is, with its icons.
+#[derive(Clone, Copy, Debug)]
+pub struct Docks {
+    pub widgets: [f32; 2],
+    pub tabs: [f32; 2],
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side {
     Left,
@@ -144,7 +186,7 @@ pub enum Side {
 impl Side {
     const ALL: [Side; 4] = [Side::Left, Side::Right, Side::Top, Side::Bottom];
 
-    fn across(self) -> bool {
+    pub fn across(self) -> bool {
         matches!(self, Side::Left | Side::Right)
     }
 
@@ -175,6 +217,9 @@ pub enum Node {
         pieces: Vec<Piece>,
         #[serde(default)]
         on: usize,
+        /// Folded to a rail (or a strip) with its icons.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        away: bool,
     },
     /// Parts side by side (`across`) or one above the other, each with its
     /// share of the room (a bar's is fixed, and its share ignored).
@@ -211,6 +256,18 @@ pub enum Shown {
     /// A bar, and whether it stands upright.
     Bar(Piece, bool),
     Stack(Vec<Piece>, usize),
+    /// The same folded, and whether it stands upright.
+    Folded(Vec<Piece>, usize, bool),
+}
+
+impl Shown {
+    /// The panels in it; none for a bar.
+    pub fn stack(&self) -> &[Piece] {
+        match self {
+            Shown::Stack(v, _) | Shown::Folded(v, ..) => v,
+            _ => &[],
+        }
+    }
 }
 
 /// The gap between two parts of a split, which a drag moves.
@@ -223,6 +280,22 @@ pub struct Seam {
     pub rect: Rect,
     /// The room its two sides share, along the split.
     pub span: (f32, f32),
+    /// From its middle to where each side ends and starts.
+    pub pads: [f32; 2],
+}
+
+impl Seam {
+    /// Where a drag to `to` puts it: halves, thirds and quarters of the room
+    /// pull it in, unless `free`. True when it landed on one.
+    pub fn caught(&self, to: f32, free: bool) -> (f32, bool) {
+        let (from, end) = self.span;
+        let len = end - from;
+        let least = (if self.across { MIN_W } else { MIN_H }).min(len * 0.45);
+        let at = (to - from).clamp(least, (len - least).max(least)) / len.max(1.0);
+        let stops = [1.0 / 4.0, 1.0 / 3.0, 0.5, 2.0 / 3.0, 3.0 / 4.0];
+        let near = stops.into_iter().find(|s| !free && ((at - s) * len).abs() < 9.0);
+        (from + near.unwrap_or(at) * len, near.is_some())
+    }
 }
 
 impl Node {
@@ -230,11 +303,31 @@ impl Node {
         if p.is_bar() {
             Node::Bar(p)
         } else {
-            Node::Stack { pieces: vec![p], on: 0 }
+            Node::stack(vec![p], 0)
         }
     }
 
-    fn split(across: bool, parts: Vec<(f32, Node)>) -> Node {
+    /// The same pieces in the same places, whichever are in front and
+    /// however the room is shared.
+    pub fn same_places(&self, other: &Node) -> bool {
+        match (self, other) {
+            (Node::Stack { pieces: a, .. }, Node::Stack { pieces: b, .. }) => a == b,
+            (Node::Split { across: a, parts: x }, Node::Split { across: b, parts: y }) => {
+                a == b && x.len() == y.len() && x.iter().zip(y).all(|((_, m), (_, n))| m.same_places(n))
+            }
+            (a, b) => a == b,
+        }
+    }
+
+    fn stack(pieces: Vec<Piece>, on: usize) -> Node {
+        Node::Stack {
+            pieces,
+            on,
+            away: false,
+        }
+    }
+
+    pub fn split(across: bool, parts: Vec<(f32, Node)>) -> Node {
         Node::Split { across, parts }
     }
 
@@ -247,7 +340,7 @@ impl Node {
             vec![
                 (0.66, Node::one(Piece::Charts)),
                 (0.0, Node::Bar(Piece::RangeBar)),
-                (0.34, Node::Stack { pieces: tabs, on: 3 }),
+                (0.34, Node::stack(tabs, 3)),
             ],
         );
         Node::split(
@@ -267,6 +360,40 @@ impl Node {
                 ),
             ],
         )
+    }
+
+    /// The main desk as it is until its docks are moved: all the widgets in
+    /// one at the right, all the tabs in one below.
+    pub fn main() -> Node {
+        let tabs = Tab::ALL.into_iter().map(Piece::Tab).collect();
+        let widgets = Widget::ALL.into_iter().map(Piece::Widget).collect();
+        let charts = Node::split(
+            true,
+            vec![(0.0, Node::Bar(Piece::DrawBar)), (1.0, Node::one(Piece::Charts))],
+        );
+        let left = Node::split(
+            false,
+            vec![
+                (0.66, charts),
+                (0.0, Node::Bar(Piece::RangeBar)),
+                (0.34, Node::stack(tabs, 0)),
+            ],
+        );
+        let below = Node::split(true, vec![(0.78, left), (0.22, Node::stack(widgets, 0))]);
+        Node::split(false, vec![(0.0, Node::Bar(Piece::ChartBar)), (1.0, below)])
+    }
+
+    /// A saved arrangement of the main desk, if it still has all of it: both
+    /// docks whole, the charts and their bars.
+    pub fn main_sound(self) -> Option<Node> {
+        let n = self.sound()?;
+        let (mut have, mut want) = (n.pieces(), Node::main().pieces());
+        let whole = |all: Vec<Piece>| n.stack_of(all[0]).len() == all.len();
+        let docks = whole(Tab::ALL.map(Piece::Tab).to_vec()) && whole(Widget::ALL.map(Piece::Widget).to_vec());
+        let order = |p: &Piece| format!("{p:?}");
+        have.sort_by_key(order);
+        want.sort_by_key(order);
+        (docks && have == want).then_some(n)
     }
 
     pub fn pieces(&self) -> Vec<Piece> {
@@ -297,13 +424,14 @@ impl Node {
             let mut new = |p: &Piece| !seen.contains(p) && (seen.push(*p), true).1;
             match n {
                 Node::Bar(p) if p.is_bar() && new(&p) => Node::Bar(p),
-                Node::Stack { mut pieces, on } => {
+                Node::Stack { mut pieces, on, away } => {
                     pieces.retain(|p| !p.is_bar() && new(p));
                     match pieces.len() {
                         0 => Node::Empty,
                         n => Node::Stack {
                             pieces,
                             on: on.min(n - 1),
+                            away,
                         },
                     }
                 }
@@ -318,7 +446,9 @@ impl Node {
                 _ => Node::Empty,
             }
         }
-        go(self, &mut Vec::new()).tidy(false)
+        let n = go(self, &mut Vec::new()).tidy(false)?;
+        // Something has to be open.
+        Some(if n.slim() { n.unfolded() } else { n })
     }
 
     /// Something other than bars is on it.
@@ -326,21 +456,116 @@ impl Node {
         self.pieces().iter().any(|p| !p.is_bar())
     }
 
-    /// `p` is on the desk and in front of its stack.
+    /// `p` is on the desk, in front of its stack and not folded away.
     pub fn in_front(&self, p: Piece) -> bool {
         let mut yes = false;
         self.walk(&mut |n| match n {
             Node::Bar(x) => yes |= *x == p,
-            Node::Stack { pieces, on } => yes |= pieces.get(*on) == Some(&p),
+            Node::Stack { pieces, on, away } => yes |= !away && pieces.get(*on) == Some(&p),
             _ => {}
         });
         yes
     }
 
+    /// The front piece of every stack, and whether it's folded.
+    pub fn fronts(&self) -> Vec<(Piece, bool)> {
+        let mut out = Vec::new();
+        self.walk(&mut |n| {
+            if let Node::Stack { pieces, on, away } = n
+                && let Some(p) = pieces.get(*on)
+            {
+                out.push((*p, *away));
+            }
+        });
+        out
+    }
+
+    /// Puts the stacks as `fronts` said (what has moved since stays).
+    pub fn show_fronts(&mut self, all: &[(Piece, bool)]) {
+        for (p, away) in all {
+            if self.bring(*p) {
+                self.fold(*p, *away);
+            }
+        }
+        if self.slim() {
+            *self = std::mem::replace(self, Node::Empty).unfolded();
+        }
+    }
+
+    /// Folds the stack with `p`, or opens it.
+    pub fn fold(&mut self, p: Piece, to: bool) {
+        match self {
+            Node::Stack { pieces, away, .. } if pieces.contains(&p) => *away = to,
+            Node::Split { parts, .. } => parts.iter_mut().for_each(|(_, n)| n.fold(p, to)),
+            _ => {}
+        }
+    }
+
+    pub fn is_folded(&self, p: Piece) -> bool {
+        let mut yes = false;
+        self.walk(&mut |n| yes |= matches!(n, Node::Stack { pieces, away: true, .. } if pieces.contains(&p)));
+        yes
+    }
+
+    /// The front piece of the stack with `p`.
+    pub fn stack_front(&self, p: Piece) -> Option<Piece> {
+        match self.at(&self.path_of(p)?)? {
+            Node::Stack { pieces, on, .. } => pieces.get(*on).copied(),
+            _ => None,
+        }
+    }
+
+    /// With every stack open.
+    pub fn unfolded(mut self) -> Node {
+        for (p, _) in self.fronts() {
+            self.fold(p, false);
+        }
+        self
+    }
+
+    /// The desk's main thing, which the others are beside: the charts, else
+    /// what has the most room when everything is open.
+    /// (Of the open ones: something always is.)
+    pub fn main_piece(&self) -> Option<Piece> {
+        if self.has(Piece::Charts) && !self.is_folded(Piece::Charts) {
+            return Some(Piece::Charts);
+        }
+        let (tiles, _) = self
+            .clone()
+            .unfolded()
+            .lay(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0)));
+        let mut best: Option<(f32, Piece)> = None;
+        for t in &tiles {
+            if let Some(p) = t.what.stack().first()
+                && !self.is_folded(*p)
+                && best.is_none_or(|(a, _)| t.rect.area() > a + 1.0)
+            {
+                best = Some((t.rect.area(), *p));
+            }
+        }
+        best.map(|(_, p)| p)
+    }
+
+    /// Which side of the main thing the stack with `p` is on; none for the
+    /// main one itself.
+    pub fn side_of(&self, p: Piece) -> Option<Side> {
+        let (main, path) = (self.path_of(self.main_piece()?)?, self.path_of(p)?);
+        let k = main.iter().zip(&path).position(|(a, b)| a != b)?;
+        let Node::Split { across, .. } = self.at(&main[..k])? else {
+            return None;
+        };
+        Some(match (across, path[k] < main[k]) {
+            (true, true) => Side::Left,
+            (true, false) => Side::Right,
+            (false, true) => Side::Top,
+            (false, false) => Side::Bottom,
+        })
+    }
+
     /// Brings `p` to the front of its stack; false when it isn't here.
     pub fn bring(&mut self, p: Piece) -> bool {
         match self {
-            Node::Stack { pieces, on } => match pieces.iter().position(|x| *x == p) {
+            Node::Stack { pieces, on, .. } => match pieces.iter().position(|x| *x == p) {
                 Some(k) => {
                     *on = k;
                     true
@@ -371,12 +596,68 @@ impl Node {
         }
     }
 
+    /// Gives the stack with `p` this share of the whole desk, across or
+    /// down; the parts beside it keep their proportions. False when it has
+    /// nothing beside it that way.
+    pub fn give(&mut self, p: Piece, across: bool, share: f32) -> bool {
+        let Some(path) = self.path_of(p) else { return false };
+        let area = Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0));
+        let (tiles, _) = self.lay(area);
+        let long = |path: &[usize]| {
+            let mut all = Rect::NOTHING;
+            for t in tiles.iter().filter(|t| t.path.starts_with(path)) {
+                all = all.union(t.rect);
+            }
+            if across { all.width() } else { all.height() }
+        };
+        let whole = if across { area.width() } else { area.height() };
+        for d in (0..path.len()).rev() {
+            let (at, k) = (&path[..d], path[d]);
+            let len = long(at);
+            let Some(Node::Split { across: way, parts }) = self.at_mut(at) else {
+                continue;
+            };
+            if *way != across || parts[k].1.slim() || len <= 0.0 {
+                continue;
+            }
+            let others = parts.iter().enumerate().filter(|(i, (_, n))| *i != k && !n.slim());
+            let others: f32 = others.map(|(_, (w, _))| *w).sum();
+            if others <= 0.0 {
+                continue;
+            }
+            let mine = (share * whole / len).clamp(0.08, 0.92);
+            parts[k].0 = others * mine / (1.0 - mine);
+            return true;
+        }
+        false
+    }
+
+    /// Without what changes by using it: which tab is in front, and what's
+    /// folded.
+    pub fn plain(&self) -> Node {
+        match self {
+            Node::Stack { pieces, .. } => Node::stack(pieces.clone(), 0),
+            Node::Split { across, parts } => Node::split(*across, parts.iter().map(|(w, n)| (*w, n.plain())).collect()),
+            n => n.clone(),
+        }
+    }
+
     /// Nothing but bars in it (and no room kept for something else).
     fn bars_only(&self) -> bool {
         match self {
             Node::Bar(_) => true,
             Node::Empty | Node::Stack { .. } => false,
             Node::Split { parts, .. } => parts.iter().all(|(_, n)| n.bars_only()),
+        }
+    }
+
+    /// Bars and folded stacks only: its size is its own.
+    pub fn slim(&self) -> bool {
+        match self {
+            Node::Bar(_) => true,
+            Node::Empty => false,
+            Node::Stack { away, .. } => *away,
+            Node::Split { parts, .. } => parts.iter().all(|(_, n)| n.slim()),
         }
     }
 
@@ -409,16 +690,15 @@ impl Node {
         let Some(mut path) = self.path_of(first) else {
             return Node::one(first);
         };
-        let Some(Node::Stack { pieces: all, on }) = self.at(&path) else {
+        let Some(Node::Stack { pieces: all, on, away }) = self.at(&path) else {
             return Node::one(first);
         };
         let front = all[(*on).min(all.len() - 1)];
         let mine: Vec<Piece> = all.iter().copied().filter(|p| pieces.contains(p)).collect();
         let whole = mine.len() == all.len() && mine.contains(&Piece::Charts);
-        let mut node = Node::Stack {
-            on: mine.iter().position(|p| *p == front).unwrap_or(0),
-            pieces: mine,
-        };
+        let on = mine.iter().position(|p| *p == front).unwrap_or(0);
+        let away = *away && mine.len() == all.len();
+        let mut node = Node::Stack { pieces: mine, on, away };
         while whole && let Some(k) = path.pop() {
             let Some(Node::Split { across, parts }) = self.at(&path) else {
                 break;
@@ -458,13 +738,21 @@ impl Node {
         None
     }
 
-    /// `p` as it comes from the tray: the charts with their toolbar, unless
-    /// the desk (`on`) has that already.
+    /// `p` as it comes from the tray: the charts with their toolbar and date
+    /// ranges, but for what the desk (`on`) has already.
     pub fn fresh(p: Piece, on: Option<&Node>) -> Node {
-        if p == Piece::Charts && on.is_none_or(|n| !n.has(Piece::ChartBar)) {
-            return Node::split(false, vec![(0.0, Node::Bar(Piece::ChartBar)), (1.0, Node::one(p))]);
+        let new = |b: Piece| p == Piece::Charts && on.is_none_or(|n| !n.has(b));
+        let mut parts = vec![(1.0, Node::one(p))];
+        if new(Piece::ChartBar) {
+            parts.insert(0, (0.0, Node::Bar(Piece::ChartBar)));
         }
-        Node::one(p)
+        if new(Piece::RangeBar) {
+            parts.push((0.0, Node::Bar(Piece::RangeBar)));
+        }
+        match parts.len() {
+            1 => Node::one(p),
+            _ => Node::split(false, parts),
+        }
     }
 
     /// `on` with `p` too, in its usual place (a click in the tray).
@@ -505,29 +793,40 @@ impl Node {
         }
     }
 
-    /// Only bars along this whole side, so it sits flush with the window.
-    fn bar_along(&self, side: Side) -> bool {
+    /// Only bars along this whole side, so it sits flush with the window. So
+    /// do the main desk's icons at the left or right.
+    fn bar_along(&self, side: Side, fit: &Fit) -> bool {
         match self {
-            Node::Empty | Node::Stack { .. } => false,
+            Node::Empty => false,
+            Node::Stack { pieces, .. } => fit.docks.is_some() && side.across() && !pieces.contains(&Piece::Charts),
             Node::Bar(_) => true,
             Node::Split { across, parts } if *across == side.across() => {
                 let end = if side.first() { parts.first() } else { parts.last() };
-                end.is_some_and(|(_, n)| n.bar_along(side))
+                end.is_some_and(|(_, n)| n.bar_along(side, fit))
             }
-            Node::Split { parts, .. } => parts.iter().all(|(_, n)| n.bar_along(side)),
+            Node::Split { parts, .. } => parts.iter().all(|(_, n)| n.bar_along(side, fit)),
         }
     }
 
     /// The least room it needs across, or down.
-    fn least(&self, across: bool, open: f32) -> f32 {
+    fn least(&self, across: bool, fit: &Fit) -> f32 {
         match self {
-            Node::Bar(p) => p.thickness(across, open),
+            Node::Bar(p) => p.thickness(across, fit),
+            Node::Stack { away: true, .. } => match (across, fit.docks.is_some()) {
+                (true, true) => RAIL_W,
+                (true, false) => RAIL,
+                (false, true) => STRIP_H,
+                (false, false) => STACK_H,
+            },
+            Node::Stack { pieces, .. } if fit.docks.is_some() && !across && pieces.contains(&Piece::Charts) => {
+                crate::shell::CHART_MIN
+            }
             Node::Empty | Node::Stack { .. } => match across {
                 true => MIN_W,
                 false => MIN_H,
             },
             Node::Split { across: way, parts } => {
-                let each = parts.iter().map(|(_, n)| n.least(across, open));
+                let each = parts.iter().map(|(_, n)| n.least(across, fit));
                 if *way == across {
                     let gaps = parts.windows(2).filter(|w| !w[0].1.bars_only() && !w[1].1.bars_only());
                     each.sum::<f32>() + GAP * gaps.count() as f32
@@ -538,26 +837,104 @@ impl Node {
         }
     }
 
+    /// A dock's own size, across or down: the largest of those in here side
+    /// by side the other way. None for anything with the charts in it.
+    fn dock(&self, across: bool, fit: &Fit) -> Option<f32> {
+        let d = fit.docks?;
+        let axis = usize::from(!across);
+        match self {
+            Node::Stack { away: true, .. } => Some(self.least(across, fit)),
+            Node::Stack { pieces, .. } => match pieces.first()? {
+                Piece::Widget(_) => Some(d.widgets[axis]),
+                Piece::Tab(_) => Some(d.tabs[axis]),
+                _ => None,
+            },
+            Node::Split { across: way, parts } => {
+                let each: Option<Vec<f32>> = parts.iter().map(|(_, n)| n.dock(across, fit)).collect();
+                let each = each?;
+                Some(match *way == across {
+                    true => each.iter().sum::<f32>() + GAP * (each.len() - 1) as f32,
+                    false => each.into_iter().fold(0.0, f32::max),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// How long a rail (or strip) needs to be for this much of it.
+    fn rail_len(&self) -> f32 {
+        match self {
+            Node::Stack { pieces, .. } => {
+                let button = if pieces.len() > 1 { 0.0 } else { RAIL_BUTTON };
+                RAIL_ENDS + button + pieces.len() as f32 * (TAB + TAB_GAP)
+            }
+            Node::Split { parts, .. } => parts.iter().map(|(_, n)| n.rail_len()).sum(),
+            _ => 0.0,
+        }
+    }
+
+    /// Its panels as blocks in `r`, for an icon: no bars, every edge on a
+    /// whole `px` and one `gap` between them all, so their sides line up.
+    pub fn blocks(&self, r: Rect, gap: f32, px: f32) -> Vec<(Rect, Piece)> {
+        let parts: Vec<&(f32, Node)> = match self {
+            Node::Stack { pieces, on, .. } => {
+                return vec![(r, pieces[(*on).min(pieces.len() - 1)])];
+            }
+            Node::Split { parts, .. } => parts.iter().filter(|(_, n)| !n.bars_only()).collect(),
+            _ => return Vec::new(),
+        };
+        let across = matches!(self, Node::Split { across: true, .. });
+        let (start, len) = match across {
+            true => (r.left(), r.width()),
+            false => (r.top(), r.height()),
+        };
+        let room = len - gap * (parts.len().max(1) - 1) as f32;
+        // None so small that it can't be told from a line.
+        let all: f32 = parts.iter().map(|(w, _)| w.max(0.01)).sum();
+        let sizes: Vec<f32> = parts.iter().map(|(w, _)| (w.max(0.01) / all).max(0.28)).collect();
+        let all: f32 = sizes.iter().sum();
+        let snap = |v: f32| (v / px).round() * px;
+        let (mut out, mut x) = (Vec::new(), start);
+        for (k, ((_, n), size)) in parts.iter().zip(&sizes).enumerate() {
+            let last = k + 1 == parts.len();
+            let end = if last { start + len } else { snap(x + room * size / all) };
+            let part = match across {
+                true => Rect::from_x_y_ranges(x..=end, r.y_range()),
+                false => Rect::from_x_y_ranges(r.x_range(), x..=end),
+            };
+            out.extend(n.blocks(part, gap, px));
+            x = end + gap;
+        }
+        out
+    }
+
     // -------------------------------------------------------- laying out
 
     /// Every tile and every seam in `area`, with a gap round the panels.
     pub fn lay(&self, area: Rect) -> (Vec<Tile>, Vec<Seam>) {
-        self.lay_open(area, 1.0)
+        self.lay_fit(area, &Fit::default())
     }
 
-    /// The same with the drawing tools this far out (0: hidden, 1: open).
-    pub fn lay_open(&self, area: Rect, open: f32) -> (Vec<Tile>, Vec<Seam>) {
-        let inset = |s| if self.bar_along(s) { 0.0 } else { GAP };
+    pub fn lay_fit(&self, area: Rect, fit: &Fit) -> (Vec<Tile>, Vec<Seam>) {
+        let inset = |s| match s {
+            _ if self.bar_along(s, fit) => 0.0,
+            Side::Top => TOP_GAP,
+            _ => GAP,
+        };
+        let fit = &Fit {
+            snug: self.bar_along(Side::Top, fit),
+            ..*fit
+        };
         let r = Rect::from_min_max(
             area.min + vec2(inset(Side::Left), inset(Side::Top)),
             area.max - vec2(inset(Side::Right), inset(Side::Bottom)),
         );
         let (mut tiles, mut seams) = (Vec::new(), Vec::new());
-        self.lay_in(r, false, open, Vec::new(), &mut tiles, &mut seams);
+        self.lay_in(r, false, fit, Vec::new(), &mut tiles, &mut seams);
         (tiles, seams)
     }
 
-    fn lay_in(&self, r: Rect, upright: bool, open: f32, path: Path, tiles: &mut Vec<Tile>, seams: &mut Vec<Seam>) {
+    fn lay_in(&self, r: Rect, upright: bool, fit: &Fit, path: Path, tiles: &mut Vec<Tile>, seams: &mut Vec<Seam>) {
         let mut tile = |what| {
             tiles.push(Tile {
                 path: path.clone(),
@@ -568,32 +945,29 @@ impl Node {
         let (across, parts) = match self {
             Node::Empty => return tile(Shown::Empty),
             Node::Bar(p) => return tile(Shown::Bar(*p, upright)),
-            Node::Stack { pieces, on } => return tile(Shown::Stack(pieces.clone(), (*on).min(pieces.len() - 1))),
+            Node::Stack { pieces, on, away } => {
+                let on = (*on).min(pieces.len() - 1);
+                return tile(match away {
+                    true => Shown::Folded(pieces.clone(), on, upright),
+                    false => Shown::Stack(pieces.clone(), on),
+                });
+            }
             Node::Split { across, parts } => (*across, parts),
         };
-        let fixed = |n: &Node| n.bars_only().then(|| n.least(across, open));
         // No gap beside a bar: it has its own padding.
-        let gap = |a: &Node, b: &Node| {
-            if fixed(a).is_some() || fixed(b).is_some() {
-                0.0
-            } else {
-                GAP
-            }
-        };
+        let gap = |a: &Node, b: &Node| if a.bars_only() || b.bars_only() { 0.0 } else { GAP };
         let (start, len) = if across {
             (r.left(), r.width())
         } else {
             (r.top(), r.height())
         };
         let gaps: f32 = parts.windows(2).map(|w| gap(&w[0].1, &w[1].1)).sum();
-        let bars: f32 = parts.iter().filter_map(|(_, n)| fixed(n)).sum();
-        let room = (len - gaps - bars).max(0.0);
-        let wants: Vec<(f32, f32)> = parts
-            .iter()
-            .filter(|(_, n)| fixed(n).is_none())
-            .map(|(w, n)| (*w, n.least(across, open)))
-            .collect();
-        let mut sizes = share_out(room, &wants).into_iter();
+        let sizes = if across != upright && self.slim() {
+            // Folded all together: one rail (or strip) after another.
+            rails(parts, len - gaps, across, upright, fit)
+        } else {
+            sizes(parts, len - gaps, across, fit)
+        };
         let slice = |a: f32, b: f32| {
             if across {
                 Rect::from_min_max(pos2(a, r.top()), pos2(b, r.bottom()))
@@ -601,17 +975,17 @@ impl Node {
                 Rect::from_min_max(pos2(r.left(), a), pos2(r.right(), b))
             }
         };
+        let along = across != upright && self.slim();
         let mut x = start;
         // The last panel's place in the split and where it starts, for the
-        // seam before the next one (bars between them move along).
+        // seam before the next one (what's between them moves along).
         let mut before: Option<(usize, f32, f32)> = None;
         for (k, (_, n)) in parts.iter().enumerate() {
-            let size = fixed(n).unwrap_or_else(|| sizes.next().unwrap_or(0.0));
             if k > 0 {
                 x += gap(&parts[k - 1].1, n);
             }
-            let end = x + size;
-            if fixed(n).is_none() {
+            let end = x + sizes[k];
+            if !n.slim() {
                 if let Some((at, from, to)) = before {
                     // On the gap, or the edge of the bar between the two.
                     let c = if x - to > GAP + 0.5 { x } else { (to + x) / 2.0 };
@@ -621,43 +995,52 @@ impl Node {
                         across,
                         rect: slice(c - GAP / 2.0, c + GAP / 2.0),
                         span: (from, end),
+                        pads: [c - to, x - c],
                     });
                 }
                 before = Some((k, x, end));
             }
             let mut p = path.clone();
             p.push(k);
-            n.lay_in(slice(x, end), across, open, p, tiles, seams);
+            let up = if along { upright } else { across };
+            n.lay_in(slice(x, end), up, fit, p, tiles, seams);
             x = end;
         }
     }
 
-    /// Moves a seam so it sits at `to` (halves and thirds of the room it
-    /// divides pull it in, unless `free`). True when it landed on one.
+    /// Moves a seam so it sits at `to` (`Seam::caught`). True when it landed
+    /// on a half or the like.
     pub fn slide(&mut self, seam: &Seam, to: f32, free: bool) -> bool {
         let (from, end) = seam.span;
-        let len = end - from;
-        let least = (if seam.across { MIN_W } else { MIN_H }).min(len * 0.45);
-        let mut at = (to - from).clamp(least, len - least) / len;
-        let mut caught = false;
-        if !free {
-            for stop in [1.0 / 4.0, 1.0 / 3.0, 0.5, 2.0 / 3.0, 3.0 / 4.0] {
-                if ((at - stop) * len).abs() < 9.0 {
-                    at = stop;
-                    caught = true;
-                }
-            }
-        }
+        let (at, caught) = seam.caught(to, free);
+        let at = (at - from) / (end - from).max(1.0);
         let Some(Node::Split { parts, .. }) = self.at_mut(&seam.path) else {
             return false;
         };
-        let Some(next) = (seam.at + 1..parts.len()).find(|k| !parts[*k].1.bars_only()) else {
+        let Some(next) = (seam.at + 1..parts.len()).find(|k| !parts[*k].1.slim()) else {
             return false;
         };
         let both = parts[seam.at].0 + parts[next].0;
         parts[seam.at].0 = both * at;
         parts[next].0 = both * (1.0 - at);
         caught
+    }
+
+    /// What a seam of the main desk's divides: the docks on either side of
+    /// it, by a piece of each.
+    pub fn docks_at(&self, seam: &Seam) -> [Vec<Piece>; 2] {
+        let Some(Node::Split { parts, .. }) = self.at(&seam.path) else {
+            return [Vec::new(), Vec::new()];
+        };
+        let docks = |n: &Node| match n.has(Piece::Charts) {
+            true => Vec::new(),
+            false => n.fronts().into_iter().map(|(p, _)| p).collect(),
+        };
+        let next = (seam.at + 1..parts.len()).find(|k| !parts[*k].1.slim());
+        [
+            docks(&parts[seam.at].1),
+            next.map_or(Vec::new(), |k| docks(&parts[k].1)),
+        ]
     }
 
     // ----------------------------------------------- putting and taking
@@ -686,7 +1069,7 @@ impl Node {
     fn take(&mut self, p: Piece) {
         match self {
             Node::Bar(x) if *x == p => *self = Node::Empty,
-            Node::Stack { pieces, on } => {
+            Node::Stack { pieces, on, .. } => {
                 if let Some(k) = pieces.iter().position(|x| *x == p) {
                     pieces.remove(k);
                     if *on > k || *on >= pieces.len() {
@@ -762,15 +1145,17 @@ impl Node {
                 let Some(Node::Stack {
                     pieces: mine,
                     on: front,
+                    ..
                 }) = load.core()
                 else {
                     return;
                 };
                 let (mine, front) = (std::mem::take(mine), *front);
-                if let Node::Stack { pieces, on } = n {
+                if let Node::Stack { pieces, on, away } = n {
                     let at = (*at).min(pieces.len());
                     pieces.splice(at..at, mine);
                     *on = at + front;
+                    *away = false;
                 }
                 // The charts' bars go round the stack they joined.
                 if !matches!(load, Node::Stack { .. }) {
@@ -887,9 +1272,72 @@ fn share_out(room: f32, wants: &[(f32, f32)]) -> Vec<f32> {
     }
 }
 
+/// The sizes of a split's parts along it: bars and folded panels have their
+/// own, the main desk's docks theirs, and the rest share what's left.
+fn sizes(parts: &[(f32, Node)], room: f32, across: bool, fit: &Fit) -> Vec<f32> {
+    let slim = |n: &Node| n.slim().then(|| n.least(across, fit));
+    let dock = |n: &Node| if n.slim() { None } else { n.dock(across, fit) };
+    let own: f32 = parts.iter().filter_map(|(_, n)| slim(n)).sum();
+    let mut room = (room - own).max(0.0);
+    let docks: f32 = parts.iter().filter_map(|(_, n)| dock(n)).sum();
+    let free = |n: &Node| !n.slim() && dock(n).is_none();
+    let any = parts.iter().any(|(_, n)| free(n));
+    // Docks give way before the charts get too small. With no charts among
+    // them, the tabs' takes what the widgets' leaves.
+    let least: f32 = parts
+        .iter()
+        .filter(|(_, n)| free(n))
+        .map(|(_, n)| n.least(across, fit))
+        .sum();
+    let shrink = ((room - least).max(0.0) / docks.max(1.0)).min(1.0);
+    let filler = (!any).then(|| {
+        let open = || (0..parts.len()).filter(|k| !parts[*k].1.slim());
+        let tabs = open().find(|k| matches!(parts[*k].1.fronts().first(), Some((Piece::Tab(_), _))));
+        tabs.or(open().next())
+    });
+    let filler = filler.flatten().filter(|_| fit.docks.is_some());
+    let size = |k: usize, n: &Node| dock(n).filter(|_| filler != Some(k)).map(|d| d * shrink);
+    let taken: f32 = parts.iter().enumerate().filter_map(|(k, (_, n))| size(k, n)).sum();
+    room = (room - taken).max(0.0);
+    let rest = |k: usize, n: &Node| !n.slim() && size(k, n).is_none();
+    let wants: Vec<(f32, f32)> = parts
+        .iter()
+        .enumerate()
+        .filter(|(k, (_, n))| rest(*k, n))
+        .map(|(_, (w, n))| (*w, n.least(across, fit)))
+        .collect();
+    let mut shares = share_out(room, &wants).into_iter();
+    let each = parts.iter().enumerate();
+    each.map(|(k, (_, n))| match slim(n).or_else(|| size(k, n)) {
+        Some(own) => own,
+        None => shares.next().unwrap_or(0.0),
+    })
+    .collect()
+}
+
+/// Folded panels one after another along one rail (or strip), each as long
+/// as its icons need; lying flat they share all of it.
+fn rails(parts: &[(f32, Node)], room: f32, across: bool, upright: bool, fit: &Fit) -> Vec<f32> {
+    let bar = |n: &Node| n.bars_only().then(|| n.least(across, fit));
+    let bars: f32 = parts.iter().filter_map(|(_, n)| bar(n)).sum();
+    let long: f32 = parts.iter().map(|(_, n)| n.rail_len()).sum();
+    let room = (room - bars).max(0.0);
+    let k = if upright {
+        (room / long.max(1.0)).min(1.0)
+    } else {
+        room / long.max(1.0)
+    };
+    parts
+        .iter()
+        .map(|(_, n)| bar(n).unwrap_or_else(|| n.rail_len() * k))
+        .collect()
+}
+
 /// Where `p` would go if let go at `at`: along the desk's edge near the rim,
-/// beside a tile near its edges, into it in the middle. `None` off the desk.
-pub fn place_at(tree: Option<&Node>, p: Piece, at: Pos2, area: Rect) -> Option<Place> {
+/// beside a tile near its edges, into it in the middle (never on the main
+/// desk: its docks stay two). `None` off the desk.
+pub fn place_at(tree: Option<&Node>, p: Piece, at: Pos2, area: Rect, fit: &Fit) -> Option<Place> {
+    let joins = fit.docks.is_none() && !p.is_bar();
     if !area.contains(at) {
         return None;
     }
@@ -912,19 +1360,32 @@ pub fn place_at(tree: Option<&Node>, p: Piece, at: Pos2, area: Rect) -> Option<P
         }
         return nearest(area, true).map(|(s, _)| Place::Beside(Vec::new(), s));
     };
-    let (tiles, _) = tree.lay(area);
+    let (tiles, _) = tree.lay_fit(area, fit);
     // On tabs there already: one more of them (only the very edge of the
     // desk is still its rim there).
     let tabs = tiles.iter().find(|x| {
         let strip = x.rect.with_max_y(x.rect.top() + STACK_H);
-        !p.is_bar() && matches!(&x.what, Shown::Stack(v, _) if v.len() > 1) && strip.contains(at)
+        joins && matches!(&x.what, Shown::Stack(v, _) if v.len() > 1) && strip.contains(at)
     });
     let rim = if tabs.is_some() { 10.0 } else { RIM };
     if let Some((s, d)) = nearest(area, false)
         && d < rim
         && !matches!(tree, Node::Stack { .. } | Node::Empty)
     {
-        return Some(Place::Beside(Vec::new(), s));
+        // The main desk's other dock lies there: they share the row.
+        let there = tiles.iter().find(|x| {
+            let dock = matches!(&x.what, Shown::Stack(v, _) | Shown::Folded(v, _, _) if v[0] != Piece::Charts);
+            fit.docks.is_some()
+                && !s.across()
+                && dock
+                && s.depth(x.rect, at) < rim + GAP
+                && x.rect.x_range().contains(at.x)
+        });
+        return Some(match there {
+            Some(x) if at.x < x.rect.center().x => Place::Beside(x.path.clone(), Side::Left),
+            Some(x) => Place::Beside(x.path.clone(), Side::Right),
+            None => Place::Beside(Vec::new(), s),
+        });
     }
     if let Some(x) = tabs {
         // Between the two tabs it's held over.
@@ -935,12 +1396,18 @@ pub fn place_at(tree: Option<&Node>, p: Piece, at: Pos2, area: Rect) -> Option<P
     let tile = tiles
         .iter()
         .filter(|t| !matches!(t.what, Shown::Bar(..)))
+        // (A folded dock is no place to aim at on the main desk.)
+        .filter(|t| fit.docks.is_none() || !matches!(t.what, Shown::Folded(..)))
         .min_by(|a, b| a.rect.distance_to_pos(at).total_cmp(&b.rect.distance_to_pos(at)))?;
     if tile.what == Shown::Empty && !p.is_bar() {
         return Some(Place::Fill(tile.path.clone()));
     }
+    // A folded panel is too thin to have sides: it's joined.
+    if joins && matches!(tile.what, Shown::Folded(..)) && tile.rect.expand(2.0).contains(at) {
+        return Some(Place::Into(tile.path.clone(), LAST));
+    }
     let (side, depth) = nearest(tile.rect, true)?;
-    if depth > MIDDLE && !p.is_bar() {
+    if depth > MIDDLE && joins {
         return Some(Place::Into(tile.path.clone(), LAST));
     }
     Some(Place::Beside(tile.path.clone(), side))
@@ -966,10 +1433,8 @@ pub fn usual_place(tree: Option<&Node>, p: Piece) -> Place {
         return Place::Fill(t.path.clone());
     }
     let find = |f: &dyn Fn(&Piece) -> bool| {
-        tiles.iter().find_map(|t| match &t.what {
-            Shown::Stack(v, _) if v.iter().any(f) => Some(t.path.clone()),
-            _ => None,
-        })
+        let mut found = tiles.iter().filter(|t| t.what.stack().iter().any(f));
+        found.next().map(|t| t.path.clone())
     };
     let charts = find(&|x| *x == Piece::Charts);
     match p {
@@ -1000,11 +1465,43 @@ mod tests {
         Rect::from_min_size(pos2(0.0, 40.0), vec2(1400.0, 800.0))
     }
 
+    /// The blocks of a desk's icon: one gap everywhere, and every side on
+    /// the icon's own edge or in line with another's.
+    #[test]
+    fn a_desks_icon_lines_up() {
+        let r = Rect::from_min_size(pos2(10.0, 10.0), vec2(20.0, 14.0));
+        let below = Node::split(true, vec![(0.7, Node::one(EDITOR)), (0.3, Node::one(AGENT))]);
+        let bars = Node::split(
+            true,
+            vec![(0.0, Node::Bar(Piece::DrawBar)), (1.0, Node::one(Piece::Charts))],
+        );
+        let n = Node::split(
+            false,
+            vec![(0.0, Node::Bar(Piece::ChartBar)), (0.9, bars), (0.1, below)],
+        );
+        for px in [1.0, 0.5] {
+            let all = n.blocks(r, 2.0, px);
+            assert_eq!(
+                all.iter().map(|x| x.1).collect::<Vec<_>>(),
+                [Piece::Charts, EDITOR, AGENT]
+            );
+            let [a, b, c] = [all[0].0, all[1].0, all[2].0];
+            assert_eq!((a.left(), a.right(), a.top()), (r.left(), r.right(), r.top()));
+            assert_eq!((b.left(), c.right()), (r.left(), r.right()));
+            assert_eq!((b.bottom(), c.bottom(), b.top()), (r.bottom(), r.bottom(), c.top()));
+            assert_eq!((b.top() - a.bottom(), c.left() - b.right()), (2.0, 2.0));
+            assert!(b.height() >= 3.0 && c.width() >= 3.0);
+            assert!(((b.right() / px) % 1.0).abs() < 1e-4);
+        }
+        let main = Node::main().blocks(r, 2.0, 1.0);
+        assert_eq!(main.len(), 3);
+    }
+
     /// Drops `p` at a point of the desk, as fractions of it.
     fn drop(tree: &mut Option<Node>, p: Piece, x: f32, y: f32) {
         let base = tree.as_ref().and_then(|n| n.without(p));
         let at = area().min + vec2(area().width() * x, area().height() * y);
-        let place = place_at(base.as_ref(), p, at, area()).expect("on the desk");
+        let place = place_at(base.as_ref(), p, at, area(), &Fit::default()).expect("on the desk");
         let mut n = base.unwrap_or(Node::Empty);
         n.put(p, &place);
         *tree = n.tidy(true);
@@ -1014,7 +1511,7 @@ mod tests {
         let (tiles, _) = tree.as_ref().unwrap().lay(area());
         let found = tiles.iter().find(|t| match &t.what {
             Shown::Bar(x, _) => *x == p,
-            Shown::Stack(v, _) => v.contains(&p),
+            Shown::Stack(v, _) | Shown::Folded(v, _, _) => v.contains(&p),
             Shown::Empty => false,
         });
         found.unwrap_or_else(|| panic!("{p:?} isn't there")).rect
@@ -1024,7 +1521,8 @@ mod tests {
     fn the_first_piece_takes_the_whole_desk() {
         let mut d = None;
         drop(&mut d, Piece::Charts, 0.1, 0.8);
-        assert_eq!(rect_of(&d, Piece::Charts), area().shrink(GAP));
+        let all = area().shrink(GAP).with_min_y(area().top() + TOP_GAP);
+        assert_eq!(rect_of(&d, Piece::Charts), all);
     }
 
     #[test]
@@ -1039,6 +1537,7 @@ mod tests {
                     Node::Stack {
                         pieces: vec![EDITOR, Piece::DrawBar],
                         on: 9,
+                        away: false,
                     },
                 ),
             ],
@@ -1120,7 +1619,8 @@ mod tests {
     fn the_charts_and_their_bars_go_together() {
         let mut n = Node::with_usual(None, Piece::Charts);
         assert!(n.as_ref().unwrap().has(Piece::ChartBar));
-        for p in [Piece::DrawBar, Piece::RangeBar, WATCH, EDITOR] {
+        assert!(n.as_ref().unwrap().has(Piece::RangeBar));
+        for p in [Piece::DrawBar, WATCH, EDITOR] {
             n = Node::with_usual(n, p);
         }
         let n = n.unwrap();
@@ -1150,8 +1650,12 @@ mod tests {
     #[test]
     fn hidden_tools_leave_a_strip() {
         let n = Node::with_usual(Node::with_usual(None, Piece::Charts), Piece::DrawBar).unwrap();
-        let wide = |open| {
-            let (tiles, _) = n.lay_open(area(), open);
+        let wide = |tools| {
+            let fit = Fit {
+                tools,
+                ..Fit::default()
+            };
+            let (tiles, _) = n.lay_fit(area(), &fit);
             let r = |p| tiles.iter().find(|x| x.what == Shown::Bar(p, true)).unwrap().rect;
             r(Piece::DrawBar).width()
         };
@@ -1163,9 +1667,10 @@ mod tests {
         let n = Node::Stack {
             pieces: vec![AGENT, EDITOR, WATCH],
             on: 0,
+            away: false,
         };
         let at = area().min + vec2(GAP + TAB_PAD + TAB + 1.0, GAP + 10.0);
-        let place = place_at(Some(&n), Piece::Tab(Tab::Lab), at, area()).unwrap();
+        let place = place_at(Some(&n), Piece::Tab(Tab::Lab), at, area(), &Fit::default()).unwrap();
         assert_eq!(place, Place::Into(Vec::new(), 1));
         let mut n = n;
         n.put(Piece::Tab(Tab::Lab), &place);
@@ -1188,7 +1693,7 @@ mod tests {
         let n = d.unwrap();
         assert!(!n.has_panel() && n.clone().tidy(false).is_none());
         assert!(matches!(
-            place_at(Some(&n), WATCH, area().center(), area()),
+            place_at(Some(&n), WATCH, area().center(), area(), &Fit::default()),
             Some(Place::Fill(_))
         ));
     }
@@ -1211,6 +1716,28 @@ mod tests {
         let small = Rect::from_min_size(Pos2::ZERO, vec2(900.0, 500.0));
         let (tiles, _) = n.lay(small);
         assert!(tiles[1].rect.width() >= MIN_W && tiles[0].rect.width() > tiles[1].rect.width());
+    }
+
+    /// A panel is given a share of the desk; the ones beside it keep their
+    /// proportions, and folding one leaves its icons.
+    #[test]
+    fn a_panel_takes_the_share_it_is_given() {
+        let mut d = None;
+        drop(&mut d, Piece::Charts, 0.5, 0.5);
+        drop(&mut d, WATCH, 0.98, 0.5);
+        drop(&mut d, EDITOR, 0.4, 0.97);
+        let share = |d: &Option<Node>, p: Piece| rect_of(d, p).size() / area().size();
+        let n = d.as_mut().unwrap();
+        assert!(n.give(WATCH, true, 0.4));
+        assert!(n.give(EDITOR, false, 0.5));
+        assert!((share(&d, WATCH).x - 0.4).abs() < 0.03, "{:?}", share(&d, WATCH));
+        assert!((share(&d, EDITOR).y - 0.5).abs() < 0.05, "{:?}", share(&d, EDITOR));
+        let n = d.as_mut().unwrap();
+        assert!(!Node::one(Piece::Charts).give(Piece::Charts, true, 0.5), "all there is");
+        n.fold(WATCH, true);
+        assert!((rect_of(&d, WATCH).width() - RAIL).abs() < 2.0 * GAP + 1.0);
+        let n = d.as_mut().unwrap();
+        assert!(n.is_folded(WATCH) && !n.plain().is_folded(WATCH));
     }
 
     /// Every tile inside the desk and none over another, whatever is

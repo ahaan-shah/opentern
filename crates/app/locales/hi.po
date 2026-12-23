@@ -869,6 +869,9 @@ msgstr "कर्सर पर वापस"
 msgid "Back to the indicator's defaults"
 msgstr "इंडिकेटर की डिफ़ॉल्ट सेटिंग पर वापस जाएँ"
 
+msgid "Back to {home}"
+msgstr "{home} पर वापस जाएं"
+
 msgid "Back up automatically"
 msgstr "अपने आप बैकअप लें"
 
@@ -1594,9 +1597,6 @@ msgstr "जहाँ से शुरू करना हो उस बार �
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "किसी पंक्ति के बाएँ किनारे पर क्लिक करके सिंबल पर सात में से एक रंग का झंडा लगाएँ। हर रंग अपनी एक सूची है।"
 
-msgid "Click again to delete"
-msgstr "हटाने के लिए फिर से क्लिक करें"
-
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "किसी अलर्ट के कार्ड या इतिहास में उसकी लाइन पर क्लिक करें, उसका चार्ट नए वर्कस्पेस में खुलता है, ताकि जिन चार्ट पर आप काम कर रहे हैं वे वैसे ही रहें।"
 
@@ -2236,6 +2236,10 @@ msgid "Delete only triggered"
 msgstr "सिर्फ़ चल चुके हटाएँ"
 
 #, message
+msgid "Delete the desk {0}"
+msgstr "डेस्क {0} हटाएं"
+
+#, message
 msgid "Delete the layout {0}"
 msgstr "लेआउट {0} हटाएँ"
 
@@ -2262,6 +2266,10 @@ msgstr "{f} हटाएँ? पुष्टि के लिए फिर ह�
 
 msgid "Delete {name}?"
 msgstr "{name} हटाएँ?"
+
+#, message
+msgid "Deleted the desk {0}"
+msgstr "डेस्क {0} हटाया"
 
 #, message
 msgid "Deleted the folder {dir}."
@@ -3097,8 +3105,15 @@ msgstr "हर इंडिकेटर लाइन को उसकी अप�
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook और अधिकतर सेवाओं में ऐप पासवर्ड चाहिए: अपने खाते की सुरक्षा सेटिंग्स में बनाएँ।"
 
+msgid "Go back to the desk"
+msgstr "डेस्क पर वापस जाएं"
+
 msgid "Go to line"
 msgstr "लाइन पर जाएँ"
+
+#, message
+msgid "Go to the desk {0}"
+msgstr "डेस्क {0} पर जाएं"
 
 msgid "Good Friday"
 msgstr "गुड फ़्राइडे"
@@ -3980,6 +3995,9 @@ msgstr "चार्ट देखें"
 msgid "Look at the colours"
 msgstr "रंग देखें"
 
+msgid "Look at the desk"
+msgstr "डेस्क देखें"
+
 msgid "Look at the drawings"
 msgstr "ड्रॉइंग देखें"
 
@@ -4013,6 +4031,9 @@ msgstr "चार्ट देखा"
 
 msgid "Looked at the colours"
 msgstr "रंग देखे"
+
+msgid "Looked at the desk"
+msgstr "डेस्क देखा"
 
 msgid "Looked at the drawings"
 msgstr "ड्रॉइंग देखीं"
@@ -4157,6 +4178,10 @@ msgid "MR"
 msgstr ""
 
 #, message
+msgid "Made the desk {0}"
+msgstr "डेस्क {0} बनाया"
+
+#, message
 msgid "Made the index {0}"
 msgstr "सूचकांक {0} बनाया"
 
@@ -4202,6 +4227,10 @@ msgstr "संपादन के लिए प्रति बनाएँ"
 
 msgid "Make another account first"
 msgstr "पहले दूसरा खाता बनाएँ"
+
+#, message
+msgid "Make the desk {0}"
+msgstr "डेस्क {0} बनाएं"
 
 #, message
 msgid "Make the index {0}"
@@ -5833,6 +5862,10 @@ msgstr "बैंगनी सूची"
 msgid "Put the best inputs on the chart's strategy"
 msgstr "सर्वोत्तम इनपुट चार्ट की स्ट्रैटेजी पर लगाएँ"
 
+#, message
+msgid "Put {0} on the desk"
+msgstr "{0} को डेस्क पर रखा"
+
 msgid "Pyramiding"
 msgstr "पिरामिडिंग"
 
@@ -6023,6 +6056,12 @@ msgstr "प्राप्त"
 
 msgid "Rearrange"
 msgstr "फिर से जमाएं"
+
+msgid "Rearrange the desk"
+msgstr "डेस्क को फिर से व्यवस्थित करें"
+
+msgid "Rearranged the desk"
+msgstr "डेस्क को फिर से व्यवस्थित किया"
 
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "अभी पुनर्संतुलन: आज की शेयर संख्या लाकर उससे भार तय करें, स्तर वही रहता है"
@@ -7452,6 +7491,10 @@ msgstr "इस डेस्क से हटाएं"
 msgid "Take profit"
 msgstr "टेक प्रॉफ़िट"
 
+#, message
+msgid "Take {0} off the desk"
+msgstr "{0} को डेस्क से हटाएं"
+
 msgid "Takes it out of Opentern. Its chats stay."
 msgstr "इसे Opentern से हटाता है। इसकी चैट बनी रहती हैं।"
 
@@ -7666,6 +7709,9 @@ msgstr "गेटवे URL https://localhost:5000 जैसा होना च
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "कनेक्शन टूटने पर इंस्टॉल कमांड फिर से कोशिश करता है, और अस्थायी फ़ोल्डर भर जाने पर कहीं और डाउनलोड करता है।"
 
+msgid "The last {0} bars"
+msgstr "पिछले {0} बार"
+
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "मार्केट ओवरव्यू और इंडेक्स टैब में चार्ट आए: प्रदर्शन, सबसे आगे और पीछे, रोटेशन, सहसंबंध, मूल्यांकन और भी। हीटमैप के पास से चुनें।"
 
@@ -7875,6 +7921,10 @@ msgstr "चार्ट का चित्र लिया"
 
 msgid "Took back a change"
 msgstr "एक बदलाव वापस लिया"
+
+#, message
+msgid "Took {0} off the desk"
+msgstr "{0} को डेस्क से हटाया"
 
 msgid "Top"
 msgstr "ऊपर"
@@ -8535,6 +8585,13 @@ msgstr "फ़िलहाल बराबर भार: एक सदस्य 
 msgid "Weighting"
 msgstr "भार विधि"
 
+msgid "Went back to the desk"
+msgstr "डेस्क पर वापस गया"
+
+#, message
+msgid "Went to the desk {0}"
+msgstr "डेस्क {0} पर गया"
+
 msgid "What do you trade?"
 msgstr "आप क्या ट्रेड करते हैं?"
 
@@ -8828,9 +8885,6 @@ msgstr "एक ड्रॉइंग"
 msgid "above"
 msgstr "ऊपर"
 
-msgid "auto"
-msgstr "ऑटो"
-
 msgid "bars"
 msgstr "बार"
 
@@ -8930,9 +8984,6 @@ msgstr "{0} से नीचे है"
 
 msgid "list"
 msgstr "सूची"
-
-msgid "log"
-msgstr "लॉग"
 
 msgid "low"
 msgstr "निम्न"

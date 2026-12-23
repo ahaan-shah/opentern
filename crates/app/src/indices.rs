@@ -1438,7 +1438,58 @@ pub struct Indices {
     pub search: Option<String>,
 }
 
+/// What the tab shows: which index, and which of its views.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Shown {
+    open: Option<String>,
+    compare: bool,
+    map: bool,
+    period: String,
+    zoom: Option<String>,
+    view: View,
+    metric: Metric,
+    from_all: bool,
+}
+
+impl Default for Shown {
+    fn default() -> Self {
+        Shown {
+            open: None,
+            compare: false,
+            map: false,
+            period: Period::Day.label().to_string(),
+            zoom: None,
+            view: View::default(),
+            metric: Metric::Ret1M,
+            from_all: false,
+        }
+    }
+}
+
 impl Indices {
+    pub(crate) fn shown(&self) -> Shown {
+        Shown {
+            open: self.open.clone(),
+            compare: self.compare,
+            map: self.map,
+            period: self.period.label().to_string(),
+            zoom: self.zoom.clone(),
+            view: self.view,
+            metric: self.metric,
+            from_all: self.from_all,
+        }
+    }
+
+    pub(crate) fn show(&mut self, s: &Shown) {
+        if s.open.as_deref().is_some_and(|t| self.by_ticker(t).is_some()) {
+            self.open = s.open.clone();
+        }
+        (self.compare, self.map, self.zoom) = (s.compare, s.map, s.zoom.clone());
+        self.period = Period::from_label(&s.period).unwrap_or(self.period);
+        (self.view, self.metric, self.from_all) = (s.view, s.metric, s.from_all);
+    }
+
     pub fn load(store: &opentern_core::Store) -> Indices {
         let mut defs: Vec<IndexDef> = store
             .value(SETTINGS_KEY)
@@ -2371,7 +2422,11 @@ impl App {
         // sideways; a narrow pane puts the view switch on a second row.
         let whole = ui.max_rect();
         let two_rows = whole.width() < 560.0;
-        let row = |k: f32| Rect::from_min_size(whole.min + vec2(0.0, k * 38.0), vec2(whole.width(), 32.0));
+        let corner = self.desks.corner;
+        let row = |k: f32| {
+            let wide = whole.width() - if k == 0.0 { corner } else { 0.0 };
+            Rect::from_min_size(whole.min + vec2(0.0, k * 38.0), vec2(wide, 32.0))
+        };
         let head_h = if two_rows { 70.0 } else { 32.0 };
         ui.allocate_rect(whole, Sense::hover());
         let mut hc = ui.new_child(
@@ -2544,7 +2599,7 @@ impl App {
         // Fixed rects: a header wider than the pane must not widen the map
         // past the panel's edge.
         let whole = ui.max_rect();
-        let head = Rect::from_min_size(whole.min, vec2(whole.width(), 32.0));
+        let head = Rect::from_min_size(whole.min, vec2(whole.width() - self.desks.corner, 32.0));
         let mut hc = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(head)
@@ -2633,7 +2688,7 @@ impl App {
         }
         // Fixed rects, as the board's: the title gives way in a narrow pane.
         let whole = ui.max_rect();
-        let head = Rect::from_min_size(whole.min, vec2(whole.width(), 32.0));
+        let head = Rect::from_min_size(whole.min, vec2(whole.width() - self.desks.corner, 32.0));
         ui.allocate_rect(whole, Sense::hover());
         let mut hc = ui.new_child(
             egui::UiBuilder::new()

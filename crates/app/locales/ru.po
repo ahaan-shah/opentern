@@ -869,6 +869,9 @@ msgstr "Вернуться к курсору"
 msgid "Back to the indicator's defaults"
 msgstr "Вернуть настройки индикатора по умолчанию"
 
+msgid "Back to {home}"
+msgstr "Назад: {home}"
+
 msgid "Back up automatically"
 msgstr "Резервное копирование"
 
@@ -1594,9 +1597,6 @@ msgstr "Щёлкните бар, чтобы начать с него"
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Щёлкните по левому краю строки, чтобы отметить символ флажком одного из семи цветов. Каждый цвет — отдельный список."
 
-msgid "Click again to delete"
-msgstr "Нажмите ещё раз, чтобы удалить"
-
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "Нажмите на карточку оповещения или его строку в истории, и его график откроется в новой рабочей области, а графики, с которыми вы работаете, останутся как есть."
 
@@ -2236,6 +2236,10 @@ msgid "Delete only triggered"
 msgstr "Удалить только сработавшие"
 
 #, message
+msgid "Delete the desk {0}"
+msgstr "Удалить стол {0}"
+
+#, message
 msgid "Delete the layout {0}"
 msgstr "Удалить макет {0}"
 
@@ -2262,6 +2266,10 @@ msgstr "Удалить {f}? Выберите «Удалить» ещё раз д
 
 msgid "Delete {name}?"
 msgstr "Удалить {name}?"
+
+#, message
+msgid "Deleted the desk {0}"
+msgstr "Стол {0} удалён"
 
 #, message
 msgid "Deleted the folder {dir}."
@@ -3097,8 +3105,15 @@ msgstr "Задайте каждой линии индикатора свой с�
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook и большинство служб требуют пароль приложения: создайте его в настройках безопасности своей учётной записи."
 
+msgid "Go back to the desk"
+msgstr "Вернуться на стол"
+
 msgid "Go to line"
 msgstr "Перейти к строке"
+
+#, message
+msgid "Go to the desk {0}"
+msgstr "Перейти на стол {0}"
 
 msgid "Good Friday"
 msgstr "Страстная пятница"
@@ -3980,6 +3995,9 @@ msgstr "Посмотреть график"
 msgid "Look at the colours"
 msgstr "Посмотреть цвета"
 
+msgid "Look at the desk"
+msgstr "Посмотреть стол"
+
 msgid "Look at the drawings"
 msgstr "Посмотреть рисунки"
 
@@ -4013,6 +4031,9 @@ msgstr "Просмотрен график"
 
 msgid "Looked at the colours"
 msgstr "Просмотрены цвета"
+
+msgid "Looked at the desk"
+msgstr "Стол просмотрен"
 
 msgid "Looked at the drawings"
 msgstr "Просмотрены рисунки"
@@ -4157,6 +4178,10 @@ msgid "MR"
 msgstr ""
 
 #, message
+msgid "Made the desk {0}"
+msgstr "Стол {0} создан"
+
+#, message
 msgid "Made the index {0}"
 msgstr "Создан индекс {0}"
 
@@ -4202,6 +4227,10 @@ msgstr "Сделать копию для правки"
 
 msgid "Make another account first"
 msgstr "Сначала создайте другой счёт"
+
+#, message
+msgid "Make the desk {0}"
+msgstr "Создать стол {0}"
 
 #, message
 msgid "Make the index {0}"
@@ -5833,6 +5862,10 @@ msgstr "Фиолетовый список"
 msgid "Put the best inputs on the chart's strategy"
 msgstr "Применить лучшие параметры к стратегии на графике"
 
+#, message
+msgid "Put {0} on the desk"
+msgstr "На стол добавлено: {0}"
+
 msgid "Pyramiding"
 msgstr "Пирамидинг"
 
@@ -6023,6 +6056,12 @@ msgstr "Реализовано"
 
 msgid "Rearrange"
 msgstr "Переставить"
+
+msgid "Rearrange the desk"
+msgstr "Переставить панели стола"
+
+msgid "Rearranged the desk"
+msgstr "Панели стола переставлены"
 
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "Ребалансировать сейчас: загрузить текущее число акций и задать по нему веса, сохранив уровень"
@@ -7452,6 +7491,10 @@ msgstr "Убрать с этого стола"
 msgid "Take profit"
 msgstr "Тейк-профит"
 
+#, message
+msgid "Take {0} off the desk"
+msgstr "Убрать со стола: {0}"
+
 msgid "Takes it out of Opentern. Its chats stay."
 msgstr "Убирает его из Opentern. Чаты останутся."
 
@@ -7666,6 +7709,9 @@ msgstr "URL шлюза должен быть вида https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Команда установки повторяет попытку при обрыве соединения и загружает в другое место, если временная папка заполнена."
 
+msgid "The last {0} bars"
+msgstr "Последние бары: {0}"
+
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Обзор рынка и вкладка «Индексы» получили графики: доходность, лидеры и аутсайдеры, ротация, корреляция, оценка и другое. Выберите рядом с тепловой картой."
 
@@ -7875,6 +7921,10 @@ msgstr "Сделан снимок графика"
 
 msgid "Took back a change"
 msgstr "Изменение отменено"
+
+#, message
+msgid "Took {0} off the desk"
+msgstr "Убрано со стола: {0}"
 
 msgid "Top"
 msgstr "Сверху"
@@ -8535,6 +8585,13 @@ msgstr "Пока равные веса: у участника нет числа 
 msgid "Weighting"
 msgstr "Взвешивание"
 
+msgid "Went back to the desk"
+msgstr "Возврат на стол"
+
+#, message
+msgid "Went to the desk {0}"
+msgstr "Переход на стол {0}"
+
 msgid "What do you trade?"
 msgstr "Чем вы торгуете?"
 
@@ -8828,9 +8885,6 @@ msgstr "рисунок"
 msgid "above"
 msgstr "выше"
 
-msgid "auto"
-msgstr "авто"
-
 msgid "bars"
 msgstr "баров"
 
@@ -8930,9 +8984,6 @@ msgstr "ниже {0}"
 
 msgid "list"
 msgstr "список"
-
-msgid "log"
-msgstr "лог"
 
 msgid "low"
 msgstr "минимум"

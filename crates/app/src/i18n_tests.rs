@@ -705,6 +705,7 @@ fn the_language_switches_at_once_and_is_remembered() {
         let ctx = d.ctx.clone();
         d.app.set_language(l, &ctx);
         d.frame(vec![]);
+        d.frame(vec![]);
         let texts = d.texts();
         assert!(texts.iter().any(|t| t == tr("Settings")), "{}", l.code());
         assert!(

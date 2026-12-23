@@ -36,6 +36,12 @@ pub(crate) struct DeskWindow {
     live: Box<Live>,
 }
 
+impl DeskWindow {
+    pub(super) fn shows(&self, k: usize) -> bool {
+        self.live.current == k
+    }
+}
+
 /// Such a window, as saved.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct SavedWindow {
@@ -91,11 +97,24 @@ struct Live {
     dom: crate::dom::Dom,
     side: crate::side::Side,
     seasonal: crate::seasonal::Seasonal,
+    screener: crate::screener::Screener,
+    active_list: usize,
+    flag_view: Option<crate::watchlists::Flag>,
+    /// What the overview and the indices show (their data is everyone's).
+    overview: crate::overview::Shown,
+    index: crate::indices::Shown,
     // (Of `Desks`.)
     current: usize,
     shown_at: f64,
     seam: Option<(tree::Path, usize)>,
     drawer: Open,
+    before: Open,
+    view: super::Node,
+    docked: bool,
+    asked_for: Open,
+    last_widget: crate::shell::Widget,
+    glide: super::dock::Glide,
+    fold_at: Option<(Piece, f64)>,
     tabs: Vec<(Piece, Rect)>,
     area: Rect,
     max: Option<Piece>,
@@ -146,11 +165,23 @@ impl Live {
             dom: Default::default(),
             side: crate::side::Side::apart(n),
             seasonal: crate::seasonal::Seasonal::apart(n),
+            screener: crate::screener::Screener::apart(n),
+            active_list: a.active_list,
+            flag_view: None,
+            overview: a.overview.shown(),
+            index: a.indices.shown(),
             // (No desk yet: `bring_desk` is next.)
             current: usize::MAX,
             shown_at: 0.0,
             seam: None,
             drawer: Open::default(),
+            before: Open::default(),
+            view: super::Node::main(),
+            docked: false,
+            asked_for: Open::default(),
+            last_widget: crate::shell::Widget::Watchlist,
+            glide: super::dock::Glide::default(),
+            fold_at: None,
             tabs: Vec::new(),
             area: Rect::NOTHING,
             max: None,
@@ -168,8 +199,12 @@ impl Live {
         swap_all!(a; chart, chart_ui, scripts, strategies, drawings_saved, slots, active, multi, layout_drawings,
             layout_id, layout_name, layout_clean, saved, saved_layout, saves, last_save, last_style_edit, ws, layout,
             last_tab, settings, titlebar_drag, typing_last, panel_rect, snap, snap_read, grid_rect, favbar, editor,
-            dom, side, seasonal);
-        swap_all!(a.desks; who, current, shown_at, seam, drawer, tabs, area, max, renaming, build, building);
+            dom, side, seasonal, screener, active_list, flag_view);
+        swap_all!(a.desks; who, current, shown_at, seam, drawer, tabs, area, max, before, view, docked, asked_for,
+            last_widget, glide, fold_at, renaming, build, building);
+        let (overview, index) = (a.overview.shown(), a.indices.shown());
+        a.overview.show(std::mem::replace(&mut self.overview, overview));
+        a.indices.show(&std::mem::replace(&mut self.index, index));
         a.claude.swap_panel(&mut self.agent);
         // The Editor's settings and the files put aside are everyone's, and
         // so is which window menus show in.

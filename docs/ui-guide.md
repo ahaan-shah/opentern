@@ -47,6 +47,15 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
   `t.edge()` 1 px edge, 12 px corners, `ui.visuals().popup_shadow`, 5 px padding,
   32 px buttons, sitting 12 px above the pane's bottom. See `chart/replay.rs::controls`.
 - **Popups and menus**: `egui::Popup::menu(&response)` with our menu rows.
+- **Panels** are cards on a desk (`desk/`): any of them can stand anywhere, wide or
+  narrow, so a first row wraps or drops labels instead of running out of the card, and
+  leaves `desks.corner` free at its right for the fold button it has on its own. No
+  maximize or close button, and no fold button where there are tabs: a click on the
+  tab in front folds the panel, a double-click fills the window.
+- **A change in %** in a table is a `widgets::change_pill` (a soft pill, an arrow, no
+  sign) and a small price chart a `widgets::trend`. The price is semibold, the other
+  numbers quiet, headings short ("1W", the full name on hover), rows 36 high with a
+  hairline between them and the symbol's logo first.
 - **Tags on the price or time scale**: `chart::paint::scale_tag`, like the
   last-price tag.
 

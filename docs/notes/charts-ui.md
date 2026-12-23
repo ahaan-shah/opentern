@@ -409,8 +409,9 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   the main one (`screen_col_name`). Pine metas are cached by file and mtime
   (`pine_meta`; each compile leaks its `Meta`). The maintainer wants it uniform and
   never cut off (Dec 2026): list, interval and Run on the first row, then one indicator
-  box a row and "Add indicator", a hairline (`form_rule`), then one filter a row (a row
-  too wide wraps in itself) and "Add filter". The setup scrolls on its own past half
+  box a row, a hairline (`form_rule`), then one filter a row (a row too wide wraps in
+  itself), and under it all "Add indicator", "Add filter" and "Save template" (no empty
+  box until one is added). The setup scrolls on its own past half
   the panel, so the table keeps room. `OPENTERN_STILL=screener-filters` shows two
   boxes and three filters. Hidden (top right,
   `setup.hidden`, the app's checkbox: ticked = hidden) keeps columns out of the table.
@@ -418,6 +419,12 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   settings panel unfolds with `widgets::unfold` (height eased, last frame's height). The setup is read before any run or
   save (`screener_load`; a still's run once saved defaults over it). The agent's tool
   takes `scripts: [{builtin|file, plot?, inputs?}]`; fields `script`, `script_2`, … by box.
+- **The Screener's table** (Dec 2026, asked for less of a wall of numbers): the logo and
+  ticker, the price in semibold, the change as a pill (`widgets::change_pill`), a small
+  chart of the last `TREND` closes at the screen's interval (`Row::trend`,
+  `widgets::trend`; it goes by its own direction, not the day's), then the rest quietly.
+  Headings are short (`Field::head`). A narrow panel ends with the small chart and the
+  other columns scroll sideways.
 - **Screener templates and Create new list** (Dec 2026): `ScreenTemplate` (indicators,
   filters, hidden columns; not the list or the interval) saved as template kind
   `screener`, so Export and import carries it. Templates (beside Hidden) lists them, the
@@ -989,22 +996,41 @@ Demo mode makes rows up from the bar.
 The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
 `crates/app/src/desk/`.
 
-- **TernDesk** (id 0) is the usual arrangement (`shell.rs`), without a tree. It can be
-  renamed, never deleted or rearranged (its copy can). Every other desk has a tree
-  (`tree.rs`, `Node`): splits, stacks of panels, and bars (the chart toolbar, drawing
-  tools, date ranges). `Node::sound` puts right whatever a file could hold.
+- **TernDesk** (id 0, `MAIN`) has everything. It can be renamed, never deleted, and
+  nothing comes off it (its copy can change freely). Its docks and charts move like tiles:
+  the arrangement is in `Desk::plan` (none = the usual one), while what's open and how big
+  stays in `layout.tab`/`layout.widget` and `panel_h`/`panel_w`/`widget_w`/`widget_h`.
+  Its `Desk::tree` is always none, and `App::desk_tree()` none means "the main desk".
+  Every other desk has a tree (`tree.rs`, `Node`): splits, stacks of panels, and bars (the
+  chart toolbar, drawing tools, date ranges). `Node::sound` puts right whatever a file
+  could hold. `App::arrangement()` is the tree on screen for either kind.
+- **Docks** (`dock.rs`): a stack's tabs. Beside the charts (upright) they're a strip of
+  icons at the right edge; below, they're names, then icons when short of room. A click on the
+  tab in front folds the panel to its icons (`Node::Stack::away`), one on any icon opens
+  it, and a double-click fills the window (so folding waits `SECOND_CLICK`); a custom
+  desk's stacks do the same. The last open panel can't fold. **Only a panel on its own has
+  the fold button** (the maintainer, 23 Dec 2026): its first row leaves `desks.corner`
+  free for it.
+- **The chart toolbar has a row of its own under the title row**, 30 and 32 points high.
+  Putting it in the title row was tried and disliked (Dec 2026).
 - **Saved** under the setting `desks`; each desk's workspaces under `workspaces:<id>`
   (TernDesk's is still `workspaces`). A layout belongs to the desk in whose `layouts` it
   is, else to TernDesk. In an export layouts go by name, as their ids change
   (`core/src/transfer.rs` → `apply_desks`).
 - **The builder** (`build.rs`) works on a copy of the tree; Enter saves, Esc drops it.
   Middle of a panel or its tabs = another tab, near an edge = beside it. The charts bring
-  the toolbar, drawing tools and date ranges with them.
+  the toolbar and date ranges with them; either can be taken off.
 - **A panel that isn't on the desk** still opens when something asks for it (a shortcut,
   an alert, the agent): as a drawer over the desk, resizable, with "Add to desk".
-- **Workspaces** (`work.rs`) also hold the Editor's files and the agent's chat. A file is
-  open once, whoever shows it: those only other workspaces have wait in `Editor::aside`
-  with their unsaved changes, and everything that asks about unsaved files covers them.
+- **Workspaces are independent** (`work.rs`): each holds the Editor's files, the agent's
+  chat and `Panels` (what's open, in front or folded, and what each panel shows: market,
+  Screener setup, watchlist, tabs). **State a panel shows and the user picks goes in
+  `Panels`**, or two workspaces mirror each other. A new one starts as a copy of the
+  panels in sight. A file is open once, whoever shows it: those only other workspaces have
+  wait in `Editor::aside` with their unsaved changes, and everything that asks about
+  unsaved files covers them.
+- **The blank desk's drawing** is `wall.rs`: outlines in font units (skrifa rounds at
+  size 1.0), no handles or boxes (they looked selected).
 - **Windows** (`window.rs`): `App` holds one desk at a time. The others wait in `Live`
   and are swapped in (`with_desk`) to draw or work. **Anything that must reach every
   chart uses `App::each_desk`, `all_charts` or `desk::charts`**, not `self.chart` and

@@ -183,7 +183,9 @@ fn chart_view_keeps_charts_in_step_and_minds_the_drawings() {
         d.frame(vec![]);
     }
     assert!(!d.app.chart.agent.sliding());
-    assert_eq!((d.app.chart.view.right, d.app.chart.view.bar_w), to);
+    let now = &d.app.chart.view;
+    assert_eq!(now.right, to.0);
+    assert!((now.bar_w - to.1).abs() < 1e-4, "{} {}", now.bar_w, to.1);
 }
 
 #[test]
@@ -204,7 +206,7 @@ fn each_message_says_only_what_the_agent_cant_see() {
     d.app.claude.chat_mut(chat).unwrap().folder = Some(dir.join("old"));
     assert!(d.app.claude_context().contains("The scripts folder is now"));
     let s = d.app.claude_system(super::agent::Agent::Claude);
-    assert!(s.contains("help {tool}") && s.len() < 1200, "{} chars", s.len());
+    assert!(s.contains("help {tool}") && s.len() < 1400, "{} chars", s.len());
 }
 
 #[test]

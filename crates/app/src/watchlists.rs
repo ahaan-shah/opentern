@@ -644,6 +644,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.set_height(30.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(self.desks.corner);
                 if crate::widgets::tool_button(ui, t, ph::PLUS, "", false, 28.0).clicked() {
                     self.modal = Some(crate::dialogs::Modal::Symbol(crate::dialogs::SymbolSearch::adding()));
                 }

@@ -6,7 +6,7 @@
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
-use egui::{Align2, Color32, CornerRadius, Rect, Response, Sense, Stroke, Ui, vec2};
+use egui::{Align2, Color32, CornerRadius, Pos2, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 use opentern_series::study::within;
 
 /// A square icon button, as in the drawing toolbar and the widget rail.
@@ -44,6 +44,77 @@ pub fn tool_button_look(ui: &Ui, t: &Theme, resp: Response, glyph: &str, tip: &s
 /// it as selected, like the current interval.
 pub fn bar_button(ui: &mut Ui, t: &Theme, icon: Option<&str>, text: &str, tip: &str, active: bool) -> Response {
     bar_button_in(ui, t, icon, text, tip, active, false)
+}
+
+/// A change in %, in a soft pill of its colour with an arrow for its
+/// direction, ending at `end` (the middle of its right side). All are as wide
+/// as "99.99%" needs, so a column of them lines up.
+pub fn change_pill(p: &egui::Painter, t: &Theme, end: Pos2, pct: f64) {
+    let text = crate::format::signed_pct(pct.abs());
+    let text = text.trim_start_matches('+').to_string();
+    let flat = text == crate::format::signed_pct(0.0);
+    let ink = match pct >= 0.0 {
+        _ if flat => t.text2,
+        true => t.up(),
+        false => t.down(),
+    };
+    let galley = p.layout_no_wrap(text, theme::semibold(12.0), ink);
+    let size = vec2((galley.size().x + 31.0).max(76.0), 22.0);
+    let r = Rect::from_min_size(pos2(end.x - size.x, end.y - size.y / 2.0), size);
+    p.rect_filled(r, CornerRadius::same(7), motion::with_alpha(ink, 0.13));
+    let wide = galley.size().x + if flat { 0.0 } else { 13.0 };
+    let mut x = r.center().x - wide / 2.0;
+    if !flat {
+        let up = if pct > 0.0 { 1.0 } else { -1.0 };
+        let c = pos2(x + 4.0, end.y);
+        let tip = c + vec2(3.2, -3.2 * up);
+        let line = Stroke::new(1.4, ink);
+        p.line_segment([c - vec2(3.2, -3.2 * up), tip], line);
+        let head = vec![tip - vec2(5.0, 0.0), tip, tip + vec2(0.0, 5.0 * up)];
+        p.add(egui::Shape::line(head, line));
+        x += 13.0;
+    }
+    p.galley(pos2(x, end.y - galley.size().y / 2.0), galley, ink);
+}
+
+/// A small chart of these prices: a line in the colour of where they went,
+/// a wash under it that fades out, and a dot on the last one.
+pub fn trend(p: &egui::Painter, t: &Theme, r: Rect, closes: &[f64]) {
+    let (Some(first), Some(last)) = (closes.first(), closes.last()) else {
+        return;
+    };
+    let ends = |(a, b): (f64, f64), c: &f64| (a.min(*c), b.max(*c));
+    let (lo, hi) = closes.iter().fold((f64::INFINITY, f64::NEG_INFINITY), ends);
+    let span = hi - lo;
+    if closes.len() < 2 || !span.is_finite() {
+        return;
+    }
+    let ink = if last >= first { t.up() } else { t.down() };
+    let step = r.width() / (closes.len() - 1) as f32;
+    let y = |c: f64| match span > 0.0 {
+        true => r.bottom() - r.height() * ((c - lo) / span) as f32,
+        false => r.center().y,
+    };
+    let pts: Vec<Pos2> = (0..closes.len())
+        .map(|i| pos2(r.left() + step * i as f32, y(closes[i])))
+        .collect();
+    let mut wash = egui::Mesh::default();
+    let floor = r.bottom() + 3.0;
+    for (i, q) in pts.iter().enumerate() {
+        let deep = 0.22 * ((floor - q.y) / (floor - r.top())).clamp(0.0, 1.0);
+        wash.colored_vertex(*q, motion::with_alpha(ink, deep));
+        wash.colored_vertex(pos2(q.x, floor), motion::with_alpha(ink, 0.0));
+        if i > 0 {
+            let k = 2 * i as u32;
+            wash.add_triangle(k - 2, k - 1, k);
+            wash.add_triangle(k - 1, k + 1, k);
+        }
+    }
+    p.add(egui::Shape::mesh(wash));
+    let end = pts[pts.len() - 1];
+    p.add(egui::Shape::line(pts, Stroke::new(1.5, ink)));
+    p.circle_filled(end, 4.0, motion::with_alpha(ink, 0.22));
+    p.circle_filled(end, 2.0, ink);
 }
 
 /// The width of a `bar_square`, and the gap between them (`SQUARE_GAP`):

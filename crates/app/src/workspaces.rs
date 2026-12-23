@@ -20,7 +20,7 @@ use egui::{Align2, CornerRadius, Sense, Stroke, Ui, pos2, vec2};
 use serde::{Deserialize, Serialize};
 
 /// The row's height.
-pub const BAR_H: f32 = 34.0;
+pub const BAR_H: f32 = 30.0;
 
 /// How many closed workspaces Ctrl+Shift+T can bring back.
 const KEEP_CLOSED: usize = 10;
@@ -138,6 +138,8 @@ pub struct Workspaces {
     /// one's files and chat then.
     rows_saved: u64,
     work_saved: Option<Work>,
+    /// When a panel's view changed, not saved yet.
+    panels_since: Option<std::time::Instant>,
     /// Scroll the shown pill into sight (after a switch).
     reveal: bool,
     /// The row's rect as last drawn: a watchlist symbol dropped there
@@ -159,6 +161,7 @@ impl Default for Workspaces {
             dragging: None,
             rows_saved: 0,
             work_saved: None,
+            panels_since: None,
             reveal: true,
             bar: egui::Rect::NOTHING,
             incoming: None,
@@ -248,12 +251,28 @@ impl App {
     pub(crate) fn save_rows(&mut self, force: bool) {
         // One that failed is tried again by `retry_saves`, not every frame.
         let work = self.work_now();
-        let same_work = match &self.ws.work_saved {
-            Some(w) => *w == work,
+        if self.ws.work_saved.is_none() && work.is_clean() {
             // Nothing was opened yet, so there's nothing to keep.
-            None => work.is_clean(),
-        };
+            self.ws.work_saved = Some(work.clone());
+        }
+        let same_work = self.ws.work_saved.as_ref() == Some(&work);
         let same = self.ws.changed == self.ws.rows_saved && same_work;
+        // A panel's view can change every frame (a slider): not more than
+        // about once a second.
+        let files = |w: &Work| (w.files.clone(), w.file.clone(), w.chat);
+        if !same
+            && !force
+            && self.ws.changed == self.ws.rows_saved
+            && self.ws.work_saved.as_ref().is_some_and(|w| files(w) == files(&work))
+        {
+            const EVERY: std::time::Duration = std::time::Duration::from_millis(800);
+            let since = self.ws.panels_since.get_or_insert_with(std::time::Instant::now);
+            if since.elapsed() < EVERY {
+                self.egui_ctx.request_repaint_after(EVERY);
+                return;
+            }
+        }
+        self.ws.panels_since = None;
         if !force && (same || self.is_unsaved(Unsaved::Rows)) {
             return;
         }
@@ -517,7 +536,11 @@ impl App {
     /// Adds and shows a workspace with the throwaway Untitled layout.
     fn add_blank_workspace(&mut self) {
         let mut layout = self.blank_state();
-        let mut work = Work::clean();
+        // (The panels stay as they are: from here on they're its own.)
+        let mut work = Work {
+            panels: self.work_now().panels,
+            ..Work::clean()
+        };
         if self.desk_has_charts() {
             work = self.work_now();
         } else {
@@ -590,6 +613,11 @@ impl App {
                 },
             );
         }
+    }
+
+    /// One more at the end of the row, shown.
+    pub(crate) fn add_workspace_with(&mut self, w: Ws) {
+        self.insert_workspace(self.ws.list.len(), w);
     }
 
     fn insert_workspace(&mut self, at: usize, w: Ws) {
@@ -855,6 +883,7 @@ impl App {
                 // Room for the window buttons (macOS, while windowed).
                 ui.add_space(traffic_lights_room(ui.ctx()));
                 solid.push(self.desk_button(ui, t));
+                solid.extend(self.visit_button(ui, t));
                 w::vdivider(ui, t);
                 // More pills than room: they scroll sideways (the wheel
                 // too), and the shown one is kept in sight.

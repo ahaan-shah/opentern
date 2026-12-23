@@ -869,6 +869,9 @@ msgstr "Tillbaka till markören"
 msgid "Back to the indicator's defaults"
 msgstr "Tillbaka till indikatorns standardvärden"
 
+msgid "Back to {home}"
+msgstr "Tillbaka till {home}"
+
 msgid "Back up automatically"
 msgstr "Säkerhetskopiera automatiskt"
 
@@ -1594,9 +1597,6 @@ msgstr "Klicka på en stapel för att börja där"
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Klicka på en rads vänstra kant för att flagga en symbol i en av sju färger. Varje färg är en egen lista."
 
-msgid "Click again to delete"
-msgstr "Klicka igen för att ta bort"
-
 msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr "Klicka på ett larms kort eller dess rad i historiken, så öppnas dess diagram i en ny arbetsyta och diagrammen du arbetar med får vara i fred."
 
@@ -2236,6 +2236,10 @@ msgid "Delete only triggered"
 msgstr "Ta bort endast utlösta"
 
 #, message
+msgid "Delete the desk {0}"
+msgstr "Ta bort skrivbordet {0}"
+
+#, message
 msgid "Delete the layout {0}"
 msgstr "Ta bort layouten {0}"
 
@@ -2262,6 +2266,10 @@ msgstr "Ta bort {f}? Välj Ta bort igen för att bekräfta."
 
 msgid "Delete {name}?"
 msgstr "Ta bort {name}?"
+
+#, message
+msgid "Deleted the desk {0}"
+msgstr "Tog bort skrivbordet {0}"
 
 #, message
 msgid "Deleted the folder {dir}."
@@ -3097,8 +3105,15 @@ msgstr "Ge varje indikatorlinje sin egen stil, bredvid färg och bredd på flike
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook och de flesta leverantörer kräver ett applösenord: skapa ett i kontots säkerhetsinställningar."
 
+msgid "Go back to the desk"
+msgstr "Gå tillbaka till skrivbordet"
+
 msgid "Go to line"
 msgstr "Gå till rad"
+
+#, message
+msgid "Go to the desk {0}"
+msgstr "Gå till skrivbordet {0}"
 
 msgid "Good Friday"
 msgstr "Långfredagen"
@@ -3980,6 +3995,9 @@ msgstr "Titta på diagrammet"
 msgid "Look at the colours"
 msgstr "Titta på färgerna"
 
+msgid "Look at the desk"
+msgstr "Titta på skrivbordet"
+
 msgid "Look at the drawings"
 msgstr "Titta på ritningarna"
 
@@ -4013,6 +4031,9 @@ msgstr "Tittade på diagrammet"
 
 msgid "Looked at the colours"
 msgstr "Tittade på färgerna"
+
+msgid "Looked at the desk"
+msgstr "Tittade på skrivbordet"
 
 msgid "Looked at the drawings"
 msgstr "Tittade på ritningarna"
@@ -4157,6 +4178,10 @@ msgid "MR"
 msgstr ""
 
 #, message
+msgid "Made the desk {0}"
+msgstr "Skapade skrivbordet {0}"
+
+#, message
 msgid "Made the index {0}"
 msgstr "Skapade indexet {0}"
 
@@ -4202,6 +4227,10 @@ msgstr "Gör en kopia att redigera"
 
 msgid "Make another account first"
 msgstr "Skapa ett annat konto först"
+
+#, message
+msgid "Make the desk {0}"
+msgstr "Skapa skrivbordet {0}"
 
 #, message
 msgid "Make the index {0}"
@@ -5833,6 +5862,10 @@ msgstr "Lila lista"
 msgid "Put the best inputs on the chart's strategy"
 msgstr "Använd bästa indata i diagrammets strategi"
 
+#, message
+msgid "Put {0} on the desk"
+msgstr "Lade {0} på skrivbordet"
+
 msgid "Pyramiding"
 msgstr "Pyramidering"
 
@@ -6023,6 +6056,12 @@ msgstr "Realiserat"
 
 msgid "Rearrange"
 msgstr "Ordna om"
+
+msgid "Rearrange the desk"
+msgstr "Ordna om skrivbordet"
+
+msgid "Rearranged the desk"
+msgstr "Ordnade om skrivbordet"
 
 msgid "Rebalance now: fetch today's share counts and set the weights from them, keeping the level"
 msgstr "Vikta om nu: hämta dagens antal aktier och sätt vikterna efter dem, med samma nivå"
@@ -7452,6 +7491,10 @@ msgstr "Ta bort från skrivbordet"
 msgid "Take profit"
 msgstr "Ta hem vinst"
 
+#, message
+msgid "Take {0} off the desk"
+msgstr "Ta bort {0} från skrivbordet"
+
 msgid "Takes it out of Opentern. Its chats stay."
 msgstr "Tar bort den från Opentern. Dess chattar finns kvar."
 
@@ -7666,6 +7709,9 @@ msgstr "Gateway-URL:en ska se ut som https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Installationskommandot försöker igen när en anslutning bryts och laddar ned någon annanstans när den tillfälliga mappen är full."
 
+msgid "The last {0} bars"
+msgstr "De senaste {0} staplarna"
+
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Marknadsöversikten och fliken Index får diagram: utveckling, vinnare och förlorare, rotation, korrelation, värdering med mera. Välj ett bredvid värmekartan."
 
@@ -7875,6 +7921,10 @@ msgstr "Tog en bild av diagrammet"
 
 msgid "Took back a change"
 msgstr "Ångrade en ändring"
+
+#, message
+msgid "Took {0} off the desk"
+msgstr "Tog bort {0} från skrivbordet"
 
 msgid "Top"
 msgstr "Överkant"
@@ -8535,6 +8585,13 @@ msgstr "Lika viktat tills vidare: en medlem saknar antal aktier."
 msgid "Weighting"
 msgstr "Viktning"
 
+msgid "Went back to the desk"
+msgstr "Gick tillbaka till skrivbordet"
+
+#, message
+msgid "Went to the desk {0}"
+msgstr "Gick till skrivbordet {0}"
+
 msgid "What do you trade?"
 msgstr "Vad handlar du?"
 
@@ -8828,9 +8885,6 @@ msgstr "en ritning"
 msgid "above"
 msgstr "över"
 
-msgid "auto"
-msgstr "auto"
-
 msgid "bars"
 msgstr "staplar"
 
@@ -8930,9 +8984,6 @@ msgstr "är under {0}"
 
 msgid "list"
 msgstr "lista"
-
-msgid "log"
-msgstr "log"
 
 msgid "low"
 msgstr "lägsta"

@@ -1015,7 +1015,7 @@ impl App {
                 self.layout.tab = Some(crate::shell::Tab::Report);
                 self.strategies.tab = crate::strategy::ReportTab::List;
             } else if part == "max" {
-                self.layout.panel_max = true;
+                self.size_panel(crate::claude::control::PanelSize::Max);
             } else if part == "screener-filters" {
                 // Two indicators and three filters, one a cross (not saved).
                 use crate::screener::{Field, Filter, Op, ScreenScript, ScriptCol};
@@ -1029,6 +1029,10 @@ impl App {
                     Filter::new(Field::Change, Op::CrossedAbove, 1.5),
                     Filter::new(Field::Change, Op::Below, 5.0),
                 ];
+            } else if part == "screener-run" {
+                // Its rows, with whatever is set up (nothing saved).
+                self.screener.loaded = true;
+                self.run_screener();
             } else if part == "session-chips" {
                 // The sessions beside the clock, without saving it.
                 self.side.sessions.bar = Some(true);
@@ -3110,7 +3114,7 @@ impl App {
         } else if seq >= 1 << 41 {
             self.lab_fetched(seq, symbol, result);
         } else {
-            self.screener_fetched(seq, symbol, result);
+            self.each_desk(|a| a.screener_fetched(seq, symbol, result.clone()));
         }
     }
 
@@ -3133,11 +3137,11 @@ impl App {
     fn autosave_layout(&mut self, force: bool) {
         let version = self.layout_version();
         if version == self.saved || (!force && self.last_save.elapsed() < Duration::from_secs(2)) {
-            self.save_rows(false);
+            self.save_rows(force);
             return;
         }
         // An Untitled workspace's charts are kept with the row.
-        self.save_rows(self.untitled());
+        self.save_rows(force || self.untitled());
         if !self.layout_autosave || self.untitled() {
             self.saved = version;
             self.last_save = Instant::now();
@@ -3781,7 +3785,7 @@ impl App {
         self.poll_funding();
         self.alert_lines();
         self.poll_other_charts();
-        self.poll_screener();
+        self.each_desk(App::poll_screener);
         self.poll_list_import();
         // An index whose weights are being built again (after an edit or
         // an upgrade) fetches its members' data even with its tab shut, so
@@ -3795,13 +3799,14 @@ impl App {
         self.poll_backup(ctx);
         self.poll_desk_windows(ctx);
         self.with_front(App::poll_claude);
-        self.poll_overview(ctx);
+        self.poll_visit();
+        self.each_desk(|a| a.poll_overview(ctx));
         self.autosave(false);
         self.save_drawings(false);
     }
 
     /// Everything unsaved, in every window, on the way out.
-    fn save_all_desks(&mut self) {
+    pub(crate) fn save_all_desks(&mut self) {
         self.back_from_asking();
         self.each_desk(|a| {
             a.autosave(true);

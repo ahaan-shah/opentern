@@ -2796,7 +2796,7 @@ impl App {
             Lang::Text | Lang::Markdown => 4,
             _ => 5,
         });
-        let tools_w = 28.0 * tools as f32 + 12.0;
+        let tools_w = 28.0 * tools as f32 + 12.0 + self.desks.corner;
         let tabs_rect = Rect::from_min_max(bar.min, pos2(bar.right() - tools_w, bar.bottom()));
         if !self.editor.sidebar {
             // A way back to the files.
@@ -2826,7 +2826,7 @@ impl App {
             egui::UiBuilder::new()
                 .max_rect(Rect::from_min_max(
                     pos2(tabs_rect.right(), bar.top()),
-                    bar.max - vec2(6.0, 0.0),
+                    bar.max - vec2(6.0 + self.desks.corner, 0.0),
                 ))
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );

@@ -24,7 +24,7 @@ pub struct StrategyRun {
     pub curves: crate::equity::Curves,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ReportTab {
     #[default]
     Overview,
@@ -360,7 +360,7 @@ impl App {
                     .map(|n| crate::widgets::widest(ui, font.clone(), [n]) + 26.0)
                     .sum()
             };
-            let room = (ui.available_width() - buttons - 10.0).max(60.0);
+            let room = (ui.available_width() - buttons - 10.0 - self.desks.corner).max(60.0);
             crate::widgets::tab_scroll(ui, "report-tabs", self.strategies.tab, room, |ui, reveal| {
                 ui.horizontal(|ui| {
                     for tab in ReportTab::ALL {
@@ -377,6 +377,7 @@ impl App {
                 });
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(self.desks.corner);
                 // Short of room, the two buttons here become icons.
                 let settings = if narrow {
                     crate::widgets::tool_button(ui, t, crate::icons::ph::GEAR_SIX, "", false, 26.0)

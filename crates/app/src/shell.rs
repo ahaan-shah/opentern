@@ -1,13 +1,13 @@
-//! The window's arrangement, after TradingView's (traders already know it):
-//! top bar, drawing toolbar on the left, chart in the middle, a widget panel
-//! and icon rail on the right, the date-range bar under the chart, and a
-//! bottom panel with tabs (screener, script editor, strategy report, paper
-//! trading, alerts). See docs/design.md §4a.
+//! The parts of the window: the charts' toolbar, the drawing toolbar, the
+//! date ranges, every widget and every tab. Where each one goes is the desk's (`desk/`); the main desk
+//! follows TradingView's arrangement, which traders already know. See
+//! docs/design.md §4a.
 
 use crate::app::App;
 use crate::chart::draw::{Group, Tool};
 use crate::chart::style::SeriesKind;
 use crate::claude::cursor::{self, Spot};
+use crate::desk::Piece;
 use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{nt, tr, trf, trm};
 use crate::icons::ph;
@@ -23,16 +23,17 @@ pub const TOP_H: f32 = 32.0;
 pub const TOOLBAR_W: f32 = 48.0;
 pub const RAIL_W: f32 = 46.0;
 pub const RANGE_H: f32 = 32.0;
-pub const TABS_H: f32 = 40.0;
+/// The bottom panel's tabs.
+pub const STRIP_H: f32 = 35.0;
 /// The gap between cards, and their corner radius.
 pub const GAP: f32 = 5.0;
 /// The least the chart keeps when the bottom panel grows (legend, a few
 /// bars, the time scale).
-const CHART_MIN: f32 = 180.0;
+pub(crate) const CHART_MIN: f32 = 180.0;
 
 /// The bottom panel's tallest content height for a window this tall.
 fn panel_max_h(window_h: f32) -> f32 {
-    (window_h - crate::workspaces::BAR_H - TOP_H - RANGE_H - TABS_H - GAP - CHART_MIN).max(140.0)
+    (window_h - crate::workspaces::BAR_H - TOP_H - RANGE_H - STRIP_H - 2.0 * GAP - CHART_MIN).max(140.0)
 }
 pub(crate) const CARD_R: f32 = 9.0;
 
@@ -145,14 +146,16 @@ pub struct Arrangement {
     #[serde(deserialize_with = "known_tab")]
     pub tab: Option<Tab>,
     pub panel_h: f32,
+    /// The bottom panel's width beside the charts, and the side panel's
+    /// height under them (the main desk's docks can be moved).
+    pub panel_w: f32,
+    pub widget_h: f32,
     pub tool: Tool,
     /// The tool each toolbar group shows (the last one picked from it).
     pub group_tools: Vec<(Group, Tool)>,
     pub magnet: bool,
     pub lock_drawings: bool,
     pub hide_drawings: bool,
-    /// The bottom panel takes nearly all the height (the chart keeps a sliver).
-    pub panel_max: bool,
     /// The drawing toolbar on the left is showing.
     pub toolbar: bool,
     /// The market overview has the chart area (and the bottom panel's).
@@ -195,12 +198,13 @@ impl Default for Arrangement {
             widget_w: SIDE_W,
             tab: None,
             panel_h: 280.0,
+            panel_w: 480.0,
+            widget_h: 280.0,
             tool: Tool::Cross,
             group_tools: Vec::new(),
             magnet: false,
             lock_drawings: false,
             hide_drawings: false,
-            panel_max: false,
             toolbar: true,
             overview: false,
             fav_toolbar: false,
@@ -213,163 +217,13 @@ impl Default for Arrangement {
 }
 
 impl App {
-    /// Lays out the whole window. Panel order matters: the ones added first
-    /// take the full width or height.
+    /// The whole window: the shown desk, or one being made.
     pub(crate) fn shell(&mut self, ui: &mut Ui) {
         let t = self.t();
-        // A desk of one's own arranges the window itself (`desk/`); what
-        // follows is the main desk.
         if self.desks.building {
-            return self.desk_builder(ui, &t);
-        }
-        if self.desk_tree().is_some() {
-            return self.desk_shell(ui, &t);
-        }
-        self.workspace_panel(ui, &t);
-        egui::Panel::top("top-bar")
-            .exact_size(TOP_H)
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin::symmetric(8, 0)))
-            .show(ui, |ui| self.top_bar(ui, &t));
-
-        egui::Panel::right("rail")
-            .exact_size(RAIL_W)
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin::symmetric(0, 6)))
-            .show(ui, |ui| self.rail(ui, &t));
-
-        // The widget panel slides in and out; its width is dragged by its
-        // left edge.
-        // The chart, the widget panel and the open bottom panel are cards
-        // on the darker frame, with a small gap between them: the regions
-        // read apart at a glance (docs/design.md §4a).
-        let mut cards: Vec<Rect> = Vec::new();
-        // The market overview takes the charts' place and the bottom
-        // panel's; the side panel stays.
-        let ov = self.overview_open();
-        // Maximized, the bottom panel takes the chart's place too (and the
-        // range bar's): everything under the top bar.
-        let full = self.layout.panel_max && self.layout.tab.is_some();
-        // What hides the bottom panel (and the range bar) for now, leaving
-        // the layout as it is: the overview, or Settings, which takes the
-        // side panel's and the drawing toolbar's place too, so it's always
-        // the same size. Closing it brings them back as they were.
-        let set = self.settings.is_some();
-        let covered = ov || set;
-        let pk = motion::toggle(
-            ui.ctx(),
-            Id::new("panel-open"),
-            self.layout.tab.is_some(),
-            motion::STANDARD,
-        );
-        let now = ui.input(|i| i.time);
-        let panel_h = self.cursor.glided(Spot::PanelEdge, self.panel_shown(), now);
-        let open = self.layout.widget.is_some() && !set;
-        let k = motion::toggle(ui.ctx(), Id::new("widget-open"), open, motion::STANDARD);
-        if k > 0.001 {
-            let now = ui.input(|i| i.time);
-            let width = self.cursor.glided(Spot::SideEdge, self.layout.widget_w, now) * k;
-            egui::Panel::right("widget-panel")
-                .exact_size(width)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin {
-                    left: GAP as i8,
-                    right: 0,
-                    top: GAP as i8,
-                    bottom: GAP as i8,
-                }))
-                .show(ui, |ui| {
-                    cards.push(ui.max_rect());
-                    ui.set_opacity(k);
-                    self.widget_panel(ui, &t)
-                });
-        }
-
-        // Bottom panel: the tab strip always shows; the content slides up
-        // when a tab is open.
-        let k = pk;
-        if !covered {
-            egui::Panel::bottom("bottom-panel")
-                .exact_size(TABS_H + panel_h * k)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(egui::Frame::new().fill(t.sidebar))
-                .show(ui, |ui| cards.push(self.bottom_panel(ui, &t, k)));
-        }
-
-        if !full && !covered {
-            egui::Panel::bottom("range-bar")
-                .exact_size(RANGE_H)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin::symmetric(8, 0)))
-                .show(ui, |ui| self.range_bar(ui, &t));
-        }
-
-        // The drawing toolbar slides in and out, like the other panels.
-        let tk = motion::toggle(
-            ui.ctx(),
-            Id::new("toolbar-open"),
-            self.layout.toolbar && !covered,
-            motion::STANDARD,
-        );
-        if tk > 0.001 {
-            egui::Panel::left("drawing-toolbar")
-                .exact_size(TOOLBAR_W * tk)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin::symmetric(0, 6)))
-                .show(ui, |ui| {
-                    ui.set_opacity(tk);
-                    // Keep the tools at full width while it slides.
-                    let r = ui.max_rect();
-                    let full = Rect::from_min_size(pos2(r.right() - TOOLBAR_W, r.top()), vec2(TOOLBAR_W, r.height()));
-                    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(full));
-                    child.set_clip_rect(r.intersect(ui.clip_rect()));
-                    self.drawing_toolbar(&mut child, &t, false)
-                });
-        }
-
-        egui::CentralPanel::no_frame()
-            .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin {
-                left: (GAP * (1.0 - tk)).round() as i8,
-                right: if open { 0 } else { GAP as i8 },
-                top: GAP as i8,
-                bottom: if covered { GAP as i8 } else { 0 },
-            }))
-            .show(ui, |ui| {
-                // A maximized panel leaves no room for the chart.
-                if ui.max_rect().height() < 60.0 {
-                    return;
-                }
-                cards.push(ui.max_rect());
-                if self.settings.is_some() {
-                    self.settings_page(ui, &t);
-                } else if ov {
-                    self.overview_page(ui, &t);
-                } else {
-                    self.chart_grid(ui, &t)
-                }
-            });
-
-        // Round the cards' corners and edge them, drawn last so they sit
-        // over what the panels painted (and under popups and dialogs).
-        let p = ui
-            .ctx()
-            .layer_painter(egui::LayerId::new(egui::Order::Middle, Id::new("cards")));
-        for r in cards {
-            if r.width() > 2.0 * CARD_R && r.height() > 2.0 * CARD_R {
-                round_corners(&p, r, CARD_R, t.sidebar);
-                p.rect_stroke(
-                    r,
-                    CornerRadius::same(CARD_R as u8),
-                    Stroke::new(1.0, motion::with_alpha(t.border, 0.9)),
-                    egui::StrokeKind::Inside,
-                );
-            }
+            self.desk_builder(ui, &t)
+        } else {
+            self.desk_shell(ui, &t)
         }
     }
 
@@ -379,12 +233,11 @@ impl App {
             .exact_size(crate::workspaces::BAR_H)
             .resizable(false)
             .show_separator_line(false)
-            // The top bar's colour, so the two read as one band.
             .frame(
                 egui::Frame::new()
                     .fill(t.sidebar)
-                    // 8 at the right, as the top bar: the window buttons
-                    // sit over its right end.
+                    // 8 at the right: the window buttons line up with the
+                    // rail under them.
                     .inner_margin(Margin {
                         left: 10,
                         right: 8,
@@ -450,8 +303,8 @@ impl App {
     }
 
     /// The app's own buttons, in the title row before the window's: the
-    /// overview, the theme, Settings and full screen, on every desk. Laid
-    /// out right to left.
+    /// theme, Settings and full screen, and on the main desk the overview
+    /// (others have it as a panel). Laid out right to left.
     pub(crate) fn window_buttons(&mut self, ui: &mut Ui, t: &Theme) {
         ui.spacing_mut().item_spacing.x = w::SQUARE_GAP;
         let full = ui.ctx().input(|i| i.viewport().fullscreen.unwrap_or(false));
@@ -479,8 +332,7 @@ impl App {
         if other.clicked() {
             self.toggle_dark(ui.ctx());
         }
-        // A desk with the overview on it has it there.
-        if self.desk_tree().is_none_or(|n| !n.has(crate::desk::Piece::Overview)) {
+        if self.desk_tree().is_none() {
             let ov = self.overview_open();
             let resp = crate::overview::button(ui, t, ov, &self.keys);
             self.overview.drawn.borrow_mut().button = Some(resp.rect);
@@ -491,6 +343,8 @@ impl App {
         }
     }
 
+    /// The charts' toolbar. Returns where its buttons are: between them the
+    /// title row still moves the window.
     pub(crate) fn top_bar(&mut self, ui: &mut Ui, t: &Theme) {
         // Narrow windows drop the labels next to icons first.
         let compact = ui.available_width() < 1240.0;
@@ -509,7 +363,7 @@ impl App {
                 // all fit, the starred bars styles and intervals other than
                 // the current one go first (styles, then intervals, from the
                 // right), then the tools one by one from the right, down to
-                // the ticker and the interval.
+                // the ticker and the interval. Tools that went are under "…".
                 let widths_id = Id::new("top-bar-widths");
                 let mut widths: std::collections::HashMap<String, f32> =
                     ui.data(|d| d.get_temp(widths_id)).unwrap_or_default();
@@ -558,6 +412,7 @@ impl App {
                 };
                 let mut shown: Vec<bool> = vec![true; plan.len()];
                 let room = ui.available_width();
+                let is_tool = |p: u32| (83..=90).contains(&p);
                 loop {
                     let mut total: f32 = plan
                         .iter()
@@ -569,6 +424,9 @@ impl App {
                         if plan.iter().zip(&shown).any(|((k, _), on)| *on && in_group(k, g)) {
                             total += div_w;
                         }
+                    }
+                    if plan.iter().zip(&shown).any(|((_, p), on)| !on && is_tool(*p)) {
+                        total += w::SQUARE + 2.0;
                     }
                     if total <= room {
                         break;
@@ -814,8 +672,85 @@ impl App {
                     });
                 }
                 ui.data_mut(|d| d.insert_temp(widths_id, widths));
+                let more: Vec<&str> = plan
+                    .iter()
+                    .zip(&shown)
+                    .filter(|((_, p), on)| !**on && is_tool(*p))
+                    .map(|((k, _), _)| k.as_str())
+                    .collect();
+                if !more.is_empty() {
+                    self.more_tools(ui, t, &more);
+                }
             });
         });
+    }
+
+    /// The toolbar's tools there's no room for, under one button.
+    fn more_tools(&mut self, ui: &mut Ui, t: &Theme, more: &[&str]) {
+        let resp = w::bar_square(ui, t, ph::DOTS_THREE, tr("More"), false);
+        let id = Id::new("more-tools");
+        // Which of its lists is open in its place, if any.
+        let list_id = id.with("list");
+        self.still_open(ui, &resp, "more");
+        let open = egui::Popup::menu(&resp)
+            .id(id)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                match ui.data(|d| d.get_temp::<&'static str>(list_id)) {
+                    Some("bars") => return self.bars_style_rows(ui, t),
+                    Some(_) => return self.template_rows(ui, t),
+                    None => {}
+                }
+                ui.set_width(230.0);
+                for k in more {
+                    let (icon, label, action) = match *k {
+                        "compare" => (ph::PLUS_CIRCLE, tr("Compare or add symbol"), None),
+                        "bars" => (ph::CHART_BAR, tr("Bars style"), None),
+                        "indicators" => (ph::FUNCTION, tr("Indicators"), None),
+                        "templates" => (ph::SQUARES_FOUR, tr("Indicator templates"), None),
+                        "alert" => (ph::ALARM, tr("Alert"), None),
+                        "replay" => (ph::REWIND, tr("Replay"), None),
+                        "undo" => (ph::ARROW_U_UP_LEFT, tr("Undo"), Some(Action::Undo)),
+                        _ => (ph::ARROW_U_UP_RIGHT, tr("Redo"), Some(Action::Redo)),
+                    };
+                    let hint = action.map(|a| self.keys.label(a)).unwrap_or_default();
+                    let can = match *k {
+                        "undo" => self.chart.can_undo(),
+                        "redo" => self.chart.can_redo(),
+                        _ => true,
+                    };
+                    let on = *k == "replay" && self.chart.replay.is_some();
+                    if !w::menu_row(ui, t, Some(icon), label, &hint, on, can).clicked() {
+                        continue;
+                    }
+                    match *k {
+                        "compare" => {
+                            self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::for_compare()));
+                        }
+                        "bars" => {
+                            ui.data_mut(|d| d.insert_temp(list_id, "bars"));
+                            continue;
+                        }
+                        "templates" => {
+                            ui.data_mut(|d| d.insert_temp(list_id, "templates"));
+                            continue;
+                        }
+                        "indicators" => {
+                            let has = !self.store.favorites("indicator").is_empty();
+                            self.modal = Some(Modal::Indicators(crate::dialogs::Indicators::new(has)));
+                        }
+                        "alert" => self.open_alert_dialog(None),
+                        "replay" => self.chart.toggle_replay(),
+                        "undo" => self.undo_step(),
+                        _ => self.redo_step(),
+                    }
+                    ui.close();
+                }
+            });
+        if open.is_none() {
+            ui.data_mut(|d| d.remove::<&'static str>(list_id));
+        }
     }
 
     /// The top bar's "more intervals" menu (its rows: `interval_rows`).
@@ -931,29 +866,30 @@ impl App {
             self.still_menu = None;
             egui::Popup::open_id(ui.ctx(), menu_id);
         }
-        let favs = self.bars_styles();
         egui::Popup::menu(&resp)
             .id(menu_id)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-            .show(|ui| {
-                ui.set_width(236.0);
-                ui.spacing_mut().item_spacing.y = 1.0;
-                for k in SeriesKind::ALL {
-                    if k == SeriesKind::HeikinAshi {
-                        w::menu_rule(ui, t);
-                    }
-                    let on = self.chart.style.kind == k;
-                    let paint =
-                        |p: &egui::Painter, r: Rect, c: egui::Color32| crate::chart::style::paint_kind_icon(p, r, k, c);
-                    let row = w::menu_item_painted_trailing(ui, t, paint, tr(k.name()), on, 32.0);
-                    if row_star(ui, t, &row, favs.contains(&k)) {
-                        self.toggle_bars_style_favorite(k);
-                    } else if row.clicked() {
-                        self.set_bars_style(k);
-                        ui.close();
-                    }
-                }
-            });
+            .show(|ui| self.bars_style_rows(ui, t));
+    }
+
+    fn bars_style_rows(&mut self, ui: &mut Ui, t: &Theme) {
+        let favs = self.bars_styles();
+        ui.set_width(236.0);
+        ui.spacing_mut().item_spacing.y = 1.0;
+        for k in SeriesKind::ALL {
+            if k == SeriesKind::HeikinAshi {
+                w::menu_rule(ui, t);
+            }
+            let on = self.chart.style.kind == k;
+            let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| crate::chart::style::paint_kind_icon(p, r, k, c);
+            let row = w::menu_item_painted_trailing(ui, t, paint, tr(k.name()), on, 32.0);
+            if row_star(ui, t, &row, favs.contains(&k)) {
+                self.toggle_bars_style_favorite(k);
+            } else if row.clicked() {
+                self.set_bars_style(k);
+                ui.close();
+            }
+        }
     }
 
     /// Indicator templates: save the current set, apply, star or delete
@@ -963,77 +899,7 @@ impl App {
         self.still_open(ui, &resp, "templates");
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-            .show(|ui| {
-                ui.set_width(250.0);
-                ui.spacing_mut().item_spacing.y = 1.0;
-                if w::menu_item(ui, t, Some(ph::FLOPPY_DISK), tr("Save indicator template"), "", false).clicked() {
-                    self.modal = Some(Modal::SaveTemplate {
-                        kind: TemplateKind::Indicators,
-                        name: String::new(),
-                        keep_text: false,
-                        look: None,
-                    });
-                    ui.close();
-                }
-                let list = self.store.templates("indicators").to_vec();
-                if !list.is_empty() {
-                    w::menu_rule(ui, t);
-                }
-                let favs = self.store.favorites(TEMPLATE_FAVS).to_vec();
-                for tpl in list {
-                    let n = tpl.name.clone();
-                    let fav = favs.contains(&n);
-                    let resp = w::menu_item(ui, t, Some(" "), &n, "", false);
-                    let star_r = Rect::from_center_size(resp.rect.left_center() + vec2(18.0, 0.0), vec2(24.0, 24.0));
-                    let star = ui.interact(star_r, resp.id.with("star"), Sense::click());
-                    let c = if fav {
-                        t.warn
-                    } else {
-                        motion::lerp_color(t.text3, t.text, motion::hover(&star))
-                    };
-                    if fav {
-                        w::filled_star(ui.painter(), star_r.center(), 6.5, c);
-                    } else {
-                        ui.painter().text(
-                            star_r.center(),
-                            Align2::CENTER_CENTER,
-                            ph::STAR,
-                            theme::regular(14.0),
-                            c,
-                        );
-                    }
-                    let bin = Rect::from_center_size(resp.rect.right_center() - vec2(16.0, 0.0), vec2(24.0, 24.0));
-                    let b = ui.interact(bin, resp.id.with("del"), Sense::click());
-                    let near = motion::hover_if(&resp, resp.hovered() || b.hovered() || star.hovered());
-                    if near > 0.0 {
-                        ui.painter().text(
-                            bin.center(),
-                            Align2::CENTER_CENTER,
-                            ph::TRASH,
-                            theme::regular(14.0),
-                            motion::with_alpha(motion::lerp_color(t.text3, t.neg, motion::hover(&b)), near),
-                        );
-                    }
-                    if star
-                        .on_hover_text(if fav {
-                            tr("Remove from the top bar")
-                        } else {
-                            tr("Show in the top bar")
-                        })
-                        .clicked()
-                    {
-                        self.toggle_favorite(TEMPLATE_FAVS, &n);
-                    } else if b.clicked() {
-                        if fav {
-                            self.toggle_favorite(TEMPLATE_FAVS, &n);
-                        }
-                        self.delete_template(TemplateKind::Indicators, &n);
-                    } else if resp.clicked() {
-                        self.apply_indicator_template(&n);
-                        ui.close();
-                    }
-                }
-            });
+            .show(|ui| self.template_rows(ui, t));
         // Starred templates, one click each.
         let names: Vec<String> = self
             .store
@@ -1044,6 +910,78 @@ impl App {
         for n in self.store.favorites(TEMPLATE_FAVS).to_vec() {
             if names.contains(&n) && w::bar_button(ui, t, None, &elide(&n, 16), &n, false).clicked() {
                 self.apply_indicator_template(&n);
+            }
+        }
+    }
+
+    fn template_rows(&mut self, ui: &mut Ui, t: &Theme) {
+        ui.set_width(250.0);
+        ui.spacing_mut().item_spacing.y = 1.0;
+        if w::menu_item(ui, t, Some(ph::FLOPPY_DISK), tr("Save indicator template"), "", false).clicked() {
+            self.modal = Some(Modal::SaveTemplate {
+                kind: TemplateKind::Indicators,
+                name: String::new(),
+                keep_text: false,
+                look: None,
+            });
+            ui.close();
+        }
+        let list = self.store.templates("indicators").to_vec();
+        if !list.is_empty() {
+            w::menu_rule(ui, t);
+        }
+        let favs = self.store.favorites(TEMPLATE_FAVS).to_vec();
+        for tpl in list {
+            let n = tpl.name.clone();
+            let fav = favs.contains(&n);
+            let resp = w::menu_item(ui, t, Some(" "), &n, "", false);
+            let star_r = Rect::from_center_size(resp.rect.left_center() + vec2(18.0, 0.0), vec2(24.0, 24.0));
+            let star = ui.interact(star_r, resp.id.with("star"), Sense::click());
+            let c = if fav {
+                t.warn
+            } else {
+                motion::lerp_color(t.text3, t.text, motion::hover(&star))
+            };
+            if fav {
+                w::filled_star(ui.painter(), star_r.center(), 6.5, c);
+            } else {
+                ui.painter().text(
+                    star_r.center(),
+                    Align2::CENTER_CENTER,
+                    ph::STAR,
+                    theme::regular(14.0),
+                    c,
+                );
+            }
+            let bin = Rect::from_center_size(resp.rect.right_center() - vec2(16.0, 0.0), vec2(24.0, 24.0));
+            let b = ui.interact(bin, resp.id.with("del"), Sense::click());
+            let near = motion::hover_if(&resp, resp.hovered() || b.hovered() || star.hovered());
+            if near > 0.0 {
+                ui.painter().text(
+                    bin.center(),
+                    Align2::CENTER_CENTER,
+                    ph::TRASH,
+                    theme::regular(14.0),
+                    motion::with_alpha(motion::lerp_color(t.text3, t.neg, motion::hover(&b)), near),
+                );
+            }
+            if star
+                .on_hover_text(if fav {
+                    tr("Remove from the top bar")
+                } else {
+                    tr("Show in the top bar")
+                })
+                .clicked()
+            {
+                self.toggle_favorite(TEMPLATE_FAVS, &n);
+            } else if b.clicked() {
+                if fav {
+                    self.toggle_favorite(TEMPLATE_FAVS, &n);
+                }
+                self.delete_template(TemplateKind::Indicators, &n);
+            } else if resp.clicked() {
+                self.apply_indicator_template(&n);
+                ui.close();
             }
         }
     }
@@ -1305,53 +1243,6 @@ impl App {
             });
     }
 
-    // --------------------------------------------------------------- rail
-
-    fn rail(&mut self, ui: &mut Ui, t: &Theme) {
-        ui.vertical_centered(|ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            for wd in Widget::ALL {
-                // Settings covers the side panel: its button there leaves
-                // Settings and shows it.
-                let active = self.layout.widget == Some(wd) && self.settings.is_none();
-                let resp = if wd == Widget::Claude {
-                    crate::claude::mark::rail_button(ui, t, tr(wd.title()), active, 34.0)
-                } else {
-                    w::tool_button(ui, t, wd.icon(), tr(wd.title()), active, 34.0)
-                };
-                cursor::mark(ui, Spot::Rail(wd), resp.rect);
-                // An agent waiting for an answer, or done meanwhile.
-                if wd == Widget::Claude
-                    && let Some(c) = self.claude.dot(t)
-                {
-                    let dot = resp.rect.right_top() + vec2(-8.0, 8.0);
-                    ui.painter().circle_filled(dot, 3.5, c);
-                }
-                if wd == Widget::Notifications && self.notes.unread > 0 {
-                    let dot = resp.rect.right_top() + vec2(-8.0, 8.0);
-                    ui.painter().circle_filled(dot, 3.5, t.accent);
-                }
-                if resp.clicked() {
-                    self.layout.widget = if active { None } else { Some(wd) };
-                    self.settings = None;
-                }
-            }
-            ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.y = 4.0;
-                let on = self
-                    .settings
-                    .as_ref()
-                    .is_some_and(|s| s.cat == crate::settings::Cat::Shortcuts);
-                if w::tool_button(ui, t, ph::KEYBOARD, tr("Keyboard shortcuts"), on, 34.0).clicked() {
-                    self.open_settings(crate::settings::Cat::Shortcuts);
-                }
-                if self.updater.prompt() {
-                    self.update_button(ui, t);
-                }
-            });
-        });
-    }
-
     /// The quiet update prompt: an icon with an accent dot. Click to update;
     /// while it downloads, a ring around it fills with the progress; once
     /// installed, a full ring and a restart icon. Never installs on its own.
@@ -1461,36 +1352,7 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------- widget panel
-
-    fn widget_panel(&mut self, ui: &mut Ui, t: &Theme) {
-        let full = ui.max_rect();
-        ui.painter().rect_filled(full, CornerRadius::ZERO, t.bg);
-        // The gap to the chart's left is the drag handle.
-        let d = w::drag_handle(
-            ui,
-            t,
-            Rect::from_min_max(
-                pos2(full.left() - GAP, full.top()),
-                pos2(full.left() + 1.0, full.bottom()),
-            ),
-            "widget-resize",
-            true,
-        );
-        let edge = pos2(full.left() - GAP / 2.0, full.center().y);
-        cursor::mark_free(ui, Spot::SideEdge, Rect::from_center_size(edge, vec2(8.0, 30.0)));
-        if d != 0.0 {
-            self.layout.widget_w = (self.layout.widget_w - d).clamp(SIDE_MIN, SIDE_MAX);
-        }
-        let Some(widget) = self.layout.widget else { return };
-        // A child of exactly the panel's size, clipped: content that's too
-        // wide (a long indicator name) must never widen the panel, or it
-        // slides under the chart card.
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(full));
-        child.set_clip_rect(full.intersect(ui.clip_rect()));
-        let ui = &mut child;
-        self.widget_body(ui, t, widget);
-    }
+    // ------------------------------------------------------------ widgets
 
     /// A widget's title and contents, filling `ui`.
     pub(crate) fn widget_body(&mut self, ui: &mut Ui, t: &Theme, widget: Widget) {
@@ -1506,11 +1368,13 @@ impl App {
                         ui.label(egui::RichText::new(tr(widget.title())).font(theme::semibold(14.0)));
                         if widget == Widget::Calendar {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.add_space(self.desks.corner);
                                 self.calendar_picker(ui, t);
                             });
                         }
                         if widget == Widget::Notifications && !self.notes.list.is_empty() {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.add_space(self.desks.corner);
                                 if small_button(ui, t, tr("Clear all"), false).clicked() {
                                     self.notes.list.clear();
                                 }
@@ -1564,23 +1428,12 @@ impl App {
         self.chart.log = false;
     }
 
+    /// Date ranges, and what they count in: adjusted, extended hours, the
+    /// clock. (The scale's own buttons are in the chart's corner.)
     pub(crate) fn range_bar(&mut self, ui: &mut Ui, t: &Theme) {
         let roomy = ui.available_width() > 760.0;
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            let auto = self.chart.panes.first().is_some_and(|p| p.scale.auto);
-            if small_button(ui, t, tr("auto"), auto)
-                .on_hover_text(self.keys.tip(tr("Auto (fits data to screen)"), Action::AutoScale))
-                .clicked()
-            {
-                self.toggle_auto_scale();
-            }
-            if small_button(ui, t, tr("log"), self.chart.log)
-                .on_hover_text(self.keys.tip(tr("Log scale"), Action::LogScale))
-                .clicked()
-            {
-                self.toggle_log_scale();
-            }
             let has_divs = self.chart.corporate.as_ref().is_some_and(|c| !c.dividends.is_empty());
             if has_divs
                 && small_button(ui, t, tr("ADJ"), self.chart.adj)
@@ -1596,12 +1449,6 @@ impl App {
                 if ext.clicked() {
                     self.toggle_ext();
                 }
-            }
-            if small_button(ui, t, "%", self.chart.percent)
-                .on_hover_text(self.keys.tip(tr("Percent scale"), Action::PercentScale))
-                .clicked()
-            {
-                self.toggle_percent_scale();
             }
             if roomy {
                 w::vdivider(ui, t);
@@ -1638,7 +1485,9 @@ impl App {
                     self.session_chips(ui, t, 340.0);
                 }
             }
-            w::vdivider(ui, t);
+            if ui.min_rect().width() > 0.0 {
+                w::vdivider(ui, t);
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 ui.spacing_mut().item_spacing.x = 0.0;
@@ -1685,140 +1534,65 @@ impl App {
 
     // ------------------------------------------------------ bottom panel
 
-    /// The height the chart and the bottom panel's content share.
-    fn shared_h(&self) -> f32 {
-        panel_max_h(self.egui_ctx.content_rect().height()) + CHART_MIN
+    /// How far the bottom panel's contents can go, and what they share with
+    /// the charts: heights, or widths once it's beside them.
+    fn panel_room(&self) -> (f32, f32) {
+        let window = self.egui_ctx.content_rect();
+        if self.dock_upright(Piece::Tab(Tab::Editor)) {
+            let side = Piece::Widget(Widget::Watchlist);
+            let widget = self.layout.widget.filter(|_| self.dock_upright(side));
+            let taken = 2.0 * RAIL_W + TOOLBAR_W + 2.0 * GAP + widget.map_or(0.0, |_| self.layout.widget_w);
+            let all = (window.width() - taken).max(SIDE_MIN + 240.0);
+            (all - 240.0, all)
+        } else {
+            let most = panel_max_h(window.height());
+            (most, most + CHART_MIN)
+        }
     }
 
-    /// How tall the panel's content is drawn.
-    pub(crate) fn panel_shown(&self) -> f32 {
-        let window = self.egui_ctx.content_rect().height();
-        let most = panel_max_h(window);
-        if self.layout.panel_max && self.layout.tab.is_some() {
-            (window - crate::workspaces::BAR_H - TOP_H - TABS_H - GAP).max(140.0)
-        } else if self.layout.panel_max {
-            most
+    fn panel_size(&mut self) -> &mut f32 {
+        if self.dock_upright(Piece::Tab(Tab::Editor)) {
+            &mut self.layout.panel_w
         } else {
-            self.layout.panel_h.min(most)
+            &mut self.layout.panel_h
         }
+    }
+
+    /// How tall the panel's content is drawn (how wide, beside the charts).
+    pub(crate) fn panel_shown(&self) -> f32 {
+        let upright = self.dock_upright(Piece::Tab(Tab::Editor));
+        let size = if upright {
+            self.layout.panel_w
+        } else {
+            self.layout.panel_h
+        };
+        size.min(self.panel_room().0)
+    }
+
+    /// The bottom panel has the charts' place too.
+    pub(crate) fn panel_whole(&self) -> bool {
+        matches!(self.desks.max, Some(Piece::Tab(_)))
     }
 
     /// Sets how tall the panel is (the agent's `open_panel`).
     pub(crate) fn size_panel(&mut self, size: crate::claude::control::PanelSize) {
         use crate::claude::control::PanelSize;
-        self.layout.panel_max = size == PanelSize::Max;
-        if let PanelSize::Share(s) = size {
-            let most = panel_max_h(self.egui_ctx.content_rect().height());
-            self.layout.panel_h = (self.shared_h() * s).clamp(140.0, most);
-        }
-    }
-
-    /// The panel's share of that height, in percent; `None` when it's
-    /// maximized.
-    pub(crate) fn panel_share(&self) -> Option<u32> {
-        (!self.layout.panel_max).then(|| {
-            let most = panel_max_h(self.egui_ctx.content_rect().height());
-            (self.layout.panel_h.min(most) / self.shared_h() * 100.0).round() as u32
-        })
-    }
-
-    /// The tab strip and, when a tab is open, its body, all one card: a slim
-    /// one while it's closed. Returns the card's rect.
-    fn bottom_panel(&mut self, ui: &mut Ui, t: &Theme, k: f32) -> Rect {
-        let full = ui.max_rect();
-        self.panel_rect = None;
-        let card = Rect::from_min_max(
-            pos2(full.left() + GAP, full.top()),
-            pos2(
-                full.right() - if self.layout.widget.is_some() { 0.0 } else { GAP },
-                full.bottom() - GAP,
-            ),
-        );
-        ui.painter().rect_filled(card, CornerRadius::ZERO, t.bg);
-        if k > 0.0 {
-            let edge = pos2(full.center().x, full.top());
-            cursor::mark_free(ui, Spot::PanelEdge, Rect::from_center_size(edge, vec2(30.0, 8.0)));
-            let d = w::drag_handle(
-                ui,
-                t,
-                Rect::from_min_max(
-                    pos2(full.left(), full.top() - 4.0),
-                    pos2(full.right(), full.top() + 4.0),
-                ),
-                "panel-resize",
-                false,
-            );
-            if d != 0.0 {
-                if self.layout.panel_max {
-                    // Dragging a maximized panel starts from its full height.
-                    self.layout.panel_max = false;
-                    self.layout.panel_h = full.height() - TABS_H;
+        match size {
+            PanelSize::Max => self.desks.max = Some(Piece::Tab(self.layout.tab.unwrap_or(self.last_tab))),
+            PanelSize::Share(s) => {
+                if self.panel_whole() {
+                    self.leave_whole();
                 }
-                let most = panel_max_h(ui.ctx().content_rect().height());
-                // From what shows (a window made shorter may have shrunk it).
-                self.layout.panel_h = (self.layout.panel_h.min(most) - d).clamp(140.0, most);
+                let (most, all) = self.panel_room();
+                *self.panel_size() = (all * s).clamp(140.0, most);
             }
         }
-        let strip = card.with_max_y(card.top() + TABS_H - GAP);
-        ui.scope_builder(egui::UiBuilder::new().max_rect(strip.shrink2(vec2(6.0, 0.0))), |ui| {
-            ui.horizontal_centered(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                let room = (ui.available_width() - 64.0).max(60.0);
-                w::tab_scroll(ui, "panel-tabs", self.layout.tab, room, |ui, reveal| {
-                    for tab in Tab::ALL {
-                        let active = self.layout.tab == Some(tab);
-                        let r = small_button(ui, t, tr(tab.title()), active);
-                        cursor::mark(ui, Spot::PanelTab(tab), r.rect);
-                        if active && reveal {
-                            r.scroll_to_me(Some(Align::Center));
-                        }
-                        if r.clicked() {
-                            self.layout.tab = if active { None } else { Some(tab) };
-                            // Opened to work in it.
-                            self.editor.home = tab == Tab::Editor && !active;
-                        }
-                    }
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let open = self.layout.tab.is_some();
-                    let glyph = if open { ph::CARET_DOWN } else { ph::CARET_UP };
-                    let tip = if open { tr("Collapse panel") } else { tr("Open panel") };
-                    if w::tool_button(ui, t, glyph, tip, false, 26.0).clicked() {
-                        self.layout.tab = if open { None } else { Some(self.last_tab) };
-                    }
-                    let max = self.layout.panel_max;
-                    let (g, tip) = if max {
-                        (ph::ARROWS_IN_SIMPLE, tr("Restore panel"))
-                    } else {
-                        (ph::ARROWS_OUT_SIMPLE, tr("Maximize panel"))
-                    };
-                    let size = w::tool_button(ui, t, g, tip, max, 26.0);
-                    cursor::mark(ui, Spot::PanelSize, size.rect);
-                    if size.clicked() {
-                        self.layout.panel_max = !max;
-                        if !max && self.layout.tab.is_none() {
-                            self.layout.tab = Some(self.last_tab);
-                        }
-                    }
-                });
-            });
-        });
-        if let Some(tab) = self.layout.tab {
-            self.last_tab = tab;
-        }
-        if k > 0.01 {
-            let body = card.with_min_y(strip.bottom());
-            ui.painter().hline(
-                body.x_range(),
-                body.top() - 0.5,
-                Stroke::new(1.0, motion::with_alpha(t.border, k)),
-            );
-            ui.scope(|ui| {
-                ui.set_opacity(k);
-                self.tab_body(ui, t, self.last_tab, body);
-            });
-        }
-        card
+    }
+
+    /// The panel's share of that room, in percent; `None` when it has all of
+    /// it.
+    pub(crate) fn panel_share(&self) -> Option<u32> {
+        (!self.panel_whole()).then(|| (self.panel_shown() / self.panel_room().1 * 100.0).round() as u32)
     }
 
     /// A tab's contents in `body`.
@@ -1925,10 +1699,19 @@ fn elide(s: &str, max: usize) -> String {
 
 /// A compact text button for the range bar and panel tabs.
 pub(crate) fn small_button(ui: &mut Ui, t: &Theme, text: &str, active: bool) -> egui::Response {
+    small_button_for(ui, t, text, active, Sense::click())
+}
+
+/// One that's a panel's tab: dragged, it takes the panel along.
+pub(crate) fn panel_name(ui: &mut Ui, t: &Theme, text: &str, active: bool) -> egui::Response {
+    small_button_for(ui, t, text, active, Sense::click_and_drag())
+}
+
+fn small_button_for(ui: &mut Ui, t: &Theme, text: &str, active: bool, sense: Sense) -> egui::Response {
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_string(), theme::medium(12.5), t.text);
-    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 16.0, 26.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 16.0, 26.0), sense);
     let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
