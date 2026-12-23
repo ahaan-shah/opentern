@@ -364,7 +364,11 @@ fn table(ui: &mut Ui, t: &Theme, rows: &[&MonthRow]) {
     // A little room on the right so the Year column doesn't touch the edge.
     let width = ui.available_width() - 4.0;
     // Wide enough for its own texts, whatever the language.
-    let label = crate::widgets::widest(ui, theme::semibold(12.5), [tr("Average"), tr("Date"), "2026"]) + 20.0;
+    let label = crate::widgets::widest(
+        ui,
+        theme::semibold(12.5),
+        [tr("Average"), tr("Date"), tr("Up / down"), "2026"],
+    ) + 20.0;
     let first = 84.0_f32.min(width * 0.1).max(label);
     // Columns never get narrower than their widest number. When two
     // decimals don't fit, fewer do; past that the table scrolls sideways.

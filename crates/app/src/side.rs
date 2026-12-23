@@ -3,7 +3,7 @@
 //! symbol's dividends and splits).
 
 use crate::app::App;
-use crate::i18n::{date, nt, tr, trf, trm};
+use crate::i18n::{date, tr, trf, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
 use egui::{Sense, Ui, pos2, vec2};
@@ -123,37 +123,23 @@ impl App {
 
     pub(crate) fn hotlists_widget(&mut self, ui: &mut Ui, t: &Theme) {
         let sd = &mut self.side;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for (m, label) in [
-                (HotMarket::Crypto, nt!("Crypto")),
-                (HotMarket::UsStocks, nt!("US Markets")),
-                (HotMarket::India, nt!("Indian Markets")),
-            ] {
-                if crate::shell::small_button(ui, t, tr(label), sd.market == m).clicked() {
-                    sd.market = m;
-                    // India has no volume list.
-                    if m == HotMarket::India && sd.kind == HotKind::Volume {
-                        sd.kind = HotKind::Gainers;
-                    }
-                }
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for (k, label) in [
-                (HotKind::Gainers, nt!("Gainers")),
-                (HotKind::Losers, nt!("Losers")),
-                (HotKind::Volume, nt!("Volume leaders")),
-            ] {
-                if k == HotKind::Volume && sd.market == HotMarket::India {
-                    continue;
-                }
-                if crate::shell::small_button(ui, t, tr(label), sd.kind == k).clicked() {
-                    sd.kind = k;
-                }
-            }
-        });
+        let markets = [
+            (HotMarket::Crypto, tr("Crypto")),
+            (HotMarket::UsStocks, tr("US Markets")),
+            (HotMarket::India, tr("Indian Markets")),
+        ];
+        crate::shell::small_buttons(ui, t, "hot-market", &mut sd.market, &markets);
+        // India has no volume list.
+        let india = sd.market == HotMarket::India;
+        if india && sd.kind == HotKind::Volume {
+            sd.kind = HotKind::Gainers;
+        }
+        let kinds = [
+            (HotKind::Gainers, tr("Gainers")),
+            (HotKind::Losers, tr("Losers")),
+            (HotKind::Volume, tr("Volume leaders")),
+        ];
+        crate::shell::small_buttons(ui, t, "hot-kind", &mut sd.kind, &kinds[..if india { 2 } else { 3 }]);
         // Ask again when the choice changes, every minute while open, or
         // after 15 s when it failed (the connection may be back).
         let every = if matches!(sd.hot, Some(Err(_))) { RETRY } else { 60 };
@@ -202,8 +188,17 @@ impl App {
                     )
                 };
                 head(p, cols.left() + 6.0, egui::Align2::LEFT_CENTER, tr("Symbol"));
-                head(p, cols.right() - 82.0, egui::Align2::RIGHT_CENTER, tr("Last"));
-                let r = head(p, cols.right() - 6.0, egui::Align2::RIGHT_CENTER, chg);
+                // The changes take what they need, the price ends before them,
+                // and a name too long for the rest is cut.
+                let changes: Vec<String> = rows.iter().map(|r| crate::format::signed_pct(r.change_pct)).collect();
+                let font = theme::regular(12.5);
+                let widest = crate::widgets::widest(ui, font.clone(), changes.iter().map(String::as_str));
+                let widest = widest.max(crate::widgets::widest(ui, theme::medium(11.5), [chg]));
+                let last = 6.0 + widest + 14.0;
+                // (The rows below end before their scrollbar.)
+                let right = cols.right() - ui.spacing().scroll.allocated_width();
+                head(p, right - last, egui::Align2::RIGHT_CENTER, tr("Last"));
+                let r = head(p, right - 6.0, egui::Align2::RIGHT_CENTER, chg);
                 ui.interact(r, ui.id().with("hot-chg"), Sense::hover())
                     .on_hover_text(tip);
                 egui::ScrollArea::vertical()
@@ -218,13 +213,6 @@ impl App {
                                 crate::motion::with_alpha(t.hover_wash(), crate::motion::hover(&resp)),
                             );
                             let p = ui.painter();
-                            p.text(
-                                rect.left_center() + vec2(6.0, 0.0),
-                                egui::Align2::LEFT_CENTER,
-                                r.symbol.ticker(),
-                                theme::medium(12.5),
-                                t.text,
-                            );
                             let col = if r.change_pct >= 0.0 { t.up() } else { t.down() };
                             p.text(
                                 rect.right_center() - vec2(6.0, 0.0),
@@ -233,12 +221,21 @@ impl App {
                                 theme::regular(12.5),
                                 col,
                             );
-                            p.text(
-                                rect.right_center() - vec2(82.0, 0.0),
+                            let price = p.text(
+                                rect.right_center() - vec2(last, 0.0),
                                 egui::Align2::RIGHT_CENTER,
                                 crate::format::price(r.last, if r.last < 1.0 { 5 } else { 2 }),
-                                theme::regular(12.5),
+                                font.clone(),
                                 t.text2,
+                            );
+                            let name = theme::medium(12.5);
+                            let room = price.left() - rect.left() - 14.0;
+                            p.text(
+                                rect.left_center() + vec2(6.0, 0.0),
+                                egui::Align2::LEFT_CENTER,
+                                crate::format::elide_to(p, r.symbol.ticker(), &name, room),
+                                name,
+                                t.text,
                             );
                             // Crypto rows come from several exchanges: which one.
                             let venue = crate::dialogs::symbol::venue_name(r.symbol.exchange());
@@ -399,7 +396,12 @@ impl App {
             1..=3 => names.join(" · "),
             n => format!("{} · {} +{}", names[0], names[1], n - 2),
         };
-        let resp = crate::shell::small_button(ui, t, &format!("{label}  {}", ph::CARET_DOWN), false);
+        // The names while there's room beside the title, else a globe.
+        let named = format!("{label}  {}", ph::CARET_DOWN);
+        let fits = crate::widgets::widest(ui, theme::medium(12.5), [named.as_str()]) + 24.0 <= ui.available_width();
+        let short = format!("{}  {}", ph::GLOBE, ph::CARET_DOWN);
+        let resp = crate::shell::small_button(ui, t, if fits { &named } else { &short }, false);
+        let resp = if fits { resp } else { resp.on_hover_text(label) };
         self.still_open(ui, &resp, "calendar-markets");
         let mut toggle = None;
         let mut fx_toggle = None;
@@ -1123,13 +1125,14 @@ fn calendar_holidays(
     for m in picked {
         let name = tr(m.name);
         let shut = folded.is_some_and(|f| f.contains(name));
-        if section_head(ui, t, name, m.note, Some(shut)) {
+        let fold = egui::Id::new(("calendar-fold", name));
+        if section_head(ui, t, name, m.note, Some((fold, !shut))) {
             toggled.push(name.to_string());
         }
-        if shut {
+        let Some(rows) = crate::widgets::drawer(ui, fold, !shut) else {
             ui.add_space(4.0);
             continue;
-        }
+        };
         let list = upcoming(m.market, today, 120);
         if list.is_empty() {
             ui.label(egui::RichText::new(tr("No holidays in the next four months.")).color(t.text3));
@@ -1155,15 +1158,18 @@ fn calendar_holidays(
             );
             holiday_row(ui, t, *d, *d == today, &title, &sub, &pill, tone);
         }
-        ui.add_space(12.0);
+        ui.add_space(8.0);
+        rows.end(ui);
+        ui.add_space(4.0);
     }
 }
 
-/// A section's title row. With `folded` (Some), it's a toggle: a caret
-/// before the title, and a click (returned) folds or opens it.
-fn section_head(ui: &mut Ui, t: &Theme, title: &str, note: &str, folded: Option<bool>) -> bool {
+/// A section's title row. With `folds` (its drawer, and whether it's open),
+/// it's a toggle: a caret before the title, and a click (returned) folds or
+/// opens it.
+fn section_head(ui: &mut Ui, t: &Theme, title: &str, note: &str, folds: Option<(egui::Id, bool)>) -> bool {
     let w = ui.available_width();
-    let sense = if folded.is_some() {
+    let sense = if folds.is_some() {
         Sense::click()
     } else {
         Sense::hover()
@@ -1171,15 +1177,11 @@ fn section_head(ui: &mut Ui, t: &Theme, title: &str, note: &str, folded: Option<
     let (rect, resp) = ui.allocate_exact_size(vec2(w, 24.0), sense);
     let p = ui.painter();
     let mut x = rect.left();
-    if let Some(shut) = folded {
+    if let Some((fold, open)) = folds {
         let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(rect));
-        p.text(
-            pos2(x + 6.0, rect.center().y),
-            egui::Align2::CENTER_CENTER,
-            if shut { ph::CARET_RIGHT } else { ph::CARET_DOWN },
-            theme::regular(11.0),
-            crate::motion::lerp_color(t.text3, t.text2, hover),
-        );
+        let color = crate::motion::lerp_color(t.text3, t.text2, hover);
+        let turn = crate::motion::glide(ui.ctx(), fold, open);
+        crate::widgets::caret(p, pos2(x + 6.0, rect.center().y), turn, 11.0, color);
         x += 16.0;
     }
     p.text(
@@ -1197,7 +1199,7 @@ fn section_head(ui: &mut Ui, t: &Theme, title: &str, note: &str, folded: Option<
         t.text3,
     );
     ui.add_space(4.0);
-    folded.is_some() && resp.clicked()
+    folds.is_some() && resp.clicked()
 }
 
 /// "Today", "Tomorrow", "in 5 days", "in 3 weeks".

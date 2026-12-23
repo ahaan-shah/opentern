@@ -10,9 +10,13 @@
 - **Every workspace is its own:** it remembers its panels and what they show (the Overview's market, the Screener's filters), its Editor files and its agent chat. A new one doesn't ask for a symbol.
 - **The agent knows your desks:** ask it to add, move, resize or remove a panel, or to make, switch or rename a desk. When a job needs a panel your desk doesn't have, it works in the background and tells you the result. If you have a desk for that job, it can take you there and bring you back when it's done.
 - **Desks in Export and import,** with the layouts saved on them.
+- **A default timezone** in Settings → General. Charts use it unless you gave them their own from the clock below the chart.
 
 ### Changed
-- **A clearer Screener:** every row has the symbol's logo, its change in a green or red pill and a small chart of its last bars, and Add indicator sits beside Add filter.
+- **A clearer Screener:** every row has the symbol's logo, its change in a green or red pill and a small chart of its last bars, and Add indicator sits beside Add filter and opens the list of indicators right away.
+- **Themes fade into each other** when you switch, instead of flickering.
+- **Everything that opens and folds glides** the way panels do: sections, filters, folders, the chart's legend.
+- **Small panels fold their buttons** into icons and menus, so nothing overlaps or gets cut off.
 - The rows at the top stand closer together, for a taller chart.
 - **The bottom panels are one rounded card,** like the side panel. Short of room, its tabs are icons.
 - **Market overview is now Overview.** It sits with the theme switch and Settings at the top right.

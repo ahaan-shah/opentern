@@ -1142,21 +1142,35 @@ impl App {
             let run =
                 crate::widgets::widest(ui, theme::medium(13.0), [tr("Run"), tr("Stop")]) + 56.0 + self.desks.corner;
             let room = (ui.available_width() - run).max(60.0);
-            crate::widgets::tab_scroll(ui, "lab-modes", self.lab.setup.mode as u8, room, |ui, reveal| {
-                ui.horizontal(|ui| {
-                    for m in Mode::ALL {
-                        let on = self.lab.setup.mode == m;
-                        let r = small_button(ui, t, tr(m.title()), on);
-                        cursor::mark(ui, cursor::Spot::LabMode(m as u8), r.rect);
-                        if on && reveal {
-                            r.scroll_to_me(Some(Align::Center));
+            // A tile too small for them folds them into a dropdown.
+            let modes = Mode::ALL.map(|m| (m, tr(m.title())));
+            let need: f32 = modes
+                .iter()
+                .map(|m| crate::widgets::widest(ui, theme::medium(12.5), [m.1]) + 18.0)
+                .sum();
+            if need > room {
+                let id = egui::Id::new("lab-mode");
+                let r = crate::widgets::folded(ui, id, &mut self.lab.setup.mode, &modes, room).response;
+                for m in Mode::ALL {
+                    cursor::mark(ui, cursor::Spot::LabMode(m as u8), r.rect);
+                }
+            } else {
+                crate::widgets::tab_scroll(ui, "lab-modes", self.lab.setup.mode as u8, room, |ui, reveal| {
+                    ui.horizontal(|ui| {
+                        for m in Mode::ALL {
+                            let on = self.lab.setup.mode == m;
+                            let r = small_button(ui, t, tr(m.title()), on);
+                            cursor::mark(ui, cursor::Spot::LabMode(m as u8), r.rect);
+                            if on && reveal {
+                                r.scroll_to_me(Some(Align::Center));
+                            }
+                            if r.clicked() {
+                                self.lab.setup.mode = m;
+                            }
                         }
-                        if r.clicked() {
-                            self.lab.setup.mode = m;
-                        }
-                    }
+                    });
                 });
-            });
+            }
             ui.add_space(10.0);
             if let Some(r) = self.strategies.current()
                 && ui.available_width() > 760.0

@@ -788,6 +788,218 @@ fn the_panels_menu_has_what_is_missing() {
     assert_eq!(d.app.panics, 0);
 }
 
+/// What's painted over something else, or over the fold button, in the
+/// panel with `p`.
+fn collisions(d: &mut Driver, p: Piece) -> Vec<String> {
+    let card = tile(d, p);
+    let texts = d.inked();
+    let ink: Vec<(String, Rect)> = texts
+        .into_iter()
+        .map(|(s, r, clip)| (s, r.intersect(clip)))
+        .filter(|(s, r)| !s.is_empty() && card.contains_rect(*r) && r.width() > 1.0 && r.height() > 1.0)
+        .collect();
+    let short = |s: &str| s.chars().take(24).collect::<String>().escape_unicode_icons();
+    let mut out = Vec::new();
+    let both = |a: Rect, b: Rect| {
+        let x = a.intersect(b);
+        x.width() > 1.0 && x.height() > 1.5
+    };
+    for (i, (s, r)) in ink.iter().enumerate() {
+        for (u, q) in &ink[i + 1..] {
+            if both(*r, *q) {
+                out.push(format!("{:?} over {:?} at {:?}", short(u), short(s), r.min - card.min));
+            }
+        }
+        // (As big as its picture; it's drawn in lines, not as text.)
+        let fold = Rect::from_center_size(card.right_top() + super::corner_at(p), vec2(16.0, 13.0));
+        if both(*r, fold) {
+            out.push(format!("the fold button over {:?}", short(s)));
+        }
+    }
+    out
+}
+
+trait Icons {
+    fn escape_unicode_icons(&self) -> String;
+}
+
+impl Icons for String {
+    /// Icon-font characters as their codes, so a failure can be read.
+    fn escape_unicode_icons(&self) -> String {
+        let one = |c: char| match c as u32 {
+            0xe000..=0xf8ff => format!("<{:x}>", c as u32),
+            _ => c.to_string(),
+        };
+        self.chars().map(one).collect()
+    }
+}
+
+/// Whatever the size of its tile, nothing in a panel is drawn over
+/// something else or cut off at its edge.
+#[test]
+fn nothing_overlaps_in_small_tiles() {
+    fits_small_tiles("en");
+}
+
+/// Nor in the languages with the longest words.
+#[test]
+fn nothing_overlaps_in_small_tiles_in_german() {
+    fits_small_tiles("de");
+}
+
+#[test]
+fn nothing_overlaps_in_small_tiles_in_russian() {
+    fits_small_tiles("ru");
+}
+
+fn fits_small_tiles(lang: &str) {
+    let mut bad = Vec::new();
+    let panels = Piece::ALL.iter().filter(|p| !p.is_bar() && **p != Piece::Charts);
+    let mut d = plain(&format!("desk-small-{lang}"), &[Piece::Charts, WATCH]);
+    crate::i18n::set(crate::i18n::Lang::from_code(lang).unwrap());
+    for p in panels.chain(&[Piece::Widget(Widget::Notifications)]) {
+        for (w, h, left) in [
+            (236.0, 500.0, false),
+            (236.0, 130.0, true),
+            (300.0, 220.0, false),
+            (420.0, 160.0, true),
+        ] {
+            d.screen = vec2(1200.0, h * 2.0 + 60.0);
+            let one = (w / 1190.0, super::Node::one(*p));
+            let rest = (1.0 - w / 1190.0, super::Node::one(Piece::Charts));
+            let row = super::Node::split(true, if left { vec![one, rest] } else { vec![rest, one] });
+            let other = if *p == WATCH { EDITOR } else { WATCH };
+            let tree = super::Node::split(false, vec![(0.5, row), (0.5, super::Node::one(other))]);
+            let k = d.app.desks.current;
+            d.app.desks.list[k].tree = Some(tree);
+            settle(&mut d, 40);
+            // (The Screener's and Seasonality's tables scroll sideways.)
+            let table = |s: &str| match p {
+                Piece::Tab(Tab::Seasonality) => true,
+                Piece::Tab(Tab::Screener) => !s.is_empty(),
+                _ => false,
+            };
+            let card = tile(&d, *p);
+            for (s, r, clip) in d.inked() {
+                let c = clip.intersect(card);
+                // (Boxes as wide as the window are the desk's own.)
+                let here = r.width() > 0.0
+                    && r.width() < 600.0
+                    && r.left() > card.left()
+                    && c.intersects(r)
+                    && c.y_range().contains(r.center().y);
+                if here && r.right() > c.right() + 1.5 && !table(&s) {
+                    let s: String = s.chars().take(30).collect();
+                    let by = r.right() - c.right();
+                    bad.push(format!(
+                        "{} {w}x{h}: {:?} is cut by {by:.0}",
+                        p.title(),
+                        s.escape_unicode_icons()
+                    ));
+                }
+            }
+            for x in collisions(&mut d, *p) {
+                bad.push(format!("{} {w}x{h}: {x}", p.title()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert_eq!(d.app.panics, 0);
+}
+
+/// A desk with more panels than its icon can show gets four even blocks.
+#[test]
+fn a_busy_desks_icon_is_plain() {
+    let r = Rect::from_min_size(pos2(0.0, 0.0), vec2(16.0, 12.0));
+    let row = |v: Vec<Piece>| super::Node::split(true, v.into_iter().map(|p| (1.0, super::Node::one(p))).collect());
+    let four = row(vec![Piece::Charts, WATCH, AGENT, EDITOR]);
+    assert_eq!(super::glyph_blocks(&four, r, 2.0, 0.5), four.blocks(r, 2.0, 0.5));
+    let below = row(vec![Piece::Tab(Tab::Screener), Piece::Tab(Tab::Lab), Piece::Overview]);
+    let many = super::Node::split(false, vec![(0.8, four), (0.2, below)]);
+    let blocks = super::glyph_blocks(&many, r, 2.0, 0.5);
+    assert_eq!(blocks.len(), 4);
+    assert!(blocks.iter().all(|(b, _)| b.size() == vec2(7.0, 5.0)), "{blocks:?}");
+    let charts = |b: &(Rect, Piece)| b.1 == Piece::Charts;
+    assert!(charts(&blocks[0]) && !blocks[1..].iter().any(charts));
+}
+
+/// Settings → General → Timezone: charts on the last default follow it, on
+/// a desk that isn't shown too, once it is; one given its own keeps it.
+#[test]
+fn charts_follow_the_default_timezone() {
+    use crate::chart::style::TimeZoneChoice as Z;
+    let mut d = plain("desk-timezone", &[Piece::Charts, WATCH]);
+    let zone = |d: &Driver| d.app.chart.style.timezone.clone();
+    let own = Z::Zone("Asia/Tokyo".into());
+    // Its second workspace has a timezone of its own.
+    d.app.new_workspace();
+    settle(&mut d, 10);
+    let mut s = d.app.chart.style.clone();
+    s.timezone = own.clone();
+    d.app.set_chart_style(s);
+    d.app.switch_workspace(0);
+    settle(&mut d, 10);
+    assert_eq!((zone(&d), d.app.default_timezone()), (Z::Exchange, Z::Exchange));
+    // Changed from the main desk, twice.
+    d.app.switch_desk(0);
+    settle(&mut d, 10);
+    d.app.set_default_timezone(Z::Utc);
+    let kolkata = Z::Zone("Asia/Kolkata".into());
+    d.app.set_default_timezone(kolkata.clone());
+    assert_eq!((zone(&d), d.app.default_timezone()), (kolkata.clone(), kolkata.clone()));
+    assert_eq!(d.app.chart.tz.iana_name(), Some("Asia/Kolkata"));
+    // A new workspace starts on it.
+    d.app.new_workspace();
+    settle(&mut d, 10);
+    assert_eq!(zone(&d), kolkata);
+    d.app.switch_desk(1);
+    settle(&mut d, 10);
+    assert_eq!(zone(&d), kolkata);
+    d.app.switch_workspace(1);
+    settle(&mut d, 10);
+    assert_eq!(zone(&d), own);
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Add indicator opens a box for it, sliding, with its list already open;
+/// removed, it slides away again.
+#[test]
+fn an_added_indicator_opens_its_list() {
+    let screener = Piece::Tab(Tab::Screener);
+    let mut d = plain("desk-add-indicator", &[screener]);
+    let at = |d: &mut Driver, what: &str| {
+        let all = d.inked();
+        let hit = all.iter().find(|(s, ..)| s.contains(what));
+        hit.map(|(_, r, _)| r.center())
+    };
+    let button = at(&mut d, "Add indicator").unwrap();
+    d.click(button);
+    let mut tops = vec![button.y];
+    for _ in 0..40 {
+        d.frame(vec![]);
+        tops.push(at(&mut d, "Add indicator").unwrap().y);
+    }
+    // It makes room bit by bit, never back.
+    let steps: Vec<f32> = tops.windows(2).map(|w| w[1] - w[0]).collect();
+    let all = tops.last().unwrap() - tops[0];
+    assert!(all > 25.0, "{tops:?}");
+    assert!(steps.iter().all(|s| (-0.6..all * 0.6).contains(s)), "{tops:?}");
+    assert!(egui::Popup::is_any_open(&d.ctx), "the list of indicators");
+    // Typing searches it.
+    d.frame(vec![egui::Event::Text("relative str".into())]);
+    settle(&mut d, 3);
+    assert!(at(&mut d, "Relative Strength Index").is_some());
+    d.app.screener.setup.scripts[0].script = crate::screener::ScreenScript::Builtin("rsi".into(), 0);
+    egui::Popup::close_all(&d.ctx);
+    settle(&mut d, 20);
+    let x = at(&mut d, crate::icons::ph::X).unwrap();
+    d.click(x);
+    settle(&mut d, 40);
+    assert!(d.app.screener.setup.scripts.is_empty());
+    assert!((at(&mut d, "Add indicator").unwrap().y - button.y).abs() < 1.0);
+    assert_eq!(d.app.panics, 0);
+}
+
 mod agent {
     //! The agent's `desk` tool.
     use super::*;

@@ -1228,10 +1228,17 @@ impl App {
             // Rows wash a little past their left edge, into the panel's
             // margin, so a row's flag sits inside its highlight.
             ui.set_clip_rect(ui.clip_rect().with_min_x(ui.clip_rect().min.x - ROW_OUT));
+            // The open section's rows, sliding out or back.
+            let mut rows: Option<crate::widgets::Drawer> = None;
+            let mut next: Option<(egui::Id, bool)> = None;
             for (k, item) in list.items.iter().enumerate() {
                 match item {
                     Item::Section { section, collapsed } => {
-                        hidden = *collapsed;
+                        if let Some(d) = rows.take() {
+                            d.end(ui);
+                        }
+                        let fold = state_id("fold").with((list.id, section));
+                        next = Some((fold, !*collapsed));
                         if section_edit.as_ref().is_none_or(|(at, _)| *at != k)
                             && let Some(r) = skipped(ui, k)
                         {
@@ -1271,13 +1278,8 @@ impl App {
                         let p = ui.painter();
                         let wash = rect.with_min_x(rect.left() - ROW_OUT);
                         p.rect_filled(wash, CornerRadius::same(6), motion::with_alpha(t.hover_wash(), hov));
-                        p.text(
-                            pos2(rect.left() + 10.0, rect.center().y),
-                            Align2::CENTER_CENTER,
-                            if *collapsed { ph::CARET_RIGHT } else { ph::CARET_DOWN },
-                            theme::regular(11.0),
-                            t.text3,
-                        );
+                        let turn = motion::glide(ui.ctx(), fold, !*collapsed);
+                        crate::widgets::caret(p, pos2(rect.left() + 10.0, rect.center().y), turn, 11.0, t.text3);
                         p.text(
                             pos2(rect.left() + 22.0, rect.center().y),
                             Align2::LEFT_CENTER,
@@ -1332,6 +1334,10 @@ impl App {
                         });
                     }
                     Item::Symbol(s) => {
+                        if let Some((fold, open)) = next.take() {
+                            rows = crate::widgets::drawer(ui, fold, open);
+                            hidden = rows.is_none();
+                        }
                         if hidden {
                             continue;
                         }
@@ -1517,6 +1523,9 @@ impl App {
                     }
                 }
             }
+            if let Some(d) = rows.take() {
+                d.end(ui);
+            }
             // While dragging: a line where the row will land; dropping moves
             // it. Over the workspace row, the row shows where it goes instead.
             // A colour's list isn't reordered.
@@ -1686,7 +1695,7 @@ fn title_button(ui: &mut Ui, t: &Theme, name: &str, flag: Option<Flag>) -> egui:
     let (rect, resp) = ui.allocate_exact_size(vec2(width, 30.0), Sense::click());
     let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
     let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered() || open, motion::MICRO);
-    let turn = motion::toggle(ui.ctx(), resp.id.with("caret"), open, motion::STANDARD);
+    let turn = motion::glide(ui.ctx(), resp.id.with("caret"), open);
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::same(8), motion::with_alpha(t.hover_wash(), hover));
     if let Some(f) = flag {
@@ -1702,11 +1711,7 @@ fn title_button(ui: &mut Ui, t: &Theme, name: &str, flag: Option<Flag>) -> egui:
         t.text,
     );
     let caret = pos2(rect.right() - 14.0, rect.center().y);
-    // Turned about its own centre: the galley's top-left goes round it.
-    let galley = p.layout_no_wrap(ph::CARET_DOWN.to_string(), theme::regular(11.5), t.text2);
-    let angle = turn * std::f32::consts::PI;
-    let at = caret - egui::emath::Rot2::from_angle(angle) * (galley.size() / 2.0);
-    p.add(egui::epaint::TextShape::new(at, galley, t.text2).with_angle(angle));
+    crate::widgets::turned(p, caret, ph::CARET_DOWN, turn * std::f32::consts::PI, 11.5, t.text2);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(tr("List menu (double-click to rename)"))
 }

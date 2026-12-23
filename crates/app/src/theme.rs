@@ -958,16 +958,38 @@ fn visuals(t: &Theme) -> Visuals {
     v
 }
 
-/// Owns the current theme and animates switches between themes.
+/// Owns the current theme and fades switches between themes.
 pub struct ThemeState {
     pub current: Theme,
     from: Theme,
     to: Theme,
-    started: f64,
-    animating: bool,
+    step: Step,
+    /// Each window's last frame in the old theme (`crossfade.rs`).
+    pictures: crate::crossfade::Pictures,
+    /// Whether pictures can be taken (OpenGL).
+    can_picture: bool,
+    /// How strongly the pictures cover their windows.
+    cover: f32,
+    /// Screenshots: stop halfway (`theme-fade:<name>`).
+    pub(crate) hold: bool,
 }
 
-const FADE: f64 = 0.35;
+/// Where a switch is.
+#[derive(Clone, Copy, PartialEq)]
+enum Step {
+    Still,
+    /// The old theme's last frame: every window keeps a picture of it.
+    Asked(std::time::Instant),
+    /// The new theme is on, under the pictures, fading since then (`None`:
+    /// its first frame, which can take longer).
+    Fading(Option<f64>),
+    /// The pictures are gone; their memory goes this frame.
+    Done,
+    /// No pictures: the two themes' colours mix, since then.
+    Mixing(f64),
+}
+
+const FADE: f64 = 0.36;
 
 impl ThemeState {
     pub fn new(ctx: &egui::Context, name: &str) -> ThemeState {
@@ -978,20 +1000,27 @@ impl ThemeState {
             current: t,
             from: t,
             to: t,
-            started: 0.0,
-            animating: false,
+            step: Step::Still,
+            pictures: Default::default(),
+            can_picture: false,
+            cover: 0.0,
+            hold: false,
         }
     }
 
     pub fn switch(&mut self, ctx: &egui::Context, name: &str) {
         let target = Theme::by_name(name);
-        if target.name == self.to.name && !self.animating {
+        if target.name == self.to.name && matches!(self.step, Step::Still | Step::Done) {
             return;
         }
         self.from = self.current;
         self.to = target;
-        self.started = ctx.input(|i| i.time);
-        self.animating = true;
+        self.step = if self.can_picture {
+            self.pictures.ask(self.cover > 0.0);
+            Step::Asked(std::time::Instant::now())
+        } else {
+            Step::Mixing(ctx.input(|i| i.time))
+        };
         ctx.request_repaint();
     }
 
@@ -999,27 +1028,71 @@ impl ThemeState {
         self.to.name
     }
 
+    /// Before the app's frame, with the window's renderer.
+    pub(crate) fn renderer(&mut self, frame: &mut eframe::Frame) {
+        self.can_picture = self.pictures.register(frame);
+    }
+
+    fn set(&mut self, ctx: &egui::Context, t: Theme) {
+        self.current = t;
+        ctx.set_theme(if t.dark { egui::Theme::Dark } else { egui::Theme::Light });
+        apply(ctx, &t);
+    }
+
     /// Call once per frame before drawing.
     pub fn tick(&mut self, ctx: &egui::Context) {
-        if !self.animating {
-            return;
-        }
         let now = ctx.input(|i| i.time);
-        let p = ((now - self.started) / FADE).clamp(0.0, 1.0) as f32;
-        let e = motion::ease_in_out(p);
-        self.current = self.from.lerp(&self.to, e);
-        if p >= 1.0 {
-            self.current = self.to;
-            self.animating = false;
-            ctx.set_theme(if self.to.dark {
-                egui::Theme::Dark
-            } else {
-                egui::Theme::Light
-            });
-        } else {
-            ctx.request_repaint();
+        let done = |since: f64| ((now - since) / FADE).clamp(0.0, 1.0) as f32;
+        match self.step {
+            Step::Still => return,
+            Step::Done => {
+                self.step = Step::Still;
+                return;
+            }
+            Step::Asked(at) => {
+                if self.pictures.ready() {
+                    self.step = Step::Fading(None);
+                    self.cover = 1.0;
+                    self.set(ctx, self.to);
+                } else if at.elapsed().as_secs_f32() > 0.3 {
+                    self.can_picture = false;
+                    self.cover = 0.0;
+                    self.step = Step::Mixing(now);
+                }
+            }
+            Step::Fading(None) => self.step = Step::Fading(Some(now)),
+            Step::Fading(Some(since)) => {
+                let p = if self.hold { 0.5 } else { done(since) };
+                self.cover = 1.0 - motion::ease_in_out(p);
+                if p >= 1.0 {
+                    self.step = Step::Done;
+                }
+            }
+            Step::Mixing(since) => {
+                let p = done(since);
+                if p >= 1.0 {
+                    self.set(ctx, self.to);
+                    self.step = Step::Still;
+                } else {
+                    self.current = self.from.lerp(&self.to, motion::ease_in_out(p));
+                    apply(ctx, &self.current);
+                }
+            }
         }
-        apply(ctx, &self.current);
+        ctx.request_repaint();
+    }
+
+    /// The end of each window's frame: the old look over the new one, and
+    /// the picture of it, when a switch was asked for.
+    pub(crate) fn finish(&self, ctx: &egui::Context) {
+        if self.cover > 0.0 {
+            self.pictures.draw(ctx, self.cover);
+        }
+        match self.step {
+            Step::Asked(_) => self.pictures.take(ctx, true),
+            Step::Done => self.pictures.take(ctx, false),
+            _ => {}
+        }
     }
 }
 

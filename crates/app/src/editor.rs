@@ -1027,7 +1027,6 @@ enum Node {
     Dir {
         path: String,
         depth: usize,
-        open: bool,
         count: usize,
     },
     File {
@@ -1065,7 +1064,6 @@ fn tree(
                 out.push(Node::Dir {
                     path: p.clone(),
                     depth,
-                    open: is_open,
                     count,
                 });
                 if is_open {
@@ -2026,19 +2024,17 @@ impl App {
         // Rows in the order shown: (path, is a folder).
         let mut order: Vec<(String, bool)> = Vec::new();
         let head = Rect::from_min_size(full.min, vec2(full.width(), 40.0));
-        ui.painter().text(
-            pos2(head.left() + 16.0, head.center().y),
-            Align2::LEFT_CENTER,
-            // Four buttons of 26 beside it.
-            crate::format::elide_to(
-                ui.painter(),
+        // (Four buttons of 26 beside it; without the room, they're all.)
+        let font = theme::semibold(13.0);
+        if w::widest(ui, font.clone(), [tr("Explorer")]) <= head.width() - 16.0 - 114.0 {
+            ui.painter().text(
+                pos2(head.left() + 16.0, head.center().y),
+                Align2::LEFT_CENTER,
                 tr("Explorer"),
-                &theme::semibold(13.0),
-                head.width() - 16.0 - 120.0,
-            ),
-            theme::semibold(13.0),
-            c.text,
-        );
+                font,
+                c.text,
+            );
+        }
         let mut bar = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(head.shrink2(vec2(8.0, 7.0)))
@@ -2089,11 +2085,9 @@ impl App {
         }
         // The outline sits at the bottom, the files above it.
         let outline_items = self.editor.doc().map(|d| outline(&d.text, d.lang)).unwrap_or_default();
-        let outline_h = if self.editor.outline_open {
-            (HEAD + ROW * outline_items.len().max(1) as f32 + 6.0).min(full.height() * 0.4)
-        } else {
-            HEAD
-        };
+        let outline = motion::glide(ui.ctx(), Id::new("editor-outline-fold"), self.editor.outline_open);
+        let tall = (HEAD + ROW * outline_items.len().max(1) as f32 + 6.0).min(full.height() * 0.4);
+        let outline_h = motion::lerp(HEAD, tall.max(HEAD), outline);
         let files_rect = Rect::from_min_max(pos2(full.left(), y), pos2(full.right(), full.bottom() - outline_h));
         let outline_rect = Rect::from_min_max(pos2(full.left(), files_rect.bottom()), full.max);
 
@@ -2132,6 +2126,18 @@ impl App {
                     _ => active_key.clone(),
                 };
                 let root_open = self.editor.scripts_open || !q.is_empty();
+                // A folder's files slide out and back; those of one that's
+                // folding away are still drawn.
+                let fold = |path: &str| Id::new(("explorer-fold", path));
+                let root_shown = motion::glide(ui.ctx(), fold(""), root_open) > 0.0 || root_open;
+                let shown_dirs: std::collections::HashSet<String> = dirs
+                    .iter()
+                    .filter(|d| {
+                        let open = self.editor.open_dirs.contains(*d);
+                        motion::glide(ui.ctx(), fold(d), open) > 0.0 || open
+                    })
+                    .cloned()
+                    .collect();
                 {
                     let file = |f: &String| Node::File {
                         path: f.clone(),
@@ -2146,9 +2152,8 @@ impl App {
                             rows.extend(pins.iter().map(file));
                         }
                         rows.push(Node::Files);
-                        if root_open {
-                            let open = &self.editor.open_dirs;
-                            rows.extend(tree(files, &dirs, open, &rows_order, &attachments));
+                        if root_shown {
+                            rows.extend(tree(files, &dirs, &shown_dirs, &rows_order, &attachments));
                         }
                     } else {
                         rows.push(Node::Files);
@@ -2163,8 +2168,19 @@ impl App {
                             _ => None,
                         })
                         .collect();
+                    // The open folders the row is in, by depth.
+                    let mut drawers: Vec<(usize, w::Drawer)> = Vec::new();
                     for (n, row) in rows.into_iter().enumerate() {
                         let on_top = q.is_empty() && n <= pins.len() && !pins.is_empty();
+                        let level = match &row {
+                            Node::Dir { depth, .. } | Node::File { depth, .. } => depth + 1,
+                            Node::Pinned | Node::Files => 0,
+                        };
+                        while drawers.last().is_some_and(|(d, _)| *d >= level) {
+                            if let Some((_, d)) = drawers.pop() {
+                                d.end(ui);
+                            }
+                        }
                         let (path, depth) = match &row {
                             Node::Dir { path, depth, .. } | Node::File { path, depth } => (path.clone(), *depth),
                             Node::Pinned => {
@@ -2187,6 +2203,7 @@ impl App {
                                 }
                                 row_drop(ui, &head, "", true, true, 0, &mut hint, &mut dropped);
                                 head.context_menu(|ui| folder_menu(ui, t, "", &dirs, &mut action));
+                                drawers.extend(w::drawer(ui, fold(""), root_open).map(|d| (0, d)));
                                 if files.is_empty() && dirs.is_empty() && root_open {
                                     ui.horizontal(|ui| {
                                         ui.add_space(30.0);
@@ -2265,12 +2282,8 @@ impl App {
                         }
                         match row {
                             Node::Pinned | Node::Files => {}
-                            Node::Dir {
-                                path,
-                                depth,
-                                open,
-                                count,
-                            } => {
+                            Node::Dir { path, depth, count, .. } => {
+                                let open = self.editor.open_dirs.contains(&path);
                                 order.push((path.clone(), true));
                                 let picked = if multi {
                                     self.editor.picked.contains(&path)
@@ -2297,6 +2310,7 @@ impl App {
                                 }
                                 row_drop(ui, &resp, &path, true, open, depth + 1, &mut hint, &mut dropped);
                                 resp.context_menu(|ui| folder_menu(ui, t, &path, &dirs, &mut action));
+                                drawers.extend(w::drawer(ui, fold(&path), open).map(|d| (depth + 1, d)));
                             }
                             Node::File { path: f, depth } => {
                                 let lang = Lang::of_file(&f).unwrap_or(Lang::Pine);
@@ -2388,6 +2402,9 @@ impl App {
                             }
                         }
                     }
+                    for (_, d) in drawers.into_iter().rev() {
+                        d.end(ui);
+                    }
                 }
                 // Where dragged rows would land: a line between rows, or
                 // a folder lit up.
@@ -2427,7 +2444,7 @@ impl App {
                 if folder_row(ui, t, tr("Built-in indicators"), open_list, list.len()).clicked() {
                     self.editor.show_builtins = !self.editor.show_builtins;
                 }
-                if open_list {
+                if let Some(inside) = w::drawer(ui, Id::new("explorer-builtins-fold"), open_list) {
                     for (id, name) in list {
                         let key = format!("builtin:{id}");
                         let selected = lit.as_deref() == Some(key.as_str());
@@ -2436,6 +2453,7 @@ impl App {
                             self.editor.cursor = None;
                         }
                     }
+                    inside.end(ui);
                 }
                 ui.add_space(8.0);
             });
@@ -2485,7 +2503,8 @@ impl App {
             }
         }
         let mut jump = None;
-        if self.editor.outline_open {
+        if outline > 0.0 {
+            child.multiply_opacity(outline);
             egui::ScrollArea::vertical()
                 .id_salt("outline")
                 .auto_shrink([false; 2])
@@ -2494,11 +2513,10 @@ impl App {
                     if outline_items.is_empty() {
                         ui.horizontal(|ui| {
                             ui.add_space(30.0);
-                            ui.label(
-                                egui::RichText::new(tr("Nothing defined yet."))
-                                    .font(theme::regular(12.0))
-                                    .color(c.dim),
-                            );
+                            let text = egui::RichText::new(tr("Nothing defined yet."))
+                                .font(theme::regular(12.0))
+                                .color(c.dim);
+                            ui.add(egui::Label::new(text).truncate());
                         });
                     }
                     for (line, name, kind) in &outline_items {
@@ -2852,10 +2870,9 @@ impl App {
         let runs = self.editor.doc().is_none_or(|d| d.lang.is_script());
         let panel_h = if !runs {
             0.0
-        } else if self.editor.panel_open {
-            self.editor.panel_h.clamp(PANEL_H, tallest)
         } else {
-            28.0
+            let open = motion::glide(ui.ctx(), Id::new("editor-panel-fold"), self.editor.panel_open);
+            motion::lerp(28.0, self.editor.panel_h.clamp(PANEL_H, tallest), open)
         };
         let panel = Rect::from_min_max(pos2(full.left(), full.bottom() - panel_h), full.max);
         let code = Rect::from_min_max(pos2(full.left(), crumbs.bottom()), pos2(full.right(), panel.top()));
@@ -2881,7 +2898,7 @@ impl App {
             );
             let d = crate::widgets::quiet_handle(ui, t, edge, "problems-resize", false);
             if d != 0.0 {
-                self.editor.panel_h = (panel_h - d).clamp(PANEL_H, tallest);
+                self.editor.panel_h = (self.editor.panel_h - d).clamp(PANEL_H, tallest);
             }
         }
     }
@@ -3766,7 +3783,8 @@ impl App {
         if crate::widgets::tool_button(&mut b, t, glyph, "", false, 24.0).clicked() {
             self.editor.panel_open = !self.editor.panel_open;
         }
-        if !self.editor.panel_open {
+        // (Folding away, what's in it goes with it.)
+        if r.height() <= head.height() + 1.0 {
             return;
         }
         let body = Rect::from_min_max(pos2(r.left(), head.bottom()), r.max);

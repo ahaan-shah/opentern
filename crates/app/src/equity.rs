@@ -467,25 +467,29 @@ pub fn show(
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
     controls.spacing_mut().item_spacing.x = 4.0;
+    // Both choices fold into dropdowns in a small tile.
+    let room = if rect.width() < 520.0 {
+        (rect.width() - 80.0) / 2.0
+    } else {
+        f32::INFINITY
+    };
+    let within = |ui: &Ui, texts: [&str; 2]| {
+        let w = crate::widgets::widest(ui, theme::medium(12.5), texts);
+        if room.is_finite() { (w + 46.0).min(room) } else { room }
+    };
     let mut chosen = view.scale;
     controls.add_enabled_ui(percent_ok, |ui| {
-        crate::widgets::segmented(
-            ui,
-            t,
-            &mut chosen,
-            &[(Scale::Money, tr("Regular")), (Scale::Percent, tr("Percent"))],
-        );
+        let options = [(Scale::Money, tr("Regular")), (Scale::Percent, tr("Percent"))];
+        let room = within(ui, [options[0].1, options[1].1]);
+        crate::widgets::segmented_within(ui, t, &mut chosen, &options, room);
     });
     view.scale = chosen;
     // From the first trade (the strategy's own span) or all the bars.
     let mut from_first = view.from_first_trade;
     controls.add_enabled_ui(c.first_fill.is_some_and(|i| i > 1), |ui| {
-        crate::widgets::segmented(
-            ui,
-            t,
-            &mut from_first,
-            &[(true, tr("First trade")), (false, tr("All bars"))],
-        );
+        let options = [(true, tr("First trade")), (false, tr("All bars"))];
+        let room = within(ui, [options[0].1, options[1].1]);
+        crate::widgets::segmented_within(ui, t, &mut from_first, &options, room);
     });
     if from_first != view.from_first_trade {
         view.from_first_trade = from_first;

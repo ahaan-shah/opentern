@@ -75,6 +75,15 @@ pub fn tween(ctx: &Context, id: Id, target: f32, dur: f32) -> f32 {
     tween_eased(ctx, id, target, dur, ease_out)
 }
 
+/// How long the desk's tiles take to glide into place, and everything that
+/// opens, folds or makes room with them (`glide`, `widgets::unfold`).
+pub const GLIDE: f32 = 0.24;
+
+/// `toggle` with the tiles' motion: 0 folded, 1 open.
+pub fn glide(ctx: &Context, id: Id, on: bool) -> f32 {
+    tween(ctx, id, if on { 1.0 } else { 0.0 }, GLIDE)
+}
+
 /// Where a tween is kept. Windows share egui's memory, and the same thing
 /// can be on in one and off in another: each has its own.
 fn key(ctx: &Context, id: Id) -> Id {

@@ -157,6 +157,45 @@ impl Driver {
         shapes
     }
 
+    /// Every text painted with ink in it: what it says, the ink's own box and
+    /// the clip rect it was painted in. Outlined boxes (buttons, fields) too,
+    /// saying nothing.
+    pub fn inked(&mut self) -> Vec<(String, Rect, Rect)> {
+        fn walk(shape: &egui::Shape, clip: Rect, out: &mut Vec<(String, Rect, Rect)>) {
+            match shape {
+                egui::Shape::Text(t) => {
+                    let ink = t.galley.mesh_bounds.translate(t.pos.to_vec2());
+                    let faint = t.opacity_factor < 0.3;
+                    if ink.is_positive() && !faint && !t.galley.text().trim().is_empty() {
+                        out.push((t.galley.text().to_string(), ink, clip));
+                    }
+                }
+                egui::Shape::Rect(r) if r.stroke.width > 0.0 && r.stroke.color.a() > 20 => {
+                    out.push((String::new(), r.rect, clip));
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        self.time += 1.0 / 60.0;
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.screen)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let app = &mut self.app;
+        let mut full = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
+        full.textures_delta.clear();
+        for c in &full.shapes {
+            walk(&c.shape, c.clip_rect, &mut out);
+        }
+        out
+    }
+
     /// Runs a frame and returns every text painted, with where and the
     /// clip rect it was painted in (which tells layers and panels apart).
     pub fn labelled_rects(&mut self) -> Vec<(String, Rect, Rect)> {
@@ -1580,7 +1619,10 @@ mod tests {
         assert!(before > 0, "holidays are listed");
         let head = d.text_rect("USA").expect("the US section");
         d.click(head.center());
-        d.frame(vec![]);
+        // (It glides shut.)
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
         assert!(pills(&mut d) < before, "the US list folded");
         // Folded after a restart too.
         let dir = d.dir.clone();
@@ -1593,7 +1635,9 @@ mod tests {
         assert!(pills(&mut d) < before, "still folded after a restart");
         let head = d.text_rect("USA").unwrap();
         d.click(head.center());
-        d.frame(vec![]);
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
         assert_eq!(pills(&mut d), before, "open again");
     }
 
@@ -5528,17 +5572,21 @@ mod formula_tests {
         assert!(toggle(&d).top() >= last.bottom(), "{:?} over {last:?}", toggle(&d));
 
         d.click(toggle(&d).center());
-        for _ in 0..3 {
+        for _ in 0..20 {
             d.frame(vec![]);
         }
         assert!(d.app.chart.legend_collapsed);
         assert_eq!(shown(&d), 0, "rows still shown");
+        // The button waits right under the symbol's row.
+        let title = d.text_rect("BTCUSDT · 1h · BINANCE").unwrap();
+        let under = toggle(&d).top() - title.bottom();
+        assert!((0.0..12.0).contains(&under), "{under} below the symbol");
         assert!(d.app.chart.state().legend_collapsed, "not saved with the chart");
         // The indicators themselves stay on the chart.
         assert_eq!(d.app.chart.studies.len(), uids.len());
 
         d.click(toggle(&d).center());
-        for _ in 0..3 {
+        for _ in 0..20 {
             d.frame(vec![]);
         }
         assert!(!d.app.chart.legend_collapsed);

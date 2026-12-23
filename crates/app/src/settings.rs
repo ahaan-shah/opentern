@@ -387,7 +387,12 @@ impl App {
                     let proxy = page
                         .proxy
                         .get_or_insert_with(|| crate::dialogs::proxy::ProxyForm::new(self));
-                    self.general(ui, t, proxy)
+                    let zone = self.default_timezone();
+                    self.general(ui, t, proxy);
+                    // Settings → Chart reads the look again.
+                    if zone != self.default_timezone() {
+                        page.chart = None;
+                    }
                 }
                 Cat::Chart => page
                     .chart
@@ -438,6 +443,10 @@ impl App {
         crate::dialogs::section(ui, t, tr("Language"));
         ui.add_space(4.0);
         self.language_settings(ui);
+        ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Timezone"));
+        ui.add_space(4.0);
+        self.timezone_settings(ui, t);
         ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Folders"));
         ui.add_space(4.0);
@@ -785,6 +794,25 @@ impl App {
         crate::dialogs::section(ui, t, tr("Font"));
         ui.add_space(4.0);
         self.font_picker(ui);
+    }
+
+    /// The timezone charts start with; the clock under a chart changes it
+    /// for that chart alone.
+    fn timezone_settings(&mut self, ui: &mut Ui, t: &Theme) {
+        let mut zone = self.default_timezone();
+        let exchange = self.chart.sym_tz.clone();
+        let r = crate::widgets::combo("settings-timezone")
+            .width(220.0)
+            .selected_text(crate::timezones::choice_name(&zone))
+            .close_on_click_outside()
+            .show_ui(ui, |ui| {
+                ui.set_width(250.0);
+                crate::timezones::picker(ui, t, egui::Id::new("settings-tz-search"), &mut zone, &exchange)
+            });
+        self.still_open(ui, &r.response, "settings-timezone");
+        if r.inner == Some(true) {
+            self.set_default_timezone(zone);
+        }
     }
 
     /// The interface's language: the system's, or one picked here.

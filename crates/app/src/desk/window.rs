@@ -587,6 +587,7 @@ impl App {
         }
         self.poll_snapshot(&ctx);
         self.chart_windows(&ctx);
+        self.theme.finish(&ctx);
         if self.own_titlebar {
             crate::titlebar::resize_edges(&ctx);
         }

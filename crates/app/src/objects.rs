@@ -170,13 +170,8 @@ impl App {
                     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
                     // The caret and folder stay where they were; the name is typed in place.
                     let p = ui.painter();
-                    p.text(
-                        pos2(r.left() + 10.0, r.center().y),
-                        egui::Align2::CENTER_CENTER,
-                        if open { ph::CARET_DOWN } else { ph::CARET_RIGHT },
-                        theme::regular(12.0),
-                        t.text3,
-                    );
+                    let turn = crate::motion::glide(ui.ctx(), open_key(tag.id), open);
+                    crate::widgets::caret(p, pos2(r.left() + 10.0, r.center().y), turn, 12.0, t.text3);
                     p.text(
                         pos2(r.left() + 34.0, r.center().y),
                         egui::Align2::CENTER_CENTER,
@@ -224,7 +219,7 @@ impl App {
                             selected,
                             dim: hidden,
                             indent: 0.0,
-                            caret: Some(open),
+                            caret: Some(crate::motion::glide(ui.ctx(), open_key(tag.id), open)),
                             drag: true,
                         },
                         [
@@ -257,7 +252,7 @@ impl App {
                         rect: resp.rect,
                     });
                 }
-                if open {
+                if let Some(inside) = crate::widgets::drawer(ui, open_key(tag.id), open) {
                     for x in &block {
                         drawing_row(
                             ui,
@@ -272,6 +267,7 @@ impl App {
                             &mut drag,
                         );
                     }
+                    inside.end(ui);
                 }
                 continue;
             }
@@ -694,8 +690,8 @@ struct Look<'a> {
     dim: bool,
     /// Room at the left (a group's drawings sit under its folder).
     indent: f32,
-    /// A group's row: open or shut, by its caret.
-    caret: Option<bool>,
+    /// A group's row: how open it is, by its caret.
+    caret: Option<f32>,
     /// It can be dragged to a new place.
     drag: bool,
 }
@@ -740,14 +736,8 @@ fn object_row(
     };
     let mut left = r.left() + indent;
     let mut on_caret = false;
-    if let Some(open) = caret {
-        p.text(
-            pos2(left + 10.0, r.center().y),
-            egui::Align2::CENTER_CENTER,
-            if open { ph::CARET_DOWN } else { ph::CARET_RIGHT },
-            theme::regular(12.0),
-            t.text3,
-        );
+    if let Some(turn) = caret {
+        crate::widgets::caret(p, pos2(left + 10.0, r.center().y), turn, 12.0, t.text3);
         on_caret = resp.interact_pointer_pos().is_some_and(|q| q.x < left + 20.0);
         left += 18.0;
     }

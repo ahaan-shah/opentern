@@ -546,6 +546,8 @@ impl App {
         let sym = self.chart.symbol.id.clone();
         let last = self.last_price(&sym);
         self.price_ticket(&sym, last);
+        // As wide as it reads well, or its tile.
+        let wide = ui.available_width().min(244.0);
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(short(&sym)).font(theme::semibold(14.0)));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -559,7 +561,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 6.0;
             for (buy, label, c) in [(true, tr("Buy"), t.up()), (false, tr("Sell"), t.down())] {
                 let on = self.paper.buy == buy;
-                let (r, resp) = ui.allocate_exact_size(vec2(119.0, 30.0), Sense::click());
+                let (r, resp) = ui.allocate_exact_size(vec2((wide - 6.0) / 2.0, 30.0), Sense::click());
                 let fill = if on { c } else { t.card };
                 ui.painter().rect(
                     r,
@@ -596,8 +598,9 @@ impl App {
         };
         let mut kind = self.paper.kind;
         row(ui, tr("Type"), &mut |ui| {
+            let gap = ui.spacing().item_spacing.x;
             crate::widgets::combo("paper-type")
-                .width(150.0)
+                .width((wide - 84.0 - gap).min(150.0))
                 .selected_text(order_name(kind.name()))
                 .show_ui(ui, |ui| {
                     for k in OrderType::ALL {
@@ -669,7 +672,7 @@ impl App {
         let side = if self.paper.buy { tr("Buy") } else { tr("Sell") };
         let label = format!("{side} {} {}", qty_text(self.paper.qty), short(&sym));
         let c = if self.paper.buy { t.up() } else { t.down() };
-        let (r, resp) = ui.allocate_exact_size(vec2(244.0, 34.0), Sense::click());
+        let (r, resp) = ui.allocate_exact_size(vec2(wide, 34.0), Sense::click());
         let hover = crate::motion::hover(&resp);
         crate::claude::cursor::mark(ui, crate::claude::cursor::Spot::PaperOrder, r);
         ui.painter()
@@ -748,7 +751,11 @@ impl App {
         // The account, and resetting it, on top.
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            self.account_menu(ui, t);
+            // (A small tile has room for the question or the account.)
+            let slim = ui.available_width() - self.desks.corner < 300.0;
+            if !(slim && self.paper.confirm_reset) {
+                self.account_menu(ui, t);
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(self.desks.corner);
                 if self.paper.confirm_reset {
@@ -761,7 +768,12 @@ impl App {
                         self.paper.status = nt!("The account was reset.").into();
                         self.save_paper();
                     }
-                    ui.label(egui::RichText::new(tr("Clear everything?")).color(t.text2));
+                    let ask = egui::RichText::new(tr("Clear everything?")).color(t.text2);
+                    ui.add(egui::Label::new(ask).truncate());
+                } else if slim {
+                    let icon = crate::icons::ph::ARROW_COUNTER_CLOCKWISE;
+                    let r = crate::widgets::tool_button(ui, t, icon, tr("Reset account"), false, 26.0);
+                    self.paper.confirm_reset |= r.clicked();
                 } else if small_button(ui, t, tr("Reset account"), false).clicked() {
                     self.paper.confirm_reset = true;
                 }
@@ -810,7 +822,8 @@ impl App {
             trf!("History {}", counts.2),
         ];
         let mut view = self.paper.view;
-        crate::widgets::segmented(
+        let room = ui.available_width();
+        crate::widgets::segmented_within(
             ui,
             t,
             &mut view,
@@ -819,6 +832,7 @@ impl App {
                 (View::Orders, labels[1].as_str()),
                 (View::History, labels[2].as_str()),
             ],
+            room,
         );
         self.paper.view = view;
         ui.add_space(4.0);

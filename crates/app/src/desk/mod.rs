@@ -22,6 +22,7 @@ pub use tree::{Node, Piece};
 pub(crate) use window::{charts, charts_mut};
 
 use crate::app::App;
+use crate::chart::style::TimeZoneChoice;
 use crate::claude::cursor::{self, Spot};
 use crate::i18n::{nt, tr, trf};
 use crate::icons::ph;
@@ -79,6 +80,10 @@ pub struct Desk {
     /// Its drawing tools are folded away to a strip.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     tools_away: bool,
+    /// The default timezone its charts know, when it changed while the desk
+    /// wasn't shown: they follow the new one as it comes back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    timezone: Option<TimeZoneChoice>,
 }
 
 impl Desk {
@@ -91,6 +96,7 @@ impl Desk {
             layouts: Vec::new(),
             open: Open::default(),
             tools_away: false,
+            timezone: None,
         }
     }
 
@@ -446,6 +452,29 @@ impl App {
         }
     }
 
+    /// The timezone charts start with (Settings → General).
+    pub(crate) fn default_timezone(&self) -> TimeZoneChoice {
+        self.app_chart_look().unwrap_or_default().timezone
+    }
+
+    /// Sets it. The charts still on the last one follow, on every desk;
+    /// those given their own keep it.
+    pub(crate) fn set_default_timezone(&mut self, to: TimeZoneChoice) {
+        let mut look = self.app_chart_look().unwrap_or_default();
+        let from = std::mem::replace(&mut look.timezone, to.clone());
+        if from == to {
+            return;
+        }
+        self.set_app_chart_look(&look);
+        self.each_desk(|a| a.follow_timezone(&from, &to));
+        for k in 0..self.desks.list.len() {
+            if k != self.desks.current && !self.desks.elsewhere(k) {
+                self.desks.list[k].timezone.get_or_insert_with(|| from.clone());
+            }
+        }
+        self.save_desks();
+    }
+
     /// The next desk no other window shows, or the one before.
     pub(crate) fn step_desk(&mut self, by: isize) {
         let (n, at) = (self.desks.list.len() as isize, self.desks.current as isize);
@@ -458,6 +487,15 @@ impl App {
     /// Shows desk `k` in place of nothing: its charts as they were left.
     fn bring_desk(&mut self, k: usize) {
         self.arrive_at(k);
+        self.show_its_charts(k);
+        if let Some(from) = self.desks.list[k].timezone.take() {
+            let to = self.default_timezone();
+            self.follow_timezone(&from, &to);
+            self.save_desks();
+        }
+    }
+
+    fn show_its_charts(&mut self, k: usize) {
         let id = self.desks.list[k].id;
         if let Some(row) = self.desks.parked.remove(&id) {
             self.show_row(row);
@@ -512,7 +550,8 @@ impl App {
     /// For screenshots: `desk:blank` (the builder with nothing on it),
     /// `desk:build` (a few pieces on it), `desk:hold` (one more in the hand;
     /// `desk:tab` one over the Editor, to join it), `desk:watch`,
-    /// `desk:agent`, `desk:code`, `desk:tabs` or `desk:scan` (a desk in use),
+    /// `desk:agent`, `desk:code`, `desk:tabs`, `desk:scan` or
+    /// `desk:many` (twelve small tiles; a desk in use),
     /// `desk:window` (one in a window of its own), `desk:folded` (a side
     /// panel folded), `desk:below`, `desk:side` or `desk:swap` (the main
     /// desk's docks moved), and `desk:visit` (the agent on another desk;
@@ -555,6 +594,44 @@ impl App {
                 let mut n = Node::one(EDITOR);
                 n.put(AGENT, &Place::Beside(Vec::new(), Side::Right));
                 self.add_desk("Strategies", n);
+            }
+            "many" => {
+                let tab = |t| Node::one(Piece::Tab(t));
+                let side = |w| Node::one(Piece::Widget(w));
+                let row = |parts: Vec<Node>| Node::split(true, parts.into_iter().map(|n| (1.0, n)).collect());
+                let n = Node::split(
+                    false,
+                    vec![
+                        (
+                            0.36,
+                            row(vec![
+                                side(Widget::Hotlists),
+                                Node::one(Piece::Charts),
+                                tab(Tab::Screener),
+                                Node::one(Piece::Overview),
+                            ]),
+                        ),
+                        (
+                            0.34,
+                            row(vec![
+                                side(Widget::Calendar),
+                                tab(Tab::Editor),
+                                tab(Tab::Lab),
+                                side(Widget::ObjectTree),
+                            ]),
+                        ),
+                        (
+                            0.30,
+                            row(vec![
+                                side(Widget::Claude),
+                                tab(Tab::Paper),
+                                tab(Tab::Report),
+                                side(Widget::Watchlist),
+                            ]),
+                        ),
+                    ],
+                );
+                self.add_desk("Everything", n);
             }
             "scan" => self.add_desk("Scan", Node::one(Piece::Tab(Tab::Screener))),
             "tabs" => {
@@ -1224,7 +1301,7 @@ impl App {
         } else if esc && tab.is_some() {
             self.layout.tab = None;
         }
-        let k = motion::toggle(ctx, Id::new("desk-drawer-tab"), tab.is_some(), motion::STANDARD);
+        let k = motion::glide(ctx, Id::new("desk-drawer-tab"), tab.is_some());
         self.desks.drawer.tab = tab.or(self.desks.drawer.tab);
         if k > 0.001
             && let Some(x) = self.desks.drawer.tab
@@ -1238,7 +1315,7 @@ impl App {
                 self.layout.panel_h = (h - DRAWER_H - d).clamp(140.0, (most - DRAWER_H).max(140.0));
             }
         }
-        let k = motion::toggle(ctx, Id::new("desk-drawer-side"), widget.is_some(), motion::STANDARD);
+        let k = motion::glide(ctx, Id::new("desk-drawer-side"), widget.is_some());
         self.desks.drawer.widget = widget.or(self.desks.drawer.widget);
         if k > 0.001
             && let Some(x) = self.desks.drawer.widget
@@ -1801,7 +1878,11 @@ fn mini_map(p: &egui::Painter, t: &Theme, r: Rect, tree: &Node, lit: f32) {
     }
 }
 
-/// The same as an icon: a block for each panel, the charts in green.
+/// The most panels an icon of a desk shows as they are.
+const GLYPH_MOST: usize = 4;
+
+/// The same as an icon: a block for each panel, the charts in green. More
+/// panels than it can show are four even blocks.
 fn mini_glyph(p: &egui::Painter, t: &Theme, r: Rect, tree: &Node, ink: egui::Color32) {
     let px = 1.0 / p.pixels_per_point();
     let snap = |v: f32| (v / px).round() * px;
@@ -1809,13 +1890,26 @@ fn mini_glyph(p: &egui::Painter, t: &Theme, r: Rect, tree: &Node, ink: egui::Col
         pos2(snap(r.left()), snap(r.top())),
         vec2(snap(r.width()), snap(r.height())),
     );
-    for (s, piece) in tree.blocks(r, snap(2.0).max(px), px) {
+    for (s, piece) in glyph_blocks(tree, r, snap(2.0).max(px), px) {
         let fill = match piece {
             Piece::Charts => t.accent,
             _ => motion::with_alpha(ink, 0.55),
         };
         p.rect_filled(s, CornerRadius::same(2), fill);
     }
+}
+
+/// An icon's blocks: the desk's own panels, or four even ones where it has
+/// more than would read.
+fn glyph_blocks(tree: &Node, r: Rect, gap: f32, px: f32) -> Vec<(Rect, Piece)> {
+    const OTHER: Piece = Piece::Tab(Tab::Editor);
+    let own = tree.blocks(r, gap, px);
+    if own.len() <= GLYPH_MOST {
+        return own;
+    }
+    let first = if tree.has(Piece::Charts) { Piece::Charts } else { OTHER };
+    let row = |a| Node::split(true, vec![(0.5, Node::one(a)), (0.5, Node::one(OTHER))]);
+    Node::split(false, vec![(0.5, row(first)), (0.5, row(OTHER))]).blocks(r, gap, px)
 }
 
 /// A made-up rise in the accent colour, standing for a chart.

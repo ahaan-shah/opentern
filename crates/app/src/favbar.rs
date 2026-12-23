@@ -183,7 +183,7 @@ impl App {
             return;
         }
         let shown = self.layout.fav_toolbar;
-        let k = motion::toggle(ctx, Id::new("fav-toolbar-shown"), shown, motion::STANDARD);
+        let k = motion::glide(ctx, Id::new("fav-toolbar-shown"), shown);
         if k <= 0.0 {
             self.favbar.at = Parts::default();
             self.favbar.drag = None;
@@ -191,12 +191,7 @@ impl App {
         }
         let t = self.t();
         let tools = self.favorite_tools();
-        let fold = motion::toggle(
-            ctx,
-            Id::new("fav-toolbar-fold"),
-            self.layout.fav_toolbar_collapsed,
-            motion::STANDARD,
-        );
+        let fold = motion::glide(ctx, Id::new("fav-toolbar-fold"), self.layout.fav_toolbar_collapsed);
         let step = BTN + GAP;
         let label_w = if tools.is_empty() {
             let g =

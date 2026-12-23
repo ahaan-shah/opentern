@@ -238,6 +238,9 @@ pub struct App {
     still_price_menu: bool,
     /// `OPENTERN_STILL=replay:play`: start a replay once bars are in.
     still_replay: bool,
+    /// Screenshots: the theme a switch stops halfway to (`theme-fade:`, or
+    /// goes all the way with `:play` after it).
+    still_fade: Option<String>,
     /// `OPENTERN_STILL=colors[:custom]`: the colour picker on its own.
     still_colors: Option<(bool, opentern_series::Rgba)>,
     /// `OPENTERN_STILL=claude:<message>`: send it once bars are in.
@@ -502,6 +505,7 @@ impl App {
             still_drag: false,
             still_price_menu: false,
             still_replay: false,
+            still_fade: None,
             still_colors: None,
             still_claude: None,
             favbar: Default::default(),
@@ -1085,6 +1089,8 @@ impl App {
                     self.indices.chart_when_ready = Some(d.ticker.clone());
                     self.layout.tab = Some(crate::shell::Tab::Indices);
                 }
+            } else if let Some(name) = part.strip_prefix("theme-fade:") {
+                self.still_fade = Some(name.to_string());
             } else if part == "measure" {
                 self.still_measure = true;
             } else if part == "agent-draw" {
@@ -3384,6 +3390,17 @@ impl App {
             self.claude.input = m;
             self.claude_send();
         }
+        // (Once the window has the size it keeps.)
+        if self.still_fade.is_some() && now < 3.0 {
+            ctx.request_repaint();
+        } else if let Some(name) = self.still_fade.take() {
+            let (name, play) = match name.strip_suffix(":play") {
+                Some(n) => (n, true),
+                None => (&*name, false),
+            };
+            self.theme.hold = !play;
+            self.theme.switch(&ctx, name);
+        }
         if self.still_replay && self.chart.bars.len() > 1200 {
             self.still_replay = false;
             let n = self.chart.bars.len();
@@ -3904,6 +3921,7 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.theme.renderer(_frame);
         // Frame pacing (vsync is off, see main.rs): while animating, don't
         // render faster than FRAME_CAP. Idle frames aren't affected.
         if let Some(last) = self.last_frame {
@@ -3924,6 +3942,7 @@ impl eframe::App for App {
         crate::diag::frame_begin();
         // Crash shield: a bug in one frame must never take the app down.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame(ui)));
+        self.theme.finish(ui.ctx());
         // Without the system's frame, the edges resize the window.
         if self.own_titlebar {
             crate::titlebar::resize_edges(ui.ctx());

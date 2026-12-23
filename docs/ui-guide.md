@@ -29,6 +29,8 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
 | A date | a field plus `w::date_picker` beside it (see `dialogs::time_input`) |
 | A menu | `w::menu_item`, `w::menu_rule`, `w::menu_heading`, `w::menu_danger` |
 | Nothing to show yet | `w::empty_state(ui, t, icon, title)` (an icon and a title only) |
+| Something that opens and folds | `w::unfold(ui, id, open, \|ui\| ..)`; for rows in a list `w::drawer(ui, id, open)` … `.end(ui)`; its caret `w::caret` |
+| A row of choices or buttons that may lack room | `w::segmented_within` and `w::folded` (become a dropdown), `w::button_in(ui, slim, ..)` (only its icon, the name on hover) |
 
 ## 2. Forms and dialogs
 
@@ -52,6 +54,12 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
   leaves `desks.corner` free at its right for the fold button it has on its own. No
   maximize or close button, and no fold button where there are tabs: a click on the
   tab in front folds the panel, a double-click fills the window.
+- **Nothing overlaps or is cut off in a small tile** (down to 236×130): choices become a
+  dropdown, buttons their icons, long names end in "…". The tests
+  `nothing_overlaps_in_small_tiles*` (`desk/tests.rs`) check every panel at five sizes, in
+  English, German and Russian. Only a wide table may scroll sideways.
+- **One motion:** whatever opens, folds or makes room moves with `motion::glide` (0.24 s,
+  as tiles do), and what's below follows it without a jump.
 - **A change in %** in a table is a `widgets::change_pill` (a soft pill, an arrow, no
   sign) and a small price chart a `widgets::trend`. The price is semibold, the other
   numbers quiet, headings short ("1W", the full name on hover), rows 36 high with a

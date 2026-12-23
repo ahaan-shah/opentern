@@ -426,30 +426,118 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, label: impl Into<egui::WidgetText>) 
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// Content that unfolds and folds smoothly: its height eases with `open`
-/// (and it fades), clipped meanwhile; the full height is last frame's.
+/// Content that unfolds and folds with the tiles' glide: its height eases
+/// with `open` (and it fades), clipped meanwhile; the full height is last
+/// frame's. Everything that opens in place goes through here.
 pub fn unfold(ui: &mut Ui, id: egui::Id, open: bool, add: impl FnOnce(&mut Ui)) {
-    let k = motion::toggle(ui.ctx(), id, open, motion::STANDARD);
-    if k <= 0.0 {
-        return;
+    let k = motion::glide(ui.ctx(), id, open);
+    unfold_by(ui, id, k, add);
+}
+
+/// [`unfold`], `k` open (0 to 1).
+pub fn unfold_by(ui: &mut Ui, id: egui::Id, k: f32, add: impl FnOnce(&mut Ui)) {
+    if k > 0.0 {
+        let d = Drawer::begin(ui, id, k);
+        add(ui);
+        d.end(ui);
     }
-    let full: f32 = ui.data(|d| d.get_temp(id.with("h"))).unwrap_or(0.0);
-    let top = ui.cursor().min;
-    let w = ui.available_width();
-    let mut child = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(Rect::from_min_size(top, vec2(w, f32::INFINITY)))
-            .layout(egui::Layout::top_down(egui::Align::Min)),
-    );
-    child.multiply_opacity(k);
-    let shown = if k < 1.0 { full * k } else { f32::INFINITY };
-    let mut clip = child.clip_rect();
-    clip.max.y = clip.max.y.min(top.y + shown);
-    child.set_clip_rect(clip);
-    add(&mut child);
-    let h = child.min_rect().height();
-    ui.data_mut(|d| d.insert_temp(id.with("h"), h));
-    ui.allocate_exact_size(vec2(w, if k < 1.0 { (full * k).min(h) } else { h }), Sense::hover());
+}
+
+/// A section's rows in a list drawn row by row, opening and folding as
+/// [`unfold`]'s do, the rows below following. Begin it with [`drawer`] after
+/// the section's head and end it with [`Drawer::end`] after its last row; in
+/// between, the `Ui` is the section's own.
+#[must_use]
+pub struct Drawer {
+    id: egui::Id,
+    k: f32,
+    full: f32,
+    /// The list's `Ui`, while the section's stands in for it.
+    list: Ui,
+}
+
+/// `None`: shut, its rows aren't drawn.
+pub fn drawer(ui: &mut Ui, id: egui::Id, open: bool) -> Option<Drawer> {
+    let k = motion::glide(ui.ctx(), id, open);
+    (open || k > 0.0).then(|| Drawer::begin(ui, id, k))
+}
+
+impl Drawer {
+    fn begin(ui: &mut Ui, id: egui::Id, k: f32) -> Drawer {
+        // (Not measured yet: laid out unseen.)
+        let full: f32 = ui.data(|d| d.get_temp(id.with("h"))).unwrap_or(0.0);
+        let room = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), f32::INFINITY));
+        let mut own = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt(id)
+                .max_rect(room)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        if k < 1.0 {
+            own.multiply_opacity(k);
+            let clip = own.clip_rect();
+            own.set_clip_rect(clip.with_max_y(clip.max.y.min(room.top() + full * k)));
+        }
+        std::mem::swap(ui, &mut own);
+        Drawer { id, k, full, list: own }
+    }
+
+    pub fn end(mut self, ui: &mut Ui) {
+        std::mem::swap(ui, &mut self.list);
+        let own = self.list;
+        let h = own.min_rect().height();
+        ui.data_mut(|d| d.insert_temp(self.id.with("h"), h));
+        let shown = if self.k < 1.0 { (self.full * self.k).min(h) } else { h };
+        ui.allocate_exact_size(vec2(own.max_rect().width(), shown), Sense::hover());
+        // The gap under it opens along with it, so nothing jumps at either end.
+        if self.k < 1.0 {
+            ui.add_space(-ui.spacing().item_spacing.y * (1.0 - self.k));
+        }
+    }
+}
+
+/// A caret pointing right, turned down by `k` (0 shut, 1 open).
+pub fn caret(p: &egui::Painter, at: egui::Pos2, k: f32, size: f32, color: Color32) {
+    use std::f32::consts::FRAC_PI_2;
+    let glyph = crate::icons::ph::CARET_DOWN.to_string();
+    turned(p, at, &glyph, (k - 1.0) * FRAC_PI_2, size, color);
+}
+
+/// An icon turned about its own centre.
+pub fn turned(p: &egui::Painter, at: egui::Pos2, glyph: &str, angle: f32, size: f32, color: Color32) {
+    let galley = p.layout_no_wrap(glyph.to_string(), theme::regular(size), color);
+    let from = at - egui::emath::Rot2::from_angle(angle) * (galley.size() / 2.0);
+    p.add(egui::epaint::TextShape::new(from, galley, color).with_angle(angle));
+}
+
+/// A choice without the room for its buttons: the one picked and a caret,
+/// the rest in its menu. Tab rows in small tiles fold into this.
+pub fn folded<V: PartialEq + Copy>(
+    ui: &mut Ui,
+    id: egui::Id,
+    current: &mut V,
+    options: &[(V, &str)],
+    max_w: f32,
+) -> egui::InnerResponse<bool> {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let wd = (widest(ui, font, options.iter().map(|o| o.1)) + 46.0)
+        .min(max_w)
+        .max(44.0);
+    let now = options.iter().find(|o| o.0 == *current).map_or("", |o| o.1);
+    let h = ui.spacing().interact_size.y.max(26.0);
+    let mut changed = false;
+    // egui's combo cuts its text to the room it's given, not to its width.
+    let r = ui
+        .allocate_ui_with_layout(vec2(wd, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            combo(id).selected_text(now).width(wd).truncate().show_ui(ui, |ui| {
+                for (v, name) in options {
+                    changed |= option_value(ui, current, *v, *name).changed();
+                }
+            })
+        })
+        .inner
+        .response;
+    egui::InnerResponse::new(changed, r)
 }
 
 /// A round radio button. Drop-in for `Ui::radio_value`.
@@ -504,7 +592,7 @@ pub fn segmented<V: PartialEq + Copy>(ui: &mut Ui, t: &Theme, current: &mut V, o
 }
 
 /// `segmented`, its options closer together (down to half the usual
-/// padding) to stay within `max_w` where it can.
+/// padding) to stay within `max_w`; past that it folds into a dropdown.
 pub fn segmented_within<V: PartialEq + Copy>(
     ui: &mut Ui,
     t: &Theme,
@@ -522,6 +610,9 @@ pub fn segmented_within<V: PartialEq + Copy>(
     let pad = ((max_w - 6.0 - text) / options.len().max(1) as f32).clamp(12.0, 24.0);
     let widths: Vec<f32> = galleys.iter().map(|g| g.size().x + pad).collect();
     let total: f32 = widths.iter().sum::<f32>() + 6.0;
+    if total > max_w + 1.0 {
+        return folded(ui, id, current, options, max_w).inner;
+    }
     let (rect, _) = ui.allocate_exact_size(vec2(total, 32.0), Sense::hover());
     let p = ui.painter().clone();
     let track = if t.dark { t.bg } else { t.sidebar };
@@ -651,6 +742,16 @@ pub fn button(ui: &mut Ui, kind: Kind, enabled: bool, icon: Option<&str>, label:
         resp.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
         resp
+    }
+}
+
+/// A [`button`] that's its icon alone where there's no room (`slim`), its
+/// label in the tooltip.
+pub fn button_in(ui: &mut Ui, slim: bool, kind: Kind, enabled: bool, icon: &str, label: &str) -> Response {
+    if slim {
+        button(ui, kind, enabled, Some(icon), "").on_hover_text(label)
+    } else {
+        button(ui, kind, enabled, Some(icon), label)
     }
 }
 
@@ -1833,5 +1934,61 @@ mod tests {
         assert!((v - 2.6).abs() < 1e-12, "{v}");
         assert_eq!(decimals_of(0.25), 2);
         assert_eq!(decimals_of(3.0), 0);
+    }
+
+    /// A section's rows slide out and back: what's under them moves all the
+    /// way without a jump, and no row shows over the section's head.
+    #[test]
+    fn a_drawers_rows_slide() {
+        let ctx = egui::Context::default();
+        let mut time = 0.0;
+        // Where the row under the section is, and the highest shown ink.
+        let mut frame = |open: bool, sliding: bool| {
+            time += 1.0 / 60.0;
+            let raw = egui::RawInput {
+                time: Some(time),
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(200.0, 400.0))),
+                ..Default::default()
+            };
+            let (mut under, mut head, mut shown) = (0.0, 0.0, f32::INFINITY);
+            let mut out = ctx.run_ui(raw, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                head = ui.allocate_exact_size(vec2(100.0, 20.0), Sense::hover()).0.bottom();
+                let id = egui::Id::new("section");
+                if sliding {
+                    if let Some(d) = drawer(ui, id, open) {
+                        for _ in 0..5 {
+                            let (r, _) = ui.allocate_exact_size(vec2(100.0, 20.0), Sense::hover());
+                            let seen = r.intersect(ui.clip_rect());
+                            if seen.is_positive() {
+                                shown = shown.min(seen.top());
+                            }
+                        }
+                        d.end(ui);
+                    }
+                } else {
+                    unfold(ui, id, open, |ui| {
+                        ui.allocate_exact_size(vec2(100.0, 116.0), Sense::hover());
+                    });
+                }
+                under = ui.allocate_exact_size(vec2(100.0, 20.0), Sense::hover()).0.top();
+            });
+            out.textures_delta.clear();
+            assert!(shown >= head, "{shown} over the head at {head}");
+            under
+        };
+        for sliding in [true, false] {
+            let shut = frame(false, sliding);
+            let mut ys = vec![shut];
+            ys.extend((0..30).map(|_| frame(true, sliding)));
+            assert_eq!(ys.last().unwrap() - shut, 120.0, "{ys:?}");
+            assert!(ys.windows(2).all(|w| (-0.1..40.0).contains(&(w[1] - w[0]))), "{ys:?}");
+            let mut ys = vec![shut + 120.0];
+            ys.extend((0..30).map(|_| frame(false, sliding)));
+            assert_eq!(*ys.last().unwrap(), shut, "{ys:?}");
+            assert!(ys.windows(2).all(|w| (-0.1..40.0).contains(&(w[0] - w[1]))), "{ys:?}");
+            // The other way of opening starts from its own state.
+            motion::snap(&ctx, egui::Id::new("section"));
+        }
     }
 }

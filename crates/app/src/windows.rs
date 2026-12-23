@@ -144,6 +144,7 @@ impl App {
         if self.overlays_here(vp) {
             self.overlays(&ctx);
         }
+        self.theme.finish(&ctx);
         // Where it is, saved with the layout.
         let w = &mut self.multi.windows[k];
         let (rect, maximized) = ui.input(|inp| kept(inp.viewport(), (w.rect, w.maximized)));

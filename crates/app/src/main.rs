@@ -26,6 +26,7 @@ mod backup;
 mod chart;
 mod claude;
 mod complete;
+mod crossfade;
 mod daemon;
 mod debugger;
 mod desk;

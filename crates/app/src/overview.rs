@@ -653,6 +653,12 @@ impl App {
     }
 
     fn overview_header(&mut self, ui: &mut Ui, t: &Theme) {
+        // Its name where there's no room for more.
+        let short = |m| match m {
+            Market::Us => tr("USA"),
+            Market::India => tr("India"),
+            Market::Crypto => tr("Crypto"),
+        };
         ui.spacing_mut().item_spacing.x = 4.0;
         let mut market = self.overview.market;
         let widest = w::widest(
@@ -660,15 +666,33 @@ impl App {
             egui::TextStyle::Body.resolve(ui.style()),
             Market::ALL.iter().map(|m| tr(m.label())),
         );
-        let combo = w::combo("overview-market")
-            .selected_text(tr(market.label()))
-            .width((widest + 34.0).max(110.0))
-            .show_ui(ui, |ui| {
-                for m in Market::ALL {
-                    w::option_value(ui, &mut market, m, tr(m.label()));
-                }
-            });
-        cursor::mark(ui, Spot::OverMarket, combo.response.rect);
+        let widest = (widest + 34.0).max(110.0);
+        // The period buttons keep their room and the picker gives way; in a
+        // small tile they fold into a dropdown, and in the smallest
+        // everything does.
+        let chips: f32 = Period::ALL
+            .iter()
+            .map(|p| w::widest(ui, theme::medium(13.0), [tr(p.label())]).max(14.0) + 20.0)
+            .sum();
+        let inner = ui.max_rect().width();
+        let folds = inner < widest + chips + 212.0;
+        let slim = inner < widest + 260.0;
+        let label = if slim { short(market) } else { tr(market.label()) };
+        let markets = Market::ALL.map(|m| (m, tr(m.label())));
+        let combo = if slim {
+            crate::shell::small_menu(ui, t, label, &mut market, &markets).response
+        } else {
+            w::combo("overview-market")
+                .selected_text(label)
+                .width(widest)
+                .show_ui(ui, |ui| {
+                    for (m, name) in markets {
+                        w::option_value(ui, &mut market, m, name);
+                    }
+                })
+                .response
+        };
+        cursor::mark(ui, Spot::OverMarket, combo.rect);
         if market != self.overview.market {
             self.overview.market = market;
             self.overview.sector = None;
@@ -687,14 +711,8 @@ impl App {
             );
             ui.add_space(2.0);
         }
-        w::vdivider(ui, t);
-        // The heatmap, or a chart in its place.
-        let map = map_button(ui, t, self.overview.chart.is_none(), 30.0, tr("Heatmap"));
-        cursor::mark(ui, Spot::OverMap, map.rect);
-        if map.clicked() && self.overview.chart.is_some() {
-            self.overview.chart = None;
-            self.overview.from_all = false;
-            self.save_overview();
+        if !slim {
+            w::vdivider(ui, t);
         }
         // Stocks here have no valuation numbers.
         let offered = [
@@ -706,22 +724,44 @@ impl App {
             Chart::Correlation,
             Chart::Contribution,
         ];
-        // The period buttons keep their room; the picker gives way.
-        let chips: f32 = Period::ALL
-            .iter()
-            .map(|p| w::widest(ui, theme::medium(13.0), [tr(p.label())]).max(14.0) + 20.0)
-            .sum();
-        let room = ui.available_width() - chips - 64.0;
-        let left = ui.cursor().min;
-        let picked = analysis::picker(ui, t, "overview-chart", &mut self.overview.chart, &offered, room);
-        let at = Rect::from_min_max(left, pos2(ui.min_rect().right(), ui.max_rect().bottom()));
-        cursor::mark(ui, Spot::OverChart, at.shrink2(vec2(0.0, 8.0)));
+        let picked = if slim {
+            let icon = match self.overview.chart {
+                None => ph::SQUARES_FOUR,
+                Some(_) => ph::CHART_BAR,
+            };
+            let views: Vec<(Option<Chart>, &str)> = std::iter::once((None, tr("Heatmap")))
+                .chain(offered.iter().map(|c| (Some(*c), tr(c.name()))))
+                .collect();
+            let r = crate::shell::small_menu(ui, t, icon, &mut self.overview.chart, &views);
+            cursor::mark(ui, Spot::OverMap, r.response.rect);
+            cursor::mark(ui, Spot::OverChart, r.response.rect);
+            r.inner
+        } else {
+            // The heatmap, or a chart in its place.
+            let map = map_button(ui, t, self.overview.chart.is_none(), 30.0, tr("Heatmap"));
+            cursor::mark(ui, Spot::OverMap, map.rect);
+            let back = map.clicked() && self.overview.chart.take().is_some();
+            let room = ui.available_width() - if folds { 110.0 } else { chips + 64.0 };
+            let left = ui.cursor().min;
+            let picked = analysis::picker(ui, t, "overview-chart", &mut self.overview.chart, &offered, room);
+            let at = Rect::from_min_max(left, pos2(ui.min_rect().right(), ui.max_rect().bottom()));
+            cursor::mark(ui, Spot::OverChart, at.shrink2(vec2(0.0, 8.0)));
+            picked || back
+        };
         if picked {
             self.overview.from_all = false;
             self.save_overview();
         }
-        w::vdivider(ui, t);
-        if analysis::periods(ui, t, &mut self.overview.period, self.overview.chart) {
+        if !slim {
+            w::vdivider(ui, t);
+        }
+        let chart = self.overview.chart;
+        let changed = if folds {
+            analysis::periods_folded(ui, t, &mut self.overview.period, chart)
+        } else {
+            analysis::periods(ui, t, &mut self.overview.period, chart)
+        };
+        if changed {
             self.save_overview();
         }
         if let Some(s) = self.overview.sector.clone() {
@@ -753,7 +793,7 @@ impl App {
             .flatten();
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            if room > 150.0 {
+            if room > 150.0 && !slim {
                 legend(ui, t, self.overview.period, board);
             }
             if let Some(e) = extended.filter(|_| room > 330.0) {

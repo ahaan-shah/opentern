@@ -1365,7 +1365,10 @@ impl App {
                 if !matches!(widget, Widget::Watchlist | Widget::Alerts | Widget::Claude) {
                     ui.horizontal(|ui| {
                         ui.set_height(26.0);
-                        ui.label(egui::RichText::new(tr(widget.title())).font(theme::semibold(14.0)));
+                        let font = theme::semibold(14.0);
+                        let room = ui.available_width() - self.desks.corner;
+                        let title = crate::format::elide_to(ui.painter(), tr(widget.title()), &font, room);
+                        ui.label(egui::RichText::new(title).font(font));
                         if widget == Widget::Calendar {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 ui.add_space(self.desks.corner);
@@ -1700,6 +1703,53 @@ fn elide(s: &str, max: usize) -> String {
 /// A compact text button for the range bar and panel tabs.
 pub(crate) fn small_button(ui: &mut Ui, t: &Theme, text: &str, active: bool) -> egui::Response {
     small_button_for(ui, t, text, active, Sense::click())
+}
+
+/// One with a caret that opens a menu of choices, for the tightest rows.
+/// Whether the choice changed.
+pub(crate) fn small_menu<V: PartialEq + Clone>(
+    ui: &mut Ui,
+    t: &Theme,
+    label: &str,
+    current: &mut V,
+    options: &[(V, &str)],
+) -> egui::InnerResponse<bool> {
+    let resp = small_button(ui, t, &format!("{label} {}", ph::CARET_DOWN), false);
+    let mut changed = false;
+    egui::Popup::menu(&resp).show(|ui| {
+        ui.set_min_width(150.0);
+        ui.spacing_mut().item_spacing.y = 1.0;
+        for (v, name) in options {
+            changed |= crate::widgets::option_value(ui, current, v.clone(), *name).changed();
+        }
+    });
+    egui::InnerResponse::new(changed, resp)
+}
+
+/// A row of them to pick from; a dropdown where there's no room for it.
+pub(crate) fn small_buttons<V: PartialEq + Copy>(
+    ui: &mut Ui,
+    t: &Theme,
+    id: &str,
+    current: &mut V,
+    options: &[(V, &str)],
+) {
+    let p = ui.painter();
+    let text = |s: &str| p.layout_no_wrap(s.to_string(), theme::medium(12.5), t.text).size().x;
+    let total: f32 = options.iter().map(|o| text(o.1) + 18.0).sum();
+    if total > ui.available_width() {
+        let room = ui.available_width();
+        crate::widgets::folded(ui, egui::Id::new(id), current, options, room);
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        for (v, label) in options {
+            if small_button(ui, t, label, *current == *v).clicked() {
+                *current = *v;
+            }
+        }
+    });
 }
 
 /// One that's a panel's tab: dragged, it takes the panel along.

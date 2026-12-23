@@ -4708,7 +4708,7 @@ fn pane_heights(ctx: &egui::Context, chart: &Chart, total: f32, total_w: f32) ->
         let full = total * p.weight.max(0.05) / total_w;
         let rows = chart.studies.iter().filter(|s| s.pane == p.id).count();
         let hidden = pane_folded(chart, p.id);
-        let t = crate::motion::toggle(ctx, Id::new(("pane-fold", chart.id, p.id)), hidden, 0.25);
+        let t = crate::motion::glide(ctx, Id::new(("pane-fold", chart.id, p.id)), hidden);
         let strip = (8.0 + rows as f32 * LEGEND_ROW + 4.0).min(full);
         let h = crate::motion::lerp(full, strip, t);
         freed += full - h;
@@ -5065,7 +5065,22 @@ fn legend(
         }
         // Collapsed, the price pane's legend keeps only the symbol's row.
         let folded = k == 0 && chart.legend_collapsed;
-        if k == 0 && !folded {
+        // They slide out from under the symbol's row and back.
+        let fold = Id::new(("legend-fold", chart.id, k));
+        let open = motion::glide(ui.ctx(), fold, !folded);
+        let whole = painter.clone();
+        let (from, mut painter) = (pos.y, painter);
+        // (All the way folded there are no rows to slide.)
+        let away = match open > 0.0 && open < 1.0 {
+            true => ui.data(|d| d.get_temp::<f32>(fold)).unwrap_or(0.0) * (1.0 - open),
+            false => 0.0,
+        };
+        if open < 1.0 {
+            painter.set_clip_rect(whole.clip_rect().with_min_y(from - 3.0));
+            painter.multiply_opacity(open);
+            pos.y -= away;
+        }
+        if k == 0 && open > 0.0 {
             for ci in 0..chart.compares.len() {
                 let c = &chart.compares[ci];
                 let col = c32(c.color);
@@ -5156,14 +5171,14 @@ fn legend(
             .map(|s| s.uid)
             .collect();
         let toggle = k == 0 && !(all.is_empty() && chart.compares.is_empty());
-        let uids = if folded { Vec::new() } else { all };
+        let uids = if open <= 0.0 { Vec::new() } else { all };
         // Indicator rows: a touch larger than the symbol's, with buttons
         // big enough to hit easily.
         let sfont = theme::regular(13.5);
         // As many rows as the pane has room for; when they don't all fit,
         // the last one says how many more there are.
         // (and the collapse button under them).
-        let bottom = g.rect.bottom() - 4.0 - if toggle { TOGGLE_ROW } else { 0.0 };
+        let bottom = g.rect.bottom() - 4.0 - if toggle { TOGGLE_ROW } else { 0.0 } - away;
         for (j, &uid) in uids.iter().enumerate() {
             let left = uids.len() - j;
             if left > 1 && pos.y + STUDY_ROW * left as f32 > bottom && pos.y + STUDY_ROW * 2.0 > bottom {
@@ -5346,8 +5361,11 @@ fn legend(
             }
             pos.y += height;
         }
+        if open > 0.0 {
+            ui.data_mut(|d| d.insert_temp(fold, pos.y + away - from));
+        }
         if toggle {
-            legend_toggle(ui, &painter, chart, pos, pal, t);
+            legend_toggle(ui, &whole, chart, pos, open, pal, t);
         }
     }
     let _ = FontId::default();
@@ -5358,7 +5376,15 @@ const TOGGLE_ROW: f32 = 26.0;
 
 /// Under the price pane's last legend row: folds the indicator rows away
 /// (the symbol's row stays) or brings them back. Faint until pointed at.
-fn legend_toggle(ui: &mut Ui, painter: &egui::Painter, chart: &mut Chart, pos: Pos2, pal: &Palette, t: &Theme) {
+fn legend_toggle(
+    ui: &mut Ui,
+    painter: &egui::Painter,
+    chart: &mut Chart,
+    pos: Pos2,
+    open: f32,
+    pal: &Palette,
+    t: &Theme,
+) {
     // Its left edge lines up with the rows' backing (`legend_backing`).
     let r = Rect::from_min_size(pos + vec2(-6.0, -1.0), vec2(30.0, 20.0));
     let resp = ui.interact(r, Id::new(("legend-toggle", chart.id)), Sense::click());
@@ -5375,13 +5401,9 @@ fn legend_toggle(ui: &mut Ui, painter: &egui::Painter, chart: &mut Chart, pos: P
     ));
     let collapsed = chart.legend_collapsed;
     // The size of the legend rows' own buttons.
-    painter.text(
-        r.center(),
-        Align2::CENTER_CENTER,
-        if collapsed { ph::CARET_DOWN } else { ph::CARET_UP },
-        theme::regular(15.0),
-        motion::with_alpha(pal.text2, 0.55 + 0.45 * over),
-    );
+    let ink = motion::with_alpha(pal.text2, 0.55 + 0.45 * over);
+    let angle = open * std::f32::consts::PI;
+    crate::widgets::turned(painter, r.center(), ph::CARET_DOWN, angle, 15.0, ink);
     let tip = if collapsed {
         tr("Show indicator legend")
     } else {

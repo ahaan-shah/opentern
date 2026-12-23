@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// How long tiles take to a new arrangement.
-const GLIDE: f32 = 0.24;
+const GLIDE: f32 = motion::GLIDE;
 /// A click on an open dock's own icon folds it once it can't be the first of
 /// a double-click (which gives it the whole desk).
 pub(super) const SECOND_CLICK: f64 = 0.22;
@@ -229,7 +229,7 @@ impl App {
         };
         let id = Id::new(("desk-tools", main));
         Fit {
-            tools: motion::toggle(ctx, id, !away, motion::STANDARD),
+            tools: motion::glide(ctx, id, !away),
             // (The main desk's button for it is in the bar below.)
             stub: if main { 0.0 } else { super::tree::FOLDED },
             snug: false,

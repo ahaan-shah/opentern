@@ -8,6 +8,7 @@
 //! (`LayoutSet`); `migrate` splits them into a layout each.
 
 use crate::app::App;
+use crate::chart::style::TimeZoneChoice;
 use crate::i18n::tr;
 use crate::icons::ph;
 use crate::keys::Action;
@@ -766,6 +767,41 @@ impl App {
             for c in w.saved.iter_mut().flat_map(|s| s.all_charts_mut()) {
                 c.style = style.clone();
                 c.own_style = false;
+            }
+        }
+        self.ws.changed += 1;
+        if self.layout_autosave {
+            self.save_other_workspaces();
+        }
+    }
+
+    /// Every chart of this desk's workspaces on the timezone `from` goes to
+    /// `to` (the default changed).
+    pub(crate) fn follow_timezone(&mut self, from: &TimeZoneChoice, to: &TimeZoneChoice) {
+        let follow = |s: &mut crate::chart::style::ChartStyle| {
+            if s.timezone == *from {
+                s.timezone = to.clone();
+            }
+        };
+        self.each_chart(|a| {
+            let mut s = a.chart.style.clone();
+            follow(&mut s);
+            if s != a.chart.style {
+                a.set_chart_style(s);
+            }
+            if let Some(g) = &mut a.chart.style_given {
+                follow(g);
+            }
+        });
+        for c in self.multi.hidden() {
+            follow(&mut c.style);
+        }
+        let current = self.ws.current;
+        for (i, w) in self.ws.list.iter_mut().enumerate() {
+            if i != current {
+                for c in w.saved.iter_mut().flat_map(|s| s.all_charts_mut()) {
+                    follow(&mut c.style);
+                }
             }
         }
         self.ws.changed += 1;

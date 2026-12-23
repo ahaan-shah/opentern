@@ -538,14 +538,9 @@ impl App {
         if ctx.memory(|m| m.has_focus(id)) {
             self.editor.find.selected = Some((id, selection(&ctx, id)));
         }
-        let shown = motion::toggle(
-            &ctx,
-            Id::new("editor-find-shown"),
-            self.editor.find.bar.is_some(),
-            motion::MICRO,
-        );
+        let shown = motion::glide(&ctx, Id::new("editor-find-shown"), self.editor.find.bar.is_some());
         let replacing = self.editor.find.bar == Some(Bar::Find) && self.editor.find.replacing && !readonly;
-        let unfold = motion::toggle(&ctx, Id::new("editor-find-unfold"), replacing, motion::MICRO);
+        let unfold = motion::glide(&ctx, Id::new("editor-find-unfold"), replacing);
         let Some(bar) = self.editor.find.bar else {
             self.editor.find.near = ctx.memory(|m| m.has_focus(id));
             return;

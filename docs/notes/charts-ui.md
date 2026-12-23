@@ -1040,5 +1040,14 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   (`motion::key`) when each window needs its own.
 - eframe takes screenshots of the main window only; snapshots in the others read the
   pixels back (`snapshot::Read`).
+- **The icon by a desk's name** shows its own panels up to `GLYPH_MOST` (4), then four
+  even blocks.
+- **The default timezone** (Settings → General) is `App::set_default_timezone`: charts
+  still on the old default follow, ones given their own keep it. A desk that isn't on
+  screen follows when it's back (`Desk::timezone` is the default its charts last saw).
+- **Switching themes crossfades** (`crossfade.rs`, `theme::Step`): the last frame is copied
+  on the graphics card (OpenGL) and faded out over the new theme. Mixing the two themes'
+  colours, the old way, flickered: many colours are cached or picked by dark/light. It's
+  still the fallback without OpenGL (Windows on wgpu, tests).
 - While the main window is minimized, the others stand still where the system says so
   (Windows, macOS), like charts in their own windows.

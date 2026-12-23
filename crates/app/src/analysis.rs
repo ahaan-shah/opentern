@@ -455,6 +455,28 @@ pub fn periods(ui: &mut Ui, t: &Theme, period: &mut Period, chart: Option<Chart>
     changed
 }
 
+/// The periods in a dropdown, for a small tile; only those the chart shows.
+pub fn periods_folded(ui: &mut Ui, t: &Theme, period: &mut Period, chart: Option<Chart>) -> bool {
+    if chart.is_some_and(|c| !c.uses_period()) {
+        return false;
+    }
+    let min = chart.map_or(Period::Day, Chart::min_period);
+    let options: Vec<(Period, &str)> = Period::ALL
+        .into_iter()
+        .filter(|p| p.index() >= min.index())
+        .map(|p| (p, tr(p.label())))
+        .collect();
+    let mut shown = shown_period(*period, chart);
+    let r = crate::shell::small_menu(ui, t, tr(shown.label()), &mut shown, &options);
+    for (p, _) in &options {
+        cursor::mark(ui, Spot::OverPeriod(*p), r.response.rect);
+    }
+    if r.inner {
+        *period = shown;
+    }
+    r.inner
+}
+
 /// One period button: the picked one on a soft accent fill, the ones a
 /// chart can't show dimmed.
 fn period_chip(ui: &mut Ui, t: &Theme, label: &str, on: bool, usable: bool) -> egui::Response {

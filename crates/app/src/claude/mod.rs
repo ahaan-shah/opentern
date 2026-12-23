@@ -2560,6 +2560,10 @@ impl App {
                         self.claude.still_menu = None;
                         self.claude.renaming = self.claude.active.zip(title.clone());
                     }
+                    // (Not one or two letters of it, in a small tile.)
+                    if ui.available_width() < 64.0 {
+                        return;
+                    }
                     // A started chat's title is renamed with a click on it.
                     let Some(id) = self.claude.active.filter(|_| title.is_some()) else {
                         ui.add_space(TITLE_PAD);
@@ -5119,49 +5123,53 @@ fn steps(
                 if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     out.fold = true;
                 }
-                if !open {
-                    return;
-                }
             }
-            for (k, it) in items.iter().enumerate() {
-                let index = first + k;
-                match it {
-                    Item::Tool {
-                        tool,
-                        label,
-                        result,
-                        error,
-                        ..
-                    } => {
-                        let shown = expanded.contains(&(chat, index));
-                        if step_row(ui, t, tool_icon(tool), &trl(label), result.is_some(), *error, shown)
-                            && result.is_some()
-                        {
-                            out.toggle = Some((chat, index));
+            // The steps slide out of the pill, and back into it.
+            let fold = egui::Id::new(("steps-fold", chat, first));
+            crate::widgets::unfold(ui, fold, open || !foldable, |ui| {
+                for (k, it) in items.iter().enumerate() {
+                    let index = first + k;
+                    match it {
+                        Item::Tool {
+                            tool,
+                            label,
+                            result,
+                            error,
+                            ..
+                        } => {
+                            let shown = expanded.contains(&(chat, index));
+                            if step_row(ui, t, tool_icon(tool), &trl(label), result.is_some(), *error, shown)
+                                && result.is_some()
+                            {
+                                out.toggle = Some((chat, index));
+                            }
+                            if let Some(r) = result {
+                                let fold = egui::Id::new(("step-fold", chat, index));
+                                crate::widgets::unfold(ui, fold, shown, |ui| {
+                                    let text: String = r.chars().take(4000).collect();
+                                    egui::Frame::new()
+                                        .inner_margin(Margin {
+                                            left: 4,
+                                            right: 4,
+                                            top: 2,
+                                            bottom: 8,
+                                        })
+                                        .show(ui, |ui| code_block(ui, t, &text, "", (chat, index)));
+                                });
+                            }
                         }
-                        if shown && let Some(r) = result {
-                            let text: String = r.chars().take(4000).collect();
-                            egui::Frame::new()
-                                .inner_margin(Margin {
-                                    left: 4,
-                                    right: 4,
-                                    top: 2,
-                                    bottom: 8,
-                                })
-                                .show(ui, |ui| code_block(ui, t, &text, "", (chat, index)));
+                        Item::Ask { label, state, .. } => {
+                            let (icon, word) = match state {
+                                AskState::Allowed => (ph::CHECK, tr("Allowed")),
+                                AskState::Denied => (ph::PROHIBIT, tr("Declined")),
+                                _ => (ph::CLOCK, tr("Not answered")),
+                            };
+                            step_row(ui, t, icon, &format!("{word}: {}", trl(label)), true, false, false);
                         }
+                        _ => {}
                     }
-                    Item::Ask { label, state, .. } => {
-                        let (icon, word) = match state {
-                            AskState::Allowed => (ph::CHECK, tr("Allowed")),
-                            AskState::Denied => (ph::PROHIBIT, tr("Declined")),
-                            _ => (ph::CLOCK, tr("Not answered")),
-                        };
-                        step_row(ui, t, icon, &format!("{word}: {}", trl(label)), true, false, false);
-                    }
-                    _ => {}
                 }
-            }
+            });
         });
     out
 }
