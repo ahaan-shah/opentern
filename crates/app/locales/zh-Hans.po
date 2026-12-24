@@ -1948,6 +1948,9 @@ msgstr "无法打开此图片"
 msgid "Couldn't open this layout"
 msgstr "无法打开此布局"
 
+msgid "Couldn't open your desks"
+msgstr "无法打开你的工作台"
+
 #, message
 msgid "Couldn't open {file}: {why}."
 msgstr "无法打开 {file}：{why}。"
@@ -7882,6 +7885,9 @@ msgstr "它们可以更改设置、同步图表、锁定绘图和保存图片，
 
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "由每根K线内更小的K线构成，成交量会落在实际成交的价格上。"
+
+msgid "They're damaged, or saved by a newer Opentern."
+msgstr "它们已损坏，或由更新版本的 Opentern 保存。"
 
 msgid "Thinking"
 msgstr "思考中"

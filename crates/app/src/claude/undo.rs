@@ -529,9 +529,7 @@ impl App {
                     a.agent_adds_study();
                     a.chart.apply_study_template(set);
                     // The scripts' old runs go before they start again.
-                    let scripts = std::mem::take(&mut a.chart.pending_scripts);
-                    a.sync_scripts();
-                    a.chart.pending_scripts = scripts;
+                    a.scripts.clear();
                     a.sync_scripts();
                 });
             }

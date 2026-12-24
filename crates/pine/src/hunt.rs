@@ -2389,3 +2389,37 @@ fn sec_sees_a_field_changed_through_a_method_get() {
         assert_eq!(p[0][39], 39.0, "{change}");
     }
 }
+
+/// What a call gives is known from the right argument: `ta.valuewhen`'s is
+/// the source, not the condition (issue #147), and whole numbers stay whole.
+#[test]
+fn overloads_see_what_a_call_gives() {
+    let kinds = "method kind(bool x) => 1\nmethod kind(int x) => 2\nmethod kind(float x) => 3\nmethod kind(color x) => 4\nmethod kind(array<float> x) => 5\nmethod kind(array<string> x) => 6\nup = close > open\n";
+    for (what, want) in [
+        ("ta.valuewhen(up, color.red, 0)", 4.0),
+        ("ta.valuewhen(up, close, 0)", 3.0),
+        ("ta.valuewhen(up, up, 0)", 1.0),
+        ("ta.valuewhen(up, 7, 0)", 2.0),
+        ("ta.valuewhen(source = close, condition = up, occurrence = 0)", 3.0),
+        ("nz(replacement = 1, source = close)", 3.0),
+        ("math.max(1, 2)", 2.0),
+        ("math.max(1, close)", 3.0),
+        ("math.min(3, 2, 1.5)", 3.0),
+        ("math.abs(-3)", 2.0),
+        ("ta.change(up)", 1.0),
+        ("ta.change(close)", 3.0),
+        ("array.from(1, 2.5)", 5.0),
+        ("str.split(\"a b\", \" \")", 6.0),
+        ("str.pos(\"ab\", \"b\")", 2.0),
+        ("ta.pivot_point_levels(\"Traditional\", up)", 5.0),
+    ] {
+        assert_eq!(last(&format!("{kinds}x = {what}\nplot(x.kind())")), want, "{what}");
+    }
+    // Text isn't something it takes, as on TradingView.
+    let src = "//@version=6\nindicator(\"T\")\nx = ta.valuewhen(close > open, \"long\", 0)\nplot(close)";
+    let e = compile(src, "t.pine", Env::default())
+        .err()
+        .expect("refused")
+        .to_string();
+    assert!(e.contains("is text"), "{e}");
+}

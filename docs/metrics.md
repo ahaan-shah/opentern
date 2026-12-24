@@ -30,11 +30,16 @@ currency; percentages of initial capital unless stated.
   intrabar path; when several trigger in one segment, the one nearest the segment start
   fills first. A trailing stop activates `trail_points` ticks into profit (or at
   `trail_price`) and then trails the best price by `trail_offset` ticks — verify.
+  It's one position's (`Broker::run_of`): the next one starts afresh, also when it opens
+  as the last one closes or at the open after.
 - OCA groups: `strategy.oca.cancel` cancels the group's other orders when one fills;
   `reduce` lowers their quantity by the filled amount.
 - `strategy.risk.allow_entry_in`: an entry the other way closes the position instead.
   The other `strategy.risk.*` rules close everything and stop new orders (for the
-  day, or for good) once broken.
+  day, or for good) once broken; broken by the closing side of a reversal, the new side
+  doesn't open, in the bar and at its close.
+- Strict margin turns a reversal away only for what it would really open: nothing under
+  `allow_entry_in`, and at most `strategy.risk.max_position_size`.
 - Slippage: ticks × mintick against market and stop fills. Commission per fill:
   percent of notional, cash per contract, or cash per order.
 - Qty: fixed, cash / price, or percent of equity, **worked out when the order is

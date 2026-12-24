@@ -221,6 +221,33 @@ impl Default for Arrangement {
     }
 }
 
+/// One of TradingView's date ranges: it picks an interval and fits that much
+/// history on screen.
+pub(crate) struct DateRange {
+    pub label: &'static str,
+    tf: &'static str,
+    /// 0 since New Year, -1 all there is.
+    days: i64,
+    /// What it shows, as its tooltip says.
+    pub tip: &'static str,
+}
+
+const fn range(label: &'static str, tf: &'static str, days: i64, tip: &'static str) -> DateRange {
+    DateRange { label, tf, days, tip }
+}
+
+pub(crate) const RANGES: [DateRange; 9] = [
+    range("1D", "1m", 1, nt!("1 day in 1 minute intervals")),
+    range("5D", "5m", 5, nt!("5 days in 5 minute intervals")),
+    range("1M", "30m", 30, nt!("1 month in 30 minute intervals")),
+    range("3M", "1h", 91, nt!("3 months in 1 hour intervals")),
+    range("6M", "2h", 182, nt!("6 months in 2 hour intervals")),
+    range(nt!("YTD"), "1D", 0, nt!("Year to date in 1 day intervals")),
+    range("1Y", "1D", 365, nt!("1 year in 1 day intervals")),
+    range("5Y", "1W", 1826, nt!("5 years in 1 week intervals")),
+    range(nt!("All"), "1M", -1, nt!("All history in 1 month intervals")),
+];
+
 impl App {
     /// The whole window: the shown desk, or one being made.
     pub(crate) fn shell(&mut self, ui: &mut Ui) {
@@ -1541,28 +1568,21 @@ impl App {
                         self.show_tools(!self.layout.toolbar);
                     }
                 }
-                // TradingView's date ranges: each picks an interval and
-                // fits that much history on screen.
-                for (label, tf, days, tip) in [
-                    ("1D", "1m", 1, nt!("1 day in 1 minute intervals")),
-                    ("5D", "5m", 5, nt!("5 days in 5 minute intervals")),
-                    ("1M", "30m", 30, nt!("1 month in 30 minute intervals")),
-                    ("3M", "1h", 91, nt!("3 months in 1 hour intervals")),
-                    ("6M", "2h", 182, nt!("6 months in 2 hour intervals")),
-                    (nt!("YTD"), "1D", 0, nt!("Year to date in 1 day intervals")),
-                    ("1Y", "1D", 365, nt!("1 year in 1 day intervals")),
-                    ("5Y", "1W", 1826, nt!("5 years in 1 week intervals")),
-                    (nt!("All"), "1M", -1, nt!("All history in 1 month intervals")),
-                ] {
-                    if small_button(ui, t, tr(label), false).tip(tr(tip)).clicked()
-                        && let Some(tf) = Timeframe::parse(tf)
-                    {
-                        self.set_interval_synced(tf);
-                        self.chart.fit_days = Some(days);
+                for r in &RANGES {
+                    if small_button(ui, t, tr(r.label), false).tip(tr(r.tip)).clicked() {
+                        self.show_range(r);
                     }
                 }
             });
         });
+    }
+
+    /// Shows a date range on the active chart.
+    pub(crate) fn show_range(&mut self, r: &DateRange) {
+        if let Some(tf) = Timeframe::parse(r.tf) {
+            self.set_interval_synced(tf);
+            self.chart.fit_days = Some(r.days);
+        }
     }
 
     // ------------------------------------------------------ bottom panel

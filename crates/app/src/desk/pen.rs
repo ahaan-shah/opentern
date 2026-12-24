@@ -3,14 +3,14 @@
 //! into all of them, over the chart, and closes again when the pointer
 //! leaves; a click brings the toolbar back to its place.
 
-use super::dock::sidebar;
+use super::dock::pencil_to_sidebar;
 use super::{Piece, Side};
 use crate::app::App;
 use crate::chart::draw::Tool;
 use crate::i18n::tr;
+use crate::motion;
 use crate::tip::Tip;
-use crate::{motion, theme};
-use egui::{Align2, CornerRadius, Id, Order, Rect, Sense, Stroke, lerp, pos2, vec2};
+use egui::{CornerRadius, Id, Order, Rect, Sense, Stroke, lerp, pos2, vec2};
 
 /// The button's size, as the panels' own that fold them.
 pub(super) const SHUT: f32 = 26.0;
@@ -21,12 +21,12 @@ const EDGE: f32 = 6.0;
 /// How far off it still counts as on it, once open.
 const NEAR: f32 = 10.0;
 /// How long it takes to open and close. It goes the charts' whole height,
-/// so with the tiles' `GLIDE` it only flashed by.
-const OPEN: f32 = 0.42;
+/// so with the tiles' `GLIDE` it only flashed by, and 0.42 was slow.
+const OPEN: f32 = 0.3;
 /// How long the pointer rests on it before it opens, and how long it may be
 /// off it before it closes.
 const REST: f64 = 0.12;
-const LEAVE: f64 = 0.3;
+const LEAVE: f64 = 0.2;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Pen {
@@ -167,14 +167,9 @@ impl App {
                 p.rect_filled(at, soft, motion::with_alpha(t.hover_wash(), lit));
                 p.rect_filled(at, soft, motion::with_alpha(t.accent_soft(), on));
                 let ink = motion::lerp_color(motion::lerp_color(t.text2, t.text, lit), t.accent, on);
-                p.text(
-                    at.center(),
-                    Align2::CENTER_CENTER,
-                    Piece::DrawBar.icon(),
-                    theme::regular(SHUT * 0.6),
-                    motion::with_alpha(ink, 1.0 - open),
-                );
-                sidebar(&p, at.center(), self.tools_side(), false, motion::with_alpha(ink, open));
+                // (Done turning well before the card is open.)
+                let turned = motion::toggle(ctx, id.with("icon"), pen.open, motion::MICRO);
+                pencil_to_sidebar(&p, at.center(), self.tools_side(), turned, SHUT * 0.6, ink);
                 clicked = resp
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .tip(tr("Show the drawing toolbar"))

@@ -630,6 +630,22 @@ impl App {
                     iso(bars[i1].time)
                 ))
             }
+            "range" | "date_range" => {
+                // ("date_range" is a yes or no for sync: a word here.)
+                let want = ["range", "name", "date_range"].map(|k| st(a, k));
+                let want = norm(want.into_iter().find(|w| !w.is_empty()).unwrap_or(""));
+                let all = &crate::shell::RANGES;
+                match all.iter().find(|r| norm(r.label) == want) {
+                    Some(r) => {
+                        self.show_range(r);
+                        text(format!("On the chart: {}.", r.tip))
+                    }
+                    None => error(format!(
+                        "range is one of {}.",
+                        all.iter().map(|r| r.label).collect::<Vec<_>>().join(", ")
+                    )),
+                }
+            }
             "view" => text(self.view_note()),
             "pan" => {
                 let Some(n) = num(a, "bars").filter(|n| n.is_finite() && *n != 0.0) else {
@@ -1611,6 +1627,12 @@ impl App {
         // A custom index's own figures, beside its members'.
         if let Some(r) = sc.whole() {
             v["index"] = row(r);
+            let moved = |up: bool| {
+                let by = members().map(|r| r.get(Field::Change));
+                by.filter(|c| if up { *c > 0.0 } else { *c < 0.0 }).count()
+            };
+            v["members_up"] = json!(moved(true));
+            v["members_down"] = json!(moved(false));
         }
         pretty(&v)
     }
@@ -2163,6 +2185,18 @@ impl App {
                 }
                 Err(e) => error(e),
             },
+            "edit" => match find(self) {
+                Some(i) => {
+                    let mut x = self.alerts.list[i].0.clone();
+                    if let Err(e) = self.alert_edited(&mut x, a) {
+                        return error(e);
+                    }
+                    let what = x.condition.summary();
+                    self.save_alert(x);
+                    text(format!("Changed the alert: {what}."))
+                }
+                None => error("No alert with that id."),
+            },
             "delete" => match find(self) {
                 Some(i) => {
                     let id = self.alerts.list[i].0.id;
@@ -2195,6 +2229,10 @@ impl App {
                         "watchlist": x.list.as_ref().map(|l| &l.name),
                         "timeframe": x.tf,
                         "condition": x.condition.summary(),
+                        "freq": x.freq.key(),
+                        "message": x.message,
+                        "extended_hours": crate::watcher::extendable(x).then(|| x.ext == Some(true)),
+                        "expires": x.expires.map(iso),
                         "active": x.active,
                         "fired": x.fired,
                         "last_fired": x.last_fired.map(iso),

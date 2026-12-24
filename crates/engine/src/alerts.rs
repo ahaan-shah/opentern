@@ -76,6 +76,16 @@ pub enum Freq {
 impl Freq {
     pub const ALL: [Freq; 4] = [Freq::Once, Freq::OncePerBar, Freq::OncePerBarClose, Freq::EveryTime];
 
+    /// Its name in plain letters, for the agents' tools.
+    pub fn key(self) -> &'static str {
+        match self {
+            Freq::Once => "once",
+            Freq::OncePerBar => "once_per_bar",
+            Freq::OncePerBarClose => "once_per_bar_close",
+            Freq::EveryTime => "every_time",
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Freq::Once => "Only once",

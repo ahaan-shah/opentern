@@ -67,7 +67,7 @@ pub fn specs() -> Value {
     json!([
         tool(
             "get_chart",
-            "What the active chart shows: symbol, timeframe, chart type, the last bars' prices, every indicator and script on it with its latest values and any errors, and the script open in the editor.",
+            "What the active chart shows: symbol, timeframe, chart type, the last bars' prices, every indicator and script on it with its latest values and any errors, a US stock's pre-market, after-hours or overnight price while those are on (extended_hours; its change is from the last close), and the script open in the editor.",
             json!({}),
             &[]
         ),
@@ -85,7 +85,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "symbol_info",
-            "A symbol's facts: description, exchange, kind, currency, tick size, minimum quantity, timezone, today's or the next session (open now, opens, closes), and how many minutes its data is delayed. Default: the chart's symbol.",
+            "A symbol's facts: description, exchange, kind, currency, tick size, minimum quantity, timezone, today's or the next session (open now, opens, closes), a US stock's pre-market, after-hours or overnight price while those are on, and how many minutes its data is delayed. Default: the chart's symbol.",
             json!({"symbol": s("Optional, e.g. NSE:RELIANCE.")}),
             &[]
         ),
@@ -147,8 +147,10 @@ pub fn specs() -> Value {
         ),
         tool(
             "add_script_to_chart",
-            "Puts a script from the scripts folder on the active chart. Scripts on the chart reload by themselves when their file is saved.",
-            json!({"file": s("Path relative to the scripts folder.")}),
+            "Puts a script from the scripts folder on the active chart. Scripts on the chart reload by themselves when their file is saved. desk: another desk's name puts it on the chart there, as Run on does, and the user stays where they are.",
+            json!({"file": s("Path relative to the scripts folder."), "desk": s("Another desk, for its chart."),
+                   "inputs": {"type": "object", "description": "Optional: as for a built-in."},
+                   "style": {"type": "object", "description": "Optional: as indicator style takes it."}}),
             &["file"]
         ),
         tool(
@@ -194,9 +196,9 @@ pub fn specs() -> Value {
         ),
         tool(
             "chart_view",
-            "Changes how the active chart looks. Actions: chart_type {type: candles, hollow candles, bars, heikin ashi, line, area, baseline, renko, …}; go_to {from, to?} scrolls and zooms to a date range, loading older history; view (what's in view now: dates, bars, price range); pan {bars: negative = back in time, positive = forward}; zoom {bars: how many to show, or factor: 2 = closer, 0.5 = further}; price_range {low, high} fixes the price scale (neither = fit the bars again); reset (back to the latest bar); scale {log?, percent?, auto?, invert?: upside down, high at the bottom, price_only?: auto fits the candles only, indicators may go off screen}; layout {charts: 1-8} splits the window into that many charts; activate {chart: 1-based number} picks which one the tools act on; maximize {on?} shows the active chart alone (or all again); reset_sizes evens out charts the user resized; compare {symbol, mode: percent|scale|pane}; remove_compare {symbol}; indicator_template {name}; alert_lines {on?, scale?, color?, width?, line_style?}: on shows the price alerts as lines on the chart (dragging one moves its alert); scale (on by default) shows each as a tag with its price on the price scale (the user clicks it to edit the alert, drags it to move it); sync {symbol?, interval?, crosshair?, time?, date_range?: true or false} what a multi-chart layout keeps in step (answers with all five); new_charts {mode: copy|blank} what a new chart in the grid starts as; drawings_visible {on} hides or shows every drawing (nothing is deleted); lock_drawings {on?} locks or unlocks every drawing; magnet {on?} snaps the user's drawing points to prices.",
+            "Changes how the active chart looks. Actions: chart_type {type: candles, hollow candles, bars, heikin ashi, line, area, baseline, renko, …}; go_to {from, to?} scrolls and zooms to a date range, loading older history; view (what's in view now: dates, bars, price range); pan {bars: negative = back in time, positive = forward}; zoom {bars: how many to show, or factor: 2 = closer, 0.5 = further}; price_range {low, high} fixes the price scale (neither = fit the bars again); reset (back to the latest bar); range {range: 1D, 5D, 1M, 3M, 6M, YTD, 1Y, 5Y or All}: the date ranges under the chart, each with its own interval (3M is 1h bars, 5Y weekly ones); scale {log?, percent?, auto?, invert?: upside down, high at the bottom, price_only?: auto fits the candles only, indicators may go off screen}; layout {charts: 1-8} splits the window into that many charts; activate {chart: 1-based number} picks which one the tools act on; maximize {on?} shows the active chart alone (or all again); reset_sizes evens out charts the user resized; compare {symbol, mode: percent|scale|pane}; remove_compare {symbol}; indicator_template {name}; alert_lines {on?, scale?, color?, width?, line_style?}: on shows the price alerts as lines on the chart (dragging one moves its alert); scale (on by default) shows each as a tag with its price on the price scale (the user clicks it to edit the alert, drags it to move it); sync {symbol?, interval?, crosshair?, time?, date_range?: true or false} what a multi-chart layout keeps in step (answers with all five); new_charts {mode: copy|blank} what a new chart in the grid starts as; drawings_visible {on} hides or shows every drawing (nothing is deleted); lock_drawings {on?} locks or unlocks every drawing; magnet {on?} snaps the user's drawing points to prices.",
             json!({
-                "action": s("chart_type, go_to, view, pan, zoom, price_range, reset, scale, layout, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync, new_charts, drawings_visible, lock_drawings or magnet."),
+                "action": s("chart_type, go_to, view, pan, zoom, price_range, reset, range, scale, layout, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync, new_charts, drawings_visible, lock_drawings or magnet."),
                 "on": t("boolean"), "color": t("string"), "width": t("number"), "line_style": t("string"),
                 "type": t("string"), "from": t("string"), "to": t("string"),
                 "bars": t("number"), "factor": t("number"), "low": t("number"), "high": t("number"),
@@ -326,7 +328,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "screener",
-            "The Screener tab. Actions: get (setup, the lists there are, fields); set or run, either taking {universe?: a watchlist or custom index name (for other symbols make a watchlist first), timeframe?, filters?: [{field, op: above|below|crossed_above|crossed_below, value or against (another field, e.g. rsi crossed_above script for its MA, last above sma50), within? (crosses: on any of the last N bars, 1-20, default 1), closed? (true: leave out the bar still forming)}] (crossed_above 60 = above 60 now and at or below it the bar before: a fresh cross, not already above), scripts?: [{builtin or file, plot?, inputs?: {input id: value}}] (up to 15 script columns, in order; replaces them all; [] clears), script?: one such (the same as a list of one), columns?: the only columns to show, as field names (the rest are hidden; \"scripts\" = every script column, \"all\" = everything), hide?: columns to hide, show?: hidden ones to bring back}; results; to_watchlist {name, top?, replace?} makes a watchlist of the symbols that match, in the table's order. To save the setup for later, use templates (kind screener). run waits for the results (filtered rows, best change first; for a custom index its members, and \"index\" is the index itself). Fields: last, change, perf_week, perf_month, volume, rel_volume, rsi, sma50, sma200, atr, then script, script_2, … for the script columns (get names them).",
+            "The Screener tab. Actions: get (setup, the lists there are, fields); set or run, either taking {universe?: a watchlist or custom index name (for other symbols make a watchlist first), timeframe?, filters?: [{field, op: above|below|crossed_above|crossed_below, value or against (another field, e.g. rsi crossed_above script for its MA, last above sma50), within? (crosses: on any of the last N bars, 1-20, default 1), closed? (true: leave out the bar still forming)}] (crossed_above 60 = above 60 now and at or below it the bar before: a fresh cross, not already above), scripts?: [{builtin or file, plot?, inputs?: {input id: value}}] (up to 15 script columns, in order; replaces them all; [] clears), script?: one such (the same as a list of one), columns?: the only columns to show, as field names (the rest are hidden; \"scripts\" = every script column, \"all\" = everything), hide?: columns to hide, show?: hidden ones to bring back}; results; to_watchlist {name, top?, replace?} makes a watchlist of the symbols that match, in the table's order. To save the setup for later, use templates (kind screener). run waits for the results (filtered rows, best change first; for a custom index its members, \"index\" is the index itself, and members_up and members_down count its rising and falling members). Fields: last, change, perf_week, perf_month, volume, rel_volume, rsi, sma50, sma200, atr, then script, script_2, … for the script columns (get names them).",
             json!({
                 "action": s("get, set, run, results or to_watchlist."),
                 "name": t("string"), "replace": t("boolean"),
@@ -378,9 +380,9 @@ pub fn specs() -> Value {
         ),
         tool(
             "alerts",
-            "The user's alerts. Actions: list; create {one thing to watch, symbol? or watchlist?, op?: crossing|crossing_up|crossing_down|greater_than|less_than, freq?: once|once_per_bar|once_per_bar_close|every_time, timeframe?, extended_hours? (US stocks: also pre-market, after hours and overnight; default as the chart), expires_days?, message?, name?}. What to watch: value (a price); change_pct (a move in %, e.g. 5, with op up, down or either; over bars? bars of timeframe?, default 1 day); drawing (a line's id from drawings list: the price against it, following it if it moves); indicator with plot? (a plot of a study on the chart against value, or against the price without value); indicator with script_alert (a script's alertcondition title, or \"any\" for its alert() calls). watchlist: a list's name, every symbol in it watched on its own (for change_pct and indicators, not a price or a drawing); delete {id}; pause {id}; resume {id}; move {id, price} (a price alert's level, as dragging its line); delete_all {confirm: true} (every alert, no undo: ask the user first). tell_chat: true on create also notes it in this chat when it fires, and you're told with the user's next message (use it when the user wants to hear about it here).",
+            "The user's alerts. Actions: list; create {one thing to watch, symbol? or watchlist?, op?: crossing|crossing_up|crossing_down|greater_than|less_than, freq?: once|once_per_bar|once_per_bar_close|every_time, timeframe?, extended_hours? (US stocks: also pre-market, after hours and overnight; default as the chart), expires_days?, message?, name?}. What to watch: value (a price); change_pct (a move in %, e.g. 5, with op up, down or either; over bars? bars of timeframe?, default 1 day); drawing (a line's id from drawings list: the price against it, following it if it moves); indicator with plot? (a plot of a study on the chart against value, or against the price without value); indicator with script_alert (a script's alertcondition title, or \"any\" for its alert() calls). watchlist: a list's name, every symbol in it watched on its own (for change_pct and indicators, not a price or a drawing); delete {id}; pause {id}; resume {id}; move {id, price} (a price alert's level, as dragging its line); edit {id, name?, message?, freq?, expires_days? (0 = never), extended_hours?}; delete_all {confirm: true} (every alert, no undo: ask the user first). tell_chat: true on create also notes it in this chat when it fires, and you're told with the user's next message (use it when the user wants to hear about it here).",
             json!({
-                "action": s("list, create, delete, pause, resume, move or delete_all."),
+                "action": s("list, create, edit, delete, pause, resume, move or delete_all."),
                 "price": t("number"), "confirm": t("boolean"),
                 "value": t("number"), "op": t("string"), "symbol": t("string"),
                 "indicator": t("string"), "plot": t("string"), "freq": t("string"),
@@ -404,7 +406,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "desk",
-            "Desks: each is an arrangement of the app's panels with workspaces and layouts of its own. The main one has every panel, in two docks round the charts (its docks and charts can move to another side; nothing comes off); the others have the panels the user put on them. The context names the one the user is on, what's on it and the other desks; everything you do happens there. A tool whose panel isn't on the desk works in the background and answers the same: give the user the results, and offer to add the panel if they'd want it in view. Actions: get {desk?}: its panels, where they are and how big. add {panel, where?: left|right|top|bottom|tab, beside?, size?}: puts a panel on it: along that side of the desk, or of beside; tab makes it a tab of beside's (beside alone does too); without where it goes to its usual place. move takes the same. remove {panel}. resize {panel, size}. fold and unfold {panel} collapse it to its icons and open it. maximize {panel} gives it the whole desk for now, restore brings the rest back. switch {desk}: takes the user there to stay. visit {desk}: takes the user, this chat and a copy of the chart to a desk made for the job (e.g. one with the Strategy Lab, for optimizing); when you've answered they go back by themself, with what you changed on the chart; back returns sooner. new {name?, panels}: makes one and shows it; panels: names, or {panel, where, beside, size}, the first being the main one. rename {desk?, name}, duplicate {desk?, name?}, delete {desk} (asks for confirm), window {desk?} (a window of its own, for another monitor). A panel is named by its title, or by where it is: left, right, top, bottom, middle (that whole stack of tabs). size: its share of the desk in percent.",
+            "Desks: each is an arrangement of the app's panels with workspaces and layouts of its own. The main one has every panel, in two docks round the charts (its docks and charts can move to another side; nothing comes off); the others have the panels the user put on them. The context names the one the user is on, what's on it and the other desks; everything you do happens there. A tool whose panel isn't on the desk works in the background and answers the same: give the user the results, and offer to add the panel if they'd want it in view. Actions: get {desk?}: its panels, where they are and how big. add {panel, where?: left|right|top|bottom|tab, beside?, size?}: puts a panel on it: along that side of the desk, or of beside; tab makes it a tab of beside's (beside alone does too); without where it goes to its usual place. move takes the same. remove {panel}. resize {panel, size}. fold and unfold {panel} collapse it to its icons and open it (Drawing tools: hides the toolbar, leaving a button in the charts' corner, and brings it back). maximize {panel} gives it the whole desk for now, restore brings the rest back. switch {desk}: takes the user there to stay. visit {desk}: takes the user, this chat and a copy of the chart to a desk made for the job (e.g. one with the Strategy Lab, for optimizing); when you've answered they go back by themself, with what you changed on the chart; back returns sooner. new {name?, panels}: makes one and shows it; panels: names, or {panel, where, beside, size}, the first being the main one. rename {desk?, name}, duplicate {desk?, name?}, delete {desk} (asks for confirm), window {desk?} (a window of its own, for another monitor). A panel is named by its title, or by where it is: left, right, top, bottom, middle (that whole stack of tabs). size: its share of the desk in percent.",
             json!({
                 "action": s("get, add, move, remove, resize, fold, unfold, maximize, restore, switch, visit, back, new, rename, duplicate, delete or window."),
                 "desk": s("A desk's name (default: the one the user is on)."),
@@ -462,7 +464,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "custom_index",
-            "The user's custom indices (Indices tab): baskets weighted like NSE's indices (free-float market cap by default, base 1000, rebalanced 1 April and 1 October keeping the level), charted as CUSTOM:<TICKER>. Actions: list; get {name} (value, day change, the index's metrics and every member's weight, price and metrics: returns, P/E, EV/EBITDA, growth, margins, RSI, vs 50/200 SMA); compare (every index's numbers side by side); get or compare with view (a chart, below) and period gives that chart's numbers and findings instead; create {name, symbols, weighting?: free_float|market_cap|equal, icon?, color?}; edit {name, new_name?, symbols? (replaces the members), add?, remove?, weighting?, icon?, color?} (a member change rebalances); icon is its logo, a word like bank, car or pill, or one emoji, and color a hex colour (left out: picked from the name); exclude/include {name, symbols} unticks or ticks members on the board: left-out members stay listed but don't count, and the index is rebuilt over its whole history from the ticked ones; The index reaches back as far as its oldest member's prices; a younger member joins the day after it lists (chain-linked, level kept), as NSE adds a stock. get shows each member's history_years and prices_since; rebalance {name} (fresh share counts, new weights, same level); delete {name}; open {name or \"compare\", view?: table, map or a chart of its members (all, performance, leaders, returns, rotation, correlation, valuation, contribution), period? (1D to 1Y), metric? (the map's colour, or valuation's measure)} shows it on the Indices tab and the chart. create, edit and rebalance answer with the board once the members' data is in.",
+            "The user's custom indices (Indices tab): baskets weighted like NSE's indices (free-float market cap by default, base 1000, rebalanced 1 April and 1 October keeping the level), charted as CUSTOM:<TICKER>. Actions: list; get {name} (value, day change, the index's metrics and every member's weight, price and metrics: returns, P/E, EV/EBITDA, growth, margins, RSI, vs 50/200 SMA); compare (every index's numbers side by side); get or compare with view (a chart, below) and period gives that chart's numbers and findings instead; create {name, symbols, weighting?: free_float|market_cap|equal, icon?, color?}; edit {name, new_name?, symbols? (replaces the members), add?, remove?, weighting?, icon?, color?} (a member change rebalances); icon is its logo: a word like bank, car or pill, or one emoji; color its colour: #RRGGBB or a name (auto for either, or left out of create: picked from the index's name); exclude/include {name, symbols} unticks or ticks members on the board: left-out members stay listed but don't count, and the index is rebuilt over its whole history from the ticked ones; The index reaches back as far as its oldest member's prices; a younger member joins the day after it lists (chain-linked, level kept), as NSE adds a stock. get shows each member's history_years and prices_since; rebalance {name} (fresh share counts, new weights, same level); delete {name}; open {name or \"compare\", view?: table, map or a chart of its members (all, performance, leaders, returns, rotation, correlation, valuation, contribution), period? (1D to 1Y), metric? (the map's colour, or valuation's measure)} shows it on the Indices tab and the chart. create, edit and rebalance answer with the board once the members' data is in.",
             json!({
                 "action": s("list, get, compare, create, edit, include, exclude, rebalance, delete or open."),
                 "name": s("The index's name or ticker."),
@@ -489,7 +491,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "settings",
-            "Settings as the user changes them in Settings and the Chart settings dialog. get: every setting below with its value now and what it takes. set {chart?: {…}, scope?, app?: {…}}. chart (the Chart settings dialog; scope: chart = the active one, workspace = every chart in this workspace (default), all = every chart and new ones): line_width, baseline_level, box_size, atr_length, pnf_reversal, line_break, row_ticks, imbalance, precision, timezone (exchange, utc, local or e.g. Asia/Kolkata), extended_hours (pre-market, after-hours and overnight bars), show_body, show_borders, show_wick, color_on_prev_close; the status line: show_title, show_ohlc, show_bar_change, show_volume (the figure only: the volume bars are the Volume indicator, so indicator hide), show_study_titles, show_study_inputs, show_study_values; scales and lines: last_price_line, last_price_label, countdown, ext_price_label, ext_price_line, study_labels, high_low_labels, price_only, alert_tags, alert_lines, alert_width, alert_style, scale_font; the canvas: top_margin, bottom_margin, right_margin, gradient, show_grid_vert, show_grid_horz, crosshair_style, watermark. Colours are appearance's and the chart type chart_view's. app: symbol_logos (bool), large_numbers {us?, india?, crypto?: millions or lakhs}, alert_sound {tone?, repeat?: until_stopped or a count, volume?: 0-100}, when_closed: pause, keep_checking or keep_checking_after_restart (alerts while Opentern is closed). The rest of Settings (shortcuts, data providers, agents, folders, language, the proxy, updates) is the user's to change.",
+            "Settings as the user changes them in Settings and the Chart settings dialog. get: every setting below with its value now and what it takes. set {chart?: {…}, scope?, app?: {…}}. chart (the Chart settings dialog; scope: chart = the active one, workspace = every chart in this workspace (default), all = every chart and new ones): line_width, baseline_level, box_size, atr_length, pnf_reversal, line_break, row_ticks, imbalance, precision, timezone (exchange, utc, local or e.g. Asia/Kolkata), extended_hours (pre-market, after-hours and overnight bars), show_body, show_borders, show_wick, color_on_prev_close; the status line: show_title, show_ohlc, show_bar_change, show_volume (the figure only: the volume bars are the Volume indicator, so indicator hide), show_study_titles, show_study_inputs, show_study_values; scales and lines: last_price_line, last_price_label, countdown, ext_price_label, ext_price_line, study_labels, high_low_labels, price_only, alert_tags, alert_lines, alert_width, alert_style, scale_font; the canvas: top_margin, bottom_margin, right_margin, gradient, show_grid_vert, show_grid_horz, crosshair_style, watermark. Colours are appearance's and the chart type chart_view's. app: timezone (what charts start with), hidden_files (bool: in the Editor's explorer), symbol_logos (bool), large_numbers {us?, india?, crypto?: millions or lakhs}, alert_sound {tone?, repeat?: until_stopped or a count, volume?: 0-100}, when_closed: pause, keep_checking or keep_checking_after_restart (alerts while Opentern is closed). The rest of Settings (shortcuts, data providers, agents, folders, language, the proxy, updates) is the user's to change.",
             json!({
                 "action": s("get or set."),
                 "chart": {"type": "object", "description": "For set: chart settings by name, e.g. {\"show_volume\": false, \"timezone\": \"utc\"}."},
@@ -671,13 +673,19 @@ impl App {
                 if !self.script_files().contains(&f) {
                     return Some(error(format!("There's no {f} in the scripts folder.")));
                 }
+                if !s("desk").is_empty() {
+                    return Some(self.script_elsewhere(&f, &s("desk")));
+                }
                 self.agent_adds_study();
                 if self.add_script(&f) {
-                    return Some(text(format!("Confirm the inputs for {f} in Opentern.")));
+                    return Some(self.dress_added(None, format!("Confirm the inputs for {f} in Opentern."), a));
                 }
                 match self.editor.broken.get(&f) {
                     Some(e) => error(format!("{f} doesn't compile, so it wasn't added: {e}")),
-                    None => text(format!("{f} is on the chart.")),
+                    None => {
+                        let uid = self.scripts.iter().rev().find(|r| r.file == f).and_then(|r| r.uid);
+                        self.dress_added(uid, format!("{f} is on the chart."), a)
+                    }
                 }
             }
             "remove_from_chart" => {
@@ -718,22 +726,7 @@ impl App {
                         let had: Vec<u64> = self.chart.studies.iter().map(|s| s.uid).collect();
                         self.add_study(m);
                         let uid = self.chart.studies.iter().map(|s| s.uid).find(|u| !had.contains(u));
-                        // Its inputs and look in the same call.
-                        let mut said = vec![format!("Added {} to the chart.", m.name)];
-                        for (k, f) in [
-                            ("inputs", Self::indicator_inputs as fn(&mut Self, u64, &Value) -> Value),
-                            ("style", Self::indicator_style),
-                        ] {
-                            if let (Some(uid), true) = (uid, a.get(k).is_some_and(|v| v.is_object())) {
-                                let r = f(self, uid, a);
-                                let t = r["content"][0]["text"].as_str().unwrap_or("").to_string();
-                                if r["isError"].as_bool().unwrap_or(false) {
-                                    return Some(error(format!("{} But: {t}", said.join(" "))));
-                                }
-                                said.push(t);
-                            }
-                        }
-                        text(said.join(" "))
+                        self.dress_added(uid, format!("Added {} to the chart.", m.name), a)
                     }
                     None => error(format!(
                         "There's no built-in called \"{}\". Try list_indicators.",
@@ -1038,6 +1031,7 @@ impl App {
             "chart_type": c.style.kind.name(),
             "bars_loaded": c.bars.len(),
             "last_bars": last,
+            "extended_hours": self.extended_json(&c.symbol),
             "studies": studies,
             "scripts_not_on_chart_because_of_errors": failing,
             "editor_file": self.editor.doc().filter(|d| !d.readonly).map(|d| d.key.clone()),

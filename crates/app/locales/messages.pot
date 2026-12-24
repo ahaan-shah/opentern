@@ -1948,6 +1948,9 @@ msgstr ""
 msgid "Couldn't open this layout"
 msgstr ""
 
+msgid "Couldn't open your desks"
+msgstr ""
+
 #, message
 msgid "Couldn't open {file}: {why}."
 msgstr ""
@@ -7881,6 +7884,9 @@ msgid "They can change settings, sync your charts, lock drawings and save pictur
 msgstr ""
 
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
+msgstr ""
+
+msgid "They're damaged, or saved by a newer Opentern."
 msgstr ""
 
 msgid "Thinking"

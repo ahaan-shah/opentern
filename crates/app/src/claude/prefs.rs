@@ -250,6 +250,9 @@ impl App {
             "chart": chart,
             "chart_note": "[value, what it takes] on the active chart. set {chart: {…}, scope?: chart | workspace (default) | all (every chart, and new ones)}.",
             "app": {
+                "timezone": chart_shown("timezone", &serde_json::to_value(self.default_timezone()).unwrap_or_default()),
+                "timezone_takes": "what charts start with: exchange, utc, local or a zone like Asia/Kolkata",
+                "hidden_files": self.shows_hidden_files(),
                 "symbol_logos": self.logos.enabled,
                 "large_numbers": numbers,
                 "large_numbers_takes": "millions or lakhs, per market",
@@ -320,7 +323,14 @@ impl App {
         let Some(o) = x.as_object() else {
             return Err("app is an object, e.g. {\"symbol_logos\": false}.".into());
         };
-        let known = ["symbol_logos", "large_numbers", "alert_sound", "when_closed"];
+        let known = [
+            "timezone",
+            "hidden_files",
+            "symbol_logos",
+            "large_numbers",
+            "alert_sound",
+            "when_closed",
+        ];
         if let Some(k) = o.keys().find(|k| !known.contains(&k.as_str())) {
             return Err(format!(
                 "app has no \"{k}\". It takes: {}. The rest of Settings (shortcuts, providers, agents, folders, language, the proxy, …) is the user's to change.",
@@ -328,6 +338,21 @@ impl App {
             ));
         }
         let mut done = Vec::new();
+        if let Some(v) = o.get("timezone") {
+            let zone = serde_json::from_value(chart_value("timezone", v)?).map_err(|e| e.to_string())?;
+            self.set_default_timezone(zone);
+            done.push("Charts start with that timezone, and those on the last one follow.".into());
+        }
+        if let Some(v) = o.get("hidden_files") {
+            let on = v.as_bool().ok_or("hidden_files is true or false.")?;
+            if on != self.shows_hidden_files() {
+                self.toggle_hidden_files();
+            }
+            done.push(format!(
+                "The explorer {} hidden files.",
+                if on { "shows" } else { "leaves out" }
+            ));
+        }
         if let Some(v) = o.get("symbol_logos") {
             let on = v.as_bool().ok_or("symbol_logos is true or false.")?;
             self.logos.enabled = on;

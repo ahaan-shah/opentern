@@ -4931,7 +4931,9 @@ fn legend(
                 ui.ctx().request_repaint_after(std::time::Duration::from_secs(20));
             }
             let first_value = groups.len();
-            if let (true, Some(i)) = (st.show_ohlc, idx) {
+            // Where the volume is, as (group, cell).
+            let mut volume_at = None;
+            if let Some(i) = idx {
                 let b = chart.bars[i];
                 let up = bar_color(chart, i, &b);
                 let vc = solid(if up { st.up_body } else { st.down_body });
@@ -4941,16 +4943,18 @@ fn legend(
                     gap: 3.0,
                 };
                 // A rate's open, high and low are its close: one value.
-                groups.push(if daily_only {
-                    vec![pair(trc("ohlc", "C"), b.close)]
-                } else {
-                    vec![
-                        pair(trc("ohlc", "O"), b.open),
-                        pair(trc("ohlc", "H"), b.high),
-                        pair(trc("ohlc", "L"), b.low),
-                        pair(trc("ohlc", "C"), b.close),
-                    ]
-                });
+                if st.show_ohlc {
+                    groups.push(if daily_only {
+                        vec![pair(trc("ohlc", "C"), b.close)]
+                    } else {
+                        vec![
+                            pair(trc("ohlc", "O"), b.open),
+                            pair(trc("ohlc", "H"), b.high),
+                            pair(trc("ohlc", "L"), b.low),
+                            pair(trc("ohlc", "C"), b.close),
+                        ]
+                    });
+                }
                 let mut more = Vec::new();
                 if st.show_bar_change {
                     let prev = if i > 0 { chart.bars[i - 1].close } else { b.open };
@@ -4969,6 +4973,7 @@ fn legend(
                 }
                 if st.show_volume {
                     let text = trf!("Vol {}", format::compact_for(b.volume, &chart.symbol));
+                    volume_at = Some((groups.len(), more.len()));
                     more.push(LegendCell {
                         parts: vec![lay(text, pal.text2)],
                         gap: 0.0,
@@ -4992,14 +4997,15 @@ fn legend(
             };
             let mut right = xx - 10.0;
             let mut rows = 0;
-            // The volume is the last cell.
-            let mut last_cell = None;
+            let mut volume = None;
             for (k, (group, at)) in groups.into_iter().zip(places).enumerate() {
-                for (cell, (row, x)) in group.into_iter().zip(at) {
+                for (c, (cell, (row, x))) in group.into_iter().zip(at).enumerate() {
                     let r = cell.paint(&painter, pos2(x, row_y(row) + 1.0));
                     right = right.max(r.right());
                     rows = rows.max(row);
-                    last_cell = Some(r);
+                    if volume_at == Some((k, c)) {
+                        volume = Some(r);
+                    }
                     if funding_tip && k == 0 {
                         ui.interact(r, ui.id().with("funding"), Sense::hover()).tip(tr(
                             "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts.",
@@ -5011,7 +5017,7 @@ fn legend(
             legend_backing(&painter, slot, pos, right, height, pal, t, false);
             let whole = Rect::from_min_max(pos, pos2(right, pos.y + height));
             cursor::mark(ui, Spot::Setting(chart.id, Place::Legend), whole);
-            if let Some(r) = last_cell.filter(|_| st.show_volume && idx.is_some()) {
+            if let Some(r) = volume {
                 cursor::mark(ui, Spot::Setting(chart.id, Place::Volume), r.expand(3.0));
             }
             pos.y += height;
@@ -5644,6 +5650,36 @@ mod tests {
         // No funding: the values never split between the title's row and the next.
         let p = title_block(&[ohlc, more], 0, 200.0, 30.0, 560.0);
         assert!(rows(&p).iter().flatten().all(|&r| r == 1));
+    }
+
+    /// Each switch of the status line is its own: the volume and the change
+    /// also show without O H L C (issue #147).
+    #[test]
+    fn the_status_lines_switches_are_their_own() {
+        let mut d = crate::drive::Driver::new("legend-switches");
+        // (The Volume indicator's own row starts with "Vol" too.)
+        d.app.chart.studies.clear();
+        d.screen = vec2(1600.0, 800.0);
+        d.app.chart.funding = Some((
+            d.app.chart.symbol.id.clone(),
+            -0.007087,
+            jiff::Timestamp::now().as_millisecond() + 3_600_000,
+        ));
+        for on in 0..8 {
+            let (ohlc, change, volume) = (on & 1 != 0, on & 2 != 0, on & 4 != 0);
+            let st = &mut d.app.chart.style;
+            (st.show_ohlc, st.show_bar_change, st.show_volume) = (ohlc, change, volume);
+            d.frame(vec![]);
+            d.frame(vec![]);
+            let plot = d.app.chart_ui.main_rect;
+            let texts = d.all_texts();
+            let top = |r: &Rect| plot.contains(r.left_top()) && r.top() < plot.top() + 60.0;
+            let shown = |f: &dyn Fn(&str) -> bool| texts.iter().any(|(s, r)| top(r) && f(s));
+            assert_eq!(shown(&|s| s == trc("ohlc", "O")), ohlc, "{on}");
+            assert_eq!(shown(&|s| s.contains("%)")), change, "{on}");
+            assert_eq!(shown(&|s| s.starts_with("Vol ")), volume, "{on}");
+            assert!(shown(&|s| s == "Funding"), "{on}");
+        }
     }
 
     /// On the real chart: the values sit beside the title on a wide chart,

@@ -24,6 +24,10 @@ fn colour(v: &Value) -> Option<Rgba> {
     v.as_str().map(crate::scripting::parse_color)
 }
 
+fn freq_named(s: &str) -> Option<Freq> {
+    Freq::ALL.into_iter().find(|f| norm(f.key()) == norm(s))
+}
+
 /// Sets the parts of a drawing's look that `d` names (the same names `add`
 /// takes). Colours: `color` is the line (a position's target, a volume
 /// profile's up volume); `fill` the second colour (a box's fill, a
@@ -704,12 +708,7 @@ impl App {
             "lessthan" | "below" | "lt" => Op::LessThan,
             _ => Op::Crossing,
         };
-        let mut freq = match norm(st(a, "freq")).as_str() {
-            "onceperbar" => Freq::OncePerBar,
-            "onceperbarclose" => Freq::OncePerBarClose,
-            "everytime" => Freq::EveryTime,
-            _ => Freq::Once,
-        };
+        let mut freq = freq_named(st(a, "freq")).unwrap_or_default();
         let mut tf = match st(a, "timeframe") {
             "" => self.chart.tf.label(),
             t => opentern_core::Timeframe::parse(t)
@@ -879,6 +878,41 @@ impl App {
         // Told the way the person's last new alert was.
         self.last_notify(&mut alert);
         Ok(alert)
+    }
+
+    /// What an `edit` call changes about an alert: everything but what it
+    /// watches (a price alert's level is `move`).
+    pub(super) fn alert_edited(&self, x: &mut Alert, a: &Value) -> Result<(), String> {
+        let mut any = false;
+        for (k, to) in [("name", &mut x.name), ("message", &mut x.message)] {
+            if let Some(s) = a.get(k).and_then(Value::as_str) {
+                *to = s.to_string();
+                any = true;
+            }
+        }
+        if a.get("freq").is_some() {
+            x.freq =
+                freq_named(st(a, "freq")).ok_or("freq is once, once_per_bar, once_per_bar_close or every_time.")?;
+            any = true;
+        }
+        if let Some(d) = num(a, "expires_days") {
+            x.expires = (d > 0.0).then(|| crate::alerts::now_ms() + (d * 86_400_000.0) as i64);
+            any = true;
+        }
+        if let Some(on) = a.get("extended_hours").and_then(Value::as_bool) {
+            if on && !crate::watcher::extendable(x) {
+                return Err("extended_hours is for alerts on a US stock's price or its move in %.".into());
+            }
+            x.ext = Some(on);
+            any = true;
+        }
+        match any {
+            true => Ok(()),
+            false => Err(
+                "edit takes name, message, freq, expires_days (0 = never) or extended_hours. For a price alert's level use move; to watch something else, make a new one."
+                    .into(),
+            ),
+        }
     }
 
     /// `alerts` actions: move one to a price, delete them all.

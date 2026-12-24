@@ -334,6 +334,10 @@ keep their original pane.
   `Study::reads_next` is true is stepped again when that changes (`feeds.rs` `lend_next`).
 - App: a Pine script that fails its very first compile gets a placeholder legend row
   showing the error (it used to be invisible); fixing the file swaps in the real study.
+  Python that fails or waits for a yes as a layout opens gets one too. Until a saved script
+  has its real study, `ScriptRun::restore` holds it as it was saved and `Chart::starting`
+  mirrors that (`note_starting`), so `saved_studies` writes it back unchanged: before
+  (Dec 2026) an autosave in between lost its inputs and look, or the script altogether.
   `OPENTERN_STILL=add:<id>` adds a built-in at launch (for screenshots).
 - Found and fixed: `export type`/`export enum` didn't parse; named method arguments were
   treated as positional.

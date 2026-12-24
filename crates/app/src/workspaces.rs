@@ -317,6 +317,7 @@ impl App {
     }
 
     /// A saved row, none of it shown yet. None when no layout of it is left.
+    /// Says which ones can't be read, so call it once for a row.
     pub(crate) fn read_rows(&mut self, rows: Rows) -> Option<Workspaces> {
         let mut current = rows.current;
         let mut list: Vec<Ws> = Vec::new();
@@ -350,18 +351,18 @@ impl App {
                     work: r.work,
                 }),
                 (info, _) => {
-                    unreadable.extend(info.map(|l| l.name));
+                    unreadable.extend(info.map(|l| l.name).filter(|n| !unreadable.contains(n)));
                     if k < rows.current {
                         current = current.saturating_sub(1);
                     }
                 }
             }
         }
-        if list.is_empty() {
-            return None;
-        }
         for name in unreadable {
             self.unreadable_layout(&name);
+        }
+        if list.is_empty() {
+            return None;
         }
         Some(Workspaces {
             current: current.min(list.len() - 1),

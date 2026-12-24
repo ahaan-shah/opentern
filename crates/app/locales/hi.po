@@ -1948,6 +1948,9 @@ msgstr "यह चित्र नहीं खुल सका"
 msgid "Couldn't open this layout"
 msgstr "यह लेआउट नहीं खुल सका"
 
+msgid "Couldn't open your desks"
+msgstr "आपके डेस्क नहीं खुल सके"
+
 #, message
 msgid "Couldn't open {file}: {why}."
 msgstr "{file} नहीं खुल सकी: {why}।"
@@ -7882,6 +7885,9 @@ msgstr "वे सेटिंग्स बदल सकते हैं, आप
 
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "ये हर कैंडल के अंदर के छोटे बार से बनते हैं, इसलिए वॉल्यूम उन्हीं कीमतों पर दिखता है जहाँ सौदे हुए।"
+
+msgid "They're damaged, or saved by a newer Opentern."
+msgstr "वे खराब हैं या Opentern के नए संस्करण में सहेजे गए हैं।"
 
 msgid "Thinking"
 msgstr "सोच रहा है"

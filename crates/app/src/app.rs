@@ -574,6 +574,8 @@ impl App {
                 r
             }
         });
+        let in_row = |r: &crate::workspaces::Rows| r.list.iter().any(|w| w.layout == app.layout_id);
+        let said = rows.as_ref().is_some_and(in_row);
         if !rows.is_some_and(|r| app.install_rows(r)) {
             app.layout_drawings = app.legacy_drawings();
             app.load_drawings();
@@ -581,8 +583,10 @@ impl App {
             // The layout there is can't be read: what's done now mustn't be
             // saved over it.
             if fresh && app.store.layouts().iter().any(|l| l.id == app.layout_id) {
-                let name = app.layout_name.clone();
-                app.unreadable_layout(&name);
+                if !said {
+                    let name = app.layout_name.clone();
+                    app.unreadable_layout(&name);
+                }
                 app.layout_id = crate::workspaces::UNTITLED;
                 app.layout_name = tr("Untitled").to_string();
             }
@@ -595,6 +599,15 @@ impl App {
         app.mark_clean();
         if fresh {
             app.saved = app.layout_version();
+        }
+        if app.desks.unreadable {
+            crate::diag::crumb("the saved desks can't be read");
+            app.notify(
+                crate::icons::ph::WARNING,
+                nt!("Couldn't open your desks"),
+                nt!("They're damaged, or saved by a newer Opentern."),
+                None,
+            );
         }
         app.onboarding = crate::onboarding::wanted(&mut app.store, fresh);
         app.python_notice = crate::pywatch::PyWatch::at_launch(app.scripts_dir(), &app.egui_ctx);
@@ -1865,6 +1878,9 @@ impl App {
         };
         if let Ok(tpl) = serde_json::from_str::<StudyTemplate>(&t.json) {
             self.chart.apply_study_template(&tpl);
+            // Their runs go with them, also those that had only started and
+            // those whose id the template uses again.
+            self.scripts.clear();
         }
     }
 

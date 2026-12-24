@@ -1216,7 +1216,7 @@ impl HostState {
                 }
                 let b = self.broker()?;
                 if let Some(old) = b.pending.iter().find(|p| p.id == o.id && p.kind == OrderKind::Exit) {
-                    o.trail_best = old.trail_best;
+                    o.follow(old);
                 }
                 let has_level = o.profit_ticks.is_some()
                     || o.limit.is_some()

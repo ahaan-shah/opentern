@@ -370,6 +370,10 @@ pub struct Chart {
     /// Script studies from a saved layout, for the app to start (they need
     /// their script hosts before they can be added).
     pub pending_scripts: Vec<SavedStudy>,
+    /// Those started but not in their place yet: Python still at it, or a
+    /// script that doesn't work (a stand-in shows its error). Saved as they
+    /// were (`App::note_starting`).
+    pub starting: Vec<SavedStudy>,
     /// A script's latest error, by study, shown in its legend row.
     pub study_errors: std::collections::HashMap<u64, String>,
     /// Scripts' whole-history runs under way off the UI thread (`jobs.rs`).
@@ -764,6 +768,7 @@ impl Chart {
             changed: 0,
             data_version: 0,
             pending_scripts: Vec::new(),
+            starting: Vec::new(),
             study_errors: Default::default(),
             jobs: Vec::new(),
             background: jobs::by_default(),
@@ -1049,9 +1054,16 @@ impl Chart {
     }
 
     pub fn saved_studies(&self) -> Vec<SavedStudy> {
-        self.studies
-            .iter()
-            .map(|s| SavedStudy {
+        let stands_for = |s: &StudyView, r: &SavedStudy| s.uid == r.uid && s.meta().id == r.id;
+        let studies = self.studies.iter().map(|s| {
+            // (A stand-in has no inputs or look of its own.)
+            if let Some(r) = self.starting.iter().find(|r| stands_for(s, r)) {
+                return SavedStudy {
+                    visible: s.visible,
+                    ..r.clone()
+                };
+            }
+            SavedStudy {
                 id: s.meta().id.to_string(),
                 inputs: s.inst.inputs.clone(),
                 look: s.look.clone(),
@@ -1059,9 +1071,13 @@ impl Chart {
                 pane: s.pane,
                 uid: s.uid,
                 main: s.pane == 0 && s.meta().placement == Placement::Pane,
-            })
-            // Scripts not started yet (a layout saved straight after
-            // loading) are kept too.
+            }
+        });
+        // Scripts not on the chart yet (a layout saved straight after
+        // loading) are kept too.
+        let away = |r: &&SavedStudy| !self.studies.iter().any(|s| stands_for(s, r));
+        studies
+            .chain(self.starting.iter().filter(away).cloned())
             .chain(self.pending_scripts.iter().cloned())
             .collect()
     }
@@ -1585,7 +1601,12 @@ impl Chart {
     /// Takes pane `id` away once nothing's left in it: an indicator can
     /// share a compared symbol's pane, and either can go first.
     fn drop_empty_pane(&mut self, id: u64) {
-        if id != 0 && !self.studies.iter().any(|s| s.pane == id) && !self.compares.iter().any(|c| c.pane == id) {
+        let waiting = self.pending_scripts.iter().chain(&self.starting);
+        if id != 0
+            && !self.studies.iter().any(|s| s.pane == id)
+            && !self.compares.iter().any(|c| c.pane == id)
+            && !waiting.into_iter().any(|s| s.pane == id)
+        {
             self.panes.retain(|p| p.id != id);
         }
     }
@@ -1649,9 +1670,12 @@ impl Chart {
         self.set_pane(uid, target);
     }
 
-    /// Replaces all studies with a template's.
+    /// Replaces all studies with a template's, scripts that hadn't started
+    /// or shown up yet included.
     pub fn apply_study_template(&mut self, t: &StudyTemplate) {
         self.studies.clear();
+        self.pending_scripts.clear();
+        self.starting.clear();
         self.jobs.clear();
         // The compared symbols' panes stay, below the template's, under ids
         // the template doesn't use (its links name its own).
@@ -1679,7 +1703,7 @@ impl Chart {
         for s in &t.studies {
             self.add_saved(s);
         }
-        // (Scripts still to start keep theirs.)
+        // (The template's scripts, still to start, keep theirs.)
         let used: Vec<u64> = self
             .studies
             .iter()
@@ -1696,6 +1720,7 @@ impl Chart {
             return;
         };
         let pane = self.studies.remove(i).pane;
+        self.starting.retain(|s| s.uid != uid);
         self.jobs.retain(|j| j.uid != uid);
         self.crashed.remove(&uid);
         self.drop_empty_pane(pane);
@@ -3692,5 +3717,42 @@ plot(open, editable=false)
         let ids: Vec<_> = other.studies.iter().map(|s| s.meta().id).collect();
         assert_eq!(ids, ["volume", "rsi"]);
         assert_eq!(other.panes.len(), 2);
+    }
+
+    /// A template also replaces scripts that haven't started or shown up
+    /// yet, and the panes of its own ones are there for them (issue #147).
+    #[test]
+    fn a_template_replaces_scripts_still_to_start() {
+        let script = |file: &str, pane: u64| SavedStudy {
+            id: format!("pine:{file}"),
+            inputs: Default::default(),
+            look: StudyLook::defaults(by_id("rsi").unwrap()),
+            visible: true,
+            pane,
+            uid: pane + 1,
+            main: false,
+        };
+        let pane = |id: u64, weight: f32| Pane {
+            id,
+            weight,
+            scale: PaneScale::default(),
+        };
+        let mut c = chart();
+        add(&mut c, "macd");
+        c.pending_scripts.push(script("old.pine", 40));
+        c.starting.push(script("older.pine", 50));
+        c.panes.extend([pane(40, 1.0), pane(50, 1.0)]);
+        c.apply_study_template(&StudyTemplate {
+            version: 1,
+            studies: vec![script("new.pine", 7)],
+            panes: vec![pane(0, 3.0), pane(7, 2.0)],
+        });
+        let saved: Vec<String> = c.saved_studies().into_iter().map(|s| s.id).collect();
+        assert_eq!(saved, ["pine:new.pine"]);
+        let panes: Vec<(u64, f32)> = c.panes.iter().map(|p| (p.id, p.weight)).collect();
+        assert_eq!(panes, [(0, 3.0), (7, 2.0)]);
+        // Nor does another study's pane going take the waiting one's.
+        c.drop_empty_pane(7);
+        assert_eq!(c.panes.len(), 2);
     }
 }

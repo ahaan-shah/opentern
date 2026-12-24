@@ -28,7 +28,7 @@ impl App {
 
     /// Runs `file`, just saved, on that chart. One that doesn't work shows
     /// its error here, where it's being written.
-    pub(super) fn run_there(&mut self, file: &str, to: &ChartAt) {
+    pub(crate) fn run_there(&mut self, file: &str, to: &ChartAt) {
         if Lang::of(file).is_some_and(Lang::in_process) {
             let r = instance_for_file(&self.scripts_dir(), file, &to.symbol, &Default::default());
             if let Err(e) = r {

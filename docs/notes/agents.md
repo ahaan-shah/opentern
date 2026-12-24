@@ -624,7 +624,17 @@ descriptions) sent with every request, about 9k tokens.
   in the status line, off by default): the tool's text and answer say so, as
   agents picked the setting and nothing seemed to happen.
 - **indicator add** takes `inputs` and `style` too (the benchmark: agents added
-  an EMA, then set its length, in two calls).
+  an EMA, then set its length, in two calls), for scripts as well
+  (`study.rs` `dress_added`); `desk` puts a script on another desk's chart, as
+  Run on does (`script_elsewhere`). `style` is an object of its own there and flat
+  in the style action: `indicator_style` takes both (reading only the flat one
+  made every add with a style an error, issue #147).
+- **For 0.4.0** (24 Dec 2026): chart_view `range` (`shell::RANGES`, the bottom
+  bar's own list), custom_index's `icon`/`color` with colour names and `auto`
+  (a new logo alone doesn't rebalance or chart the index), alerts `edit` and the
+  list's frequency, message, expiry and extended hours, `extended_hours` in
+  get_chart and symbol_info, the Screener's `members_up`/`members_down`, settings
+  `timezone` and `hidden_files`, desk fold/unfold of the drawing tools.
 - **chart_view** gained sync, new_charts, drawings_visible, lock_drawings and
   magnet; **snapshot** takes `to: file|clipboard` (the camera's own Save and
   Copy).

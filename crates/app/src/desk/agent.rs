@@ -479,6 +479,24 @@ impl App {
         })
     }
 
+    /// Puts a script on another desk's chart, as Run on does.
+    pub(crate) fn script_elsewhere(&mut self, file: &str, desk: &str) -> Value {
+        let k = match self.desk_named(&json!({"desk": desk})) {
+            Ok(k) => k,
+            Err(e) => return error(e),
+        };
+        let title = self.desks.list[k].title();
+        let of = |c: &super::ChartAt| c.place == title || c.place.starts_with(&format!("{title} · "));
+        let Some(to) = self.open_charts().into_iter().find(of) else {
+            return error(format!("{title} has no chart."));
+        };
+        self.run_there(file, &to);
+        match self.editor.broken.get(file) {
+            Some(e) => error(format!("{file} doesn't compile, so it wasn't added: {e}")),
+            None => text(format!("{file} is on {} in {}.", to.name, to.place)),
+        }
+    }
+
     fn desk_get(&self, a: &Value) -> Result<String, String> {
         let k = self.desk_named(a)?;
         let (d, tree) = (&self.desks.list[k], self.tree_of(k));
@@ -535,6 +553,7 @@ impl App {
             "main": d.id == MAIN,
             "stacks": list,
             "bars": bars,
+            "drawing_tools_hidden": (k == self.desks.current).then(|| self.tools_away()),
             "not_on_it": off,
             "maximized": self.desks.max.filter(|_| k == self.desks.current).map(Piece::title),
             "other_desks": others,
@@ -642,6 +661,20 @@ impl App {
 
     fn desk_fold(&mut self, a: &Value, away: bool) -> Result<String, String> {
         let p = found(&self.arrangement(), st(a, "panel"))?;
+        if p == Piece::DrawBar {
+            self.show_tools(!away);
+            return match (self.tools_away(), away) {
+                (true, _) => Ok("The drawing tools are hidden; a button in the charts' corner opens them.".into()),
+                (_, false) => Ok("The drawing tools are back beside the charts.".into()),
+                _ => Err("The drawing tools hide only beside charts, and this desk has none.".into()),
+            };
+        }
+        if p.is_bar() {
+            return Err(format!(
+                "{} is part of the charts and stays; remove takes it off.",
+                p.title()
+            ));
+        }
         if p == Piece::Charts && self.desk_tree().is_none() {
             return Err("The charts stay open on the main desk; maximize gives another panel all of it.".into());
         }

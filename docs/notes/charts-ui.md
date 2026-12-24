@@ -1014,11 +1014,16 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   button in the charts' bottom left corner on every kind of desk: resting on it opens all
   the tools over the chart, a click docks them again. (A 14 pt strip with a caret looked
   cheap; a 44 pt card with the tool in hand was too big.) It's 26 pt, looks like the
-  legend's button, always has the drawing tools' pencil, and takes 0.42 s to open: it goes
-  the chart's whole height, and in the tiles' 0.24 s it flashed. Stills `tools-away` and
+  legend's button, always has the drawing tools' pencil, and takes 0.3 s to open: it goes
+  the chart's whole height, and in the tiles' 0.24 s it flashed (0.42 was slow). The pencil
+  turns into the fold button's picture (`dock.rs` `pencil_to_sidebar`): both are one outline
+  and one line across it, so their corners move while the whole turns upright. Stills `tools-away` and
   `tools-away:open`.
 - **Every button that hides a side of something is `desk::fold_button`** (the panels', the
   drawing tools', the Editor's explorer), its picture showing the side and filled while open.
+- **What's in a gliding tile** (`dock.rs` `Drawn::body`) has its full size from the start
+  only while the panel opens; one that's open already follows its edges both ways. (Growing,
+  a chart was laid out at its new width at once, and jumped when a panel beside it closed.)
 - **Docks** (`dock.rs`): a stack's tabs. Beside the charts (upright) they're a strip of
   icons at the right edge; below, they're names, then icons when short of room. A click on the
   tab in front folds the panel to its icons (`Node::Stack::away`), one on any icon opens

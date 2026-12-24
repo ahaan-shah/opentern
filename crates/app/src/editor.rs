@@ -1821,8 +1821,8 @@ impl App {
     }
 
     /// Shows or hides hidden files in the explorer, and remembers it.
-    fn toggle_hidden_files(&mut self) {
-        let on = self.editor.hidden != Some(true);
+    pub(crate) fn toggle_hidden_files(&mut self) {
+        let on = !self.shows_hidden_files();
         self.editor.hidden = Some(on);
         if let Err(e) = self.store.set_value("editor_hidden", if on { "shown" } else { "" }) {
             self.editor.status = msg!("Couldn't save: {e}");
@@ -1830,11 +1830,14 @@ impl App {
         self.egui_ctx.request_repaint();
     }
 
+    pub(crate) fn shows_hidden_files(&self) -> bool {
+        let saved = || self.store.value("editor_hidden").as_deref() == Some("shown");
+        self.editor.hidden.unwrap_or_else(saved)
+    }
+
     pub(crate) fn editor_tab(&mut self, ui: &mut Ui, t: &Theme) {
         self.sync_editor_files();
-        if self.editor.hidden.is_none() {
-            self.editor.hidden = Some(self.store.value("editor_hidden").as_deref() == Some("shown"));
-        }
+        self.editor.hidden = Some(self.shows_hidden_files());
         let (files, _) = self.explorer_shows();
         if !self.editor.started {
             self.editor.started = true;

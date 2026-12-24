@@ -13,7 +13,10 @@ use crate::shell::{GAP, RAIL_W, SIDE_MIN, STRIP_H, Tab, Widget, panel_name};
 use crate::theme::{self, Theme};
 use crate::tip::Tip;
 use crate::widgets as w;
-use egui::{Align, Color32, CornerRadius, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::emath::Rot2;
+use egui::{
+    Align, Color32, CornerRadius, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, lerp, pos2, vec2,
+};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -63,11 +66,13 @@ impl Drawn {
         }
     }
 
-    /// Where the contents of `now` (part of this tile) are laid out: at
-    /// their full size while the tile grows over them, so they're uncovered
-    /// rather than squeezed.
+    /// Where the contents of `now` (part of this tile) are laid out. A panel
+    /// that opens is uncovered: it has its full size from the start, not
+    /// squeezed into the slit it starts as. One that's open already follows
+    /// its edges, growing as it does shrinking (laid out at its new size at
+    /// once, a chart jumped by all it was about to gain).
     pub fn body(&self, now: Rect, part: impl Fn(Rect) -> Rect) -> Rect {
-        if self.k >= 1.0 {
+        if !self.opening() {
             return now;
         }
         Rect::from_min_size(now.min, part(self.to).size().max(now.size()))
@@ -155,22 +160,37 @@ fn pieces(what: &Shown) -> Vec<Piece> {
     }
 }
 
-/// The picture on a fold button: a window with one side of it a panel,
-/// filled while that's open.
-pub(super) fn sidebar(p: &egui::Painter, c: Pos2, side: Side, open: bool, ink: Color32) {
-    // On whole pixels, and the fill right up to the lines round it.
-    let px = 1.0 / p.pixels_per_point();
+/// The window in a fold button's picture, where its panel's edge is, and how
+/// thick its lines are: on whole pixels, so the fill goes right up to them.
+fn sidebar_shape(ppp: f32, c: Pos2, side: Side) -> (Rect, f32, f32) {
+    let px = 1.0 / ppp;
     let snap = |v: f32| (v / px).round() * px;
     let size = vec2(snap(15.0), snap(12.0));
     let r = Rect::from_min_size(pos2(snap(c.x - size.x / 2.0), snap(c.y - size.y / 2.0)), size);
-    let line = Stroke::new((1.3 / px).round().max(1.0) * px, ink);
-    let (cut, part) = match side {
-        Side::Left => (r.left() + snap(5.0), r.with_max_x(r.left() + snap(5.0))),
-        Side::Right => (r.right() - snap(5.0), r.with_min_x(r.right() - snap(5.0))),
-        Side::Top => (r.top() + snap(4.5), r.with_max_y(r.top() + snap(4.5))),
-        Side::Bottom => (r.bottom() - snap(4.5), r.with_min_y(r.bottom() - snap(4.5))),
+    let cut = match side {
+        Side::Left => r.left() + snap(5.0),
+        Side::Right => r.right() - snap(5.0),
+        Side::Top => r.top() + snap(4.5),
+        Side::Bottom => r.bottom() - snap(4.5),
     };
+    (r, cut, (1.3 / px).round().max(1.0) * px)
+}
+
+/// Its corners' radius.
+const WINDOW: f32 = 3.0;
+
+/// The picture on a fold button: a window with one side of it a panel,
+/// filled while that's open.
+pub(super) fn sidebar(p: &egui::Painter, c: Pos2, side: Side, open: bool, ink: Color32) {
+    let (r, cut, wide) = sidebar_shape(p.pixels_per_point(), c, side);
+    let line = Stroke::new(wide, ink);
     if open {
+        let part = match side {
+            Side::Left => r.with_max_x(cut),
+            Side::Right => r.with_min_x(cut),
+            Side::Top => r.with_max_y(cut),
+            Side::Bottom => r.with_min_y(cut),
+        };
         // The window's own corners on its outer side, square along the cut.
         let round = |on: bool| if on { 3 } else { 0 };
         let corners = CornerRadius {
@@ -181,12 +201,108 @@ pub(super) fn sidebar(p: &egui::Painter, c: Pos2, side: Side, open: bool, ink: C
         };
         p.rect_filled(part, corners, motion::with_alpha(ink, 0.4));
     }
-    p.rect_stroke(r, CornerRadius::same(3), line, StrokeKind::Middle);
+    p.rect_stroke(r, CornerRadius::same(WINDOW as u8), line, StrokeKind::Middle);
     if side.across() {
         p.vline(cut, r.y_range(), line);
     } else {
         p.hline(r.x_range(), cut, line);
     }
+}
+
+/// The drawing tools' pencil (`k` 0) turning into that picture (1). Both are
+/// one outline and one line across it, so each corner goes to one of the
+/// window's while the whole turns upright: the pencil's flat end becomes a
+/// side, and its point flattens into the one across.
+pub(super) fn pencil_to_sidebar(p: &egui::Painter, c: Pos2, side: Side, k: f32, size: f32, ink: Color32) {
+    if k >= 1.0 {
+        return sidebar(p, c, side, false, ink);
+    }
+    let (r, cut, wide) = sidebar_shape(p.pixels_per_point(), c, side);
+    let (outline, line, round) = pencil_shape(r, cut, side, c, k, size);
+    let stroke = Stroke::new(lerp(size * PEN_LINE..=wide, k), ink);
+    p.add(egui::Shape::closed_line(rounded(&outline, &round), stroke));
+    p.line_segment(line, stroke);
+}
+
+/// The pencil's lines and corners, for a size of 1.
+const PEN_LINE: f32 = 16.0 / 256.0;
+const PEN_ROUND: f32 = 8.0 / 256.0;
+
+/// The outline (from the pencil's point, clockwise), the line across it and
+/// the corners' radii, `k` of the way from the pencil to the window `r`.
+fn pencil_shape(r: Rect, cut: f32, side: Side, c: Pos2, k: f32, size: f32) -> ([Pos2; 5], [Pos2; 2], [f32; 5]) {
+    // Phosphor's pencil, on its grid of 256.
+    const PEN: [(f32, f32); 5] = [
+        (40.0, 216.0),
+        (40.0, 160.0),
+        (171.3, 28.7),
+        (227.3, 84.7),
+        (96.0, 216.0),
+    ];
+    const LINE: [(f32, f32); 2] = [(136.0, 64.0), (192.0, 120.0)];
+    // Which way it turns, and where its corners go: lying down for a panel
+    // at a side, standing up for one at the top or bottom.
+    let (turn, to, across) = match side.across() {
+        true => (
+            std::f32::consts::FRAC_PI_4,
+            [
+                r.left_center(),
+                r.left_top(),
+                r.right_top(),
+                r.right_bottom(),
+                r.left_bottom(),
+            ],
+            [pos2(cut, r.top()), pos2(cut, r.bottom())],
+        ),
+        false => (
+            -std::f32::consts::FRAC_PI_4,
+            [
+                r.center_bottom(),
+                r.left_bottom(),
+                r.left_top(),
+                r.right_top(),
+                r.right_bottom(),
+            ],
+            [pos2(r.left(), cut), pos2(r.right(), cut)],
+        ),
+    };
+    let (now, back) = (Rot2::from_angle(turn * k), Rot2::from_angle(-turn));
+    let at = |(x, y): (f32, f32), to: Pos2| {
+        let from = vec2(x - 128.0, y - 128.0) * (size / 256.0);
+        c + now * (from * (1.0 - k) + back * (to - c) * k)
+    };
+    let point = |to: f32| lerp(size * PEN_ROUND..=to, k);
+    (
+        std::array::from_fn(|i| at(PEN[i], to[i])),
+        std::array::from_fn(|i| at(LINE[i], across[i])),
+        std::array::from_fn(|i| point(if i == 0 { 0.0 } else { WINDOW })),
+    )
+}
+
+/// A closed outline with its corners rounded.
+fn rounded(corners: &[Pos2], round: &[f32]) -> Vec<Pos2> {
+    const STEPS: usize = 6;
+    let n = corners.len();
+    let mut out = Vec::with_capacity(n * (STEPS + 1));
+    for i in 0..n {
+        let (a, v, b) = (corners[(i + n - 1) % n], corners[i], corners[(i + 1) % n]);
+        let (to_a, to_b) = (a - v, b - v);
+        let (da, db) = (to_a.normalized(), to_b.normalized());
+        let half = da.dot(db).clamp(-1.0, 1.0).acos() / 2.0;
+        // (Straight on, or no radius: the corner itself.)
+        let most = to_a.length().min(to_b.length()) / 2.0;
+        let reach = (round[i] / half.tan().max(1e-3)).min(most);
+        if reach < 0.02 || half.cos() < 0.02 {
+            out.push(v);
+            continue;
+        }
+        let radius = reach * half.tan();
+        let mid = v + (da + db).normalized() * (reach / half.cos());
+        let (from, to) = ((v + da * reach - mid).angle(), (v + db * reach - mid).angle());
+        let turn = egui::emath::normalized_angle(to - from);
+        out.extend((0..=STEPS).map(|s| mid + radius * Vec2::angled(from + turn * s as f32 / STEPS as f32)));
+    }
+    out
 }
 
 pub(crate) fn fold_button(ui: &Ui, t: &Theme, id: Id, c: Pos2, side: Side, open: bool, tip: &str) -> egui::Response {
@@ -785,6 +901,54 @@ impl App {
                     (_, false) => (Spot::PanelEdge, vec2(30.0, 8.0)),
                 };
                 cursor::mark_free(ui, spot, Rect::from_center_size(s.rect.center(), size));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pencil is a pencil at first and exactly the fold button's window
+    /// at the end, for a panel on any side, and it never crumples between.
+    #[test]
+    fn the_pencil_turns_into_the_window() {
+        let c = pos2(50.0, 40.0);
+        for side in [Side::Left, Side::Right, Side::Top, Side::Bottom] {
+            let (r, cut, _) = sidebar_shape(2.0, c, side);
+            let shape = |k: f32| pencil_shape(r, cut, side, c, k, 15.6);
+            let near = |a: Pos2, b: Pos2| (a - b).length() < 1e-3;
+            let (pen, line, _) = shape(0.0);
+            assert!(near(pen[0], c + vec2(-88.0, 88.0) * (15.6 / 256.0)), "its point");
+            assert!(near(line[0], c + vec2(8.0, -64.0) * (15.6 / 256.0)));
+            let (end, line, round) = shape(1.0);
+            for corner in [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()] {
+                assert!(end[1..].iter().any(|p| near(*p, corner)), "{side:?}: {end:?} in {r:?}");
+            }
+            let (a, b) = (line[0], line[1]);
+            match side.across() {
+                true => assert!((a.x - cut).abs() < 1e-3 && (b.x - cut).abs() < 1e-3 && b.y - a.y > 11.0),
+                false => assert!((a.y - cut).abs() < 1e-3 && (b.y - cut).abs() < 1e-3 && b.x - a.x > 14.0),
+            }
+            assert_eq!(round, [0.0, WINDOW, WINDOW, WINDOW, WINDOW]);
+            let area = |v: &[Pos2]| {
+                let twice: f32 = (0..v.len())
+                    .map(|i| {
+                        let (a, b) = (v[i] - c, v[(i + 1) % v.len()] - c);
+                        a.x * b.y - a.y * b.x
+                    })
+                    .sum();
+                twice / 2.0
+            };
+            let mut last = area(&pen);
+            for i in 0..=20 {
+                let (outline, _, round) = shape(i as f32 / 20.0);
+                let path = rounded(&outline, &round);
+                assert!(path.iter().all(|p| p.is_finite() && (*p - c).length() < 14.0));
+                let now = area(&path);
+                assert!(now > 40.0 && (now - last).abs() < 20.0, "{side:?} {i}: {last} to {now}");
+                last = now;
             }
         }
     }

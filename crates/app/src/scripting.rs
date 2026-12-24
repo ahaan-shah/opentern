@@ -4,7 +4,7 @@
 //! from the script and is rebuilt when the script changes.
 
 use crate::app::App;
-use crate::chart::{SavedStudy, StudyLook};
+use crate::chart::SavedStudy;
 use crate::i18n::{msg, nt};
 use opentern_script::python;
 use opentern_series::Rgba;
@@ -570,7 +570,7 @@ impl App {
                     run.in_flight = false;
                 }
             }
-            for s in &mut a.chart.pending_scripts {
+            for s in a.chart.pending_scripts.iter_mut().chain(&mut a.chart.starting) {
                 if let Some(n) = id(&s.id) {
                     s.id = n;
                 }
@@ -652,10 +652,32 @@ impl App {
     /// trusted there.
     fn start_held(&mut self, file: &str) {
         let waiting = self.scripts.iter().position(|r| r.file == file && r.runner.is_none());
-        let restore = waiting.and_then(|i| self.scripts.remove(i).restore);
-        if waiting.is_some() || !self.scripts.iter().any(|r| r.file == file) {
-            self.start_script(file, restore);
+        let old = waiting.map(|i| self.scripts.remove(i));
+        let (restore, stand_in) = old.map_or((None, None), |r| (r.restore, r.uid));
+        if waiting.is_none() && self.scripts.iter().any(|r| r.file == file) {
+            return;
         }
+        // Its stand-in on the chart is the new run's.
+        let held = self.python_held(file);
+        if let (Some(uid), true) = (stand_in, held) {
+            self.chart.lift_study(uid);
+        }
+        let i = self.scripts.len();
+        self.start_script(file, restore);
+        if let (Some(run), Some(uid), false) = (self.scripts.get_mut(i), stand_in, held) {
+            run.uid = Some(uid);
+        }
+    }
+
+    /// Keeps saved scripts that have no real study yet with the chart, so
+    /// a layout saved meanwhile still has them.
+    fn note_starting(&mut self) {
+        let runs = self.scripts.iter().filter_map(|r| Some((r.uid, r.restore.clone()?)));
+        let starting = runs.map(|(uid, s)| SavedStudy {
+            uid: uid.unwrap_or(s.uid),
+            ..s
+        });
+        self.chart.starting = starting.collect();
     }
 
     fn start_script(&mut self, file: &str, restore: Option<SavedStudy>) -> bool {
@@ -718,8 +740,11 @@ impl App {
             checked: None,
             out_seq: 0,
         });
+        let i = self.scripts.len() - 1;
+        if held && self.scripts[i].restore.is_some() {
+            self.placeholder(i);
+        }
         if lang.in_process() {
-            let i = self.scripts.len() - 1;
             if self.compile_on_chart(i, confirm) {
                 return true;
             }
@@ -756,6 +781,7 @@ impl App {
         }
         let uids: Vec<u64> = self.chart.studies.iter().map(|s| s.uid).collect();
         self.scripts.retain(|r| r.uid.is_none_or(|u| uids.contains(&u)));
+        self.note_starting();
     }
 
     /// Reads script results and starts new runs when the data or the
@@ -811,39 +837,7 @@ impl App {
                                     .unwrap_or_default(),
                                 (None, None) => m.default_inputs(),
                             };
-                            let inst = Instance::external(m, &inputs);
-                            let run = &mut self.scripts[i];
-                            match run.uid {
-                                Some(uid) => {
-                                    // Overlay ↔ pane changes need a new place.
-                                    let placement = self
-                                        .chart
-                                        .studies
-                                        .iter()
-                                        .find(|s| s.uid == uid)
-                                        .map(|s| s.meta().placement);
-                                    if placement == Some(m.placement) {
-                                        self.chart.replace_instance(uid, inst);
-                                    } else {
-                                        self.chart.lift_study(uid);
-                                        let look = StudyLook::defaults(m);
-                                        self.scripts[i].uid =
-                                            Some(self.chart.add_instance_as(inst, look, None, true, uid));
-                                    }
-                                }
-                                None => {
-                                    let (look, pane, visible) = match &restore {
-                                        Some(r) => (r.look.clone(), Some(r.pane), r.visible),
-                                        None => (StudyLook::defaults(m), None, true),
-                                    };
-                                    let want = restore.as_ref().map_or(0, |r| r.uid);
-                                    let uid = self.chart.add_instance_as(inst, look, pane, visible, want);
-                                    if restore.as_ref().is_some_and(|r| r.main) {
-                                        self.chart.set_pane(uid, 0);
-                                    }
-                                    run.uid = Some(uid);
-                                }
-                            }
+                            self.place_script(i, Instance::external(m, &inputs), restore);
                         }
                         let run = &mut self.scripts[i];
                         let output = Output {
@@ -872,6 +866,8 @@ impl App {
                         if std::mem::take(&mut run.tell) && run.uid.is_none() && run.restore.is_none() {
                             let file = run.file.clone();
                             self.show_broken(&file);
+                        } else if run.uid.is_none() && run.restore.is_some() {
+                            self.placeholder(i);
                         }
                     }
                     python::Event::Log(l) => {
@@ -882,11 +878,12 @@ impl App {
             }
             // A new run when the data or the inputs changed: right away for
             // new history or settings, at most twice a second for ticks.
-            let inputs = self.scripts[i]
-                .uid
-                .and_then(|u| self.chart.studies.iter().find(|s| s.uid == u))
-                .map(|s| s.inst.inputs.clone())
-                .or_else(|| self.scripts[i].restore.as_ref().map(|r| r.inputs.clone()))
+            // (The saved ones first: a stand-in has none.)
+            let run = &self.scripts[i];
+            let on_chart = |u| self.chart.studies.iter().find(|s| s.uid == u);
+            let inputs = run.restore.as_ref().map(|r| r.inputs.clone());
+            let inputs = inputs
+                .or_else(|| Some(run.uid.and_then(on_chart)?.inst.inputs.clone()))
                 .unwrap_or_default();
             // Lines it reads from other indicators: a change there (their
             // settings, their own new results) is a new run too.
@@ -1087,7 +1084,7 @@ mod bar_time_tests {
         chart.studies = vec![SavedStudy {
             id: "pine:old.pine".into(),
             inputs: v.default_inputs(),
-            look: StudyLook::defaults(v),
+            look: crate::chart::StudyLook::defaults(v),
             visible: true,
             pane: 0,
             uid: 5,
@@ -1106,5 +1103,155 @@ mod bar_time_tests {
         assert_eq!(w.chart.studies[0].id, "pine:ideas/new.pine");
         let c = d.app.multi.dormant[0].as_ref().unwrap();
         assert_eq!(c.studies[0].id, "pine:ideas/new.pine");
+    }
+}
+
+#[cfg(test)]
+mod waiting_tests {
+    use crate::chart::{SavedStudy, StudyLook};
+    use crate::drive::Driver;
+    use opentern_core::transfer::{PYTHON_HELD_KEY, script_hash};
+    use opentern_series::study::Value;
+
+    fn saved(id: &str) -> SavedStudy {
+        let mut inputs = opentern_series::study::Inputs::default();
+        inputs.set("Length", Value::Int(42));
+        let mut look = StudyLook::defaults(opentern_series::builtins::by_id("rsi").unwrap());
+        look.precision = Some(5);
+        SavedStudy {
+            id: id.into(),
+            inputs,
+            look,
+            visible: true,
+            pane: 300,
+            uid: 301,
+            main: false,
+        }
+    }
+
+    fn has(d: &Driver, id: &str) -> Vec<(Option<Value>, Option<u8>, u64, u64)> {
+        let all = d.app.chart.saved_studies();
+        let mine = all.iter().filter(|s| s.id == id);
+        mine.map(|s| (s.inputs.values.get("Length").cloned(), s.look.precision, s.pane, s.uid))
+            .collect()
+    }
+
+    /// A saved script that can't run yet (Python that waits for a yes, Pine
+    /// that doesn't compile) stays in the layout as it was, inputs, look and
+    /// place, and shows on the chart. It was gone with the next autosave.
+    #[test]
+    fn a_layout_keeps_scripts_that_cant_run() {
+        let mut d = Driver::new("scripts-waiting");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        let py = b"# from a file\n";
+        std::fs::write(dir.join("held.py"), py).unwrap();
+        std::fs::write(dir.join("bad.pine"), "//@version=6\nindicator(\"Bad\")\nplot(clo)\n").unwrap();
+        let held = format!("[\"{}\"]", script_hash(py));
+        d.app.store.set_value(PYTHON_HELD_KEY, &held).unwrap();
+        let was = |id: &str| vec![(Some(Value::Int(42)), Some(5), 300, id.len() as u64)];
+        for id in ["py:held.py", "pine:bad.pine"] {
+            let mut s = saved(id);
+            s.uid = id.len() as u64;
+            d.app.chart.pending_scripts.push(s);
+        }
+        for _ in 0..5 {
+            for id in ["py:held.py", "pine:bad.pine"] {
+                assert_eq!(has(&d, id), was(id), "{id}");
+            }
+            d.frame(vec![]);
+        }
+        for id in ["py:held.py", "pine:bad.pine"] {
+            assert!(
+                d.app.chart.studies.iter().any(|s| s.meta().id == id),
+                "{id} has its row"
+            );
+        }
+
+        // Pine fixed: it's back as it was, in its pane.
+        let good = "//@version=6\nindicator(\"Good\")\nn = input.int(14, \"Length\")\nplot(ta.rsi(close, n))\n";
+        std::fs::write(dir.join("bad.pine"), good).unwrap();
+        let i = d.app.scripts.iter().position(|r| r.file == "bad.pine").unwrap();
+        d.app.compile_on_chart(i, false);
+        d.frame(vec![]);
+        let of = |d: &Driver| {
+            let s = d
+                .app
+                .chart
+                .studies
+                .iter()
+                .find(|s| s.meta().id == "pine:bad.pine")
+                .unwrap();
+            (
+                s.pane,
+                s.uid,
+                s.look.precision,
+                s.inst.inputs.values.values().next().cloned(),
+            )
+        };
+        let n = "pine:bad.pine".len() as u64;
+        assert_eq!((of(&d).0, of(&d).1, of(&d).2), (300, n, Some(5)));
+        assert_eq!(has(&d, "pine:bad.pine").len(), 1);
+
+        // Taken off the chart, a stand-in is gone for good.
+        let uid = "py:held.py".len() as u64;
+        d.app.chart.remove_study(uid);
+        d.frame(vec![]);
+        assert!(has(&d, "py:held.py").is_empty());
+        assert!(d.app.scripts.iter().all(|r| r.file != "held.py"));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Python that fails as a layout opens shows why in a row of its own,
+    /// and once fixed takes its place, inputs and look back.
+    #[test]
+    fn python_that_fails_keeps_its_place() {
+        if opentern_script::python::interpreter().is_none() {
+            eprintln!("no Python; skipping");
+            return;
+        }
+        let mut d = Driver::new("scripts-python-fails");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("r.py"), "this is not python\n").unwrap();
+        d.app.chart.pending_scripts.push(saved("py:r.py"));
+        d.wait(|a| a.scripts.iter().any(|r| r.error.is_some() && r.uid.is_some()));
+        d.frame(vec![]);
+        assert_eq!(has(&d, "py:r.py"), [(Some(Value::Int(42)), Some(5), 300, 301)]);
+        let good = "from opentern import *\nindicator('R')\nn = input.int(14, 'Length')\n\
+                    def compute(bars):\n    plot(ta.rsi(bars.close, n), 'RSI')\n";
+        std::fs::write(dir.join("r.py"), good).unwrap();
+        d.wait(|a| {
+            let s = a.chart.studies.iter().find(|s| s.meta().id == "py:r.py");
+            s.is_some_and(|s| {
+                s.inst
+                    .out
+                    .plots
+                    .first()
+                    .is_some_and(|p| p.iter().any(|v| v.is_finite()))
+            })
+        });
+        let s = d.app.chart.studies.iter().find(|s| s.meta().id == "py:r.py").unwrap();
+        assert_eq!((s.uid, s.pane, s.look.precision), (301, 300, Some(5)));
+        assert!(d.app.scripts.iter().all(|r| r.error.is_none()), "its error is gone");
+        assert_eq!(d.app.scripts.len(), 1);
+    }
+
+    /// A template starts the scripts it has anew: the old run of one it
+    /// uses again, under the same id, doesn't stay beside it.
+    #[test]
+    fn a_template_leaves_one_run_of_a_script() {
+        let mut d = Driver::new("scripts-template");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.pine"), "//@version=6\nindicator(\"A\")\nplot(close)\n").unwrap();
+        d.app.add_script("a.pine");
+        d.frame(vec![]);
+        d.app
+            .save_template(crate::dialogs::TemplateKind::Indicators, "T", false, None);
+        d.app.apply_indicator_template("T");
+        d.frame(vec![]);
+        assert_eq!(d.app.scripts.len(), 1);
+        assert_eq!(has(&d, "pine:a.pine").len(), 1);
     }
 }

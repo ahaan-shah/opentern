@@ -1948,6 +1948,9 @@ msgstr "この画像を開けませんでした"
 msgid "Couldn't open this layout"
 msgstr "このレイアウトを開けませんでした"
 
+msgid "Couldn't open your desks"
+msgstr "デスクを開けませんでした"
+
 #, message
 msgid "Couldn't open {file}: {why}."
 msgstr "{file}を開けませんでした：{why}。"
@@ -7882,6 +7885,9 @@ msgstr "設定の変更、チャートの同期、描画のロック、画像の
 
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "各ローソク足の中の小さい足から作るので、出来高は実際に取引された価格に表示されます。"
+
+msgid "They're damaged, or saved by a newer Opentern."
+msgstr "破損しているか、新しいバージョンの Opentern で保存されています。"
 
 msgid "Thinking"
 msgstr "考え中"

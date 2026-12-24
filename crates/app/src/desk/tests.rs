@@ -415,6 +415,35 @@ fn the_main_desk_takes_a_name_and_stays() {
     assert_eq!(d.app.desks.list[0].title(), "Home");
 }
 
+/// The chart follows its panel's edge whichever way it goes: closing the
+/// panel beside it laid it out at its new width at once, and it jumped.
+#[test]
+fn the_chart_glides_as_a_panel_closes() {
+    let mut d = plain("desk-chart-glide", &[Piece::Charts, WATCH]);
+    d.app.onboarding = None;
+    settle(&mut d, 60);
+    let steps = |d: &mut Driver, away: bool| {
+        d.app.fold_panel(WATCH, away);
+        let mut wide = vec![d.app.grid_rect.width()];
+        for _ in 0..40 {
+            d.frame(vec![]);
+            wide.push(d.app.grid_rect.width());
+        }
+        wide
+    };
+    let closing = steps(&mut d, true);
+    let opening = steps(&mut d, false);
+    let (from, to) = (closing[0], closing[40]);
+    assert!(to > from + 100.0, "{from} to {to}");
+    assert!(closing.is_sorted(), "{closing:?}");
+    assert!(opening.is_sorted_by(|a, b| a >= b), "{opening:?}");
+    for way in [&closing, &opening] {
+        let leap = way.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        assert!(leap < (to - from) * 0.4, "a jump of {leap}: {way:?}");
+    }
+    assert_eq!(d.app.panics, 0);
+}
+
 /// The hidden drawing tools leave a button in the charts' corner, also after
 /// a restart: pointed at it opens into them all, a click brings them back.
 #[test]
@@ -1376,6 +1405,13 @@ mod agent {
         ok(&mut d, json!({"action": "fold", "panel": "editor"}));
         assert!(d.app.desk_tree().unwrap().is_folded(EDITOR));
         ok(&mut d, json!({"action": "unfold", "panel": "editor"}));
+        ok(&mut d, json!({"action": "add", "panel": "drawing tools"}));
+        ok(&mut d, json!({"action": "fold", "panel": "drawing tools"}));
+        assert!(d.app.tools_away());
+        let got = ok(&mut d, json!({"action": "get"}));
+        assert!(got.contains("\"drawing_tools_hidden\":true"), "{got}");
+        ok(&mut d, json!({"action": "unfold", "panel": "drawing tools"}));
+        assert!(!d.app.tools_away());
         ok(&mut d, json!({"action": "maximize", "panel": "editor"}));
         assert_eq!(d.app.desks.max, Some(EDITOR));
         ok(&mut d, json!({"action": "restore"}));

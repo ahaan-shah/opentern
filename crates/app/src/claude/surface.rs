@@ -55,7 +55,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "chart_view",
-        short: "View and grid: chart_type, go_to, view, pan, zoom, price_range, reset, scale, layout {charts}, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync {symbol?}, new_charts, drawings_visible, lock_drawings, magnet.",
+        short: "View and grid: chart_type, go_to, view, pan, zoom, price_range, reset, range (1D to All), scale, layout {charts}, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync {symbol?}, new_charts, drawings_visible, lock_drawings, magnet.",
         from: &["chart_view"],
     },
     Public {
@@ -101,7 +101,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "alerts",
-        short: "Alerts on a price, % move, drawing, indicator or script, for a symbol or a watchlist. Actions: list, create (e.g. {value: 60000, op: crossing}; or change_pct, drawing, indicator), delete, pause, resume, move, delete_all.",
+        short: "Alerts on a price, % move, drawing, indicator or script, for a symbol or a watchlist. Actions: list, create (e.g. {value: 60000, op: crossing}; or change_pct, drawing, indicator), edit, delete, pause, resume, move, delete_all.",
         from: &["alerts"],
     },
     Public {
@@ -116,7 +116,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "strategy",
-        short: "A strategy on the chart. Actions: report (TradingView's metrics and the latest trades; the default), settings (capital, sizing, commission, …).",
+        short: "A strategy on the chart. Actions: report (metrics and the latest trades; the default), settings (capital, sizing, commission, …).",
         from: &["strategy_report", "strategy_settings"],
     },
     Public {
@@ -156,7 +156,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "desk",
-        short: "Desks (panel layouts). Actions: get, add {panel, where: left|right|top|bottom|tab, beside?, size?}, move, remove, resize, fold, unfold, maximize, restore, switch, visit {desk} (for a job), back, new {name, panels}, rename, duplicate, delete.",
+        short: "Desks (panel layouts). Actions: get, add {panel, where: left|right|top|bottom|tab, beside?, size?}, move, remove, resize, fold, unfold, maximize, restore, switch, visit {desk} (for a job), back, new {name, panels}, rename, duplicate, delete, window.",
         from: &["desk"],
     },
     Public {
@@ -186,7 +186,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "market_overview",
-        short: "The S&P 500, NIFTY 500 or top coins by sector: heatmap and sector charts, with their numbers and findings. Actions: get, open, close.",
+        short: "The S&P 500, NIFTY 500 or top coins by sector: heatmap and sector charts, with their numbers. Actions: get, open, close.",
         from: &["market_overview"],
     },
     Public {
@@ -201,7 +201,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "help",
-        short: "How to use one of these tools: every action and argument. Also the topic \"scripting\": the script API for Luau, JavaScript, TypeScript and Python, and Pine notes.",
+        short: "How to use one of these tools: every action and argument. Topic \"scripting\": the script API for Luau, JavaScript, TypeScript and Python, and Pine notes.",
         from: &["help"],
     },
 ];

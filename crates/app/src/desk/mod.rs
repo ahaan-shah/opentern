@@ -247,6 +247,8 @@ pub struct Desks {
     to_open: Vec<window::SavedWindow>,
     /// The agent took the user somewhere for a job (`agent.rs`).
     pub(crate) visit: Option<Visit>,
+    /// The saved ones couldn't be read (they're kept aside).
+    pub(crate) unreadable: bool,
     /// The chart is over the desk, which has none (`glance.rs`).
     pub(crate) glance: bool,
     /// Scripts for charts on other desks, by the chart's key (`reach.rs`).
@@ -266,11 +268,13 @@ impl Desks {
 
     pub fn load(store: &mut Store) -> Desks {
         let raw = store.value(KEY).filter(|j| !j.is_empty());
+        let mut unreadable = false;
         let saved: Saved = match raw.as_deref().map(serde_json::from_str) {
             Some(Ok(s)) => s,
             Some(Err(_)) => {
                 // From a newer Opentern, perhaps: kept, not written over.
                 let _ = store.set_value("desks_unreadable", raw.as_deref().unwrap_or_default());
+                unreadable = true;
                 Saved::default()
             }
             None => Saved::default(),
@@ -320,6 +324,7 @@ impl Desks {
             visit: None,
             glance: false,
             to_run: Vec::new(),
+            unreadable,
         }
     }
 
@@ -543,7 +548,9 @@ impl App {
         if !self.desks.parked.contains_key(&id) {
             let rows = self.store.value(&Desks::key_of(id));
             let rows = rows.and_then(|j| serde_json::from_str(&j).ok())?;
-            let row = self.read_rows(rows)?;
+            // (Read once: none of it left is a blank workspace from here on.)
+            let row = self.read_rows(rows);
+            let row = row.unwrap_or_else(|| Workspaces::untitled(self.blank_state()));
             self.desks.parked.insert(id, row);
         }
         self.desks.parked.get_mut(&id)

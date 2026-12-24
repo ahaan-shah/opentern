@@ -4,7 +4,7 @@
 //! here or in another editor, and when the symbol changes (`syminfo.*`).
 
 use crate::app::App;
-use crate::chart::StudyLook;
+use crate::chart::{SavedStudy, StudyLook};
 use crate::i18n::{msg, nt};
 use crate::scripting::Lang;
 use opentern_core::AssetKind;
@@ -347,51 +347,51 @@ impl App {
             Compiled::Pine(p) => Some(p),
             Compiled::Other(_) => None,
         };
-        match run.uid {
-            Some(uid) => {
-                let placement = self
-                    .chart
-                    .studies
-                    .iter()
-                    .find(|s| s.uid == uid)
-                    .map(|s| s.meta().placement);
-                if placement == Some(meta.placement) {
-                    self.chart.replace_instance(uid, inst);
-                } else {
-                    // Overlay ↔ pane needs a new place (same id: links stay).
-                    self.chart.lift_study(uid);
-                    let (look, pane, visible) = match &restore {
-                        Some(r) => (r.look.clone(), Some(r.pane), r.visible),
-                        None => (StudyLook::defaults(meta), None, true),
-                    };
-                    let uid = self.chart.add_instance_as(inst, look, pane, visible, uid);
-                    if restore.as_ref().is_some_and(|r| r.main) {
-                        self.chart.set_pane(uid, 0);
-                    }
-                    self.scripts[i].uid = Some(uid);
-                }
-            }
-            None => {
-                let (look, pane, visible) = match &restore {
-                    Some(r) => (r.look.clone(), Some(r.pane), r.visible),
-                    None => (StudyLook::defaults(meta), None, true),
-                };
-                // A restored script takes back its saved id (links name it).
-                let want = restore.as_ref().map_or(0, |r| r.uid);
-                let uid = self.chart.add_instance_as(inst, look, pane, visible, want);
-                if restore.as_ref().is_some_and(|r| r.main) {
-                    self.chart.set_pane(uid, 0);
-                }
-                run.uid = Some(uid);
-            }
-        }
+        self.place_script(i, inst, restore);
         self.after_pine_run(i);
+    }
+
+    /// Puts what script `i` came to on the chart: in the place of its last
+    /// version, or where and as it was saved (`restore`).
+    pub(crate) fn place_script(&mut self, i: usize, inst: Instance, restore: Option<SavedStudy>) {
+        let meta = inst.meta;
+        let was = self.scripts[i].uid;
+        let now = was.and_then(|u| self.chart.studies.iter().find(|s| s.uid == u));
+        let stays = now.is_some_and(|s| match &restore {
+            // A saved script's stand-in is where the script was, but for one
+            // whose pane isn't known.
+            Some(r) => s.pane != 0 || r.main || meta.placement == Placement::Overlay,
+            None => s.meta().placement == meta.placement,
+        });
+        if let (Some(uid), true) = (was, stays) {
+            if let (Some(r), Some(s)) = (restore, self.chart.study_mut(uid)) {
+                s.look = r.look;
+            }
+            self.chart.replace_instance(uid, inst);
+            return;
+        }
+        // Overlay ↔ pane needs a new place (same id: links stay).
+        if let Some(uid) = was {
+            self.chart.lift_study(uid);
+        }
+        // A restored script takes back its saved id (links name it).
+        let want = was.unwrap_or(restore.as_ref().map_or(0, |r| r.uid));
+        let main = restore.as_ref().is_some_and(|r| r.main);
+        let (look, pane, visible) = match restore {
+            Some(r) => (r.look, Some(r.pane), r.visible),
+            None => (StudyLook::defaults(meta), None, true),
+        };
+        let uid = self.chart.add_instance_as(inst, look, pane, visible, want);
+        if main {
+            self.chart.set_pane(uid, 0);
+        }
+        self.scripts[i].uid = Some(uid);
     }
 
     /// A saved layout's script that doesn't compile still gets its legend
     /// row (named after its file) so its error shows on the chart; the real study
     /// replaces it once it compiles.
-    fn placeholder(&mut self, i: usize) {
+    pub(crate) fn placeholder(&mut self, i: usize) {
         let run = &self.scripts[i];
         let name = run
             .file

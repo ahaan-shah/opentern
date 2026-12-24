@@ -645,6 +645,44 @@ mod step_tests {
         }
     }
 
+    /// With several workspaces, every layout that can't be read is named,
+    /// once each, also when none of them can (issue #147).
+    #[test]
+    fn every_unreadable_layout_in_the_row_is_named() {
+        let said = |a: &crate::app::App| {
+            let mut all: Vec<String> = a.notes.list.iter().map(|n| n.body.clone()).collect();
+            all.retain(|b| b.contains("is damaged"));
+            all.sort();
+            all
+        };
+        for left in [0, 1] {
+            let dir;
+            {
+                let mut d = crate::drive::Driver::new(&format!("layouts-unreadable-{left}"));
+                dir = d.dir.clone();
+                d.app.save_layout_now();
+                let state = d.app.layout_state();
+                let (b, _) = d.app.create_layout_with("B".into(), &state).unwrap();
+                d.app.new_workspace();
+                d.app.load_layout(b);
+                d.app.on_exit_for_tests();
+                let first = d.app.ws.list[0].layout_id;
+                let mut store = opentern_core::Store::open(&dir).unwrap();
+                store.save_layout(b, "B", "{\"charts\": 7}").unwrap();
+                if left == 0 {
+                    store.save_layout(first, "A", "{\"charts\": 7}").unwrap();
+                }
+                drop(store);
+                std::mem::forget(d);
+            }
+            let again = crate::drive::Driver::open(dir);
+            let want = if left == 0 { vec!["A is", "B is"] } else { vec!["B is"] };
+            let got = said(&again.app);
+            assert_eq!(got.len(), want.len(), "{got:?}");
+            assert!(got.iter().zip(want).all(|(g, w)| g.starts_with(w)), "{got:?}");
+        }
+    }
+
     /// Opening a layout asks nothing later unless something was changed,
     /// even when a second workspace gives its charts workspace 1's look.
     #[test]

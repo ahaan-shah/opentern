@@ -1948,6 +1948,9 @@ msgstr "Det gick inte att öppna bilden"
 msgid "Couldn't open this layout"
 msgstr "Det gick inte att öppna layouten"
 
+msgid "Couldn't open your desks"
+msgstr "Det gick inte att öppna dina skrivbord"
+
 #, message
 msgid "Couldn't open {file}: {why}."
 msgstr "Kunde inte öppna {file}: {why}."
@@ -7882,6 +7885,9 @@ msgstr "De kan ändra inställningar, synka dina diagram, låsa ritningar och sp
 
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "De byggs av de mindre staplarna i varje ljus, så volymen hamnar på priserna där den handlades."
+
+msgid "They're damaged, or saved by a newer Opentern."
+msgstr "De är skadade eller sparade av en nyare Opentern."
 
 msgid "Thinking"
 msgstr "Tänker"

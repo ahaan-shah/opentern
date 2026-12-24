@@ -1948,6 +1948,9 @@ msgstr "Dieses Bild konnte nicht geöffnet werden"
 msgid "Couldn't open this layout"
 msgstr "Dieses Layout konnte nicht geöffnet werden"
 
+msgid "Couldn't open your desks"
+msgstr "Deine Desks konnten nicht geöffnet werden"
+
 #, message
 msgid "Couldn't open {file}: {why}."
 msgstr "{file} konnte nicht geöffnet werden: {why}."
@@ -7882,6 +7885,9 @@ msgstr "Sie können Einstellungen ändern, deine Charts synchronisieren, Zeichnu
 
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "Sie entstehen aus den kleineren Kerzen in jeder Kerze, sodass das Volumen bei den Preisen liegt, zu denen gehandelt wurde."
+
+msgid "They're damaged, or saved by a newer Opentern."
+msgstr "Sie sind beschädigt oder wurden mit einem neueren Opentern gespeichert."
 
 msgid "Thinking"
 msgstr "Denkt nach"

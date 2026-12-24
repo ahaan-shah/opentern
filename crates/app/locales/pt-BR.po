@@ -1948,6 +1948,9 @@ msgstr "Não foi possível abrir esta imagem"
 msgid "Couldn't open this layout"
 msgstr "Não foi possível abrir este layout"
 
+msgid "Couldn't open your desks"
+msgstr "Não foi possível abrir suas mesas"
+
 #, message
 msgid "Couldn't open {file}: {why}."
 msgstr "Não foi possível abrir {file}: {why}."
@@ -7882,6 +7885,9 @@ msgstr "Eles podem mudar configurações, sincronizar seus gráficos, bloquear d
 
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "São feitos com as barras menores dentro de cada candle, então o volume fica nos preços em que foi negociado."
+
+msgid "They're damaged, or saved by a newer Opentern."
+msgstr "Elas estão danificadas ou foram salvas por uma versão mais recente do Opentern."
 
 msgid "Thinking"
 msgstr "Pensando"

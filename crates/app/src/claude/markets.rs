@@ -28,7 +28,10 @@ pub struct IndexJob {
 fn mark_from(a: &Value, now: &Mark) -> Result<Option<Mark>, String> {
     let (icon, color) = (st(a, "icon").trim(), st(a, "color").trim());
     let mut mark = now.clone();
-    if crate::emoji::is_one(icon) {
+    let auto = |s: &str| matches!(norm(s).as_str(), "auto" | "automatic" | "default" | "none");
+    if auto(icon) {
+        (mark.icon, mark.emoji) = (None, None);
+    } else if crate::emoji::is_one(icon) {
         (mark.icon, mark.emoji) = (None, Some(icon.to_string()));
     } else if !icon.is_empty() {
         let q = icon.to_lowercase();
@@ -42,14 +45,24 @@ fn mark_from(a: &Value, now: &Mark) -> Result<Option<Mark>, String> {
         };
         (mark.icon, mark.emoji) = (Some(found.0.to_string()), None);
     }
-    if !color.is_empty() {
-        let hex = color.trim_start_matches('#');
-        match u32::from_str_radix(hex, 16) {
-            Ok(v) if hex.len() == 6 => mark.color = Some(opentern_series::Rgba::hex(v)),
-            _ => return Err("color is a hex colour like #2F86EB.".into()),
-        }
+    if auto(color) {
+        mark.color = None;
+    } else if !color.is_empty() {
+        let c = super::looks::parse_colour(color).or_else(|| super::looks::parse_colour(&format!("#{color}")));
+        mark.color = Some(c.ok_or("color is #RRGGBB, a name like blue or teal, or auto.")?);
     }
     Ok((mark != *now).then_some(mark))
+}
+
+/// An index's icon and colour as they show, and whether they were picked.
+fn mark_json(d: &crate::indices::IndexDef) -> Value {
+    let (m, look) = (&d.mark, d.mark.look(&d.name));
+    let icon = m.icon.as_deref().filter(|i| crate::marks::glyph(i).is_some());
+    json!({
+        "icon": if look.emoji { look.glyph.as_str() } else { icon.unwrap_or(crate::marks::icon_for(&d.name)) },
+        "color": format!("#{:02X}{:02X}{:02X}", look.color.r(), look.color.g(), look.color.b()),
+        "picked": *m != Mark::default(),
+    })
 }
 
 fn st<'a>(a: &'a Value, k: &str) -> &'a str {
@@ -256,6 +269,7 @@ impl App {
                             "weighting": d.weighting.name(),
                             "members": d.members.iter().map(|m| m.id.clone()).collect::<Vec<_>>(),
                             "left_out": d.off,
+                            "logo": mark_json(d),
                             "value": round(now.map_or(f64::NAN, |n| n.0)),
                             "day_change_pct": round(now.map_or(f64::NAN, |n| n.1)),
                         })
@@ -395,6 +409,17 @@ impl App {
                 }
                 if job.members.is_empty() {
                     return Some(error("An index needs at least one member."));
+                }
+                // Only its logo: the board and the chart stay as they are.
+                if missing.is_empty() && job.members == d.members && w == d.weighting && job.name == d.name {
+                    return Some(match job.mark {
+                        Some(m) => {
+                            self.mark_index(&d.ticker, m);
+                            let d = self.indices.by_ticker(&d.ticker).unwrap_or(&d);
+                            text(format!("{}'s logo now: {}.", d.name, mark_json(d)))
+                        }
+                        None => text(format!("{} is that way already.", d.name)),
+                    });
                 }
                 let ticker = self.upsert_index(job.editing.as_deref(), &job.name, job.members, job.weighting);
                 if let Some(m) = job.mark {

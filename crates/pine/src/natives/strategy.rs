@@ -195,7 +195,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
                 // Keep the trailing stop's progress when the same exit is
                 // placed again on the next bar.
                 if let Some(old) = b.pending.iter().find(|p| p.id == o.id && p.kind == OrderKind::Exit) {
-                    o.trail_best = old.trail_best;
+                    o.follow(old);
                 }
                 let has_level = o.profit_ticks.is_some()
                     || o.limit.is_some()

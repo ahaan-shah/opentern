@@ -304,6 +304,27 @@ impl App {
         self.search_for_data(ctx, q, "info", a.clone())
     }
 
+    /// A US stock's pre-market, after-hours or overnight price while those
+    /// hours are on (no price: nobody traded it yet).
+    pub(super) fn extended_json(&self, s: &Symbol) -> Value {
+        use opentern_core::calendar::{self, Extended};
+        let now = jiff::Timestamp::now().as_millisecond();
+        if !calendar::has_extended_hours(s) {
+            return Value::Null;
+        }
+        let on_chart = (self.chart.symbol.id == s.id).then_some(self.chart.extended).flatten();
+        let e = on_chart.or_else(|| self.extended.get(&s.id).copied());
+        match e.filter(|e| e.fresh(now)) {
+            Some(e) => json!({
+                "session": e.session.label(),
+                "price": crate::format::sound(e.price),
+                "change_pct": super::markets::round(e.change()),
+            }),
+            None if calendar::us_night(now) => json!({"session": Extended::Night.label(), "price": null}),
+            None => Value::Null,
+        }
+    }
+
     fn symbol_facts(&self, s: &Symbol) -> Value {
         use opentern_core::calendar::{self, Market};
         let market = Market::of(s);
@@ -329,6 +350,7 @@ impl App {
             "timezone": s.timezone,
             "trades_around_the_clock": matches!(market, Market::Crypto),
             "session": session,
+            "extended_hours": self.extended_json(s),
             "delayed_minutes": opentern_data::hub::delayed_minutes(s),
         });
         if on_chart && let Some(b) = self.chart.bars.last() {

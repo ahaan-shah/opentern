@@ -93,6 +93,14 @@ pub(crate) fn twice(block: &crate::ast::Block) -> Result<(), Error> {
     Ok(())
 }
 
+/// The argument called `name`, or else the one at `at`.
+fn given<'a>(args: &'a [Arg], name: &str, at: usize) -> Option<&'a Expr> {
+    let named = args.iter().find(|a| a.name.as_deref() == Some(name));
+    named
+        .or_else(|| args.get(at).filter(|a| a.name.is_none()))
+        .map(|a| &a.value)
+}
+
 /// What `request.footprint` and the functions on what it gives return.
 fn print_type(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -2227,6 +2235,18 @@ impl Cx {
         }
     }
 
+    /// What several values come to together: whole numbers and others are
+    /// numbers with decimals.
+    fn common(&self, args: &[Arg]) -> Option<String> {
+        let types: Vec<Option<String>> = args.iter().map(|a| self.infer(&a.value)).collect();
+        if types.iter().flatten().any(|t| t == "float") {
+            return Some("float".into());
+        }
+        let mut known = types.into_iter().filter(|t| t.as_deref() != Some("na"));
+        let first = known.next()??;
+        known.all(|t| t.as_ref() == Some(&first)).then_some(first)
+    }
+
     /// The type of an expression, when it's plain from the source.
     fn infer(&self, e: &Expr) -> Option<String> {
         let t = match e {
@@ -2315,7 +2335,7 @@ impl Cx {
                 match name {
                     "array.new" => return Some(format!("array<{}>", generic?)),
                     "matrix.new" | "map.new" => return Some(format!("{}<{}>", name.strip_suffix(".new")?, generic?)),
-                    "array.from" => return Some(format!("array<{}>", self.infer(&args.first()?.value)?)),
+                    "array.from" => return Some(format!("array<{}>", self.common(args)?)),
                     n if n.starts_with("array.new_") => return Some(format!("array<{}>", &n[10..])),
                     "label.new" | "line.new" | "box.new" | "table.new" | "linefill.new" | "polyline.new" => {
                         name.strip_suffix(".new")?
@@ -2342,11 +2362,22 @@ impl Cx {
                         return self.infer(&defval.value);
                     }
                     n if print_type(n).is_some() => print_type(n)?,
-                    "nz" | "fixnan" | "ta.valuewhen" => return self.infer(&args.first()?.value),
-                    "ta.change" | "math.abs" | "math.max" | "math.min" => match self.infer(&args.first()?.value)? {
-                        t if t == "bool" => "bool",
-                        _ => "float",
-                    },
+                    "nz" | "fixnan" => return self.infer(given(args, "source", 0)?),
+                    // (Its first argument is the condition.)
+                    "ta.valuewhen" => return self.infer(given(args, "source", 1)?),
+                    "ta.change" | "math.abs" => {
+                        let of = if name == "ta.change" { "source" } else { "number" };
+                        match self.infer(given(args, of, 0)?)?.as_str() {
+                            "bool" => "bool",
+                            "int" => "int",
+                            _ => "float",
+                        }
+                    }
+                    "math.max" | "math.min" => return self.common(args),
+                    "ta.pivot_point_levels" => "array<float>",
+                    "str.split" => "array<string>",
+                    "str.pos" => "int",
+                    "str.tonumber" => "float",
                     "ta.macd" | "ta.bb" | "ta.kc" | "ta.dmi" | "ta.supertrend" | "ta.vwap" => return None,
                     n if n.starts_with("ta.") || n.starts_with("math.") || n.starts_with("color.") => "float",
                     _ => return None,

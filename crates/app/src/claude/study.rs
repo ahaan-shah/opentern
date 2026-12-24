@@ -223,6 +223,35 @@ impl App {
             .unwrap_or_default()
     }
 
+    /// What an `add` call wants of the study it just put on the chart: its
+    /// inputs and style in the same call. `said`: how the adding went.
+    pub(super) fn dress_added(&mut self, uid: Option<u64>, said: String, a: &Value) -> Value {
+        let wants = |k: &str| a.get(k).is_some_and(|v| v.as_object().is_some_and(|o| !o.is_empty()));
+        let mut said = vec![said];
+        for (k, set) in [
+            ("inputs", Self::indicator_inputs as fn(&mut Self, u64, &Value) -> Value),
+            ("style", Self::indicator_style),
+        ] {
+            if !wants(k) {
+                continue;
+            }
+            let Some(uid) = uid else {
+                said.push(format!(
+                    "Its {k} aren't set yet: once get_chart shows it, use indicator {}.",
+                    if k == "inputs" { "set" } else { "style" }
+                ));
+                continue;
+            };
+            let r = set(self, uid, a);
+            let t = r["content"][0]["text"].as_str().unwrap_or("").to_string();
+            if r["isError"].as_bool().unwrap_or(false) {
+                return error(format!("{} But: {t}", said.join(" ")));
+            }
+            said.push(t);
+        }
+        text(said.join(" "))
+    }
+
     pub(super) fn indicator_inputs(&mut self, uid: u64, a: &Value) -> Value {
         let Some(vals) = a.get("inputs").and_then(Value::as_object) else {
             return error("set needs \"inputs\": an object of input id or title → value.");
@@ -379,6 +408,8 @@ impl App {
     }
 
     pub(super) fn indicator_style(&mut self, uid: u64, a: &Value) -> Value {
+        // In `add`, and as `get` shows it, it's an object of its own.
+        let a = a.get("style").filter(|s| s.is_object()).unwrap_or(a);
         let Some(sv) = self.chart.studies.iter().find(|s| s.uid == uid) else {
             return error("That study just went away.");
         };

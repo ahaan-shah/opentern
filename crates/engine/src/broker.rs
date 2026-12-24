@@ -339,9 +339,12 @@ pub struct Order {
     pub trail_price: Option<f64>,
     #[serde(default)]
     pub trail_offset: Option<f64>,
-    /// The best price since the trailing stop activated (state).
+    /// The best price since the trailing stop activated, and the position
+    /// it's of (`Broker::run_of`): the next one starts afresh (state).
     #[serde(default)]
     pub trail_best: Option<f64>,
+    #[serde(default)]
+    pub trail_run: Option<usize>,
     /// Exits: comments for the target, the stop and the trailing stop.
     #[serde(default)]
     pub comment_profit: String,
@@ -377,6 +380,7 @@ impl Order {
             trail_price: None,
             trail_offset: None,
             trail_best: None,
+            trail_run: None,
             comment_profit: String::new(),
             comment_loss: String::new(),
             comment_trailing: String::new(),
@@ -384,6 +388,12 @@ impl Order {
             oca_type: OcaType::None,
             armed: false,
         }
+    }
+
+    /// Placed again in `old`'s stead: its trailing stop goes on from there.
+    pub fn follow(&mut self, old: &Order) {
+        self.trail_best = old.trail_best;
+        self.trail_run = old.trail_run;
     }
 
     fn has_trail(&self) -> bool {
@@ -409,6 +419,12 @@ pub struct Lot {
     /// Best and worst price seen while open (for run-up and drawdown).
     pub hi: f64,
     pub lo: f64,
+    /// The fill the position started with, and the one the entries called
+    /// `id` did, counted from when there was none.
+    #[serde(default)]
+    pub run: usize,
+    #[serde(default)]
+    pub id_run: usize,
 }
 
 /// A closed trade, as in the Strategy Report's List of trades.
@@ -669,6 +685,13 @@ impl Broker {
         }
     }
 
+    /// Whether the closing leg of a reversal broke a risk rule: the other
+    /// side doesn't open then, whether it fills in the bar or at its close.
+    fn stopped_by(&mut self, price: f64) -> bool {
+        self.check_risk(price);
+        self.halted()
+    }
+
     /// Whether a risk rule forbids new orders now.
     pub fn halted(&self) -> bool {
         self.risk.stopped || self.risk.stopped_today
@@ -868,18 +891,32 @@ impl Broker {
     /// the margin of, counted before the old side is closed. TradingView
     /// leaves the position as it is (BTCUSDT 1D, no commission, 27 Apr
     /// 2018: sized at a close of 9,266, filled at 9,267.03, the short kept).
+    /// One that opens nothing (`allow_entry_in`) needs no margin.
     fn strict_reversal_short(&self, o: &Order, price: f64) -> bool {
         let pos = self.position_size();
         if self.props.margin_calls != MarginCalls::Strict
             || o.kind != OrderKind::Entry
             || !((pos > 0.0 && !o.long) || (pos < 0.0 && o.long))
+            || !self.may_open(o.long)
         {
             return false;
         }
         let r = self.margin_ratio(o.long);
-        let qty = o.qty.unwrap_or_else(|| self.default_qty(price));
+        let qty = self.entry_qty(o, price, 0.0);
         let have = self.equity_net(price);
         r > 0.0 && qty * price * r > have + 1e-9 * have.abs().max(1.0)
+    }
+
+    /// Whether `strategy.risk.allow_entry_in` lets entries open this way.
+    fn may_open(&self, long: bool) -> bool {
+        self.props.allow_entry_in.is_none_or(|only| only == long)
+    }
+
+    /// What entry `o` opens at `price` beside a position of `held`: at most
+    /// up to `strategy.risk.max_position_size`.
+    fn entry_qty(&self, o: &Order, price: f64, held: f64) -> f64 {
+        let qty = o.qty.unwrap_or_else(|| self.default_qty(price));
+        self.risk.max_position_size.map_or(qty, |max| qty.min(max - held))
     }
 
     /// Equity at `price` above the maintenance margin (`MAINTENANCE` of the
@@ -1036,7 +1073,11 @@ impl Broker {
         }
         let commission = self.commission(qty, price);
         self.commission_paid += commission;
+        let fill = self.fills.len();
+        let (run, id_run) = (self.run_of(""), self.run_of(&o.id));
         self.lots.push(Lot {
+            run: run.unwrap_or(fill),
+            id_run: id_run.unwrap_or(fill),
             id: o.id.clone(),
             long: o.long,
             qty,
@@ -1138,6 +1179,15 @@ impl Broker {
         sold
     }
 
+    /// Which position the entries called `from` ("" = all) are: the same as
+    /// long as one of them has been open throughout.
+    fn run_of(&self, from: &str) -> Option<usize> {
+        if from.is_empty() {
+            return self.lots.first().map(|l| l.run);
+        }
+        self.lots.iter().find(|l| l.id == from).map(|l| l.id_run)
+    }
+
     fn open_qty(&self, from: &str) -> f64 {
         self.lots
             .iter()
@@ -1173,7 +1223,7 @@ impl Broker {
                 let opposite = (pos > 0.0 && !o.long) || (pos < 0.0 && o.long);
                 // strategy.risk.allow_entry_in: an entry the other way only
                 // closes the position.
-                if self.props.allow_entry_in.is_some_and(|l| l != o.long) {
+                if !self.may_open(o.long) {
                     if opposite {
                         let q = self.open_qty("");
                         return self.close("", q, p, &o.id, &o.comment);
@@ -1189,6 +1239,9 @@ impl Broker {
                     // Reverse: close everything first.
                     let q = self.open_qty("");
                     filled += self.close("", q, p, &o.id, &o.comment);
+                    if self.stopped_by(p) {
+                        return filled;
+                    }
                 } else if pos != 0.0 {
                     // `pyramiding` is the most entries in one direction
                     // (0 and 1 both mean one).
@@ -1196,10 +1249,7 @@ impl Broker {
                         return 0.0;
                     }
                 }
-                let mut qty = o.qty.unwrap_or_else(|| self.default_qty(p));
-                if let Some(max) = self.risk.max_position_size {
-                    qty = qty.min(max - self.position_size().abs());
-                }
+                let qty = self.entry_qty(o, p, self.position_size().abs());
                 let reversal_close = (filled > 0.0).then_some(close_index).or(reversal_close);
                 filled + self.open(o, qty, p, reversal_close)
             }
@@ -1214,7 +1264,7 @@ impl Broker {
                     filled += self.close("", q, p, &o.id, &o.comment);
                     qty -= q;
                 }
-                if qty > 1e-12 {
+                if qty > 1e-12 && !(filled > 0.0 && self.stopped_by(p)) {
                     let reversal_close = (filled > 0.0).then_some(close_index).or(reversal_close);
                     filled += self.open(o, qty, p, reversal_close);
                 }
@@ -1273,7 +1323,8 @@ impl Broker {
     ) -> Option<(PriceHit, f64, bool, usize)> {
         let (long, qty, _, limit, stop) = levels;
         let buy = !long;
-        let trail_stop = o.trail_best.map(|best| {
+        let best = o.trail_best.filter(|_| o.trail_run == self.run_of(&o.from_entry));
+        let trail_stop = best.map(|best| {
             let off = o.trail_offset.unwrap_or(0.0) * self.props.mintick;
             if long { best - off } else { best + off }
         });
@@ -1305,12 +1356,12 @@ impl Broker {
         self.close(&o.from_entry, qty, price, &o.id, comment)
     }
 
-    fn update_trail(t: f64, levels: Option<ExitLevels>, o: &mut Order, a: f64, b: f64) {
-        // A trailing stop follows one position: with nothing open for it
-        // (closed by a reversal or another exit), the next entry starts
-        // afresh, as on TradingView.
-        if levels.is_none() {
-            o.trail_best = None;
+    fn update_trail(t: f64, levels: Option<ExitLevels>, run: Option<usize>, o: &mut Order, a: f64, b: f64) {
+        // A trailing stop follows one position (`run`): the next one starts
+        // afresh, as on TradingView, also when it opens the moment the last
+        // one closed.
+        if run != o.trail_run {
+            (o.trail_best, o.trail_run) = (None, run);
         }
         if let Some((long, _, avg, _, _)) = levels
             && o.has_trail()
@@ -1759,7 +1810,8 @@ impl Broker {
         for i in 0..self.pending.len() {
             if self.pending[i].has_trail() {
                 let levels = self.exit_levels(&self.pending[i]);
-                Self::update_trail(self.props.mintick, levels, &mut self.pending[i], a, price);
+                let run = self.run_of(&self.pending[i].from_entry);
+                Self::update_trail(self.props.mintick, levels, run, &mut self.pending[i], a, price);
             }
         }
     }
@@ -1780,7 +1832,7 @@ impl Broker {
             let closed = self.close("", qty.min(pos.abs()), execution_price, &order.id, &order.comment);
             if closed > 0.0 {
                 if order.kind == OrderKind::Entry {
-                    if self.props.allow_entry_in.is_none_or(|long| long == order.long) {
+                    if self.may_open(order.long) {
                         cursor.reversal = Some((order.clone(), execution_price, close_index));
                     }
                 } else if qty - closed > 1e-12 {
@@ -1828,7 +1880,10 @@ impl Broker {
             self.pending.retain(|o| !now.contains(o));
             let mut rest = std::mem::take(&mut self.pending);
             self.fill_batch(now, bar.close, &mut rest);
-            self.pending = rest;
+            // (A rule broken in between takes the waiting orders with it.)
+            if !self.halted() {
+                self.pending = rest;
+            }
         }
         self.check_risk(bar.close);
         self.record_close(bar);
@@ -2205,7 +2260,9 @@ mod tests {
                 x.trail_points = Some(5.0);
                 x.trail_offset = Some(3.0);
                 // Placed again each bar, as a script does.
-                x.trail_best = b.pending.iter().find(|p| p.id == "T").and_then(|p| p.trail_best);
+                if let Some(old) = b.pending.iter().find(|p| p.id == "T") {
+                    x.follow(old);
+                }
                 b.pending.retain(|p| p.id != "T");
                 b.submit(x);
             }
@@ -2218,6 +2275,148 @@ mod tests {
             b.trades.iter().map(|t| &t.exit_id).collect::<Vec<_>>()
         );
         assert_eq!(b.lots.len(), 1);
+    }
+
+    /// A trailing stop is one position's, whichever way the next one opens:
+    /// at the open after a close at the close, or by a reversal of an exit
+    /// that covers every entry (`from_entry` left out).
+    #[test]
+    fn a_trailing_stop_ends_with_its_position() {
+        let trail = |from: &str| {
+            let mut x = Order::market("T", OrderKind::Exit, true);
+            x.from_entry = from.into();
+            x.trail_points = Some(5.0);
+            x.trail_offset = Some(3.0);
+            x
+        };
+        // Long from 100, up to 110 (the trail at 107), closed at bar 2's
+        // close; in again at bar 3's open, 104.
+        let bars = [
+            bar(0, 100.0, 100.0, 100.0, 100.0),
+            bar(1, 100.0, 101.0, 99.0, 100.0),
+            bar(2, 101.0, 110.0, 101.0, 109.0),
+            bar(3, 104.0, 105.0, 103.0, 104.0),
+            bar(4, 104.0, 105.0, 103.0, 104.0),
+        ];
+        let props = Props {
+            mintick: 1.0,
+            ..Props::default()
+        };
+        for from in ["L", ""] {
+            let b = run(&bars, props.clone(), |i, b| {
+                if i == 0 {
+                    b.submit(Order::market("L", OrderKind::Entry, true));
+                    b.submit(trail(from));
+                }
+                if i == 2 {
+                    let mut c = Order::market("L", OrderKind::Close, true);
+                    c.immediately = true;
+                    b.submit(c);
+                    b.submit(Order::market("L", OrderKind::Entry, true));
+                }
+            });
+            assert_eq!(b.trades.len(), 1, "{from:?}: {:?}", b.trades);
+            assert_eq!(b.trades[0].exit_price, 109.0);
+            assert_eq!(b.lots.len(), 1);
+        }
+        // Reversed to short at 109: the long's best price, 110, isn't its.
+        let bars = [
+            bar(0, 100.0, 100.0, 100.0, 100.0),
+            bar(1, 100.0, 101.0, 99.0, 100.0),
+            bar(2, 101.0, 110.0, 108.0, 109.0),
+            bar(3, 109.0, 110.0, 107.0, 108.0),
+            bar(4, 108.0, 115.0, 107.0, 114.0),
+        ];
+        let b = run(&bars, props, |i, b| match i {
+            0 => {
+                b.submit(Order::market("L", OrderKind::Entry, true));
+                b.submit(trail(""));
+            }
+            2 => b.submit(Order::market("S", OrderKind::Entry, false)),
+            _ => {}
+        });
+        assert_eq!(b.trades.len(), 1, "{:?}", b.trades);
+        assert_eq!(b.trades[0].exit_id, "S");
+        assert_eq!(b.position_size(), -1.0);
+    }
+
+    /// Strict margin leaves a reversal the account can't cover alone, but
+    /// counts only what would really open: nothing where entries may only
+    /// go the other way, and no more than the largest position allowed.
+    /// The same in the bar as at its close.
+    #[test]
+    fn strict_margin_counts_what_a_reversal_opens() {
+        let bars = [
+            bar(0, 100.0, 100.0, 100.0, 100.0),
+            bar(1, 100.0, 100.0, 100.0, 100.0),
+            bar(2, 100.0, 100.0, 100.0, 100.0),
+            bar(3, 100.0, 100.0, 100.0, 100.0),
+        ];
+        let end = |on_close: bool, only: Option<bool>, max: Option<f64>| {
+            let props = Props {
+                initial_capital: 1000.0,
+                margin_long: 100.0,
+                margin_short: 100.0,
+                margin_calls: MarginCalls::Strict,
+                process_orders_on_close: on_close,
+                allow_entry_in: only,
+                ..Props::default()
+            };
+            let b = run(&bars, props, |i, b| {
+                b.risk.max_position_size = max;
+                let mut o = Order::market(if i == 0 { "L" } else { "S" }, OrderKind::Entry, i == 0);
+                o.qty = Some(if i == 0 { 5.0 } else { 20.0 });
+                if i <= 1 {
+                    b.submit(o);
+                }
+            });
+            b.position_size()
+        };
+        for on_close in [false, true] {
+            assert_eq!(end(on_close, None, None), 5.0, "too big: the long stays");
+            assert_eq!(end(on_close, Some(true), None), 0.0, "only longs: it's closed");
+            assert_eq!(end(on_close, None, Some(5.0)), -5.0, "20 cut to 5 fits");
+        }
+    }
+
+    /// A risk rule that the closing leg of a reversal breaks keeps the other
+    /// side from opening, in the bar and at its close, and no order waits on.
+    #[test]
+    fn a_broken_rule_stops_a_reversal_halfway() {
+        let bars = [
+            bar(0, 100.0, 100.0, 100.0, 100.0),
+            bar(1, 100.0, 100.0, 100.0, 100.0),
+            bar(2, 100.0, 100.0, 100.0, 100.0),
+            bar(3, 100.0, 100.0, 100.0, 100.0),
+        ];
+        for (on_close, kind) in [
+            (false, OrderKind::Entry),
+            (true, OrderKind::Entry),
+            (false, OrderKind::Order),
+            (true, OrderKind::Order),
+        ] {
+            let props = Props {
+                process_orders_on_close: on_close,
+                ..Props::default()
+            };
+            let b = run(&bars, props, |i, b| {
+                b.risk.max_intraday_filled_orders = Some(2);
+                if i == 0 {
+                    b.submit(Order::market("L", OrderKind::Entry, true));
+                }
+                if i == 1 {
+                    let mut s = Order::market("S", kind, false);
+                    s.qty = Some(2.0);
+                    b.submit(s);
+                    let mut far = Order::market("B", OrderKind::Entry, true);
+                    far.limit = Some(1.0);
+                    b.submit(far);
+                }
+            });
+            assert_eq!(b.fills.len(), 2, "{on_close} {kind:?}: {:?}", b.fills);
+            assert_eq!(b.position_size(), 0.0);
+            assert!(b.pending.is_empty(), "{on_close} {kind:?}");
+        }
     }
 
     #[test]

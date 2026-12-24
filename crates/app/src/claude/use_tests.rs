@@ -893,3 +893,191 @@ fn it_reads_and_writes_data_for_analysts() {
     d.app.claude.active = Some(chat);
     assert!(d.app.claude_context().contains("fired since the last message: BTCUSDT"));
 }
+
+/// An index's logo by the agent: an icon or an emoji in any colour, back to
+/// the name's own, without touching the chart; the list says what it is.
+#[test]
+fn it_gives_an_index_its_logo() {
+    let mut d = start("use-index-logo");
+    let make = json!({"action": "create", "name": "Private Banks", "symbols": ["AAPL", "NVDA"],
+        "weighting": "equal", "icon": "car", "color": "teal"});
+    ok(&mut d, "custom_index", make);
+    frames(&mut d, 0.5);
+    let logo = |d: &mut Driver| data(d, "custom_index", json!({"action": "list"}))[0]["logo"].clone();
+    let now = logo(&mut d);
+    assert_eq!(
+        (now["icon"].as_str(), now["color"].as_str()),
+        (Some("car"), Some("#009688")),
+        "{now}"
+    );
+    ok(&mut d, "open_symbol", json!({"symbol": "BTCUSDT"}));
+    frames(&mut d, 0.5);
+    let chart = d.app.chart.symbol.id.clone();
+    let edit = |d: &mut Driver, a: Value| {
+        let mut all = json!({"action": "edit", "name": "Private Banks"});
+        all.as_object_mut().unwrap().extend(a.as_object().unwrap().clone());
+        ok(d, "custom_index", all)
+    };
+    edit(&mut d, json!({"icon": "🏦", "color": "#112233"}));
+    let now = logo(&mut d);
+    assert_eq!(
+        (now["icon"].as_str(), now["color"].as_str()),
+        (Some("🏦"), Some("#112233")),
+        "{now}"
+    );
+    edit(&mut d, json!({"icon": "auto", "color": "auto"}));
+    let now = logo(&mut d);
+    assert_eq!(
+        (now["icon"].as_str(), now["picked"].as_bool()),
+        (Some("bank"), Some(false)),
+        "{now}"
+    );
+    assert_eq!(d.app.chart.symbol.id, chart, "a new logo leaves the chart alone");
+    let bad = json!({"action": "edit", "name": "Private Banks", "icon": "wobble"});
+    assert!(
+        fails(&mut d, "custom_index", bad).contains("bank"),
+        "says which there are"
+    );
+}
+
+/// What the rest of 0.4.0 added: date ranges, the default timezone, hidden
+/// files, alerts changed in place and the hours they watch.
+#[test]
+fn it_reaches_the_newer_settings() {
+    let mut d = start("use-newer");
+    ok(&mut d, "chart_view", json!({"action": "range", "range": "3m"}));
+    assert_eq!(d.app.chart.tf.label(), "1h");
+    ok(&mut d, "chart_view", json!({"action": "date_range", "name": "YTD"}));
+    assert_eq!(d.app.chart.tf.label(), "1D");
+    fails(&mut d, "chart_view", json!({"action": "range", "range": "2W"}));
+
+    ok(
+        &mut d,
+        "settings",
+        json!({"action": "set", "app": {"timezone": "Asia/Kolkata", "hidden_files": true}}),
+    );
+    let now = data(&mut d, "settings", json!({}));
+    assert_eq!(now["app"]["timezone"], "Asia/Kolkata", "{now}");
+    assert_eq!(now["app"]["hidden_files"], true);
+    fails(
+        &mut d,
+        "settings",
+        json!({"action": "set", "app": {"timezone": "Mars/Base"}}),
+    );
+
+    ok(
+        &mut d,
+        "alerts",
+        json!({"action": "create", "symbol": "NASDAQ:AAPL", "value": 10.0}),
+    );
+    let one = data(&mut d, "alerts", json!({"action": "list"}))[0].clone();
+    assert_eq!(
+        (one["freq"].as_str(), one["extended_hours"].as_bool()),
+        (Some("once"), Some(false)),
+        "{one}"
+    );
+    let id = one["id"].clone();
+    ok(
+        &mut d,
+        "alerts",
+        json!({"action": "edit", "id": id, "extended_hours": true, "freq": "every_time", "message": "Look", "expires_days": 3}),
+    );
+    let one = data(&mut d, "alerts", json!({"action": "list"}))[0].clone();
+    assert_eq!(
+        (one["freq"].as_str(), one["extended_hours"].as_bool()),
+        (Some("every_time"), Some(true)),
+        "{one}"
+    );
+    assert!(one["message"] == "Look" && one["expires"].is_string(), "{one}");
+    fails(&mut d, "alerts", json!({"action": "edit", "id": id}));
+    ok(
+        &mut d,
+        "alerts",
+        json!({"action": "create", "symbol": "BINANCE:BTCUSDT", "value": 10.0}),
+    );
+    let all = data(&mut d, "alerts", json!({"action": "list"}));
+    let coin = all
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["symbol"] == "BINANCE:BTCUSDT")
+        .unwrap();
+    assert!(coin["extended_hours"].is_null(), "{coin}");
+    let on = json!({"action": "edit", "id": coin["id"], "extended_hours": true});
+    fails(&mut d, "alerts", on);
+}
+
+/// A script on another desk's chart, the user staying where they are.
+#[test]
+fn it_runs_a_script_on_another_desk() {
+    use crate::desk::{Node, Piece};
+    let mut d = start("use-other-desk");
+    let dir = d.app.scripts_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("far.pine"), "//@version=6\nindicator(\"Far\")\nplot(close)\n").unwrap();
+    std::fs::write(dir.join("bad.pine"), "//@version=6\nindicator(\"Bad\")\nplot(clo)\n").unwrap();
+    d.app.add_desk("Code", Node::one(Piece::Tab(crate::shell::Tab::Editor)));
+    frames(&mut d, 0.5);
+    let said = ok(
+        &mut d,
+        "add_script_to_chart",
+        json!({"file": "far.pine", "desk": "TernDesk"}),
+    );
+    assert!(said.contains("TernDesk"), "{said}");
+    assert_eq!(data(&mut d, "desk", json!({}))["desk"], "Code", "the user stays here");
+    let bad = json!({"file": "bad.pine", "desk": "TernDesk"});
+    assert!(fails(&mut d, "add_script_to_chart", bad).contains("compile"));
+    fails(
+        &mut d,
+        "add_script_to_chart",
+        json!({"file": "far.pine", "desk": "Nowhere"}),
+    );
+    // There it is.
+    ok(&mut d, "desk", json!({"action": "switch", "desk": "TernDesk"}));
+    frames(&mut d, 1.0);
+    assert!(d.app.scripts.iter().any(|r| r.file == "far.pine" && r.uid.is_some()));
+}
+
+/// `add` with inputs and a style sets both in the one call, for built-ins
+/// and scripts alike (issue #147: a style was always an error).
+#[test]
+fn it_adds_an_indicator_dressed() {
+    let mut d = start("use-add-dressed");
+    let dir = d.app.scripts_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = "//@version=6\nindicator(\"Mine\")\nn = input.int(14, \"Length\")\nplot(ta.rsi(close, n), \"Line\")\n";
+    std::fs::write(dir.join("mine.pine"), src).unwrap();
+    let style = |plot: &str| json!({"plots": [{"plot": plot, "color": "#FF0000", "width": 3}], "precision": 3});
+    ok(
+        &mut d,
+        "add_indicator",
+        json!({"id": "rsi", "inputs": {"RSI Length": 21}, "style": style("RSI")}),
+    );
+    ok(
+        &mut d,
+        "add_script_to_chart",
+        json!({"file": "mine.pine", "inputs": {"Length": 21}, "style": style("Line")}),
+    );
+    for id in ["rsi", "pine:mine.pine"] {
+        let s = d.app.chart.studies.iter().find(|s| s.meta().id == id).unwrap();
+        let of = &s.look;
+        assert_eq!(
+            (of.plots[0].colors[0], of.plots[0].width, of.precision),
+            (Rgba(0xFF00_00FF), Some(3), Some(3)),
+            "{id}"
+        );
+        assert!(
+            s.inst
+                .inputs
+                .values
+                .values()
+                .any(|v| *v == opentern_series::study::Value::Int(21)),
+            "{id}"
+        );
+    }
+    // A wrong one still says so, and the style action takes it nested too.
+    let bad = json!({"id": "macd", "style": {"plots": [{"plot": "Nope", "width": 2}]}});
+    assert!(fails(&mut d, "add_indicator", bad).contains("no plot"));
+    let nested = json!({"action": "style", "name": "RSI", "style": {"precision": 4}});
+    ok(&mut d, "indicator", nested);
+}

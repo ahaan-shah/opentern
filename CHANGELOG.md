@@ -13,6 +13,7 @@
 - **The agent's other tools work in Opentern:** Claude in Chrome (when it's on by default in your Claude Code), and in Codex the tools of your own MCP servers, which now ask you first instead of failing.
 - **How full a chat is:** the agent's usage card shows its context as a bar beside your limits, and a line in the chat marks where it was compacted.
 - **The agent can group drawings,** add to a group, rename it and break it up, as you can in the Object tree.
+- **The agent keeps up with what's new:** it gives an index an icon or emoji in any colour, shows a date range, changes an alert in place (its message, how often, extended hours), reads overnight prices, hides the drawing tools, sets the default timezone and puts a script on another desk's chart while you stay where you are.
 - **Run a script on a desk without a chart** and the chart comes up over it. Have a look and close it, or add it to the desk.
 - **Run on:** the ⋯ menu beside Run lists every chart open on any desk, so you can edit a script on one desk and watch it on another. Run keeps to the chart you picked.
 - **Hidden files in the Editor's explorer:** `Ctrl H` there shows and hides them.
@@ -31,6 +32,7 @@
 - **Markets go by their names:** NYSE · NASDAQ and NSE · BSE instead of US and Indian markets.
 - **Themes fade into each other** when you switch, instead of flickering.
 - **Everything that opens and folds glides** the way panels do: sections, filters, folders, the chart's legend.
+- **Bar change and Volume in the status line** show on their own too, without the open, high, low and close.
 - **Small panels fold their buttons** into icons and menus, so nothing overlaps or gets cut off.
 - **Updates say so in the title row:** "Update available" beside the buttons at the top right, filling up as it downloads, then "Restart Opentern". It was a small icon in the right-hand bar. Notification cards now start below the title row.
 - **Hidden drawing tools leave a small button** in the chart's corner. Rest the pointer on it and all the tools open over the chart; click it and the toolbar is back in its place.
@@ -52,6 +54,12 @@
 - The Screener showed cheap coins with only two decimals (TRX at 0.28).
 - **Files that aren't UTF-8 in the Editor** (Excel's plain CSV, UTF-16) opened blank, and typing and saving replaced what was in them. They open as they read and are saved the way they came; a file that isn't text doesn't open.
 - **CSV files** split at semicolons, tabs and bars too, whichever the file uses, and Excel's mark at the start or a quote nobody closed no longer upsets the columns. Large ones open about ten times faster and scroll smoothly.
+- **Strategies** (issue #147): with strict margin, an order that only closes the position, or whose new side the largest position allowed makes smaller, is no longer turned away. A trailing stop doesn't carry over to the next position when that one opens right after. A reversal at the bar's close stops halfway when its closing side breaks a risk rule, as it already did within the bar.
+- **A layout keeps scripts that can't run yet:** Python that is still starting, fails or waits for your yes, and Pine that doesn't compile, lost their inputs and colours, or their place in the layout, with the next save. A Python script that fails as a layout opens now shows why in the chart's legend.
+- **Applying an indicator template** also replaces scripts that were still starting, and no longer runs a script twice (issue #147).
+- **Layouts and desks that can't be read** are always named in a notification, also when none of them can (issue #147).
+- **Pine:** `ta.valuewhen` passes on the type of its source, so calls that depend on it pick the right function; the same for `math.max`, `math.min`, `math.abs`, `ta.change`, `array.from`, `str.split` and `ta.pivot_point_levels` (issue #147).
+- **The agent adds an indicator with a style in one step,** which always failed, and sets a script's inputs and style as it adds it (issue #147).
 - **The agent's CSV files and tables:** headings with a comma are quoted, trades with a line break in their comment stay whole, a script's column in the Screener has its name, and small amounts and prices keep their decimals (a profit in BTC no longer reads 0.00).
 
 ## 0.3.30 (2026-12-22)
