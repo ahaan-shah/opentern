@@ -507,8 +507,8 @@ pub struct Claude {
 pub const MODELS: [(&str, &str); 5] = [
     ("", nt!("Default")),
     ("claude-fable-5-2", "Fable 5.2"),
-    ("claude-opus-5-5", "Opus 5.5"),
-    ("claude-sonnet-5-5", "Sonnet 5.5"),
+    ("claude-opus-5-6", "Opus 5.6"),
+    ("claude-sonnet-5-6", "Sonnet 5.6"),
     ("claude-haiku-5-5", "Haiku 5.5"),
 ];
 
@@ -6808,7 +6808,7 @@ mod tests {
             Some("gpt-6-luna".into())
         );
         assert_eq!(toml_model("[profiles.a]\nmodel = \"no\""), None);
-        assert_eq!(model_id("opus"), "claude-opus-5-5");
+        assert_eq!(model_id("opus"), "claude-opus-5-6");
         assert_eq!(model_id("haiku"), "claude-haiku-5-5");
         assert_eq!(model_id("claude-opus-5-5"), "claude-opus-5-5");
         assert_eq!(model_id(""), "");

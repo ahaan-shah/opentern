@@ -595,7 +595,8 @@ impl App {
     /// For screenshots: `desk:blank` (the builder with nothing on it),
     /// `desk:build` (a few pieces on it), `desk:hold` (one more in the hand;
     /// `desk:tab` one over the Editor, to join it), `desk:watch`,
-    /// `desk:agent`, `desk:code`, `desk:tabs`, `desk:stack`, `desk:scan` or
+    /// `desk:agent`, `desk:code`, `desk:tabs`, `desk:stack`, `desk:trade`,
+    /// `desk:write`, `desk:lab`, `desk:screen`, `desk:markets`, `desk:scan` or
     /// `desk:many` (twelve small tiles; a desk in use),
     /// `desk:window` (one in a window of its own), `desk:folded` (a side
     /// panel folded), `desk:glance` (the chart over a desk without one), `desk:below`, `desk:side` or `desk:swap` (the main
@@ -633,6 +634,7 @@ impl App {
                 let mut n = Node::one(AGENT);
                 n.put(Piece::Charts, &Place::Beside(Vec::new(), Side::Right));
                 n.put(EDITOR, &Place::Beside(vec![1], Side::Bottom));
+                n.give(AGENT, true, 0.36);
                 self.add_desk("Research", n);
             }
             "code" => {
@@ -687,6 +689,45 @@ impl App {
                 }
                 n.bring(Piece::Charts);
                 self.add_desk("Trading", n);
+            }
+            // The website's: a chart with its tools, a report below it, and
+            // the prices and the order book beside it.
+            "trade" => {
+                let report = Piece::Tab(Tab::Report);
+                if let Some(mut n) = made(&[Piece::Charts, Piece::DrawBar, WATCH, report]) {
+                    let at = n.path_of(WATCH).unwrap_or_default();
+                    n.put(Piece::Widget(Widget::Dom), &Place::Beside(at, Side::Bottom));
+                    n.give(WATCH, true, 0.26);
+                    n.give(report, false, 0.38);
+                    self.add_desk("Day trading", n);
+                }
+            }
+            // The website's too, each around the one panel it shows.
+            "write" | "lab" | "screen" | "markets" => {
+                let tab = |t| Node::one(Piece::Tab(t));
+                let side = |w| Node::one(Piece::Widget(w));
+                let charts = || Node::one(Piece::Charts);
+                let across = |k: f32, a, b| Node::split(true, vec![(k, a), (1.0 - k, b)]);
+                let down = |k: f32, a, b| Node::split(false, vec![(k, a), (1.0 - k, b)]);
+                let (name, n) = match what {
+                    "write" => {
+                        let left = down(0.64, tab(Tab::Editor), tab(Tab::Report));
+                        ("Strategies", across(0.6, left, charts()))
+                    }
+                    "lab" => {
+                        let top = across(0.42, charts(), tab(Tab::Report));
+                        ("Optimize", down(0.44, top, tab(Tab::Lab)))
+                    }
+                    "screen" => {
+                        let right = down(0.6, charts(), side(Widget::Watchlist));
+                        ("Screening", across(0.56, tab(Tab::Screener), right))
+                    }
+                    _ => {
+                        let right = down(0.5, side(Widget::Watchlist), side(Widget::Calendar));
+                        ("Markets", across(0.7, Node::one(Piece::Overview), right))
+                    }
+                };
+                self.add_desk(name, n);
             }
             "scan" => self.add_desk("Scan", Node::one(Piece::Tab(Tab::Screener))),
             "tabs" => {

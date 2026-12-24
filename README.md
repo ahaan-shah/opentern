@@ -16,7 +16,7 @@ telemetry. Your data stays on your computer.
 
 <sub>────────────────<br>Made by Ahaan&nbsp;&nbsp;<a href="https://x.com/ahaanfrfr"><img src="site/media/x.svg" height="9" alt="X"></a><br>────────────────</sub>
 
-<img src="site/media/home-dark.webp" alt="Opentern's chart with a Supertrend strategy, a volume profile and MACD, with a row of workspaces" width="900">
+<img src="site/media/home-dark.webp" alt="Opentern: a chart with a Supertrend strategy, a volume profile and MACD, the watchlist beside it and a row of workspaces on top" width="900">
 
 </div>
 
@@ -27,21 +27,42 @@ the top bar, widgets on the right, and the Editor, Strategy Report and
 Paper Trading along the bottom. Traders already know where everything is. It just
 opens faster and asks your computer for less.
 
+<img src="site/media/desk-builder.webp" alt="Building a desk: the agent held over the left side, with the charts, a watchlist and the Editor already on it" width="900">
+
+**Or build your own desk.** Open a blank desk and drag in what you use: the charts,
+the Editor, the agent, a watchlist, the order book, the Strategy Report and more.
+Each panel snaps where you hold it, and one dropped on the middle of another shares
+its tabs.
+- Change it any time: drag a panel by its tab to move it, drag the gaps to resize,
+  double-click a tab to fill the window with it, and collapse what you don't need for now.
+- Make as many as you like, say one for day trading and one for writing strategies.
+  Each has its own workspaces, and `Ctrl Alt PageDown` goes to the next.
+- Open a desk in a window of its own, for a second monitor. It comes back there the
+  next time you start Opentern.
+- Or ask the agent to make one for you.
+
+<table>
+<tr>
+<td><img src="site/media/desks.webp" alt="A desk for day trading: a chart with its Strategy Report, a watchlist and the order book"></td>
+<td><img src="site/media/desk-research.webp" alt="A desk for research: Claude Code, the chart and the Editor side by side"></td>
+</tr>
+</table>
+
 **Charts.**
 - Candles, hollow candles, bars, line, line with markers, step, area, baseline,
   columns, high-low, Heikin Ashi, Renko, Line Break, Kagi, Point & Figure and, for crypto, footprint.
 - Any interval, including custom ones like 7m, 45m or 2h, with scroll-back history.
 - Log, percent and locked scales. Compare or overlay other symbols, or chart a
   formula like `BTCUSDT/ETHUSDT`.
-- **Workspaces:** a row of tabs above the top bar, each its own set of charts
-  (symbol, interval, indicators, grid). Only the one shown loads, so many stay
-  cheap. `Ctrl Tab`, `Alt 1` to `9`, `Ctrl T` and `Ctrl W`, as in a browser.
+- **Workspaces:** a row of tabs at the top of each desk, each its own set of charts
+  (symbol, interval, indicators, grid), open panels, Editor files and agent chat.
+  Only the one shown loads, so many stay cheap. `Ctrl Tab`, `Alt 1` to `9`, `Ctrl T` and `Ctrl W`, as in a browser.
 - Up to 8 charts in one layout, with symbol, interval, crosshair and time kept in
   sync. Drag the edges between them to resize, and `Alt Enter` shows one alone.
 - Bar replay: pick a date and play the market forward bar by bar.
-- 27 drawing tools in TradingView's groups: trend lines, Fib, pitchfork, channels,
-  long/short positions, measures, anchored VWAP and volume profiles. Drawings are
-  saved per symbol. Star your favourites for a bar of their own over the chart.
+- 40 drawing tools in TradingView's groups: trend lines, Fib, pitchfork, channels,
+  Elliott waves and harmonic patterns, long/short positions, measures, anchored VWAP
+  and volume profiles. Drawings are saved per symbol. Star your favourites for a bar of their own over the chart.
 - Logos for coins and companies, as on TradingView.
 
 <img src="site/media/position.webp" alt="A Long position sizing the trade from the account and the risk" width="900">
@@ -79,7 +100,7 @@ broker's by default, or exactly like TradingView's (Strategy settings → Margin
   Properties. The List of trades exports to CSV.
 - Entry and exit arrows on the chart with "Long +1" labels, as TradingView draws them.
 - The **Strategy Lab**: a grid, random or Bayesian optimizer with a heatmap,
-  walk-forward analysis, Monte Carlo and portfolio backtests across a watchlist.
+  walk-forward analysis, Monte Carlo and portfolio backtests across a watchlist or an index.
 
 <img src="site/media/agent.webp" alt="Claude Code beside the chart, after writing a strategy and reading its Strategy Report" width="900">
 
@@ -88,7 +109,9 @@ OpenAI's [Codex CLI](https://github.com/openai/codex), Google's
 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) or
 [OpenCode](https://opencode.ai), ask it to write a strategy, explain an indicator
 or read your backtest. It sees the chart, writes scripts in your scripts folder,
-checks they compile, puts them on the chart and reads the Strategy Report. Add
+checks they compile, puts them on the chart and reads the Strategy Report. It can do
+the rest of what you do here too: draw, set alerts, run the screener, build an index
+or arrange a desk. Add
 the agents you use in Settings → Agents (the panel shows only those) and switch
 any time; each keeps its own chats. With more than one Claude Code or Codex
 account on your computer, pick which one it uses. Opentern starts the CLI already
@@ -98,12 +121,12 @@ own, and nothing runs until you send a message. OpenCode also runs local models
 
 <table>
 <tr>
-<td><img src="site/media/editor.webp" alt="The Editor"></td>
-<td><img src="site/media/lab.webp" alt="The Strategy Lab's optimizer heatmap"></td>
+<td><img src="site/media/editor.webp" alt="A desk for writing strategies: the Editor, the Strategy Report and the chart"></td>
+<td><img src="site/media/lab.webp" alt="A desk for optimizing: the chart, the Strategy Report and the Strategy Lab's heatmap"></td>
 </tr>
 <tr>
 <td><img src="site/media/multi.webp" alt="Four charts in one layout: BTCUSDT, ETHUSDT, SPY and NIFTY"></td>
-<td><img src="site/media/screener.webp" alt="The screener"></td>
+<td><img src="site/media/screener.webp" alt="A desk for screening: an index and its members in the Screener, a chart and a watchlist"></td>
 </tr>
 </table>
 
@@ -112,12 +135,12 @@ own, and nothing runs until you send a message. OpenCode also runs local models
 **Your own indices.** Pick any stocks, or a whole watchlist, and Opentern
 builds an index the way NSE builds its own: weighted by free-float market cap
 (or full market cap, or equally), starting at 1000, and rebalanced on 1 April
-and 1 October without the level jumping. Chart it like any symbol, with
-indicators and alerts. Its board shows the index's returns, P/E, EV/EBITDA,
+and 1 October without the level jumping. Give it an icon or an emoji in any colour,
+and chart it like any symbol, with indicators and alerts. Its board shows the index's returns, P/E, EV/EBITDA,
 revenue growth, margins, returns from a month to a year, RSI and moving averages, then every member's, as a
 colour-coded table or a treemap. **Compare** puts all your indices side by side.
 
-<img src="site/media/overview.webp" alt="The Overview: the S&P 500 as a heatmap, grouped by sector" width="900">
+<img src="site/media/overview.webp" alt="A desk for the markets: the S&P 500 as a heatmap, a watchlist and the calendar" width="900">
 
 **Overview.** One click beside the theme switch swaps the charts for a
 heatmap of a whole market: the S&P 500, the NIFTY 500 or the 150 most traded coins.
@@ -138,7 +161,7 @@ order's tag, or from the Order flow ladder.
 **Alerts.** Alerts can watch a price, a drawn line, an indicator plot or a
 script's `alert()`. They reach you as a desktop notification with sound, a
 webhook, Telegram or email, and can keep running when Opentern is closed, even
-after a restart.
+after a restart. On US stocks they can watch the extended hours too.
 
 **Markets.**
 - **Crypto:** Binance, Bybit, OKX, Coinbase, Kraken, Bitfinex and Gemini. Free and live,
@@ -152,7 +175,8 @@ after a restart.
   July 2000, with the Fed's target range as a band behind it. From the Federal
   Reserve Bank of New York, free; search "fed funds".
 - **NYSE and NASDAQ (stocks, ETFs), plus forex and commodities:** Yahoo by default, delayed.
-  Add your own Alpaca, OANDA or Interactive Brokers keys for live data.
+  Add your own Alpaca, OANDA or Interactive Brokers keys for live data. US stocks show
+  their pre-market, after-hours and overnight prices.
 - **NSE and BSE:** Yahoo by default, or Upstox with your own keys.
 
 **Symbol search** finds a symbol however you type it: by ticker, by company or
@@ -189,14 +213,15 @@ colours, and colours you set yourself are kept for the theme you set them in.
 **Everything else.**
 - 9 interface fonts.
 - In English, German, Spanish, French, Portuguese, Swedish, Russian, Hindi, Japanese and Simplified Chinese.
-- A screener over any watchlist, with 1-week to 1-year performance columns and an
-  optional script column.
-- Watchlists with sections, laid out like TradingView's, plus hotlists (crypto, US
-  and Indian stocks), news, a calendar, order flow (depth of market) and an object
-  tree in the right-hand widgets.
+- A screener over any of your watchlists or indices, with 1-week to 1-year
+  performance, a small chart for every row, and columns and filters from any
+  indicator or script.
+- Watchlists with sections, laid out like TradingView's, plus hotlists (crypto,
+  NYSE · NASDAQ and NSE · BSE), news, a calendar, order flow (depth of market) and an
+  object tree.
 - Named layouts, chart templates and indicator templates, all of which you can
   export and import as JSON.
-- Opentern updates itself: a quiet **Update available** appears on the right,
+- Opentern updates itself: a quiet **Update available** appears at the top right,
   and nothing happens until you click it.
 
 ## Install
@@ -300,9 +325,8 @@ if ta.crossunder(f, s)
 
 ## Keyboard
 
-The shortcuts are TradingView's, and every drawing tool has one. The full list
-is in Settings → Keyboard shortcuts (the keyboard button at the bottom
-right), where you can change any of them.
+The shortcuts are TradingView's, and most drawing tools have one. The full list
+is in Settings → Keyboard shortcuts, where you can change any of them.
 
 | Keys | Does |
 |---|---|

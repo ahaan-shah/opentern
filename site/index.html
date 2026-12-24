@@ -44,6 +44,7 @@
   <nav>
     <a href="#tour">Features</a>
     <a href="#install">Install</a>
+    <a href="#desks">Desks</a>
     <a href="#backtests">Backtests</a>
     <button class="mode" type="button" aria-label="Switch between light and dark"><svg class="moon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16.5 12.3A6.8 6.8 0 0 1 7.7 3.5a6.8 6.8 0 1 0 8.8 8.8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><svg class="sun" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M4.2 15.8l1.4-1.4M14.4 5.6l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     <a class="gh" href="https://github.com/ahaan-shah/opentern" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
@@ -69,7 +70,7 @@
 
 <section class="facts reveal">
   <div><strong>Native, written in Rust</strong><span>Opens in a blink, idles at 0% CPU</span></div>
-  <div><strong>Laid out like TradingView</strong><span>Nothing new to learn</span></div>
+  <div><strong>Laid out like TradingView</strong><span>Or your own way, with desks</span></div>
   <div><strong>Pine Script®-compatible</strong><span>Plus Python, Luau, JS and TS</span></div>
   <div><strong>Private, no account</strong><span>No telemetry, keys in your keychain</span></div>
 </section>
@@ -79,29 +80,31 @@
   <div class="tour-body reveal">
     <div class="tabs" role="tablist" aria-label="Pages">
       <button role="tab" aria-selected="false" data-i="0">Charts</button>
-      <button role="tab" aria-selected="false" data-i="1">Drawings</button>
-      <button role="tab" aria-selected="false" data-i="2">Market overview</button>
-      <button role="tab" aria-selected="false" data-i="3">Script Editor</button>
-      <button role="tab" aria-selected="false" data-i="4">Strategy Report</button>
-      <button role="tab" aria-selected="false" data-i="5">Strategy Lab</button>
-      <button role="tab" aria-selected="false" data-i="6">Agent</button>
-      <button role="tab" aria-selected="false" data-i="7">Multi-chart</button>
-      <button role="tab" aria-selected="false" data-i="8">Screener</button>
-      <button role="tab" aria-selected="false" data-i="9">Indices</button>
-      <button role="tab" aria-selected="false" data-i="10">Seasonality</button>
-      <button role="tab" aria-selected="false" data-i="11">Settings</button>
+      <button role="tab" aria-selected="false" data-i="1">Desks</button>
+      <button role="tab" aria-selected="false" data-i="2">Drawings</button>
+      <button role="tab" aria-selected="false" data-i="3">Overview</button>
+      <button role="tab" aria-selected="false" data-i="4">Editor</button>
+      <button role="tab" aria-selected="false" data-i="5">Strategy Report</button>
+      <button role="tab" aria-selected="false" data-i="6">Strategy Lab</button>
+      <button role="tab" aria-selected="false" data-i="7">Agent</button>
+      <button role="tab" aria-selected="false" data-i="8">Multi-chart</button>
+      <button role="tab" aria-selected="false" data-i="9">Screener</button>
+      <button role="tab" aria-selected="false" data-i="10">Indices</button>
+      <button role="tab" aria-selected="false" data-i="11">Seasonality</button>
+      <button role="tab" aria-selected="false" data-i="12">Settings</button>
     </div>
     <div class="stage">
       <div class="frames shot">
-        <img class="on" src="media/home-dark.webp" alt="A chart with a Supertrend strategy, a volume profile and MACD, and a row of workspaces" width="1880" height="1175">
+        <img class="on" src="media/home-dark.webp" alt="A chart with a Supertrend strategy, a volume profile and MACD, the watchlist beside it and a row of workspaces on top" width="1880" height="1175">
+        <img src="media/desks.webp" alt="A desk for day trading: a chart with its Strategy Report, a watchlist and the order book" width="1880" height="1175" loading="lazy">
         <img src="media/drawings.webp" alt="Drawings with text along a trend line, a demand zone, alert lines and the favourite drawings toolbar" width="1880" height="1175" loading="lazy">
-        <img src="media/overview.webp" alt="The market overview: the S&amp;P 500 as a heatmap, grouped by sector" width="1880" height="1175" loading="lazy">
-        <img src="media/editor.webp" alt="The Script Editor with a Pine strategy" width="1880" height="1175" loading="lazy">
+        <img src="media/overview.webp" alt="A desk for the markets: the S&amp;P 500 as a heatmap, a watchlist and the calendar" width="1880" height="1175" loading="lazy">
+        <img src="media/editor.webp" alt="A desk for writing strategies: the Editor, the Strategy Report and the chart" width="1880" height="1175" loading="lazy">
         <img src="media/report.webp" alt="The Strategy Report's overview" width="1880" height="1175" loading="lazy">
-        <img src="media/lab.webp" alt="The Strategy Lab's optimizer heatmap" width="1880" height="1175" loading="lazy">
+        <img src="media/lab.webp" alt="A desk for optimizing: the chart, the Strategy Report and the Strategy Lab's heatmap" width="1880" height="1175" loading="lazy">
         <img src="media/agent.webp" alt="Claude beside the chart" width="1880" height="1175" loading="lazy">
         <img src="media/multi.webp" alt="Four charts in one layout: BTCUSDT, ETHUSDT, SPY and NIFTY" width="1880" height="1175" loading="lazy">
-        <img src="media/screener.webp" alt="The screener" width="1880" height="1175" loading="lazy">
+        <img src="media/screener.webp" alt="A desk for screening: an index and its members in the Screener, a chart and a watchlist" width="1880" height="1175" loading="lazy">
         <img src="media/indices.webp" alt="A custom Nifty Auto index: its own numbers, then every member's" width="1880" height="1175" loading="lazy">
         <img src="media/seasonality.webp" alt="Twelve years of monthly returns for RELIANCE" width="1880" height="1175" loading="lazy">
         <img src="media/settings.webp" alt="Settings, with the themes" width="1880" height="1175" loading="lazy">
@@ -154,10 +157,19 @@
   <p class="fine reveal">Portable archives and ARM builds are on the <a href="https://github.com/ahaan-shah/opentern/releases/latest">latest release</a>.</p>
 </section>
 
+<section id="desks" class="pair">
+  <h2 class="reveal">Build your <em>own desk</em></h2>
+  <p class="sub reveal">Drag in the charts, the Editor, the agent, a watchlist or the order book, and each panel snaps where you hold it. Stack them as tabs, resize them, fold them away. Make a desk for every job, each with its own workspaces, and open one on your second monitor.</p>
+  <div class="pair-grid reveal">
+    <figure class="shot"><img src="media/desk-builder.webp" alt="Building a desk: the agent held over the left side, with the charts, a watchlist and the Editor already on it" width="1880" height="1175" loading="lazy"></figure>
+    <figure class="shot"><img src="media/desk-research.webp" alt="A desk for research: Claude Code, the chart and the Editor side by side" width="1880" height="1175" loading="lazy"></figure>
+  </div>
+</section>
+
 <section id="markets" class="solo">
   <h2 class="reveal">Every market, <em>at a glance</em></h2>
-  <p class="sub reveal">Heatmaps of the S&amp;P 500, the NIFTY 500 and the top 150 coins, from today back to a year. Indices and rates from around the world, perpetual futures from the big exchanges and Hyperliquid with their funding, the Fed funds rate, and holiday calendars for fifteen exchanges. Search shows each symbol’s price before you open it.</p>
-  <figure class="shot solo-shot reveal"><img src="media/overview.webp" alt="The market overview: the S&amp;P 500 as a heatmap, grouped by sector and coloured by the day's change" width="1880" height="1175" loading="lazy"></figure>
+  <p class="sub reveal">Heatmaps of the S&amp;P 500, the NIFTY 500 and the top 150 coins, from today back to a year. Indices and rates from around the world, perpetual futures from the big exchanges and Hyperliquid with their funding, the Fed funds rate, and holiday calendars for fifteen exchanges. US stocks show their pre-market, after-hours and overnight prices. Search shows each symbol’s price before you open it.</p>
+  <figure class="shot solo-shot reveal"><img src="media/overview.webp" alt="A desk for the markets: the S&amp;P 500 as a heatmap, a watchlist and the calendar" width="1880" height="1175" loading="lazy"></figure>
 </section>
 
 <section id="backtests" class="pair">
@@ -165,7 +177,7 @@
   <p class="sub reveal">TradingView’s fill rules, metrics and Strategy Report, checked against TradingView’s own numbers. Margin calls work like a real broker’s, or exactly like TradingView’s if you prefer. Then optimize, walk it forward, or stress it with Monte Carlo.</p>
   <div class="pair-grid reveal">
     <figure class="shot"><img src="media/report.webp" alt="The Strategy Report" width="1880" height="1175" loading="lazy"></figure>
-    <figure class="shot"><img src="media/lab.webp" alt="The Strategy Lab's optimizer heatmap" width="1880" height="1175" loading="lazy"></figure>
+    <figure class="shot"><img src="media/lab.webp" alt="A desk for optimizing: the chart, the Strategy Report and the Strategy Lab's heatmap" width="1880" height="1175" loading="lazy"></figure>
   </div>
 </section>
 
@@ -180,7 +192,7 @@
 
 <section id="agent" class="tour agents">
   <h2 class="reveal">An agent <em>beside the chart</em></h2>
-  <p class="sub reveal">Claude Code, Codex, Antigravity or OpenCode can do anything in Opentern that you can: write and backtest a strategy, plan a trade, mark up the chart, set alerts, change the layout, run the screener. Just ask. It sees the chart and works with your own sign-in, and OpenCode can run a model on your own computer.</p>
+  <p class="sub reveal">Claude Code, Codex, Antigravity or OpenCode can do anything in Opentern that you can: write and backtest a strategy, plan a trade, mark up the chart, set alerts, build an index, arrange your desks. Just ask. It sees the chart and works with your own sign-in, and OpenCode can run a model on your own computer.</p>
   <div class="tour-body reveal">
     <div class="tabs agent-tabs" role="tablist" aria-label="Agents">
       <button role="tab" aria-selected="false"><img src="media/agents/claude.svg" alt="" width="20" height="20">Claude Code</button>
@@ -193,7 +205,7 @@
         <img class="on" src="media/agent-claude.webp" alt="Claude Code beside the chart, after writing a Supertrend strategy and reading its Strategy Report" width="1880" height="1175" loading="lazy">
         <img src="media/agent-codex.webp" alt="Codex beside the chart, after drawing a Fib and a long position sized to 1% risk" width="1880" height="1175" loading="lazy">
         <img src="media/agent-antigravity.webp" alt="Antigravity beside the chart, after marking support and resistance zones" width="1880" height="1175" loading="lazy">
-        <img src="media/agent-opencode.webp" alt="OpenCode beside the chart on a local model, after setting alerts at yesterday's high and low and adding RSI" width="1880" height="1175" loading="lazy">
+        <img src="media/agent-opencode.webp" alt="OpenCode on a local model, on the day trading desk it made: the chart with two alerts, the order book and a watchlist" width="1880" height="1175" loading="lazy">
       </div>
       <p class="caption" aria-live="polite"></p>
     </div>

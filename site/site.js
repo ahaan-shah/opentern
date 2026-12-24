@@ -54,17 +54,18 @@ document.querySelector(".mode").addEventListener("click", () => {
 // Tour: a sidebar of pages, crossfading between screenshots.
 const captions = [
   "Charts laid out the way TradingView has them, with its built-in indicators and logos for every coin and company. Each workspace up top keeps its own.",
+  "Your own arrangement of panels: a chart, its backtest, a watchlist and the order book, or whatever you work with. Drag any of them somewhere else.",
   "Text along your lines, zones, alert lines you drag, and your favourite tools on a bar of their own.",
-  "A whole market as a heatmap: the S&P 500, the NIFTY 500 or the top 150 coins, by sector, over a day, a week, a month, six months or a year.",
-  "Write Pine Script, Python, Luau, JavaScript or TypeScript. Save, and the chart reloads.",
+  "A whole market as a heatmap: the S&P 500, the NIFTY 500 or the top 150 coins, by sector, over a day, a week, a month, six months or a year. Here on a desk with a watchlist and the calendar.",
+  "Write Pine Script, Python, Luau, JavaScript or TypeScript. Save, and the chart and its backtest beside it reload.",
   "TradingView’s Strategy Report, with the same tabs, metrics and trade list.",
-  "Optimize a strategy’s inputs and see the best ones on a heatmap, walk it forward, or stress it with Monte Carlo.",
-  "Claude Code, Codex or Antigravity, beside the chart: anything you can do in Opentern, it can do too.",
+  "Optimize a strategy’s inputs and see the best ones on a heatmap, walk it forward, or stress it with Monte Carlo, with the chart and its report on the same desk.",
+  "Claude Code, Codex, Antigravity or OpenCode, beside the chart: anything you can do in Opentern, it can do too.",
   "Up to eight charts at once, with symbol, interval, crosshair and time kept in sync.",
-  "Screen a watchlist on price, change, volume and RSI, or any script of your own.",
-  "Build your own index, weighted by free float like NSE’s, and see its valuation, growth, margins and returns from a month to a year, member by member.",
+  "Screen your watchlists and indices on price, change, volume, or any indicator or script. An index gets a card of its own, above its members. Keep a chart beside it.",
+  "Build your own index, weighted by free float like NSE’s, give it an icon, and see its valuation, growth, margins and returns from a month to a year, member by member.",
   "Every month of every year at a glance, with a slider to pick the years.",
-  "Sixteen themes and nine fonts, data providers, symbol logos and updates, all in one calm page.",
+  "Twelve themes and nine fonts, data providers, symbol logos and updates, all in one calm page.",
 ];
 // Each tabbed section (the tour, the agents): its own tabs, frames and caption.
 function tabbed(section, captions) {
@@ -93,7 +94,7 @@ tabbed(document.querySelector("#agent"), [
   "Claude Code wrote a Supertrend strategy, checked it, put it on the chart and read back the Strategy Report.",
   "Codex found the last pullback, measured it with a Fib and drew a long sized to risk 1% of a 10k account.",
   "Antigravity marked the support zones price keeps bouncing from and the swing high overhead.",
-  "OpenCode, on a model running on this computer, set alerts at yesterday's high and low and added RSI.",
+  "OpenCode, on a model running on this computer, made a desk for day trading and set alerts at yesterday’s high and low.",
 ]);
 
 // Install: pick the visitor's platform, copy on click.
