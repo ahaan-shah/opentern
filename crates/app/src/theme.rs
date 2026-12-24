@@ -794,6 +794,13 @@ pub fn display(size: f32) -> FontId {
 
 pub fn apply(ctx: &egui::Context, t: &Theme) {
     ctx.all_styles_mut(|s| style(s, t));
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("opentern-theme"), *t));
+}
+
+/// The theme last applied, for what isn't handed one (`tip`).
+pub fn now(ctx: &egui::Context) -> Theme {
+    let t = ctx.data(|d| d.get_temp(egui::Id::new("opentern-theme")));
+    t.unwrap_or(THEMES[0])
 }
 
 /// Scrollbars stay hidden while the pointer merely rests on a scroll

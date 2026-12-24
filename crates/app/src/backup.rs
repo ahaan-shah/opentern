@@ -10,6 +10,7 @@ use crate::app::App;
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets;
 use crossbeam_channel::{Receiver, TryRecvError, bounded};
 use egui::{Align2, Sense, Ui, vec2};
@@ -146,7 +147,7 @@ impl App {
             }
         }
         let mut on = self.backup.on;
-        let resp = widgets::checkbox(ui, &mut on, tr("Back up automatically")).on_hover_text(tr(
+        let resp = widgets::checkbox(ui, &mut on, tr("Back up automatically")).tip(tr(
             "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online.",
         ));
         if resp.changed() {

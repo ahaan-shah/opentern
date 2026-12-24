@@ -9,6 +9,7 @@ use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{msg, nt, tr, trf};
 use crate::shell::{Arrangement, Tab};
 use crate::theme::{self, Theme, ThemeState};
+use crate::tip::Tip;
 use crate::updater::{Phase, Updater};
 use opentern_core::{Settings, Store, Symbol, Timeframe};
 use opentern_data::{Event, Hub, Request};
@@ -85,16 +86,10 @@ pub struct App {
     pub replaced_told: std::collections::HashSet<String>,
     /// US stocks' pre-market or after-hours prices, per symbol id.
     pub extended: HashMap<String, opentern_data::yahoo::Ext>,
-    /// The symbols last sent in `Request::Quotes`.
-    pub quoted: Vec<String>,
-    /// US stocks charted lately (newest last, at most `RECENT_EXT`): kept
-    /// in the quotes for their extended-hours price, so going back to one
-    /// doesn't restart the quote worker.
-    pub ext_recent: Vec<opentern_core::Symbol>,
-    /// A charted US stock isn't in the quotes yet: subscribe on the next
-    /// frame (`open_chart` can run inside `with_slot`, where the active
-    /// chart is swapped out).
-    pub quotes_due: bool,
+    /// The symbols whose prices are followed, and why (`follow.rs`).
+    pub(crate) follow: crate::follow::Follow,
+    /// What Hotlists and News fetched, for every window.
+    pub(crate) lists: crate::side::Lists,
     /// Made-up data (`--demo`): each timeframe is its own path, so charts
     /// and quotes aren't synced.
     pub demo: bool,
@@ -183,6 +178,8 @@ pub struct App {
     pub(crate) grid_rect: egui::Rect,
     /// For screenshots: a menu to open at launch (`OPENTERN_STILL=menu:<name>`).
     pub(crate) still_menu: Option<String>,
+    /// Where a still's pointer rests, whatever the real one does.
+    still_hover: Option<egui::Pos2>,
     /// `OPENTERN_STILL=measure`: show a measure once bars are in.
     still_measure: bool,
     /// `agent-draw`: the agent's cursor drawing sample markup.
@@ -430,9 +427,8 @@ impl App {
             quote_at: HashMap::new(),
             replaced_told: Default::default(),
             extended: HashMap::new(),
-            quoted: Vec::new(),
-            ext_recent: Vec::new(),
-            quotes_due: false,
+            follow: Default::default(),
+            lists: Default::default(),
             demo,
             hub,
             saved: u64::MAX,
@@ -483,6 +479,7 @@ impl App {
             snap_read: Default::default(),
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
+            still_hover: None,
             still_measure: false,
             still_agent: false,
             still_use: None,
@@ -609,7 +606,6 @@ impl App {
             app.modal = Some(Modal::WhatsNew(Box::new(c)));
         }
         app.restore_desk_windows();
-        app.subscribe_quotes();
         app.alerts_fired_away();
         app.import_outcome();
         app.still();
@@ -996,11 +992,7 @@ impl App {
                         .iter()
                         .position(|i| matches!(i, Item::Symbol(s) if s.id.ends_with(id)))
                 };
-                for (name, first) in [
-                    ("Indian Markets", "NIFTY"),
-                    ("US Markets", ":SPY"),
-                    ("Crypto", "BTCUSDT"),
-                ] {
+                for (name, first) in [("NSE · BSE", "NIFTY"), ("NYSE · NASDAQ", ":SPY"), ("Crypto", "BTCUSDT")] {
                     if let Some(k) = at(items, first) {
                         items.insert(
                             k,
@@ -1033,9 +1025,15 @@ impl App {
                     Filter::new(Field::Change, Op::CrossedAbove, 1.5),
                     Filter::new(Field::Change, Op::Below, 5.0),
                 ];
-            } else if part == "screener-run" {
-                // Its rows, with whatever is set up (nothing saved).
+            } else if let Some(p) = part.strip_prefix("hover:").and_then(|p| p.split_once('x')) {
+                self.still_hover = p.0.parse().ok().zip(p.1.parse().ok()).map(|(x, y)| egui::pos2(x, y));
+            } else if let Some(on) = part.strip_prefix("screener-run") {
+                // Its rows, with whatever is set up (nothing saved), or on
+                // one of the custom indices.
                 self.screener.loaded = true;
+                if let Some(ticker) = on.strip_prefix(':') {
+                    self.screener.setup.universe = crate::universe::Universe::Index(ticker.to_string());
+                }
                 self.run_screener();
             } else if part == "tools-away" || part == "tools-away:open" {
                 // The drawing tools hidden: their button, or it opened.
@@ -1303,7 +1301,17 @@ impl App {
 
     /// (Re)opens the chart's data. Each opening gets a new session id, so
     /// late events from the previous symbol or interval are ignored.
+    /// On a desk without charts it only takes note: `tend_charts` loads it
+    /// once something reads it.
     fn open_chart(&mut self) {
+        if !self.desk_has_charts() && !self.chart.symbol.id.is_empty() {
+            return self.rest_chart();
+        }
+        self.load_chart();
+    }
+
+    pub(crate) fn load_chart(&mut self) {
+        self.chart.asleep = false;
         // A new workspace's blank chart: nothing to load until a symbol is
         // picked.
         if self.chart.symbol.id.is_empty() {
@@ -1312,19 +1320,6 @@ impl App {
             return;
         }
         self.chart.extended = self.extended.get(&self.chart.symbol.id).copied();
-        let sym = &self.chart.symbol;
-        if crate::watchlists::has_extended_hours(sym) {
-            self.ext_recent.retain(|s| s.id != sym.id);
-            self.ext_recent.push(sym.clone());
-            if self.ext_recent.len() > crate::watchlists::RECENT_EXT {
-                self.ext_recent.remove(0);
-            }
-        }
-        // Every charted symbol is quoted, so its price reaches the
-        // watchlist, the market overview and the hotlist together.
-        if !self.quoted.contains(&sym.id) {
-            self.quotes_due = true;
-        }
         self.hub.send(Request::Close { chart: self.chart.id });
         self.chart.id = crate::chart::new_session_id();
         self.chart.status = opentern_data::hub::Status::Loading;
@@ -2028,7 +2023,7 @@ impl App {
                     ui.set_width(w::menu_row_width(ui, true, tr("Auto (fits data to screen)"), "", 0.0).max(220.0));
                     w::checkbox(ui, &mut auto, tr("Auto (fits data to screen)"));
                     w::checkbox(ui, &mut price_only, tr("Scale price chart only"))
-                        .on_hover_text(tr("Auto fits the candles; indicators far from the price go off screen"));
+                        .tip(tr("Auto fits the candles; indicators far from the price go off screen"));
                     w::checkbox(ui, &mut log, tr("Log scale"));
                     w::checkbox(ui, &mut percent, tr("Percent scale"));
                     w::checkbox(ui, &mut invert, tr("Invert scale"));
@@ -3003,15 +2998,12 @@ impl App {
         // order. A late quote used to move the chart back and fire its
         // alerts (issue #46).
         let last = self.chart_price(&id).unwrap_or(last);
-        self.indices_quote(&id, last);
+        self.indices_quote(&id, last, prev);
         self.spread_quote(&id, last, prev);
         self.quotes.insert(id, (last, prev));
     }
 
     fn poll_events(&mut self) {
-        if std::mem::take(&mut self.quotes_due) {
-            self.subscribe_quotes();
-        }
         for e in self.hub.poll() {
             // Sessions the alert watcher opened for itself.
             let Some(e) = self.alerts.watcher.apply(e) else {
@@ -3046,10 +3038,7 @@ impl App {
                     tf,
                     result,
                 } => self.fetched(seq, &symbol, tf, result),
-                e @ (Event::Hotlist { .. } | Event::News { .. }) => {
-                    let mut left = Some(e);
-                    self.each_desk(|a| left = left.take().and_then(|e| a.side_event(e)));
-                }
+                e @ (Event::Hotlist { .. } | Event::News { .. }) => self.lists_event(e),
                 Event::Overview { seq, market, result } => self.overview_event(seq, market, result),
                 Event::OverviewPrices { seq, market, result } => self.overview_prices(seq, market, result),
                 Event::Fundamentals { symbol, result, .. } => self.indices_fundamentals(&symbol, result),
@@ -3694,7 +3683,7 @@ impl App {
         let calls = match what {
             "screener" => vec![(
                 "screener",
-                json!({"action": "run", "universe": "US large caps", "timeframe": "1D",
+                json!({"action": "run", "timeframe": "1D",
                     "scripts": [{"builtin": "rsi"}, {"builtin": "macd"}],
                     "filters": [{"field": "rsi", "op": "above", "value": 30}, {"field": "change", "op": "above", "value": -20}]}),
             )],
@@ -3726,10 +3715,7 @@ impl App {
                 ]
             }
             "columns" => vec![
-                (
-                    "screener",
-                    json!({"action": "run", "universe": "Crypto majors", "scripts": [{"builtin": "rsi"}]}),
-                ),
+                ("screener", json!({"action": "run", "scripts": [{"builtin": "rsi"}]})),
                 (
                     "screener",
                     json!({"action": "set", "columns": ["last", "change", "scripts"]}),
@@ -3811,12 +3797,7 @@ impl App {
         self.poll_other_charts();
         self.each_desk(App::poll_screener);
         self.poll_list_import();
-        // An index whose weights are being built again (after an edit or
-        // an upgrade) fetches its members' data even with its tab shut, so
-        // its chart comes back.
-        if self.indices.defs.iter().any(|d| !d.ready() && !d.members.is_empty()) {
-            self.indices_want();
-        }
+        self.tend_indices();
         self.poll_lab();
         self.poll_alerts();
         self.poll_nearby(ctx);
@@ -3825,6 +3806,8 @@ impl App {
         self.with_front(App::poll_claude);
         self.poll_visit();
         self.each_desk(|a| a.poll_overview(ctx));
+        self.tend_charts();
+        self.tend_quotes();
         self.autosave(false);
         self.save_drawings(false);
     }
@@ -3890,7 +3873,19 @@ impl eframe::App for App {
     /// `OPENTERN_STILL_NOINPUT=1` (screenshots): mouse and keyboard are
     /// ignored, so a resting pointer leaves no crosshair and keys typed
     /// elsewhere while the window has focus never reach it.
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(p) = self.still_hover {
+            raw.events.retain(|e| {
+                !matches!(
+                    e,
+                    egui::Event::PointerMoved(_) | egui::Event::PointerGone | egui::Event::MouseMoved(_)
+                )
+            });
+            // (Told again and again, it would never be still enough for a tip.)
+            if ctx.input(|i| i.pointer.latest_pos()) != Some(p) {
+                raw.events.push(egui::Event::PointerMoved(p));
+            }
+        }
         if std::env::var_os("OPENTERN_STILL_NOINPUT").is_some() {
             raw.events.retain(|e| {
                 !matches!(

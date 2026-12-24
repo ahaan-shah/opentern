@@ -965,6 +965,9 @@ msgstr "प्रति सिंबल बार"
 msgid "Bars style"
 msgstr "बार शैली"
 
+msgid "Base"
+msgstr "आधार"
+
 msgid "Base Line"
 msgstr "बेस लाइन"
 
@@ -1105,9 +1108,6 @@ msgstr "बॉक्स आकार"
 
 msgid "Boxing Day"
 msgstr "बॉक्सिंग डे"
-
-msgid "Brazilian Markets"
-msgstr "ब्राज़ीलियाई बाज़ार"
 
 msgid "Brazilian stocks"
 msgstr "ब्राज़ील के शेयर"
@@ -1606,6 +1606,9 @@ msgstr "उस कीमत पर अलर्ट या क्षैतिज 
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "किसी सेक्शन के हेडर पर + क्लिक करें और सिंबल सीधे उसी में जोड़ें।"
 
+msgid "Click to put the best of these on the chart"
+msgstr "इनमें से सर्वोत्तम चार्ट पर लगाने के लिए क्लिक करें"
+
 msgid "Close"
 msgstr "बंद करें"
 
@@ -2037,6 +2040,12 @@ msgstr "NSE की तरह केवल आम लोगों के ट्�
 msgid "Create"
 msgstr "बनाएँ"
 
+msgid "Create a watchlist or an index first"
+msgstr "पहले वॉचलिस्ट या सूचकांक बनाएँ"
+
+msgid "Create a watchlist or an index to run the screener"
+msgstr "स्क्रीनर चलाने के लिए वॉचलिस्ट या सूचकांक बनाएँ"
+
 msgid "Create alert"
 msgstr "अलर्ट बनाएँ"
 
@@ -2079,9 +2088,6 @@ msgstr "क्रिप्टो"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "क्रिप्टो (Binance, Bybit, OKX, Coinbase, Kraken) और Yahoo के लिए कुछ नहीं चाहिए। खाते वाले स्रोत के लिए कुंजी जोड़ें। कुंजियाँ सिस्टम कीचेन में रहती हैं।"
-
-msgid "Crypto majors"
-msgstr "प्रमुख क्रिप्टो"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "ड्रॉइंग्स पर Ctrl+क्लिक करें, या Ctrl के साथ बॉक्स खींचें, ताकि उन्हें एक साथ हिलाएँ, रंग बदलें या हटाएँ।"
@@ -3482,15 +3488,6 @@ msgstr "सूचकांक"
 msgid "India"
 msgstr "भारत"
 
-msgid "Indian Markets"
-msgstr "भारतीय बाज़ार"
-
-msgid "Indian large caps"
-msgstr "भारतीय लार्ज कैप"
-
-msgid "Indian stocks"
-msgstr "भारतीय शेयर"
-
 msgid "Indicator"
 msgstr "संकेतक"
 
@@ -3759,6 +3756,9 @@ msgstr "पिछला बैकअप {when}"
 
 msgid "Last bar"
 msgstr "आख़िरी बार"
+
+msgid "Last rebalanced"
+msgstr "पिछला पुनर्संतुलन"
 
 #, message
 msgid "Last rebalanced {0}."
@@ -4659,6 +4659,12 @@ msgstr "यहाँ नई स्क्रिप्ट"
 msgid "NIFTY 500"
 msgstr ""
 
+msgid "NSE · BSE"
+msgstr ""
+
+msgid "NYSE · NASDAQ"
+msgstr ""
+
 msgid "Nairobi"
 msgstr "नैरोबी"
 
@@ -4800,6 +4806,9 @@ msgstr "अगला मिलान"
 
 msgid "Next match ({0})"
 msgstr "अगला मिलान ({0})"
+
+msgid "Next rebalance"
+msgstr "अगला पुनर्संतुलन"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -4998,6 +5007,9 @@ msgstr "अभी पर्याप्त हफ़्तों का इत�
 
 msgid "Not installed"
 msgstr "इंस्टॉल नहीं"
+
+msgid "Not run"
+msgstr "नहीं चला"
 
 msgid "Not saved"
 msgstr "सेव नहीं हुआ"
@@ -6083,6 +6095,9 @@ msgstr "अभी पुनर्संतुलन: आज की शेयर 
 msgid "Rebalance {0}"
 msgstr "{0} पुनर्संतुलित करें"
 
+msgid "Rebalanced every 1 April and 1 October"
+msgstr "हर 1 अप्रैल और 1 अक्टूबर को पुनर्संतुलन"
+
 #, message
 msgid "Rebalanced {0}"
 msgstr "{0} पुनर्संतुलित किया"
@@ -6909,6 +6924,9 @@ msgstr ""
 msgid "Shapes"
 msgstr "आकृतियाँ"
 
+msgid "Share of the map"
+msgstr "मानचित्र में हिस्सा"
+
 msgid "Sharpe"
 msgstr "शार्प"
 
@@ -7623,9 +7641,6 @@ msgstr "फ़ाइल आयात के लिए बहुत बड़ी 
 msgid "That isn't an Opentern export file."
 msgstr "यह Opentern की निर्यात फ़ाइल नहीं है।"
 
-msgid "That list has no symbols."
-msgstr "उस सूची में कोई सिंबल नहीं है।"
-
 #, message
 msgid "That price isn't valid."
 msgstr "यह भाव मान्य नहीं है।"
@@ -8162,20 +8177,8 @@ msgstr "कहीं भी टाइप करें"
 msgid "UO"
 msgstr ""
 
-msgid "US Markets"
-msgstr "अमेरिकी बाज़ार"
-
-msgid "US and Indian stocks"
-msgstr "अमेरिकी और भारतीय शेयर"
-
 msgid "US index futures"
 msgstr "अमेरिकी इंडेक्स फ़्यूचर्स"
-
-msgid "US large caps"
-msgstr "अमेरिकी लार्ज कैप"
-
-msgid "US stocks"
-msgstr "अमेरिकी शेयर"
 
 msgid "USA"
 msgstr "अमेरिका"
@@ -9087,12 +9090,6 @@ msgstr "SMA 50 से %"
 msgid "your other device"
 msgstr "आपका दूसरा डिवाइस"
 
-msgid "{0}\nNo new price for {1}"
-msgstr "{0}\n{1} से नया भाव नहीं"
-
-msgid "{0}\n{1}% of the map\n{2}: {3}"
-msgstr "{0}\nमानचित्र का {1}%\n{2}: {3}"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  वॉचलिस्ट जोड़ें"
 
@@ -9466,9 +9463,6 @@ msgstr "{ticker} {study}: कोई भी alert() कॉल"
 
 msgid "{ticker} {title} {0} the price"
 msgstr "{ticker} {title} {0} भाव"
-
-msgid "{tip}\nClick to put the best of these on the chart"
-msgstr "{tip}\nइनमें से सर्वोत्तम चार्ट पर लगाने के लिए क्लिक करें"
 
 #, message
 msgid "{title} {0} the price"

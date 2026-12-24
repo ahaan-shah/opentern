@@ -17,6 +17,7 @@ use crate::chart::{Chart, ChartState};
 use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::theme::Theme;
+use crate::tip::Tip;
 use egui::{CornerRadius, Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde::{Deserialize, Serialize};
 
@@ -1313,7 +1314,7 @@ impl App {
                             egui::StrokeKind::Inside,
                         );
                     }
-                    let resp = resp.on_hover_text(match g.count() {
+                    let resp = resp.tip(match g.count() {
                         1 => tr("1 chart").to_string(),
                         n => trf!("{n} charts"),
                     });

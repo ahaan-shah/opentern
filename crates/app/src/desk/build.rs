@@ -14,6 +14,7 @@ use crate::icons::ph;
 use crate::motion;
 use crate::shell::CARD_R;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::{Align, Align2, Color32, CornerRadius, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use std::collections::HashMap;
@@ -620,7 +621,7 @@ impl App {
             let resp = ui
                 .interact(r, Id::new(("desk-tab-handle", p)), Sense::click_and_drag())
                 .on_hover_cursor(egui::CursorIcon::Grab)
-                .on_hover_text(tr(p.title()));
+                .tip(tr(p.title()));
             let lit = motion::hover(&resp);
             ui.painter()
                 .rect_filled(r, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), lit));

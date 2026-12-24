@@ -5,6 +5,7 @@
 use crate::app::App;
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::theme::Theme;
+use crate::tip::Tip;
 use egui::Ui;
 use opentern_core::secrets;
 use opentern_data::creds::keys;
@@ -53,7 +54,7 @@ impl ProxyForm {
                         .hint_text(hint)
                         .desired_width(ui.available_width().min(260.0)),
                 )
-                .on_hover_text(tip);
+                .tip(tip);
             if field.changed() {
                 self.saved = false;
             }

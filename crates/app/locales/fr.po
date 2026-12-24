@@ -965,6 +965,9 @@ msgstr "Barres par symbole"
 msgid "Bars style"
 msgstr "Style des barres"
 
+msgid "Base"
+msgstr "Base"
+
 msgid "Base Line"
 msgstr "Ligne de base"
 
@@ -1105,9 +1108,6 @@ msgstr "Taille de boîte"
 
 msgid "Boxing Day"
 msgstr "Boxing Day"
-
-msgid "Brazilian Markets"
-msgstr "Marchés brésiliens"
 
 msgid "Brazilian stocks"
 msgstr "Actions brésiliennes"
@@ -1606,6 +1606,9 @@ msgstr "Cliquez sur le + près de l'échelle de prix pour ajouter une alerte ou 
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Cliquez sur le + dans l'en-tête d'une section pour y ajouter directement un symbole."
 
+msgid "Click to put the best of these on the chart"
+msgstr "Cliquez pour appliquer les meilleurs au graphique"
+
 msgid "Close"
 msgstr "Fermer"
 
@@ -2037,6 +2040,12 @@ msgstr "Ne compte que les actions échangeables par le public, comme la NSE."
 msgid "Create"
 msgstr "Créer"
 
+msgid "Create a watchlist or an index first"
+msgstr "Créez d'abord une liste ou un indice"
+
+msgid "Create a watchlist or an index to run the screener"
+msgstr "Créez une liste ou un indice pour lancer le filtre de valeurs"
+
 msgid "Create alert"
 msgstr "Créer une alerte"
 
@@ -2079,9 +2088,6 @@ msgstr "Crypto"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "La crypto (Binance, Bybit, OKX, Coinbase, Kraken) et Yahoo ne demandent rien. Ajoutez une clé pour utiliser une source qui exige un compte. Les clés restent dans le trousseau du système."
-
-msgid "Crypto majors"
-msgstr "Principales cryptos"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "Ctrl+clic sur des dessins, ou un cadre tracé avec Ctrl, pour les déplacer, les recolorer ou les supprimer ensemble."
@@ -3482,15 +3488,6 @@ msgstr "Indice"
 msgid "India"
 msgstr "Inde"
 
-msgid "Indian Markets"
-msgstr "Marchés indiens"
-
-msgid "Indian large caps"
-msgstr "Grandes valeurs indiennes"
-
-msgid "Indian stocks"
-msgstr "Actions indiennes"
-
 msgid "Indicator"
 msgstr "Indicateur"
 
@@ -3759,6 +3756,9 @@ msgstr "Dernière sauvegarde : {when}"
 
 msgid "Last bar"
 msgstr "Dernière barre"
+
+msgid "Last rebalanced"
+msgstr "Dernier rééquilibrage"
 
 #, message
 msgid "Last rebalanced {0}."
@@ -4659,6 +4659,12 @@ msgstr "NOUVEAU SCRIPT ICI"
 msgid "NIFTY 500"
 msgstr ""
 
+msgid "NSE · BSE"
+msgstr ""
+
+msgid "NYSE · NASDAQ"
+msgstr ""
+
 msgid "Nairobi"
 msgstr "Nairobi"
 
@@ -4800,6 +4806,9 @@ msgstr "Résultat suivant"
 
 msgid "Next match ({0})"
 msgstr "Résultat suivant ({0})"
+
+msgid "Next rebalance"
+msgstr "Prochain rééquilibrage"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -4998,6 +5007,9 @@ msgstr "Pas encore assez de semaines d’historique"
 
 msgid "Not installed"
 msgstr "Non installé"
+
+msgid "Not run"
+msgstr "Non exécuté"
 
 msgid "Not saved"
 msgstr "Non enregistré"
@@ -6083,6 +6095,9 @@ msgstr "Rééquilibrer maintenant : récupérer le nombre d'actions du jour et e
 msgid "Rebalance {0}"
 msgstr "Rééquilibrer {0}"
 
+msgid "Rebalanced every 1 April and 1 October"
+msgstr "Rééquilibré chaque 1er avril et 1er octobre"
+
 #, message
 msgid "Rebalanced {0}"
 msgstr "{0} rééquilibré"
@@ -6909,6 +6924,9 @@ msgstr ""
 msgid "Shapes"
 msgstr "Formes"
 
+msgid "Share of the map"
+msgstr "Part de la carte"
+
 msgid "Sharpe"
 msgstr "Sharpe"
 
@@ -7623,9 +7641,6 @@ msgstr "Ce fichier est trop volumineux pour être importé."
 msgid "That isn't an Opentern export file."
 msgstr "Ce n'est pas un fichier d'exportation Opentern."
 
-msgid "That list has no symbols."
-msgstr "Cette liste n'a aucun symbole."
-
 #, message
 msgid "That price isn't valid."
 msgstr "Ce prix n'est pas valide."
@@ -8162,20 +8177,8 @@ msgstr "Tapez n'importe où"
 msgid "UO"
 msgstr ""
 
-msgid "US Markets"
-msgstr "Marchés américains"
-
-msgid "US and Indian stocks"
-msgstr "Actions américaines et indiennes"
-
 msgid "US index futures"
 msgstr "Contrats à terme sur indices US"
-
-msgid "US large caps"
-msgstr "Grandes valeurs américaines"
-
-msgid "US stocks"
-msgstr "Actions américaines"
 
 msgid "USA"
 msgstr "États-Unis"
@@ -9087,12 +9090,6 @@ msgstr "vs SMA 50 %"
 msgid "your other device"
 msgstr "votre autre appareil"
 
-msgid "{0}\nNo new price for {1}"
-msgstr "{0}\nPas de nouveau prix depuis {1}"
-
-msgid "{0}\n{1}% of the map\n{2}: {3}"
-msgstr "{0}\n{1} % de la carte\n{2} : {3}"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Ajouter une liste"
 
@@ -9466,9 +9463,6 @@ msgstr "{ticker} {study} : tout appel alert()"
 
 msgid "{ticker} {title} {0} the price"
 msgstr "{ticker} {title} {0} le prix"
-
-msgid "{tip}\nClick to put the best of these on the chart"
-msgstr "{tip}\nCliquez pour appliquer les meilleurs au graphique"
 
 #, message
 msgid "{title} {0} the price"

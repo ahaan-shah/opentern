@@ -6,6 +6,7 @@ use crate::app::App;
 use crate::i18n::{date, tr, trf, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Sense, Ui, pos2, vec2};
 use opentern_data::Request;
 use opentern_data::feeds::{HotKind, HotMarket, HotRow, NewsItem};
@@ -14,14 +15,6 @@ use std::time::{Duration, Instant};
 pub struct Side {
     pub market: HotMarket,
     pub kind: HotKind,
-    pub hot: Option<Result<Vec<HotRow>, String>>,
-    hot_seq: u64,
-    hot_asked: Option<(HotMarket, HotKind, Instant)>,
-    pub news: Option<Result<Vec<NewsItem>, String>>,
-    news_seq: u64,
-    news_for: Option<(String, Instant)>,
-    /// A refresh is out (since when), so the button turns.
-    news_busy: Option<Instant>,
     /// The Calendar's folded sections, by title (settings key
     /// `calendar_folded`; read on first use).
     folded: Option<std::collections::HashSet<String>>,
@@ -62,13 +55,6 @@ impl Default for Side {
         Side {
             market: HotMarket::Crypto,
             kind: HotKind::Gainers,
-            hot: None,
-            hot_seq: 1 << 50,
-            hot_asked: None,
-            news: None,
-            news_seq: 1 << 51,
-            news_for: None,
-            news_busy: None,
             folded: None,
             cal_tab: CalTab::default(),
             obj_tab: ObjTab::default(),
@@ -78,13 +64,98 @@ impl Default for Side {
     }
 }
 
-impl Side {
-    /// Another window's, the `n`th: its answers aren't mixed up with others'.
-    pub(crate) fn apart(n: u64) -> Side {
-        let mut s = Side::default();
-        s.hot_seq += n << 32;
-        s.news_seq += n << 32;
-        s
+/// A hotlist: its market and what it ranks by.
+pub(crate) type HotList = (HotMarket, HotKind);
+
+/// What Hotlists and News fetched, for every window: two of them on the
+/// same list ask once, and going back to one asks when it's due.
+#[derive(Default)]
+pub(crate) struct Lists {
+    seq: u64,
+    hot: Vec<(HotList, Fetched<HotRow>)>,
+    news: Vec<(String, Fetched<NewsItem>)>,
+}
+
+/// A list as last fetched.
+struct Fetched<T> {
+    seq: u64,
+    /// When it was last asked for.
+    asked: Option<Instant>,
+    /// The answer is still out.
+    out: bool,
+    /// When the rows shown came.
+    came: Option<Instant>,
+    got: Option<Result<Vec<T>, String>>,
+}
+
+impl<T> Default for Fetched<T> {
+    fn default() -> Self {
+        Fetched {
+            seq: 0,
+            asked: None,
+            out: false,
+            came: None,
+            got: None,
+        }
+    }
+}
+
+impl<T> Fetched<T> {
+    /// Asks again every `every` seconds, or `RETRY` after a failure (the
+    /// connection may be back). The time until then.
+    fn wait(&self, every: u64) -> Duration {
+        let every = if matches!(self.got, Some(Err(_))) { RETRY } else { every };
+        self.asked.map_or(Duration::ZERO, |at| {
+            Duration::from_secs(every).saturating_sub(at.elapsed())
+        })
+    }
+
+    fn ask(&mut self, seq: u64) {
+        (self.seq, self.asked, self.out) = (seq, Some(Instant::now()), true);
+    }
+
+    fn take(&mut self, result: Result<Vec<T>, String>) {
+        self.out = false;
+        self.came = Some(Instant::now());
+        self.got = Some(result);
+    }
+}
+
+/// How many symbols' headlines are kept.
+const NEWS_KEPT: usize = 24;
+/// Where the lists' request numbers start.
+const HOT_SEQ: u64 = 1 << 50;
+const NEWS_SEQ: u64 = 1 << 51;
+
+/// The entry for `key`, made if there's none.
+fn entry<K: PartialEq + Clone, T>(list: &mut Vec<(K, Fetched<T>)>, key: &K) -> usize {
+    list.iter().position(|(k, _)| k == key).unwrap_or_else(|| {
+        list.push((key.clone(), Fetched::default()));
+        list.len() - 1
+    })
+}
+
+impl Lists {
+    pub(crate) fn hot(&self, list: HotList) -> Option<&Result<Vec<HotRow>, String>> {
+        self.hot.iter().find(|(k, _)| *k == list)?.1.got.as_ref()
+    }
+
+    /// Every hotlist's rows that came.
+    pub(crate) fn hot_rows(&mut self) -> impl Iterator<Item = &mut Vec<HotRow>> {
+        let got = self.hot.iter_mut().filter_map(|(_, f)| f.got.as_mut());
+        got.filter_map(|r| r.as_mut().ok())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn put_hot(&mut self, list: HotList, rows: Vec<HotRow>) {
+        let k = entry(&mut self.hot, &list);
+        self.hot[k].1.take(Ok(rows));
+    }
+
+    /// How many lists were asked for in this run.
+    #[cfg(test)]
+    pub(crate) fn asked(&self) -> u64 {
+        self.seq
     }
 }
 
@@ -101,32 +172,35 @@ fn ago(ms: i64) -> String {
 }
 
 impl App {
-    /// Hands back an answer that isn't for this window.
-    pub(crate) fn side_event(&mut self, e: opentern_data::Event) -> Option<opentern_data::Event> {
+    /// A hotlist or headlines came.
+    pub(crate) fn lists_event(&mut self, e: opentern_data::Event) {
         match e {
-            opentern_data::Event::Hotlist { seq, result } if seq == self.side.hot_seq => {
-                self.side.hot = Some(result);
-                self.share_hotlist();
-            }
-            opentern_data::Event::News { seq, result } if seq == self.side.news_seq => {
-                self.side.news = Some(result);
-                self.side.news_busy = None;
+            opentern_data::Event::Hotlist { seq, result } => {
+                if let Some((list, f)) = self.lists.hot.iter_mut().find(|(_, f)| f.seq == seq) {
+                    let list = *list;
+                    f.take(result);
+                    self.share_hotlist(list);
+                }
             }
             // One the agent asked for.
             opentern_data::Event::News { seq, result } if seq >= crate::claude::news::NEWS_BASE => {
                 self.claude.news.insert(seq, result);
             }
-            other => return Some(other),
+            opentern_data::Event::News { seq, result } => {
+                if let Some((_, f)) = self.lists.news.iter_mut().find(|(_, f)| f.seq == seq) {
+                    f.take(result);
+                }
+            }
+            _ => {}
         }
-        None
     }
 
     pub(crate) fn hotlists_widget(&mut self, ui: &mut Ui, t: &Theme) {
         let sd = &mut self.side;
         let markets = [
             (HotMarket::Crypto, tr("Crypto")),
-            (HotMarket::UsStocks, tr("US Markets")),
-            (HotMarket::India, tr("Indian Markets")),
+            (HotMarket::UsStocks, "NYSE · NASDAQ"),
+            (HotMarket::India, "NSE · BSE"),
         ];
         crate::shell::small_buttons(ui, t, "hot-market", &mut sd.market, &markets);
         // India has no volume list.
@@ -140,29 +214,27 @@ impl App {
             (HotKind::Volume, tr("Volume leaders")),
         ];
         crate::shell::small_buttons(ui, t, "hot-kind", &mut sd.kind, &kinds[..if india { 2 } else { 3 }]);
-        // Ask again when the choice changes, every minute while open, or
-        // after 15 s when it failed (the connection may be back).
-        let every = if matches!(sd.hot, Some(Err(_))) { RETRY } else { 60 };
-        let stale = match sd.hot_asked {
-            Some((m, k, at)) => m != sd.market || k != sd.kind || at.elapsed() > Duration::from_secs(every),
-            None => true,
-        };
-        if stale {
-            if sd.hot_asked.is_some_and(|(m, k, _)| m != sd.market || k != sd.kind) {
-                sd.hot = None;
+        // Every minute while open.
+        let list = (sd.market, sd.kind);
+        let k = entry(&mut self.lists.hot, &list);
+        let hot = &mut self.lists.hot[k].1;
+        if hot.wait(60).is_zero() {
+            // Prices from a while ago aren't shown while the new ones come.
+            if hot.came.is_some_and(|at| at.elapsed() >= crate::chart::STALE_AFTER) {
+                hot.got = None;
             }
-            sd.hot_seq += 1;
-            sd.hot_asked = Some((sd.market, sd.kind, Instant::now()));
+            self.lists.seq += 1;
+            hot.ask(HOT_SEQ + self.lists.seq);
             self.hub.send(Request::Hotlist {
-                seq: self.side.hot_seq,
-                market: self.side.market,
-                kind: self.side.kind,
+                seq: hot.seq,
+                market: list.0,
+                kind: list.1,
             });
         }
-        ui.ctx().request_repaint_after(Duration::from_secs(every));
+        ui.ctx().request_repaint_after(hot.wait(60));
         ui.add_space(6.0);
         let mut open = None;
-        match &self.side.hot {
+        match &hot.got {
             None => {
                 ui.label(egui::RichText::new(tr("Loading…")).color(t.text3));
             }
@@ -199,8 +271,7 @@ impl App {
                 let right = cols.right() - ui.spacing().scroll.allocated_width();
                 head(p, right - last, egui::Align2::RIGHT_CENTER, tr("Last"));
                 let r = head(p, right - 6.0, egui::Align2::RIGHT_CENTER, chg);
-                ui.interact(r, ui.id().with("hot-chg"), Sense::hover())
-                    .on_hover_text(tip);
+                ui.interact(r, ui.id().with("hot-chg"), Sense::hover()).tip(tip);
                 egui::ScrollArea::vertical()
                     .id_salt("hot")
                     .auto_shrink([false, false])
@@ -242,9 +313,9 @@ impl App {
                             let resp = match (r.symbol.description.is_empty(), r.symbol.kind) {
                                 (true, _) => resp,
                                 (false, opentern_core::AssetKind::Crypto) => {
-                                    resp.on_hover_text(format!("{} · {venue}", r.symbol.description))
+                                    resp.tip(format!("{} · {venue}", r.symbol.description))
                                 }
-                                (false, _) => resp.on_hover_text(&r.symbol.description),
+                                (false, _) => resp.tip(&r.symbol.description),
                             };
                             if resp.clicked() {
                                 open = Some(r.symbol.clone());
@@ -260,33 +331,20 @@ impl App {
 
     pub(crate) fn news_widget(&mut self, ui: &mut Ui, t: &Theme) {
         let id = self.chart.symbol.id.clone();
-        // Every 5 minutes, or 15 s after a failure (the connection may be back).
-        let failed = matches!(self.side.news, Some(Err(_)));
-        let every = if failed { RETRY } else { 300 };
-        let stale = match &self.side.news_for {
-            Some((s, at)) => *s != id || at.elapsed() > Duration::from_secs(every),
-            None => true,
-        };
-        ui.ctx().request_repaint_after(Duration::from_secs(every));
-        if stale {
-            if self.side.news_for.as_ref().is_some_and(|(s, _)| *s != id) {
-                self.side.news = None;
-            }
-            self.side.news_seq += 1;
-            self.side.news_for = Some((id, Instant::now()));
-            self.side.news_busy = Some(Instant::now());
+        // Every 5 minutes.
+        let k = entry(&mut self.lists.news, &id);
+        let news = &mut self.lists.news[k].1;
+        if news.wait(300).is_zero() {
+            self.lists.seq += 1;
+            news.ask(NEWS_SEQ + self.lists.seq);
             self.hub.send(Request::News {
-                seq: self.side.news_seq,
+                seq: news.seq,
                 symbol: self.chart.symbol.clone(),
             });
         }
+        ui.ctx().request_repaint_after(news.wait(300));
         // Turns while a refresh is out, and long enough to be seen.
-        let spinning = self.side.news_busy.is_some()
-            || self
-                .side
-                .news_for
-                .as_ref()
-                .is_some_and(|(_, at)| at.elapsed() < Duration::from_millis(700));
+        let spinning = news.out || news.asked.is_some_and(|at| at.elapsed() < Duration::from_millis(700));
         let mut refresh = false;
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(trf!("About {}", self.chart.symbol.ticker())).color(t.text3));
@@ -299,14 +357,14 @@ impl App {
         });
         if refresh {
             // A failure shows "Loading…" again; headlines stay until new ones come.
-            if failed {
-                self.side.news = None;
+            if matches!(news.got, Some(Err(_))) {
+                news.got = None;
             }
-            self.side.news_for = None;
+            news.asked = None;
         }
         ui.add_space(4.0);
         let mut open = None;
-        match &self.side.news {
+        match &news.got {
             None => {
                 ui.label(egui::RichText::new(tr("Loading…")).color(t.text3));
             }
@@ -351,6 +409,11 @@ impl App {
         }
         if let Some(link) = open {
             crate::app::open_url(&link);
+        }
+        // The headlines of symbols left longest ago go.
+        if self.lists.news.len() > NEWS_KEPT {
+            self.lists.news.sort_by_key(|(_, f)| std::cmp::Reverse(f.asked));
+            self.lists.news.truncate(NEWS_KEPT);
         }
     }
 
@@ -401,7 +464,7 @@ impl App {
         let fits = crate::widgets::widest(ui, theme::medium(12.5), [named.as_str()]) + 24.0 <= ui.available_width();
         let short = format!("{}  {}", ph::GLOBE, ph::CARET_DOWN);
         let resp = crate::shell::small_button(ui, t, if fits { &named } else { &short }, false);
-        let resp = if fits { resp } else { resp.on_hover_text(label) };
+        let resp = if fits { resp } else { resp.tip(label) };
         self.still_open(ui, &resp, "calendar-markets");
         let mut toggle = None;
         let mut fx_toggle = None;
@@ -1060,7 +1123,7 @@ fn cal_row(
             ui.id().with(("impact", r.day, &r.title)),
             Sense::hover(),
         )
-        .on_hover_text(match r.impact {
+        .tip(match r.impact {
             3 => tr("Usually moves markets a lot"),
             2 => tr("Usually moves markets some"),
             _ => tr("Usually moves markets little"),
@@ -1103,7 +1166,7 @@ fn cal_row(
         );
     }
     if shown != r.title {
-        resp.on_hover_text(&r.title);
+        resp.tip(&r.title);
     }
 }
 
@@ -1273,7 +1336,7 @@ fn holiday_row(
     );
     if cut {
         ui.interact(rect, ui.id().with(("holiday", d)), Sense::hover())
-            .on_hover_text(title);
+            .tip(title);
     }
 }
 
@@ -1294,7 +1357,7 @@ fn corporate_row(
     let w = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
     if !tip.is_empty() {
-        resp.on_hover_text(tip);
+        resp.tip(tip);
     }
     let p = ui.painter();
     let cy = rect.center().y;

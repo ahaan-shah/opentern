@@ -8,8 +8,8 @@ use crate::chart::PaperLine;
 use crate::i18n::{msg, nt, tr, trc, trf, trm};
 use crate::shell::small_button;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Sense, Stroke, Ui, pos2, vec2};
-use opentern_core::Symbol;
 use opentern_engine::paper::{Account, Kind, Ticket, same_money};
 use std::collections::HashMap;
 
@@ -88,6 +88,12 @@ pub struct Paper {
 }
 
 impl Paper {
+    /// The symbols the accounts hold or have orders in, and the currency
+    /// pairs they need: their prices are followed whatever is on screen.
+    pub(crate) fn followed(&self) -> &[String] {
+        &self.subscribed
+    }
+
     pub fn load(store: &opentern_core::Store) -> Paper {
         let (account, others) = match store.value(KEY).and_then(|s| serde_json::from_str::<Saved>(&s).ok()) {
             Some(mut s) if !s.accounts.is_empty() => {
@@ -164,7 +170,7 @@ impl App {
     /// a replayed, cached or reshaped (Heikin Ashi, Renko) close: paper
     /// orders filled on those.
     pub(crate) fn last_price(&self, id: &str) -> Option<f64> {
-        self.chart_price(id).or_else(|| self.quotes.get(id).map(|q| q.0))
+        self.chart_price(id).or_else(|| self.quote(id).map(|q| q.0))
     }
 
     /// A symbol's price as a live chart (the main one or a split's) has
@@ -299,7 +305,6 @@ impl App {
         want.dedup();
         if want != self.paper.subscribed {
             self.paper.subscribed = want;
-            self.subscribe_quotes();
         }
         self.paper_lines();
     }
@@ -345,11 +350,6 @@ impl App {
             }
         }
         self.chart.paper = lines;
-    }
-
-    /// Symbols the accounts hold or have orders in, as quote subscriptions.
-    pub(crate) fn paper_symbols(&self) -> Vec<Symbol> {
-        self.paper.subscribed.iter().map(|s| Symbol::bare(s)).collect()
     }
 
     /// Chart trading: an order's line was dragged.
@@ -792,7 +792,7 @@ impl App {
         let per_row = if w / 4.0 >= 120.0 { 4 } else { 2 };
         let rows = items.len() / per_row;
         let (r, resp) = ui.allocate_exact_size(vec2(w, 40.0 * rows as f32), Sense::hover());
-        resp.on_hover_text(margin);
+        resp.tip(margin);
         let cw = w / per_row as f32;
         for (k, (label, value, c)) in items.iter().enumerate() {
             let (col, row) = (k % per_row, k / per_row);
@@ -906,7 +906,7 @@ impl App {
                         false,
                         false,
                     )
-                    .on_hover_text(tr("Make another account first"))
+                    .tip(tr("Make another account first"))
                 };
                 if can && r.clicked() {
                     delete = true;

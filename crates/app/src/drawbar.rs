@@ -12,6 +12,7 @@ use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{tr, trc, trf};
 use crate::icons::ph;
 use crate::theme;
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::{CornerRadius, Margin, Pos2, Rect, Stroke, pos2, vec2};
 use opentern_core::Timeframe;
@@ -193,7 +194,7 @@ impl App {
                                     }
                                 })
                                 .response
-                                .on_hover_text(tr("Standard deviations"));
+                                .tip(tr("Standard deviations"));
                                 toggle(
                                     ui,
                                     &mut edit.style.extend_right,
@@ -254,7 +255,7 @@ impl App {
                                     price_field(ui, egui::Id::new("drawing-price"), &mut a.p, tick, decimals);
                                 })
                                 .response
-                                .on_hover_text(tr("Price"));
+                                .tip(tr("Price"));
                             }
                             if has_coords {
                                 let r = w::tool_button(ui, &t, ph::CROSSHAIR, tr("Coordinates"), coords_open, BTN);
@@ -640,7 +641,7 @@ fn cycle_button(
         p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hover));
         paint(p, rect, motion::lerp_color(t.text2, t.text, hover));
     }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(tip)
 }
 
 /// The text's size, as TradingView offers them.
@@ -918,7 +919,7 @@ fn position_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, d: &mut Drawi
                             w::number(ui, egui::Id::new("sizing-lot"), &mut s.lot, 1.0, 0.0, 1e9, 4);
                         })
                         .response
-                        .on_hover_text(tr("The quantity rounds down to it; 0 for any."));
+                        .tip(tr("The quantity rounds down to it; 0 for any."));
                     });
                     let tool = d.tool;
                     row(ui, tr("Background"), &mut |ui| background_slider(ui, t, tool, style));
@@ -1087,7 +1088,7 @@ fn templates_menu(ui: &mut egui::Ui, t: &theme::Theme, names: &[String], pick: &
         "",
         false,
     )
-    .on_hover_text(tr("This drawing and new ones go back to the standard style"))
+    .tip(tr("This drawing and new ones go back to the standard style"))
     .clicked()
     {
         *pick = Some(Pick::Reset);
@@ -1112,7 +1113,7 @@ fn templates_menu(ui: &mut egui::Ui, t: &theme::Theme, names: &[String], pick: &
                 ),
             );
         }
-        if b.on_hover_text(tr("Delete")).clicked() {
+        if b.tip(tr("Delete")).clicked() {
             *pick = Some(Pick::Delete(n.clone()));
         } else if resp.clicked() {
             *pick = Some(Pick::Apply(n.clone()));

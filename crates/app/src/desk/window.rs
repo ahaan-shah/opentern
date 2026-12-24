@@ -164,7 +164,7 @@ impl Live {
             editor: a.editor.another(),
             agent: a.claude.another_panel(),
             dom: Default::default(),
-            side: crate::side::Side::apart(n),
+            side: Default::default(),
             seasonal: crate::seasonal::Seasonal::apart(n),
             screener: crate::screener::Screener::apart(n),
             active_list: a.active_list,
@@ -375,7 +375,7 @@ impl App {
     }
 
     #[cfg(test)]
-    pub(super) fn with_window<R>(&mut self, k: usize, f: impl FnOnce(&mut App) -> R) -> R {
+    pub(crate) fn with_window<R>(&mut self, k: usize, f: impl FnOnce(&mut App) -> R) -> R {
         self.with_desk(k, f)
     }
 

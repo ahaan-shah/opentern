@@ -8,6 +8,7 @@ use crate::app::App;
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align2, CornerRadius, FontId, Rect, Sense, Ui, pos2, vec2};
 use opentern_core::{Bar, Timeframe};
 use opentern_series::study::Inputs;
@@ -191,6 +192,12 @@ impl App {
         self.editor.panel_tab = 2;
     }
 
+    /// The Debug tab is on screen, or a run is under way.
+    pub(crate) fn debugging(&self) -> bool {
+        let d = &self.editor.debug;
+        d.running() || (self.editor.panel_open && self.editor.panel_tab == 2)
+    }
+
     /// Takes in a finished run; lets go of the chart's line when the Debug
     /// tab is no longer on screen.
     pub(crate) fn poll_debugger(&mut self, pass: u64) {
@@ -363,7 +370,7 @@ impl App {
                         col,
                     );
                     // A click goes to where it's written.
-                    if resp.on_hover_text(v).clicked()
+                    if resp.tip(v).clicked()
                         && let Some(d) = self.editor.docs.get_mut(self.editor.active)
                     {
                         d.jump = Some(line.saturating_sub(1));

@@ -13,6 +13,7 @@ use crate::i18n::{nt, tr, trf};
 use crate::indices::Metric;
 use crate::motion::{self, lerp_color, with_alpha};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::{Align2, Color32, CornerRadius, Id, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_data::overview::{PERIODS, Period};
@@ -413,7 +414,7 @@ pub fn picker(ui: &mut Ui, t: &Theme, id: &str, chart: &mut Option<Chart>, offer
             for c in offered {
                 let r = w::option(ui, *chart == Some(*c), tr(c.name()));
                 let tip = c.tip();
-                let r = if tip.is_empty() { r } else { r.on_hover_text(tr(tip)) };
+                let r = if tip.is_empty() { r } else { r.tip(tr(tip)) };
                 if r.clicked() {
                     picked = Some(*c);
                 }
@@ -446,7 +447,7 @@ pub fn periods(ui: &mut Ui, t: &Theme, period: &mut Period, chart: Option<Chart>
         };
         let r = period_chip(ui, t, tr(p.label()), usable && shown == p, usable);
         cursor::mark(ui, Spot::OverPeriod(p), r.rect);
-        let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
+        let r = if tip.is_empty() { r } else { r.tip(tip) };
         if usable && r.clicked() && *period != p {
             *period = p;
             changed = true;
@@ -2069,7 +2070,7 @@ fn correlation(ui: &mut Ui, t: &Theme, set: &Set, p: Period, rect: Rect) -> Opti
                 t.text3,
             );
             let resp = ui.interact(r.expand(3.0), Id::new((&set.id, "corr-info")), Sense::hover());
-            resp.on_hover_text(trf!("The {n} largest"));
+            resp.tip(trf!("The {n} largest"));
         }
     }
     let (i, j) = hot?;

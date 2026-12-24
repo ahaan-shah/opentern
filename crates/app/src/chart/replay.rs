@@ -9,6 +9,7 @@ use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align2, CornerRadius, Id, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::Bar;
 use std::time::{Duration, Instant};
@@ -310,7 +311,7 @@ pub fn controls(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
         motion::lerp_color(t.text2, t.text, hov),
     );
     if resp
-        .on_hover_text(tr("Speed: time per bar (click to change)"))
+        .tip(tr("Speed: time per bar (click to change)"))
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .clicked()
         && let Some(r) = chart.replay.as_mut()

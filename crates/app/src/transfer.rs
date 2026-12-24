@@ -8,6 +8,7 @@ use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets::{self, Kind};
 use crossbeam_channel::{Receiver, bounded};
 use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, Ui, pos2, vec2};
@@ -201,7 +202,7 @@ impl NetHelp {
                 .underline();
             ui.add(egui::Label::new(rich).selectable(false).sense(egui::Sense::click()))
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(tip)
+                .tip(tip)
                 .clicked()
         };
         match (self.kind, &self.ask) {
@@ -1026,7 +1027,7 @@ impl Transfer {
                                 .font(theme::regular(12.0))
                                 .color(t.text3),
                         )
-                        .on_hover_text(all);
+                        .tip(all);
                     }
                     if self.net.kind != NetKind::None {
                         ui.add_space(8.0);
@@ -2131,7 +2132,7 @@ fn trusted_devices(ui: &mut Ui, app: &mut App, t: &Theme) {
     }
     ui.add_space(22.0);
     let mut on = app.nearby.findable;
-    let resp = widgets::checkbox(ui, &mut on, tr("Findable by trusted devices")).on_hover_text(tr(
+    let resp = widgets::checkbox(ui, &mut on, tr("Findable by trusted devices")).tip(tr(
         "Trusted devices on this network can send to this one while Opentern is open. Nothing else can see it.",
     ));
     if resp.changed() {

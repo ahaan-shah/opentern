@@ -151,9 +151,9 @@ after a restart.
 - **The Fed funds rate:** the US effective federal funds rate (EFFR), daily since
   July 2000, with the Fed's target range as a band behind it. From the Federal
   Reserve Bank of New York, free; search "fed funds".
-- **US Markets (NYSE, Nasdaq): stocks, ETFs, plus forex and commodities:** Yahoo by default, delayed.
+- **NYSE and NASDAQ (stocks, ETFs), plus forex and commodities:** Yahoo by default, delayed.
   Add your own Alpaca, OANDA or Interactive Brokers keys for live data.
-- **Indian Markets (NSE, BSE):** Yahoo by default, or Upstox with your own keys.
+- **NSE and BSE:** Yahoo by default, or Upstox with your own keys.
 
 **Symbol search** finds a symbol however you type it: by ticker, by company or
 coin name ("bitcoin"), with words in any order ("NSE VIX"), and with a typo or two.

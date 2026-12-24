@@ -261,6 +261,8 @@ pub fn signed_pct(v: f64) -> String {
     if !v.is_finite() {
         return "—".into();
     }
+    // (What rounds to nothing has no sign: never "-0.00%".)
+    let v = if v.abs() < 0.005 { 0.0 } else { v };
     format!("{}{:.2}%", if v > 0.0 { "+" } else { "" }, v)
 }
 

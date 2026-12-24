@@ -163,15 +163,8 @@ pub fn paint(p: &Painter, d: &Drawings, bars: &[Bar], x: &XMap, y: &YMap, rect: 
         }
     }
     if let Some(text) = tip {
-        egui::Tooltip::always_open(
-            p.ctx().clone(),
-            p.layer_id(),
-            egui::Id::new("script-drawing-tip"),
-            egui::PopupAnchor::Pointer,
-        )
-        .show(|ui| {
-            ui.label(text.as_ref());
-        });
+        let id = egui::Id::new("script-drawing-tip");
+        crate::tip::at(p.ctx(), p.layer_id(), id, None, &crate::tip::plain(&text));
     }
 }
 

@@ -8,6 +8,7 @@ use crate::app::App;
 use crate::i18n::{nt, tr, trf};
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align2, CornerRadius, Key, Sense, Ui, pos2, vec2};
 use opentern_core::{AssetKind, SearchFilter, Symbol};
 
@@ -619,7 +620,7 @@ impl SymbolSearch {
                         Row::Formula(_) => None,
                     })
                     .take(PEEK_ROWS)
-                    .filter(|s| !self.peeked.contains(&s.id) && !app.quotes.contains_key(&s.id))
+                    .filter(|s| !self.peeked.contains(&s.id) && app.quote(&s.id).is_none())
                     .cloned()
                     .collect();
                 if !want.is_empty() {
@@ -708,7 +709,7 @@ impl SymbolSearch {
                                     c,
                                 );
                             }
-                            star.clone().on_hover_text(if on {
+                            star.clone().tip(if on {
                                 tr("Remove from watchlist (Shift+Enter)")
                             } else {
                                 tr("Add to watchlist (Shift+Enter)")
@@ -741,7 +742,7 @@ impl SymbolSearch {
                         }
                         if let Row::Sym(s, _) = row
                             && !delisted
-                            && let Some(&(last, prev)) = app.quotes.get(&s.id).or_else(|| self.peek.get(&s.id))
+                            && let Some((last, prev)) = app.quote(&s.id).or_else(|| self.peek.get(&s.id).copied())
                             && last.is_finite()
                             && last > 0.0
                         {

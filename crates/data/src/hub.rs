@@ -1049,7 +1049,7 @@ fn day_starts(sym: &Symbol) -> resample::Day {
     }
 }
 
-fn yahoo_routed(sym: &Symbol) -> bool {
+pub(crate) fn yahoo_routed(sym: &Symbol) -> bool {
     let c = creds().read().unwrap_or_else(|e| e.into_inner());
     match sym.exchange() {
         "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" | "OANDA"
@@ -1979,14 +1979,15 @@ fn quote_worker(demo: bool, dir: PathBuf, cmds: Receiver<QuoteCmd>, out: Out) {
     let mut feeds: HashMap<&'static str, crate::pricefeed::Streams> = HashMap::new();
     let polled: List = Default::default();
     let mut polling = false;
-    let mut current: Vec<String> = Vec::new();
-    let mut set = |symbols: Vec<Symbol>| {
+    let mut current: (Vec<String>, u64) = Default::default();
+    let mut set = |symbols: Vec<Symbol>, weights: u64| {
         let symbols = carry_on(&dir, demo, symbols, &out);
         let ids: Vec<String> = symbols.iter().map(|s| s.id.clone()).collect();
-        if ids == current {
+        // (The same list still counts when an index's weights changed.)
+        if (&ids, &weights) == (&current.0, &current.1) {
             return;
         }
-        current = ids;
+        current = (ids, weights);
         let (exprs, plain) = quote_legs(symbols);
         {
             let mut q = lock(&q);
@@ -2045,14 +2046,25 @@ fn quote_worker(demo: bool, dir: PathBuf, cmds: Receiver<QuoteCmd>, out: Out) {
             spawn_named("quote-keyed", move || keyed_quotes(&kl, &kq, &ks));
         }
     };
+    // The list as last given, and the weights its indices were read with.
+    let mut list: Vec<Symbol> = Vec::new();
+    let mut weights = crate::expr::customs_changed();
     hand_on(&q, &rx, &mut || {
+        let mut new = false;
         loop {
             match cmds.try_recv() {
-                Ok(QuoteCmd::Set(symbols)) => set(symbols),
-                Err(crossbeam_channel::TryRecvError::Empty) => return false,
+                Ok(QuoteCmd::Set(symbols)) => (list, new) = (symbols, true),
+                Err(crossbeam_channel::TryRecvError::Empty) => break,
                 Err(crossbeam_channel::TryRecvError::Disconnected) => return true,
             }
         }
+        let now = crate::expr::customs_changed();
+        let index = |s: &Symbol| crate::expr::is_custom(&s.id);
+        if new || (now != weights && list.iter().any(index)) {
+            weights = now;
+            set(list.clone(), now);
+        }
+        false
     });
 }
 
@@ -4045,5 +4057,39 @@ mod tests {
         let kept = cache.last(&sym.id, tf, 1_000_000).unwrap();
         assert_eq!(kept.len(), want.len(), "the cache kept its old bars, none twice");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An index's price follows its new weights at once, on the same list.
+    #[test]
+    fn an_index_is_quoted_on_its_weights_now() {
+        let id = "CUSTOM:REWEIGHED";
+        let formula =
+            |u: f64| crate::expr::set_customs([(id.to_string(), vec![(i64::MIN, format!("{u}*NASDAQ:AAPL"))])]);
+        formula(1.0);
+        let (cmd, cmds) = unbounded();
+        let (tx, rx) = unbounded();
+        let out = Out {
+            tx,
+            wake: Arc::new(|| {}),
+        };
+        let worker = std::thread::spawn(move || quote_worker(true, std::env::temp_dir(), cmds, out));
+        let price = || {
+            let soon = Instant::now() + Duration::from_secs(5);
+            while let Ok(e) = rx.recv_deadline(soon) {
+                if let Event::Quote { id: i, last, .. } = e
+                    && i == id
+                {
+                    return last;
+                }
+            }
+            panic!("no quote")
+        };
+        cmd.send(QuoteCmd::Set(vec![Symbol::bare(id)])).unwrap();
+        let before = price();
+        formula(2.0);
+        // (The made-up price moves on a little meanwhile.)
+        assert!((price() / before - 2.0).abs() < 0.2);
+        drop(cmd);
+        worker.join().unwrap();
     }
 }

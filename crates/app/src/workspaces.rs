@@ -15,6 +15,7 @@ use crate::keys::Action;
 use crate::multi::{Grid, LayoutState};
 use crate::saving::Unsaved;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use crate::work::Work;
 use egui::{Align2, CornerRadius, Sense, Stroke, Ui, pos2, vec2};
@@ -1071,10 +1072,10 @@ impl App {
                                     } else {
                                         String::new()
                                     };
-                                    if key.is_empty() { main } else { format!("{main}  {key}") }
+                                    crate::tip::keys(&main, &key)
                                 };
                                 let resp = if self.ws.dragging.is_none() {
-                                    resp.on_hover_text(tip)
+                                    resp.tip(tip)
                                 } else {
                                     resp
                                 };

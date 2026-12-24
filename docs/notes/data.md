@@ -216,9 +216,14 @@ a pair with fewer.
   only after carrying prices for 10 s (`STEADY`), or a network that cuts
   it after its first price would reconnect, and reload history, every second.
 - **Custom index charts:** `ExprProvider::latest` fetches members through
-  `hub::fetch_cached` (the bar cache, in parallel); each member streams and
-  retries on its own thread, a member behind counts at its last close, and
-  the stream ends (with the named error) only when every member fails.
+  `hub::fetch_cached` (the bar cache, in parallel). Live, three or more of
+  Yahoo's members go together (`basket.rs`: prices in batches of 20 every
+  10 s, each one's own bars in turn once a minute; one by one, 50 members
+  made 300 requests a minute); the others stream and retry on a thread
+  each. `expr::Latest` puts the bars together by time: a member behind
+  counts at its last close, one closing late is worked into the bar it
+  closed. The stream ends (with the named error) only when every member
+  fails. Live check: `an_index_of_many_streams_together`.
 - **Symbol search:** known symbols (exchange lists, starter, the bundled
   S&P 500 and NIFTY 500 via `overview::listed_stocks`) answer at once with
   `Event::Search { done: false }`; Binance lookups and Yahoo search run on a
@@ -496,7 +501,7 @@ a pair with fewer.
   `calendar::us_extended` (04:00 to the open, the close + 4 h, trading
   days only). The quote worker sends `Event::Extended` for US stocks and
   funds in `Request::Quotes` (one spark call per 20; `None` once the
-  hours end); `subscribe_quotes` adds US stocks on any chart
+  hours end); `follow.rs` adds US stocks on any chart
   (`watchlists::has_extended_hours`). `Chart::extended` /
   `extended_now()`: the legend's sun/moon (price in the tooltip) and an
   amber/blue price label and dotted line (Chart settings → Scales and
@@ -618,8 +623,8 @@ asked again at once.
   (`every_source_quotes_together`): Binance every ~2 s throughout, Bybit
   and Kraken live, Yahoo every 30 s, the coin/stock formula on both legs.
 - **Quotes** (`hub::YahooQuotes` in the quote worker): every Yahoo-routed
-  symbol (watchlist, paper, charted US stocks, custom indices and **all
-  their members**) goes in one spark batch (20 a request), every 30 s
+  symbol followed (`follow.rs`; a custom index brings its members) goes in
+  one spark batch (20 a request), every 30 s
   while its market trades (`calendar::trading`, US incl. extended hours),
   once more after the close (`calendar::closed_between`), else every
   5 min. `Spark::quote` = regular price vs the session before (Indian:
@@ -665,7 +670,7 @@ asked again at once.
   symbol shows one price everywhere. The India hotlist uses `overview::sparks`.
   The other way: `share_board` (after overview prices or a board) and
   `share_hotlist` (a new hotlist) write symbols the feed doesn't cover
-  (`!App::quoted`) into `App::quotes` and on to the other view; covered
+  (`Follow::has`) into `App::quotes` and on to the other view; covered
   ones take the table's price instead.
   Crypto hotlists rank by Binance's rolling 24 h change (only the price is
   shared there).
@@ -675,12 +680,34 @@ asked again at once.
   Alpaca's free plan allows one websocket (the chart's), and Upstox/IBKR
   would need batched quote calls nobody can test without an account. Charts still poll
   their own bars (spark has no volume or intraday bars).
-- **Index members are live:** `App::indices_quote` puts each member's quote
-  on its daily bars (`take_quote`: moves today's bar or starts it once
-  `calendar::session_day` says the session opened), so the board, weights
-  and the map follow the market. Members' bars and fundamentals download
-  once a day (`due`: a new local day or 24 h; failures retry after
-  `RETRY`, 15 min).
+- **Who is followed** (`crates/app/src/follow.rs`, 0.4.0): one place decides it on every
+  logic pass, for the whole app and all its windows (`tend_quotes`, one `Request::Quotes`):
+  what's on screen (the watchlist or flag list showing, the charts, the Indices tab), plus
+  paper trades, alerts and what the agent asked for. A symbol that leaves the screen is
+  followed for a minute more (`LINGER`). **A new panel that shows prices adds itself to
+  `desk_watches`; a price that may be off screen is read with `App::quote`**, which gives
+  none once it could be stale. `tend_charts` puts the chart of a desk that shows none to
+  sleep until something reads it (`chart_used`).
+- **Index members are live:** `App::indices_quote` → `MemberData::quote` puts each member's
+  quote on the daily bar of the session it's from (`calendar::bar_day`: the last session's
+  out of hours; currencies and futures by the date) and keeps the close it's measured
+  against (`prev`), so 1D is the watchlist's. An auction's price before the open counts
+  for no day. A price whose close before isn't the history's (a split, a day it lacks) is
+  held until that member's bars were asked for again (`odd`). The board, the weights, the
+  map, Compare and the list all read the one board (`index_now`), and the index's 1D is
+  its members' by weight.
+- **What the indices ask for** (`tend_indices`, on the logic, once a second or when data
+  came in): every index's members while the tab shows somewhere, else only the indices
+  followed (a chart, a watchlist, an alert), without fundamentals unless weights are due.
+  Bars and fundamentals once a day (`due`), 8 and 3 at a time. Weights are settled once
+  per pass, however many answers came (`unsettled`).
+- **New weights reach everything:** `expr::customs_changed` tells the quote worker to read
+  the formulas again (it compared ids only, so an index kept its old weights until the
+  list changed), and `App::reweighed` starts its charts, comparisons and alert feeds over.
+- **Members in different currencies** weigh what their caps are worth in the first one's
+  (`exchange`, by `FX:` pairs' last daily close; pence count as pounds), and the index's
+  ratios add up the same way. `IndexDef::exchanged` marks weights set so: older ones get
+  new weights once, their level kept.
 - **Index numbers are incremental** (Nov 2026; 63 indices of 575 stocks
   froze the app ~1 s per price). `Indices::refresh`: each member's
   `MemberData::{hist, stamp}` (from `Indices::touch`) says what changed;
@@ -690,9 +717,9 @@ asked again at once.
   from its newest day (`index_series_from`) unless the definition
   (`IndexDef::fingerprint`) or a member's history changed. Stale indices
   run side by side on rayon. Boards are `Arc`s (no per-frame copies).
-  Rows' price and 1D come from `App::quotes` (the watchlist's); P/E and
-  EV/EBITDA follow the live price from `MemberData::fund_price`
-  (`at_price`). Tests: `incremental::live_prices_give_what_a_full_rebuild_gives`,
+  P/E and EV/EBITDA follow the live price from the one Yahoo took them at
+  (`Fundamentals::price`, `at_price`). An index has no history while a member
+  it holds today is loading (it ended years back). Tests: `incremental::live_prices_give_what_a_full_rebuild_gives`,
   timing `indices_timing` (ignored).
 - The overview's 3-min full rebuild runs only while its market trades, plus
   once after the close.

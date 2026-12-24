@@ -17,6 +17,7 @@ use crate::i18n::{date, tr, trf};
 use crate::shell::small_button;
 use crate::strategy::{Fmt, grouped, pct, tone};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::Bar;
 use opentern_engine::Broker;
@@ -499,9 +500,9 @@ pub fn show(
         .add_enabled_ui(log_ok, |ui| small_button(ui, t, tr("Log"), view.log && log_ok))
         .inner;
     let log_resp = if log_ok {
-        log_resp.on_hover_text(tr("Log scale"))
+        log_resp.tip(tr("Log scale"))
     } else {
-        log_resp.on_disabled_hover_text(tr("Log scale needs equity above zero"))
+        log_resp.tip_off(tr("Log scale needs equity above zero"))
     };
     if log_resp.clicked() {
         view.log = !view.log;

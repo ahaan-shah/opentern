@@ -15,6 +15,7 @@ use crate::i18n::{nt, tr, trm};
 use crate::icons::ph;
 use crate::motion::lerp_color;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::{Bar, Timeframe};
 use opentern_data::Request;
@@ -459,7 +460,7 @@ fn table(ui: &mut Ui, t: &Theme, rows: &[&MonthRow]) {
                     }
                     p.hline(rect.x_range(), rect.bottom(), border);
                     if let Some(e) = exact {
-                        resp.clone().on_hover_text(e);
+                        resp.clone().tip(e);
                     }
                     let hover = crate::motion::hover(&resp);
                     if hover > 0.0 {
@@ -914,7 +915,7 @@ fn year_slider(ui: &mut Ui, t: &Theme, lo: i16, hi: i16, range: &mut (i16, i16))
         p.circle_stroke(c, rad, Stroke::new(2.0, t.text));
     }
     if ra.hovered() || ra.dragged() || rb.hovered() || rb.dragged() || rm.dragged() {
-        ra.on_hover_text(format!("{} – {}", range.0, range.1));
+        ra.tip(format!("{} – {}", range.0, range.1));
     }
 }
 

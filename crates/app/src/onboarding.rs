@@ -66,9 +66,9 @@ impl Market {
     pub fn name(self) -> &'static str {
         match self {
             Market::Crypto => nt!("Crypto"),
-            Market::Us => nt!("US Markets"),
-            Market::India => nt!("Indian Markets"),
-            Market::Brazil => nt!("Brazilian Markets"),
+            Market::Us => "NYSE · NASDAQ",
+            Market::India => "NSE · BSE",
+            Market::Brazil => "B3",
             Market::Forex => nt!("Forex"),
             Market::Commodities => nt!("Commodities"),
         }
@@ -364,6 +364,8 @@ impl App {
                 count: 60,
             });
         }
+        // In place of what the app follows; it asks for its own after.
+        self.follow = Default::default();
         self.hub.send(Request::Quotes { symbols });
     }
 

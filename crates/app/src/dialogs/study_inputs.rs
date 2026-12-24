@@ -4,6 +4,7 @@ use super::{Done, SymbolSearch, color::color_button, section, study::link_choice
 use crate::app::App;
 use crate::chart::Chart;
 use crate::i18n::{of_study, tr};
+use crate::tip::Tip;
 use crate::{icons::ph, theme, theme::Theme, widgets as w};
 use egui::{Id, Ui};
 use jiff::civil::{Date, Time};
@@ -104,7 +105,7 @@ pub(crate) fn input_form(
             let tooltip = |ui: &mut Ui| {
                 if let Some(tooltip) = row.tooltip() {
                     ui.label(egui::RichText::new(ph::INFO).font(theme::regular(14.0)).color(t.text3))
-                        .on_hover_text(tooltip);
+                        .tip(crate::tip::plain(tooltip));
                 }
             };
             let first = row.fields[0];

@@ -965,6 +965,9 @@ msgstr "Staplar per symbol"
 msgid "Bars style"
 msgstr "Stapelstil"
 
+msgid "Base"
+msgstr "Bas"
+
 msgid "Base Line"
 msgstr "Baslinje"
 
@@ -1105,9 +1108,6 @@ msgstr "Boxstorlek"
 
 msgid "Boxing Day"
 msgstr "Annandag jul"
-
-msgid "Brazilian Markets"
-msgstr "Brasilianska marknader"
 
 msgid "Brazilian stocks"
 msgstr "Brasilianska aktier"
@@ -1606,6 +1606,9 @@ msgstr "Klicka på + vid prisskalan för att lägga till ett larm eller en horis
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Klicka på + i ett avsnitts rubrik för att lägga till en symbol direkt där."
 
+msgid "Click to put the best of these on the chart"
+msgstr "Klicka för att använda de bästa i diagrammet"
+
 msgid "Close"
 msgstr "Stäng"
 
@@ -2037,6 +2040,12 @@ msgstr "Räknar bara aktier som allmänheten kan handla, som NSE gör."
 msgid "Create"
 msgstr "Skapa"
 
+msgid "Create a watchlist or an index first"
+msgstr "Skapa först en bevakningslista eller ett index"
+
+msgid "Create a watchlist or an index to run the screener"
+msgstr "Skapa en bevakningslista eller ett index för att köra aktiefiltret"
+
 msgid "Create alert"
 msgstr "Skapa larm"
 
@@ -2079,9 +2088,6 @@ msgstr "Krypto"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "Krypto (Binance, Bybit, OKX, Coinbase, Kraken) och Yahoo kräver inget. Lägg till en nyckel för att använda en källa som kräver konto. Nycklarna stannar i systemets nyckelring."
-
-msgid "Crypto majors"
-msgstr "Stora kryptovalutor"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "Ctrl+klicka på ritningar, eller dra en ruta med Ctrl, för att flytta, färga om eller ta bort dem tillsammans."
@@ -3482,15 +3488,6 @@ msgstr "Index"
 msgid "India"
 msgstr "Indien"
 
-msgid "Indian Markets"
-msgstr "Indiska marknader"
-
-msgid "Indian large caps"
-msgstr "Stora indiska bolag"
-
-msgid "Indian stocks"
-msgstr "Indiska aktier"
-
 msgid "Indicator"
 msgstr "Indikator"
 
@@ -3759,6 +3756,9 @@ msgstr "Senaste säkerhetskopian {when}"
 
 msgid "Last bar"
 msgstr "Senaste stapeln"
+
+msgid "Last rebalanced"
+msgstr "Senast omviktat"
 
 #, message
 msgid "Last rebalanced {0}."
@@ -4659,6 +4659,12 @@ msgstr "NYTT SKRIPT HÄR"
 msgid "NIFTY 500"
 msgstr ""
 
+msgid "NSE · BSE"
+msgstr ""
+
+msgid "NYSE · NASDAQ"
+msgstr ""
+
 msgid "Nairobi"
 msgstr "Nairobi"
 
@@ -4800,6 +4806,9 @@ msgstr "Nästa träff"
 
 msgid "Next match ({0})"
 msgstr "Nästa träff ({0})"
+
+msgid "Next rebalance"
+msgstr "Nästa omviktning"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -4998,6 +5007,9 @@ msgstr "Inte tillräckligt många veckors historik än"
 
 msgid "Not installed"
 msgstr "Inte installerat"
+
+msgid "Not run"
+msgstr "Inte körd"
 
 msgid "Not saved"
 msgstr "Inte sparad"
@@ -6083,6 +6095,9 @@ msgstr "Vikta om nu: hämta dagens antal aktier och sätt vikterna efter dem, me
 msgid "Rebalance {0}"
 msgstr "Vikta om {0}"
 
+msgid "Rebalanced every 1 April and 1 October"
+msgstr "Viktas om varje 1 april och 1 oktober"
+
 #, message
 msgid "Rebalanced {0}"
 msgstr "Viktade om {0}"
@@ -6909,6 +6924,9 @@ msgstr ""
 msgid "Shapes"
 msgstr "Former"
 
+msgid "Share of the map"
+msgstr "Andel av kartan"
+
 msgid "Sharpe"
 msgstr "Sharpe"
 
@@ -7623,9 +7641,6 @@ msgstr "Filen är för stor för att importeras."
 msgid "That isn't an Opentern export file."
 msgstr "Det är ingen exportfil från Opentern."
 
-msgid "That list has no symbols."
-msgstr "Listan har inga symboler."
-
 #, message
 msgid "That price isn't valid."
 msgstr "Priset är inte giltigt."
@@ -8162,20 +8177,8 @@ msgstr "Skriv var som helst"
 msgid "UO"
 msgstr ""
 
-msgid "US Markets"
-msgstr "USA-marknader"
-
-msgid "US and Indian stocks"
-msgstr "Amerikanska och indiska aktier"
-
 msgid "US index futures"
 msgstr "Terminer på amerikanska index"
-
-msgid "US large caps"
-msgstr "Stora USA-bolag"
-
-msgid "US stocks"
-msgstr "Amerikanska aktier"
 
 msgid "USA"
 msgstr "USA"
@@ -9087,12 +9090,6 @@ msgstr "mot SMA 50 %"
 msgid "your other device"
 msgstr "din andra enhet"
 
-msgid "{0}\nNo new price for {1}"
-msgstr "{0}\nInget nytt pris på {1}"
-
-msgid "{0}\n{1}% of the map\n{2}: {3}"
-msgstr "{0}\n{1} % av kartan\n{2}: {3}"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Lägg till en bevakningslista"
 
@@ -9466,9 +9463,6 @@ msgstr "{ticker} {study}: valfritt alert()-anrop"
 
 msgid "{ticker} {title} {0} the price"
 msgstr "{ticker} {title} {0} priset"
-
-msgid "{tip}\nClick to put the best of these on the chart"
-msgstr "{tip}\nKlicka för att använda de bästa i diagrammet"
 
 #, message
 msgid "{title} {0} the price"

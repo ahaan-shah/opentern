@@ -8,6 +8,7 @@ use super::{Piece, Side};
 use crate::app::App;
 use crate::chart::draw::Tool;
 use crate::i18n::tr;
+use crate::tip::Tip;
 use crate::{motion, theme};
 use egui::{Align2, CornerRadius, Id, Order, Rect, Sense, Stroke, lerp, pos2, vec2};
 
@@ -176,7 +177,7 @@ impl App {
                 sidebar(&p, at.center(), self.tools_side(), false, motion::with_alpha(ink, open));
                 clicked = resp
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text(tr("Show the drawing toolbar"))
+                    .tip(tr("Show the drawing toolbar"))
                     .clicked();
             });
         pen.rect = Some(card);

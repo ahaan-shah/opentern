@@ -14,6 +14,7 @@ use crate::keys::{Action, Ed};
 use crate::motion;
 use crate::scripting::Lang;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Sense, Stroke, Ui, pos2, vec2};
 use std::time::SystemTime;
@@ -3124,12 +3125,12 @@ impl App {
                         );
                     }
                     if xresp
-                        .on_hover_text(self.keys.tip(tr("Close"), Action::Editor(Ed::Close)))
+                        .tip(self.keys.tip(tr("Close"), Action::Editor(Ed::Close)))
                         .clicked()
                         || resp.middle_clicked()
                     {
                         close = Some(i);
-                    } else if resp.on_hover_text(&d.title).clicked() {
+                    } else if resp.tip(&d.title).clicked() {
                         pick = Some(i);
                     }
                 }
@@ -3201,7 +3202,7 @@ impl App {
                 ui.close();
             }
             if w::menu_item(ui, t, Some(ph::ARROW_SQUARE_OUT), tr("Open in your editor"), "", false)
-                .on_hover_text(tr("The chart reloads when you save there"))
+                .tip(tr("The chart reloads when you save there"))
                 .clicked()
             {
                 crate::app::open_path(&self.scripts_dir().join(&file));
@@ -3265,7 +3266,7 @@ impl App {
             None => tip.to_string(),
         };
         if resp
-            .on_hover_text(self.keys.tip(&tip, Action::Editor(Ed::Run)))
+            .tip(self.keys.tip(&tip, Action::Editor(Ed::Run)))
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .clicked()
         {
@@ -4778,9 +4779,9 @@ fn file_row(
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     match (on_chart, dirty) {
-        (true, true) => resp.on_hover_text(format!("{}\n{}", tr("On the chart"), tr("Not saved"))),
-        (true, false) => resp.on_hover_text(tr("On the chart")),
-        (false, true) => resp.on_hover_text(tr("Not saved")),
+        (true, true) => resp.tip(crate::tip::titled(tr("On the chart"), tr("Not saved"))),
+        (true, false) => resp.tip(tr("On the chart")),
+        (false, true) => resp.tip(tr("Not saved")),
         (false, false) => resp,
     }
 }

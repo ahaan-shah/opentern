@@ -7,6 +7,7 @@ use crate::chart::style::c32;
 use crate::i18n::{tr, trf};
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Color32, CornerRadius, Id, Sense, Stroke, Ui, vec2};
 use opentern_series::Rgba;
 
@@ -82,7 +83,7 @@ pub fn color_button(ui: &mut Ui, t: &Theme, color: &mut Rgba) -> bool {
     let mut resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let a = c32(*color).a();
     if a < 255 && !open {
-        resp = resp.on_hover_text(trf!("{}% opacity", (a as f32 / 2.55).round()));
+        resp = resp.tip(trf!("{}% opacity", (a as f32 / 2.55).round()));
     }
     let mut changed = false;
     egui::Popup::from_toggle_button_response(&resp)

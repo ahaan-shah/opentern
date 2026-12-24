@@ -16,6 +16,7 @@ use crate::app::App;
 use crate::i18n::{nt, tr, trc, trf, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_data::book::{Feed, Side, Snapshot, Status, Unsupported};
 use opentern_engine::paper::{Kind, Ticket};
@@ -378,7 +379,7 @@ impl App {
                 &since,
                 false,
             )
-            .on_hover_text(tr("Start Sold and Bought again from now"))
+            .tip(tr("Start Sold and Bought again from now"))
             .clicked()
             {
                 reset = true;
@@ -407,7 +408,7 @@ impl App {
         } else {
             trf!("{word} · {venue}")
         };
-        resp.on_hover_text(tip);
+        resp.tip(tip);
     }
 
     fn group_combo(&self, ui: &mut Ui, g: Grid, choices: &[f64], set: &mut DomSettings) {
@@ -425,7 +426,7 @@ impl App {
                 }
             })
             .response
-            .on_hover_text(tr("Price grouping"));
+            .tip(tr("Price grouping"));
     }
 
     /// A header row; each name explains itself on hover.
@@ -444,7 +445,7 @@ impl App {
             ui.painter().galley(at, g, t.text3);
             if !tip.is_empty() {
                 ui.interact(*r, ui.id().with(("dom-head", *name)), Sense::hover())
-                    .on_hover_text(tip.as_str());
+                    .tip(tip.as_str());
             }
         }
     }
@@ -837,7 +838,7 @@ impl App {
                     }
                 })
                 .response
-                .on_hover_text(tr("Order size"));
+                .tip(tr("Order size"));
             self.group_combo(ui, g, choices, set);
             if center && !split {
                 center_button(ui);
@@ -1219,7 +1220,7 @@ impl App {
         if let Some(pt) = pointer {
             if on_tag.is_some() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                resp.clone().on_hover_text(tr("Cancel this order"));
+                resp.clone().tip(tr("Cancel this order"));
             } else if let Some((buy, i)) = cell_at(pt) {
                 let rr = row_rect(i);
                 let c = col_rect(if buy { Col::Bids } else { Col::Asks }, rr).unwrap();
@@ -1235,7 +1236,7 @@ impl App {
                     let kind = order_kind(buy, price, last);
                     self.dom_preview(ui, t, buy, kind, set.qty, &sym, c);
                 } else if self.dom.trade && !can_trade {
-                    resp.clone().on_hover_text(tr("Trading pauses until the book is live"));
+                    resp.clone().tip(tr("Trading pauses until the book is live"));
                 }
             }
         }
@@ -1319,11 +1320,7 @@ impl App {
         } else {
             tr("Turn on to trade from the ladder (paper only)")
         };
-        if resp
-            .on_hover_text(tip)
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .clicked()
-        {
+        if resp.tip(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             self.dom.trade = !self.dom.trade;
         }
     }
@@ -1494,7 +1491,7 @@ impl App {
                 if let Some((g, pc)) = pnl {
                     let (r, resp) = ui.allocate_exact_size(g.size(), Sense::hover());
                     ui.painter().galley(r.min, g, pc);
-                    resp.on_hover_text(trf!("Average {}", crate::format::price(avg, sym.precision())));
+                    resp.tip(trf!("Average {}", crate::format::price(avg, sym.precision())));
                 }
             }
             if one_line {

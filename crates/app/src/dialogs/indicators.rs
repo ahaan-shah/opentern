@@ -9,6 +9,7 @@ use crate::i18n::tr;
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align2, CornerRadius, Sense, Ui, pos2, vec2};
 use opentern_series::builtins;
 use opentern_series::study::{Category, Meta};
@@ -344,9 +345,9 @@ impl Indicators {
                                     font,
                                     t.text,
                                 );
-                                let resp = if shown != name { resp.on_hover_text(name) } else { resp };
+                                let resp = if shown != name { resp.tip(name) } else { resp };
                                 if star_resp
-                                    .on_hover_text(if fav {
+                                    .tip(if fav {
                                         tr("Remove from favorites")
                                     } else {
                                         tr("Add to favorites")

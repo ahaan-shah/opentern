@@ -6,6 +6,7 @@
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 use opentern_series::study::within;
 
@@ -37,7 +38,13 @@ pub fn tool_button_look(ui: &Ui, t: &Theme, resp: Response, glyph: &str, tip: &s
         );
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    if tip.is_empty() { resp } else { resp.on_hover_text(tip) }
+    // On a rail the next button is right under it.
+    let rail = ui.layout().is_vertical() && ui.max_rect().width() < 64.0;
+    match tip {
+        "" => resp,
+        _ if rail => resp.tip_beside(tip),
+        _ => resp.tip(tip),
+    }
 }
 
 /// A text (optionally icon + text) button for the top bar. `active` shows
@@ -197,7 +204,7 @@ fn bar_button_at(
         p.galley_with_override_text_color(rect.center() - galley.size() / 2.0, galley, color);
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    if tip.is_empty() { resp } else { resp.on_hover_text(tip) }
+    if tip.is_empty() { resp } else { resp.tip(tip) }
 }
 
 /// A square top-bar button showing a drawn icon (`paint` gets the icon's
@@ -223,7 +230,7 @@ pub fn bar_icon_toggle(
         paint(p, Rect::from_center_size(rect.center(), vec2(17.0, 17.0)), c);
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    if tip.is_empty() { resp } else { resp.on_hover_text(tip) }
+    if tip.is_empty() { resp } else { resp.tip(tip) }
 }
 
 /// The widest of `texts` in `font`, so a list can make room for longer
@@ -749,7 +756,7 @@ pub fn button(ui: &mut Ui, kind: Kind, enabled: bool, icon: Option<&str>, label:
 /// label in the tooltip.
 pub fn button_in(ui: &mut Ui, slim: bool, kind: Kind, enabled: bool, icon: &str, label: &str) -> Response {
     if slim {
-        button(ui, kind, enabled, Some(icon), "").on_hover_text(label)
+        button(ui, kind, enabled, Some(icon), "").tip(label)
     } else {
         button(ui, kind, enabled, Some(icon), label)
     }
@@ -1609,7 +1616,7 @@ pub fn spin_button(ui: &mut Ui, t: &Theme, glyph: &str, tip: &str, spinning: boo
     let pos = rect.center() - egui::emath::Rot2::from_angle(angle) * half;
     p.add(egui::epaint::TextShape::new(pos, galley, color).with_angle(angle));
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    resp.on_hover_text(tip)
+    resp.tip(tip)
 }
 
 /// A tick `size` wide, drawn up to `t` (0..1) along its stroke.
@@ -1647,7 +1654,7 @@ pub fn copy_button_tip(ui: &mut Ui, t: &Theme, text: &str, rect: Rect, id: egui:
         .interact(rect, id.with("copy"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     if let Some(tip) = tip {
-        resp = resp.on_hover_text(tip);
+        resp = resp.tip(tip);
     }
     let now = ui.input(|i| i.time);
     if resp.clicked() {

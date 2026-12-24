@@ -11,6 +11,7 @@ use crate::i18n::{msg, nt, tr, trm};
 use crate::icons::ph;
 use crate::sound::{self, Repeat, Spec, Tone};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets;
 use egui::Ui;
 use std::sync::{Arc, Mutex};
@@ -262,7 +263,7 @@ impl App {
                     .hint_text(hint)
                     .desired_width(FIELD_W),
             )
-            .on_hover_text(tr(
+            .tip(tr(
                 "Gmail, Outlook and most providers need an app password: make one in your account's security settings.",
             ));
         });

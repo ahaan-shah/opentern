@@ -15,6 +15,7 @@ use crate::i18n::tr;
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::{Align2, CornerRadius, CursorIcon, Id, LayerId, Order, Pos2, Rect, Sense, Stroke, Ui, Vec2, vec2};
 use opentern_core::Store;
@@ -346,7 +347,7 @@ impl App {
                                 theme::regular(16.0),
                                 t.text3,
                             );
-                            resp.on_hover_text(tr("No favorites yet"));
+                            resp.tip(tr("No favorites yet"));
                         } else {
                             body.painter().text(
                                 r.center(),

@@ -14,7 +14,7 @@ const CHART: &str = "https://query1.finance.yahoo.com/v8/finance/chart";
 const SEARCH: &str = "https://query2.finance.yahoo.com/v1/finance/search";
 /// Charts (every pane, compared symbols, alerts' feeds) while their market
 /// trades. The watchlist's batch stays at 30 s (`hub::QUOTE_EVERY`).
-const POLL: i64 = 10_000;
+pub(crate) const POLL: i64 = 10_000;
 /// While the market is shut: a safety net (holidays the calendar doesn't
 /// know, a late print).
 const POLL_SHUT: i64 = 300_000;
@@ -32,7 +32,7 @@ fn keep_forming(b: &mut Bar, before: Bar) {
 /// Whether a chart last polled at `at` (ms) is due again at `now`: every
 /// 10 s while its market trades (US stocks: with pre-market and after
 /// hours) or is within 5 minutes of it, else every 5 minutes.
-fn poll_due(m: opentern_core::calendar::Market, at: i64, now: i64) -> bool {
+pub(crate) fn poll_due(m: opentern_core::calendar::Market, at: i64, now: i64) -> bool {
     use opentern_core::calendar::{closed_between, near_trading};
     let age = now - at;
     age >= POLL_SHUT || (age >= POLL && (near_trading(m, now) || closed_between(m, at, now)))

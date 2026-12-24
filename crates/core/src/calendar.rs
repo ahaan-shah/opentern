@@ -850,6 +850,48 @@ pub fn session_day(m: Market, t: i64) -> Option<i64> {
     Some(d.to_zoned(jiff::tz::TimeZone::UTC).ok()?.timestamp().as_millisecond())
 }
 
+/// Whether a price at `t` is the opening auction's: the market opens
+/// shortly, and no day's bar has it yet.
+pub fn auction(m: Market, t: i64) -> bool {
+    const BEFORE: i64 = 20 * 60_000;
+    let open = |t| state(m, t) == State::Open;
+    !open(t) && open(t + BEFORE)
+}
+
+/// The daily bar a price at `t` belongs to, for a symbol whose newest one
+/// is `newest`: its last session's, before today's opens and on a day with
+/// none too. Markets without a list of sessions go by the date, a weekend's
+/// evening being Monday's.
+pub fn bar_day(m: Market, newest: i64, t: i64) -> i64 {
+    const DAY: i64 = 86_400_000;
+    let today = t.div_euclid(DAY);
+    let day = match m {
+        Market::Crypto => Some(today * DAY),
+        // (Back over the longest run of holidays.)
+        Market::Us | Market::India | Market::Exchange(_) => (0..12).find_map(|back| session_started(m, t, back)),
+        _ if state(m, t) != State::Open => None,
+        // 1 January 1970 was a Thursday.
+        _ => Some(
+            match (today + 4).rem_euclid(7) {
+                0 => today + 1,
+                6 => today + 2,
+                _ => today,
+            } * DAY,
+        ),
+    };
+    day.map_or(newest, |d| d.max(newest))
+}
+
+/// The session `back` days before `t`'s date, if there was one that had
+/// opened by `t`, dated like daily bars.
+fn session_started(m: Market, t: i64, back: i64) -> Option<i64> {
+    let z = jiff::Timestamp::from_millisecond(t).ok()?.to_zoned(m.tz());
+    let d = z.date().checked_sub(jiff::Span::new().days(back)).ok()?;
+    let started = session(m, d).is_some_and(|(open, _)| t >= open);
+    let day = d.to_zoned(jiff::tz::TimeZone::UTC).ok()?.timestamp().as_millisecond();
+    started.then_some(day)
+}
+
 /// Four hours of US after-hours trading after each close.
 const AFTER_HOURS: i64 = 4 * 3_600_000;
 
@@ -1252,5 +1294,23 @@ mod tests {
             session_day(Market::Crypto, ms("2026-11-21T15:00:00Z")),
             Some(ms("2026-11-21T00:00:00Z"))
         );
+        // A price's own bar: the last session's while there's none.
+        let (d, h) = (|s: &str| ms(&format!("{s}T00:00:00Z")), 3_600_000);
+        let fri = d("2026-11-20");
+        assert_eq!(bar_day(Market::Us, 0, ms("2026-11-20T14:00:00Z")), d("2026-11-19"));
+        assert_eq!(bar_day(Market::Us, 0, ms("2026-11-20T15:00:00Z")), fri);
+        assert_eq!(bar_day(Market::Us, 0, ms("2026-11-22T15:00:00Z")), fri);
+        // Thanksgiving: still Wednesday's.
+        assert_eq!(bar_day(Market::Us, 0, ms("2026-11-26T18:00:00Z")), d("2026-11-25"));
+        // Never before the newest bar there is.
+        assert_eq!(
+            bar_day(Market::Us, fri + 24 * h, ms("2026-11-20T15:00:00Z")),
+            fri + 24 * h
+        );
+        assert_eq!(bar_day(Market::Crypto, 0, ms("2026-11-21T15:00:00Z")), d("2026-11-21"));
+        // Currencies: shut at the weekend, Sunday evening is Monday's.
+        assert_eq!(bar_day(Market::Forex, fri, ms("2026-11-21T15:00:00Z")), fri);
+        assert_eq!(bar_day(Market::Forex, fri, ms("2026-11-22T23:00:00Z")), d("2026-11-23"));
+        assert_eq!(bar_day(Market::Forex, fri, ms("2026-11-24T15:00:00Z")), d("2026-11-24"));
     }
 }

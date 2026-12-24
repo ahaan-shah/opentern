@@ -965,6 +965,9 @@ msgstr "銘柄あたりの足数"
 msgid "Bars style"
 msgstr "バーのスタイル"
 
+msgid "Base"
+msgstr "基準値"
+
 msgid "Base Line"
 msgstr "基準線"
 
@@ -1105,9 +1108,6 @@ msgstr "ボックスサイズ"
 
 msgid "Boxing Day"
 msgstr "ボクシング・デー"
-
-msgid "Brazilian Markets"
-msgstr "ブラジル市場"
 
 msgid "Brazilian stocks"
 msgstr "ブラジル株"
@@ -1606,6 +1606,9 @@ msgstr "価格スケール横の + をクリックすると、その価格にア
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "セクションの見出しの + をクリックすると、そのセクションに直接シンボルを追加できます。"
 
+msgid "Click to put the best of these on the chart"
+msgstr "クリックで最良の値をチャートに適用"
+
 msgid "Close"
 msgstr "閉じる"
 
@@ -2037,6 +2040,12 @@ msgstr "NSEと同じく、一般に取引できる株式だけを数えます。
 msgid "Create"
 msgstr "作成"
 
+msgid "Create a watchlist or an index first"
+msgstr "先にウォッチリストか指数を作成してください"
+
+msgid "Create a watchlist or an index to run the screener"
+msgstr "スクリーナーを実行するには、ウォッチリストか指数を作成してください"
+
 msgid "Create alert"
 msgstr "アラートを作成"
 
@@ -2079,9 +2088,6 @@ msgstr "暗号資産"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "暗号資産(Binance、Bybit、OKX、Coinbase、Kraken)とYahooは設定不要です。口座が必要なデータ元を使うにはキーを追加します。キーはシステムのキーチェーンに保存されます。"
-
-msgid "Crypto majors"
-msgstr "主要な暗号資産"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "描画をCtrl+クリック、またはCtrl+ドラッグで囲むと、まとめて移動・色の変更・削除ができます。"
@@ -3482,15 +3488,6 @@ msgstr "指数"
 msgid "India"
 msgstr "インド"
 
-msgid "Indian Markets"
-msgstr "インド市場"
-
-msgid "Indian large caps"
-msgstr "インド大型株"
-
-msgid "Indian stocks"
-msgstr "インド株"
-
 msgid "Indicator"
 msgstr "インジケーター"
 
@@ -3759,6 +3756,9 @@ msgstr "前回のバックアップ {when}"
 
 msgid "Last bar"
 msgstr "最新の足"
+
+msgid "Last rebalanced"
+msgstr "前回のリバランス"
 
 #, message
 msgid "Last rebalanced {0}."
@@ -4659,6 +4659,12 @@ msgstr "ここに新規スクリプト"
 msgid "NIFTY 500"
 msgstr ""
 
+msgid "NSE · BSE"
+msgstr ""
+
+msgid "NYSE · NASDAQ"
+msgstr ""
+
 msgid "Nairobi"
 msgstr "ナイロビ"
 
@@ -4800,6 +4806,9 @@ msgstr "次の一致"
 
 msgid "Next match ({0})"
 msgstr "次の一致 ({0})"
+
+msgid "Next rebalance"
+msgstr "次回のリバランス"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -4998,6 +5007,9 @@ msgstr "まだ十分な週数の履歴がありません"
 
 msgid "Not installed"
 msgstr "未インストール"
+
+msgid "Not run"
+msgstr "未実行"
 
 msgid "Not saved"
 msgstr "未保存"
@@ -6083,6 +6095,9 @@ msgstr "今すぐリバランス: 本日の株式数を取得してウェイト�
 msgid "Rebalance {0}"
 msgstr "{0}をリバランス"
 
+msgid "Rebalanced every 1 April and 1 October"
+msgstr "毎年4月1日と10月1日にリバランス"
+
 #, message
 msgid "Rebalanced {0}"
 msgstr "{0}をリバランスしました"
@@ -6909,6 +6924,9 @@ msgstr ""
 msgid "Shapes"
 msgstr "図形"
 
+msgid "Share of the map"
+msgstr "マップに占める割合"
+
 msgid "Sharpe"
 msgstr "シャープ"
 
@@ -7623,9 +7641,6 @@ msgstr "ファイルが大きすぎてインポートできません。"
 msgid "That isn't an Opentern export file."
 msgstr "Openternのエクスポートファイルではありません。"
 
-msgid "That list has no symbols."
-msgstr "そのリストに銘柄がありません。"
-
 #, message
 msgid "That price isn't valid."
 msgstr "その価格は無効です。"
@@ -8162,20 +8177,8 @@ msgstr "どこでも入力"
 msgid "UO"
 msgstr ""
 
-msgid "US Markets"
-msgstr "米国市場"
-
-msgid "US and Indian stocks"
-msgstr "米国株とインド株"
-
 msgid "US index futures"
 msgstr "米国株価指数先物"
-
-msgid "US large caps"
-msgstr "米国大型株"
-
-msgid "US stocks"
-msgstr "米国株"
 
 msgid "USA"
 msgstr "米国"
@@ -9087,12 +9090,6 @@ msgstr "対 SMA 50 %"
 msgid "your other device"
 msgstr "もう一方のデバイス"
 
-msgid "{0}\nNo new price for {1}"
-msgstr "{0}\n{1}間、新しい価格がありません"
-
-msgid "{0}\n{1}% of the map\n{2}: {3}"
-msgstr "{0}\nマップの{1}%\n{2}: {3}"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  ウォッチリストを追加"
 
@@ -9466,9 +9463,6 @@ msgstr "{ticker} {study}: 任意のalert()呼び出し"
 
 msgid "{ticker} {title} {0} the price"
 msgstr "{ticker} {title} {0} 価格"
-
-msgid "{tip}\nClick to put the best of these on the chart"
-msgstr "{tip}\nクリックで最良の値をチャートに適用"
 
 #, message
 msgid "{title} {0} the price"

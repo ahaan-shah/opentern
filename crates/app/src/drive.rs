@@ -528,7 +528,7 @@ mod tests {
         for (market, label) in [(HotMarket::Crypto, "Chg% 24h"), (HotMarket::UsStocks, "Chg% today")] {
             d.app.side.market = market;
             d.frame(vec![]);
-            d.wait(|a| matches!(a.side.hot, Some(Ok(_))));
+            d.wait(|a| matches!(a.lists.hot((a.side.market, a.side.kind)), Some(Ok(_))));
             let texts = d.texts();
             assert!(texts.iter().any(|t| t == label), "{market:?}: no {label:?} header");
             assert!(texts.iter().any(|t| t == "Last"), "{market:?}: no Last header");
@@ -1555,7 +1555,7 @@ mod tests {
         let only = board
             .members
             .iter()
-            .find(|m| !m.key.is_empty() && !d.app.quoted.contains(&m.symbol.id))
+            .find(|m| !m.key.is_empty() && !d.app.follow.has(&m.symbol.id))
             .unwrap()
             .clone();
         let fed = board
@@ -1564,7 +1564,8 @@ mod tests {
             .find(|m| m.key != only.key && !m.key.is_empty())
             .unwrap()
             .clone();
-        d.app.quoted.push(fed.symbol.id.clone());
+        d.app.follow.add(&fed.symbol.id);
+        d.app.quote_at.insert(fed.symbol.id.clone(), std::time::Instant::now());
         d.app
             .quotes
             .insert(fed.symbol.id.clone(), (fed.price * 1.05, fed.price));
@@ -1576,8 +1577,10 @@ mod tests {
         };
         // The hotlist fetched a newer price for the map-only stock, and an
         // older one for the fed stock.
-        d.app.side.hot = Some(Ok(vec![row(&only, only.price * 1.1), row(&fed, fed.price)]));
-        d.app.share_hotlist();
+        let list = (d.app.side.market, d.app.side.kind);
+        let rows = vec![row(&only, only.price * 1.1), row(&fed, fed.price)];
+        d.app.lists.put_hot(list, rows);
+        d.app.share_hotlist(list);
         let tile = |d: &Driver, id: &str| {
             d.app.overview.boards[&Market::Us]
                 .members
@@ -1591,7 +1594,9 @@ mod tests {
         assert!((t.change(Period::Day) - 2.0).abs() < 1e-9);
         assert_eq!(d.app.quotes[&only.symbol.id].0, only.price * 1.1);
         // The feed's price wins for the fed stock, on the row and the tile.
-        let Some(Ok(rows)) = &d.app.side.hot else { panic!() };
+        let Some(Ok(rows)) = d.app.lists.hot(list) else {
+            panic!()
+        };
         assert_eq!(rows[1].last, fed.price * 1.05);
         d.app.share_board(Market::Us);
         assert_eq!(tile(&d, &fed.symbol.id).price, fed.price * 1.05);
@@ -1681,7 +1686,7 @@ mod tests {
             let all = d.all_texts();
             let at = |name: &str| all.iter().filter(|(t, _)| t == name).map(|x| x.1).collect::<Vec<_>>();
             let picker = if chart.is_some() { "Leaders" } else { "Charts" };
-            let heads: Vec<Rect> = ["US Markets", picker]
+            let heads: Vec<Rect> = ["NYSE · NASDAQ", picker]
                 .iter()
                 .map(|n| *at(n).first().unwrap_or_else(|| panic!("{n} not drawn: {all:?}")))
                 .collect();
@@ -4013,7 +4018,6 @@ mod formula_tests {
             .collect();
         let k = d.app.active_list;
         d.app.watchlists[k].items.extend(more);
-        d.app.subscribe_quotes();
         d.wait(|a| a.quotes.len() >= 3);
         d.frame(vec![]);
         let all = d.all_texts();
@@ -5527,7 +5531,15 @@ mod formula_tests {
         };
         per_frame(&mut d);
         let one = per_frame(&mut d);
-        let indices: Vec<_> = d.app.indices.symbols().into_iter().take(10).collect();
+        let indices: Vec<_> = d
+            .app
+            .indices
+            .defs
+            .iter()
+            .filter(|d| d.ready())
+            .take(10)
+            .map(|d| d.symbol())
+            .collect();
         assert!(!indices.is_empty(), "the export has custom indices");
         let mut opened = Vec::new();
         for s in &indices {

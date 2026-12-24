@@ -4,6 +4,7 @@
 
 pub mod alpaca;
 pub mod asset;
+mod basket;
 pub mod binance;
 pub mod bitfinex;
 pub mod book;

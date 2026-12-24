@@ -15,9 +15,9 @@ use crate::icons::ph;
 use crate::motion;
 use crate::saving::Unsaved;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::Symbol;
-use opentern_data::Request;
 use serde::{Deserialize, Serialize};
 
 /// One row of a list: a section header or a symbol.
@@ -267,17 +267,13 @@ impl App {
             && !self.flags.iter().any(|f| f.flag == open)
         {
             self.flag_view = None;
-            self.subscribe_quotes();
         }
         self.save_flags();
     }
 
     /// Opens a colour's list, or the watchlists again (`None`).
     pub(crate) fn show_flagged(&mut self, flag: Option<Flag>) {
-        if self.flag_view != flag {
-            self.flag_view = flag;
-            self.subscribe_quotes();
-        }
+        self.flag_view = flag;
     }
 
     /// What the rows show: the open colour's list, or the open watchlist.
@@ -294,7 +290,6 @@ impl App {
 
     pub(crate) fn save_watchlists(&mut self) {
         self.write_watchlists();
-        self.subscribe_quotes();
     }
 
     /// Writes the watchlists; false (and tried again later) if that failed.
@@ -327,7 +322,7 @@ impl App {
     pub(crate) fn poll_funding(&mut self) {
         let mut ask = Vec::new();
         for c in crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks) {
-            if !opentern_data::binance::is_perp(&c.symbol) {
+            if c.asleep || !opentern_data::binance::is_perp(&c.symbol) {
                 continue;
             }
             let due = c
@@ -406,37 +401,17 @@ impl App {
         }
     }
 
-    /// Live prices for every symbol in the active list, plus US stocks on
-    /// a chart or charted lately (for their pre-market and after-hours
-    /// prices).
-    pub(crate) fn subscribe_quotes(&mut self) {
-        let mut symbols = self.watchlist();
-        if let Some(f) = self.flag_view {
-            for s in self.flagged(f) {
-                if !symbols.iter().any(|x| x.id == s.id) {
-                    symbols.push(s);
+    /// The symbols the rows show: the open colour's list, or the open
+    /// watchlist.
+    pub(crate) fn each_listed(&self, f: &mut dyn FnMut(&Symbol)) {
+        match self.flag_view {
+            Some(flag) => self.flags.iter().filter(|x| x.flag == flag).for_each(|x| f(&x.symbol)),
+            None => self.watchlists[self.active_list].items.iter().for_each(|i| {
+                if let Item::Symbol(s) = i {
+                    f(s);
                 }
-            }
+            }),
         }
-        let charted: Vec<Symbol> = crate::desk::charts(&self.chart, &self.slots, &self.desks)
-            .map(|c| c.symbol.clone())
-            .chain(self.ext_recent.iter().cloned())
-            .collect();
-        for s in self
-            .paper_symbols()
-            .into_iter()
-            .chain(self.indices.symbols())
-            // Members too (the board's prices), ticked or not: one batch
-            // request per twenty, shared with everything else.
-            .chain(self.indices.defs.iter().flat_map(|d| d.members.iter().cloned()))
-            .chain(charted)
-        {
-            if !symbols.iter().any(|x| x.id == s.id) {
-                symbols.push(s);
-            }
-        }
-        self.quoted = symbols.iter().map(|s| s.id.clone()).collect();
-        self.hub.send(Request::Quotes { symbols });
     }
 
     /// Adds it to the open list (a colour's list flags it).
@@ -722,7 +697,6 @@ impl App {
                                     self.flags.retain(|x| x.flag != f);
                                     self.flag_view = None;
                                     self.save_flags();
-                                    self.subscribe_quotes();
                                     ui.close();
                                 }
                             } else if self.watchlists.len() > 1 {
@@ -879,7 +853,7 @@ impl App {
                             drop = Some((from, p.x));
                         }
                         if dragging.is_none() {
-                            r = r.on_hover_text(trf!("{} · {} symbols", l.name, l.symbols().len()));
+                            r = r.tip(trf!("{} · {} symbols", l.name, l.symbols().len()));
                         }
                         if on && reveal {
                             r.scroll_to_me(Some(Align::Center));
@@ -906,7 +880,7 @@ impl App {
                     for &(f, n) in &colours {
                         let on = self.flag_view == Some(f);
                         let tip = trf!("{} · {} symbols", tr(f.list_name()), n);
-                        let r = flag_tab(ui, t, f, on).on_hover_text(tip);
+                        let r = flag_tab(ui, t, f, on).tip(tip);
                         if on && reveal {
                             r.scroll_to_me(Some(Align::Center));
                         }
@@ -1298,7 +1272,7 @@ impl App {
                             ui.painter()
                                 .text(pr.center(), Align2::CENTER_CENTER, ph::PLUS, theme::regular(12.0), c);
                             let plus = plus
-                                .on_hover_text(tr("Add symbol"))
+                                .tip(tr("Add symbol"))
                                 .on_hover_cursor(egui::CursorIcon::PointingHand);
                             if plus.clicked() {
                                 acts.push(Act::AddToSection(k));
@@ -1422,7 +1396,7 @@ impl App {
                                 }
                             }
                             let tip = if flag.is_some() { tr("Remove flag") } else { tr("Flag") };
-                            let fr = fr.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
+                            let fr = fr.tip(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
                             if fr.clicked() {
                                 acts.push(Act::SetFlag(
                                     s.clone(),
@@ -1451,10 +1425,13 @@ impl App {
                             ui.data_mut(|d| d.insert_temp(drag_id, Some(k)));
                         }
                         let tip = match stale {
-                            Some(d) => trf!("{}\nNo new price for {}", s.description, crate::format::span(d)),
+                            Some(d) => crate::tip::titled(
+                                &s.description,
+                                &trf!("No new prices for {}", crate::format::span(d)),
+                            ),
                             None => s.description.clone(),
                         };
-                        let resp = resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
+                        let resp = resp.tip(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
                         if resp.clicked() && !active {
                             acts.push(Act::Pick(s.clone()));
                         }
@@ -1713,7 +1690,7 @@ fn title_button(ui: &mut Ui, t: &Theme, name: &str, flag: Option<Flag>) -> egui:
     let caret = pos2(rect.right() - 14.0, rect.center().y);
     crate::widgets::turned(p, caret, ph::CARET_DOWN, turn * std::f32::consts::PI, 11.5, t.text2);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(tr("List menu (double-click to rename)"))
+        .tip(tr("List menu (double-click to rename)"))
 }
 
 /// A list's name as a tab in the switcher: lit when it's the open list.
@@ -1883,11 +1860,6 @@ fn round_corners(pts: &[egui::Pos2], radii: &[f32]) -> Vec<egui::Pos2> {
     }
     out
 }
-
-/// How many lately charted US stocks keep their quote (`App::ext_recent`).
-pub(crate) const RECENT_EXT: usize = 8;
-
-pub(crate) use opentern_core::calendar::has_extended_hours;
 
 #[cfg(test)]
 mod tests {

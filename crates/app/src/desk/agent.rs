@@ -15,6 +15,7 @@ use crate::icons::ph;
 use crate::motion;
 use crate::shell::{SIDE_MIN, Tab, Widget};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use crate::workspaces::{UNTITLED, Ws};
 use egui::{CornerRadius, Rect, Sense, Ui, pos2, vec2};
@@ -968,7 +969,7 @@ impl App {
         let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 34.0, 24.0), Sense::click());
         let resp = resp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(trf!("Back to {home}"));
+            .tip(trf!("Back to {home}"));
         let p = ui.painter();
         let wash = 0.75 + 0.25 * motion::hover(&resp);
         p.rect_filled(r, CornerRadius::same(7), motion::with_alpha(t.accent_soft(), wash));

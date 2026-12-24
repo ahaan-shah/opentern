@@ -13,6 +13,7 @@ use crate::chart::draw::Tool;
 use crate::i18n::{msg, nt, tr, trc, trf, trm};
 use crate::saving::Unsaved;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use egui::{Align, Align2, CornerRadius, Layout, Sense, Ui, pos2, vec2};
 use opentern_core::Timeframe;
@@ -1267,7 +1268,7 @@ impl App {
                 }
                 crate::widgets::menu_rule(ui, t);
                 if crate::widgets::menu_danger(ui, t, Some(crate::icons::ph::TRASH), tr("Delete all"))
-                    .on_hover_text(tr("Delete every alert. This can't be undone."))
+                    .tip(tr("Delete every alert. This can't be undone."))
                     .clicked()
                 {
                     delete = Some(self.alerts.list.iter().map(|(a, _)| a.id).collect());
@@ -1474,12 +1475,11 @@ impl App {
         let price = self
             .chart_price(&symbol)
             .or_else(|| self.alerts.watcher.price(&symbol))
-            .or_else(|| self.quotes.get(&symbol).map(|q| q.0))
+            .or_else(|| self.quote(&symbol).map(|q| q.0))
             .unwrap_or(f64::NAN);
         // The day's change, when the symbol's quote is in (watchlists).
         let day = self
-            .quotes
-            .get(&symbol)
+            .quote(&symbol)
             .filter(|q| q.1 > 0.0 && price.is_finite())
             .map(|q| (price / q.1 - 1.0) * 100.0);
         let f = self
@@ -1711,7 +1711,7 @@ impl App {
                             format!("{}: {} · {when}", tr(&f.channel), trm(&f.reason))
                         })
                         .collect();
-                    resp.clone().on_hover_text(tip.join("\n"));
+                    resp.clone().tip(tip.join("\n"));
                 }
                 p.text(
                     pos2(r.left() + 26.0, y3),
@@ -1876,7 +1876,7 @@ impl App {
                         opens.then(|| tr("Open chart").to_string())
                     };
                     let resp = match tip {
-                        Some(tip) => resp.on_hover_text(tip),
+                        Some(tip) => resp.tip(tip),
                         None => resp,
                     };
                     if opens {

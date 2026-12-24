@@ -8,6 +8,7 @@ use crate::format;
 use crate::i18n::{tr, trc};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{CornerRadius, Sense, Ui, pos2, vec2};
 use opentern_series::study::{Display, Format, InputSurface};
 
@@ -440,7 +441,7 @@ impl App {
                 t.text2,
             );
             if shortened {
-                resp.on_hover_text(k);
+                resp.tip(k);
             }
         };
         row(ui, tr("Date"), format::crosshair_time(b.time, c.tf, &c.tz));
@@ -473,7 +474,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.add_space(4.0);
                 ui.add(egui::Label::new(egui::RichText::new(&title).font(theme::medium(12.5))).truncate())
-                    .on_hover_text(&title);
+                    .tip(&title);
             });
             for (pi, spec) in s.meta().plots.iter().enumerate() {
                 if !shown(pi) {
@@ -769,10 +770,7 @@ fn object_row(
             theme::regular(14.0),
             col,
         );
-        if b.on_hover_text(*tip)
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .clicked()
-        {
+        if b.tip(*tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             pick = Some(Pick::Button(k));
         }
     }
@@ -794,7 +792,7 @@ fn object_row(
             pick = Some(if on_caret { Pick::Caret } else { Pick::Row });
         }
     }
-    let resp = if cut { resp.on_hover_text(name) } else { resp };
+    let resp = if cut { resp.tip(name) } else { resp };
     (pick, resp)
 }
 

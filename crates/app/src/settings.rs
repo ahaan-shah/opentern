@@ -10,6 +10,7 @@ use crate::i18n::{msg, nt, tr, trc, trf, trm};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, THEMES, Theme};
+use crate::tip::Tip;
 use egui::{Align2, CornerRadius, Rect, Sense, Stroke, Ui, pos2, vec2};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -237,7 +238,7 @@ pub(crate) fn folder_card(
     );
     let hit = Rect::from_min_max(pos2(text_l, r.top()), pos2(right.max(text_l), r.bottom()));
     ui.interact(hit, ui.id().with(("folder", key)), Sense::hover())
-        .on_hover_text(dir.to_string_lossy());
+        .tip(dir.to_string_lossy());
     press
 }
 
@@ -513,7 +514,7 @@ impl App {
     /// Whether the agent's work plays back (`claude/cursor.rs`).
     fn agent_anim_settings(&mut self, ui: &mut Ui) {
         let mut on = self.agent_anim;
-        crate::widgets::checkbox(ui, &mut on, tr("Agent animations")).on_hover_text(tr(
+        crate::widgets::checkbox(ui, &mut on, tr("Agent animations")).tip(tr(
             "The agent's cursor draws on the chart, works the panels and types its code into the Editor.",
         ));
         if on != self.agent_anim {
@@ -615,7 +616,7 @@ impl App {
             ),
         ];
         for (k, label, tip) in choices {
-            crate::widgets::radio(ui, &mut pick, k, tr(label)).on_hover_text(tr(tip));
+            crate::widgets::radio(ui, &mut pick, k, tr(label)).tip(tr(tip));
             ui.add_space(2.0);
         }
         let err_id = egui::Id::new("alerts-at-login-error");
@@ -1110,10 +1111,10 @@ impl App {
         ui.add_space(4.0);
         let mut back = self.back_to_cursor;
         crate::widgets::radio(ui, &mut back, false, tr("Keep the tool"))
-            .on_hover_text(tr("Draw again with the same tool until you pick another or press Esc."));
+            .tip(tr("Draw again with the same tool until you pick another or press Esc."));
         ui.add_space(2.0);
         crate::widgets::radio(ui, &mut back, true, tr("Back to the cursor"))
-            .on_hover_text(tr("Each drawing is one go; pick the tool again for the next."));
+            .tip(tr("Each drawing is one go; pick the tool again for the next."));
         if back != self.back_to_cursor {
             self.back_to_cursor = back;
             self.save_value(AFTER_DRAWING, if back { "cursor" } else { "keep" });
@@ -1262,8 +1263,7 @@ impl App {
                         t.text,
                     );
                     if cut {
-                        ui.interact(at, ui.id().with("name"), Sense::hover())
-                            .on_hover_text(full);
+                        ui.interact(at, ui.id().with("name"), Sense::hover()).tip(full);
                     }
                 });
                 if reset {
@@ -1469,7 +1469,7 @@ impl App {
                 .text(m.center(), Align2::CENTER_CENTER, "!", theme::semibold(17.0), t.warn);
             let names: Vec<&str> = clashes.iter().map(|b| tr(b.name())).collect();
             ui.interact(m, ui.id().with(("clash", a)), Sense::hover())
-                .on_hover_text(trf!("Also used by {}", names.join(", ")));
+                .tip(trf!("Also used by {}", names.join(", ")));
         }
         // The keys themselves can be clicked too.
         let on_keys = ui

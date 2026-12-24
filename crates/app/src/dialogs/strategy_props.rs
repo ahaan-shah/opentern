@@ -11,6 +11,7 @@ use crate::app::App;
 use crate::chart::TradeMarkStyle;
 use crate::i18n::{tr, trf};
 use crate::theme::Theme;
+use crate::tip::Tip;
 use egui::Ui;
 use opentern_engine::{Commission, MarginCalls, Props, QtyType};
 
@@ -246,12 +247,12 @@ impl StrategyProps {
                 .width(110.0)
                 .show_ui(ui, |ui| {
                     crate::widgets::option_value(ui, &mut p.margin_calls, MarginCalls::Maintenance, tr("Maintenance"))
-                        .on_hover_text(maintenance_tip);
+                        .tip(maintenance_tip);
                     crate::widgets::option_value(ui, &mut p.margin_calls, MarginCalls::Strict, tr("Strict"))
-                        .on_hover_text(strict_tip);
+                        .tip(strict_tip);
                 })
                 .response
-                .on_hover_text(tip);
+                .tip(tip);
         });
         section(ui, t, tr("Fills"));
         form_row(ui, t, tr("Fill orders on bar close"), |ui| {
@@ -263,7 +264,7 @@ impl StrategyProps {
                     .font(crate::theme::regular(14.0))
                     .color(t.text3),
             )
-            .on_hover_text(tip);
+            .tip(tip);
         };
         form_row(ui, t, tr("Bar magnifier"), |ui| {
             crate::widgets::checkbox(ui, &mut p.magnifier, "");

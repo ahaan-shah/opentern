@@ -391,8 +391,12 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   Session VP, Visible Average Price, Seasonality (own pane, month axis). Drawing
   tools: Anchored VWAP, Fixed Range VP, Anchored VP. 96 built-ins in all.
 - Nov 2026: Moving Average Adaptive (KAMA), Hamming and Channel (`ma.rs`): 102 built-ins.
-- **Screener tab** (`screener.rs`): universe = a watchlist or a preset (crypto
-  majors, US and India large caps); columns price, change, 1W/1M perf, volume, rel
+- **Screener tab** (`screener.rs`): what it runs on (`universe.rs`, Strategy Lab's
+  Portfolio too) is one of the user's watchlists or indices, never a list of ours (the
+  maintainer, 24 Dec 2026); the picker nests them when there are both, and says to create one
+  when there's neither (an empty watchlist counts as none). An index is screened whole on top
+  (`Row::whole`, `WHOLE_GAP` under it, not in the filters or a new list), its members below.
+  Stills: `menu:screen-universe`, `menu:lab-universe`. Columns price, change, 1W/1M perf, volume, rel
   volume, RSI, vs SMA 50/200, ATR %, plus an optional script column (any built-in
   plot, or a Pine file compiled per symbol) computed on rayon. Filters above/below.
   Uses the new hub **`Request::Fetch`** (one-off bars, cache first, 4 worker

@@ -965,6 +965,9 @@ msgstr ""
 msgid "Bars style"
 msgstr ""
 
+msgid "Base"
+msgstr ""
+
 msgid "Base Line"
 msgstr ""
 
@@ -1104,9 +1107,6 @@ msgid "Box size"
 msgstr ""
 
 msgid "Boxing Day"
-msgstr ""
-
-msgid "Brazilian Markets"
 msgstr ""
 
 msgid "Brazilian stocks"
@@ -1606,6 +1606,9 @@ msgstr ""
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr ""
 
+msgid "Click to put the best of these on the chart"
+msgstr ""
+
 msgid "Close"
 msgstr ""
 
@@ -2037,6 +2040,12 @@ msgstr ""
 msgid "Create"
 msgstr ""
 
+msgid "Create a watchlist or an index first"
+msgstr ""
+
+msgid "Create a watchlist or an index to run the screener"
+msgstr ""
+
 msgid "Create alert"
 msgstr ""
 
@@ -2078,9 +2087,6 @@ msgid "Crypto"
 msgstr ""
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
-msgstr ""
-
-msgid "Crypto majors"
 msgstr ""
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
@@ -3482,15 +3488,6 @@ msgstr ""
 msgid "India"
 msgstr ""
 
-msgid "Indian Markets"
-msgstr ""
-
-msgid "Indian large caps"
-msgstr ""
-
-msgid "Indian stocks"
-msgstr ""
-
 msgid "Indicator"
 msgstr ""
 
@@ -3758,6 +3755,9 @@ msgid "Last backup {when}"
 msgstr ""
 
 msgid "Last bar"
+msgstr ""
+
+msgid "Last rebalanced"
 msgstr ""
 
 #, message
@@ -4659,6 +4659,12 @@ msgstr ""
 msgid "NIFTY 500"
 msgstr ""
 
+msgid "NSE · BSE"
+msgstr ""
+
+msgid "NYSE · NASDAQ"
+msgstr ""
+
 msgid "Nairobi"
 msgstr ""
 
@@ -4799,6 +4805,9 @@ msgid "Next match"
 msgstr ""
 
 msgid "Next match ({0})"
+msgstr ""
+
+msgid "Next rebalance"
 msgstr ""
 
 #, message
@@ -4997,6 +5006,9 @@ msgid "Not enough weeks of history yet"
 msgstr ""
 
 msgid "Not installed"
+msgstr ""
+
+msgid "Not run"
 msgstr ""
 
 msgid "Not saved"
@@ -6083,6 +6095,9 @@ msgstr ""
 msgid "Rebalance {0}"
 msgstr ""
 
+msgid "Rebalanced every 1 April and 1 October"
+msgstr ""
+
 #, message
 msgid "Rebalanced {0}"
 msgstr ""
@@ -6909,6 +6924,9 @@ msgstr ""
 msgid "Shapes"
 msgstr ""
 
+msgid "Share of the map"
+msgstr ""
+
 msgid "Sharpe"
 msgstr ""
 
@@ -7623,9 +7641,6 @@ msgstr ""
 msgid "That isn't an Opentern export file."
 msgstr ""
 
-msgid "That list has no symbols."
-msgstr ""
-
 #, message
 msgid "That price isn't valid."
 msgstr ""
@@ -8162,19 +8177,7 @@ msgstr ""
 msgid "UO"
 msgstr ""
 
-msgid "US Markets"
-msgstr ""
-
-msgid "US and Indian stocks"
-msgstr ""
-
 msgid "US index futures"
-msgstr ""
-
-msgid "US large caps"
-msgstr ""
-
-msgid "US stocks"
 msgstr ""
 
 msgid "USA"
@@ -9087,12 +9090,6 @@ msgstr ""
 msgid "your other device"
 msgstr ""
 
-msgid "{0}\nNo new price for {1}"
-msgstr ""
-
-msgid "{0}\n{1}% of the map\n{2}: {3}"
-msgstr ""
-
 msgid "{0}  Add a watchlist"
 msgstr ""
 
@@ -9465,9 +9462,6 @@ msgid "{ticker} {study}: any alert() call"
 msgstr ""
 
 msgid "{ticker} {title} {0} the price"
-msgstr ""
-
-msgid "{tip}\nClick to put the best of these on the chart"
 msgstr ""
 
 #, message

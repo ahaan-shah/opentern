@@ -2163,3 +2163,72 @@ fn footprints_add_up_to_the_bars() {
     }
     assert!(wrong.is_empty(), "footprints that don't add up to the bars: {wrong:?}");
 }
+
+/// An index of many US stocks on a chart: its live price is its members'
+/// at the moment, and they're asked for together, not one by one. Run
+/// while US stocks trade.
+#[test]
+#[ignore]
+fn an_index_of_many_streams_together() {
+    let us = [
+        "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "JPM", "V", "WMT", "XOM", "UNH", "MA", "COST",
+        "HD", "PG", "NFLX", "JNJ", "BAC", "ORCL", "KO", "PEP", "CSCO",
+    ];
+    let units: Vec<f64> = (0..us.len()).map(|k| 1.0 + k as f64 * 0.1).collect();
+    let formula: Vec<String> = us.iter().zip(&units).map(|(t, u)| format!("{u}*NASDAQ:{t}")).collect();
+    opentern_data::expr::set_customs([("CUSTOM:MANY".to_string(), vec![(i64::MIN, formula.join(" + "))])]);
+    let dir = tempfile::tempdir().unwrap();
+    let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+    let charts = [(1u64, "1m"), (2, "1D"), (3, "1h")];
+    let start = Instant::now();
+    for (chart, tf) in charts {
+        hub.send(Request::Open {
+            chart,
+            symbol: Symbol::bare("CUSTOM:MANY"),
+            tf: Timeframe::parse(tf).unwrap(),
+            ext: false,
+        });
+    }
+    let mut last = std::collections::HashMap::new();
+    let mut ticks = std::collections::HashMap::new();
+    let mut live = std::collections::HashMap::new();
+    let mut history = std::collections::HashMap::new();
+    while start.elapsed() < Duration::from_secs(95) {
+        for e in hub.poll() {
+            match e {
+                Event::Bars { chart, bars, .. } => {
+                    history.insert(chart, bars.last().copied().unwrap());
+                }
+                Event::Tick { chart, bar } => {
+                    live.entry(chart).or_insert(start.elapsed());
+                    *ticks.entry(chart).or_insert(0) += 1;
+                    last.insert(chart, bar);
+                }
+                Event::Status {
+                    status: Status::Error(e) | Status::Offline(e),
+                    ..
+                } => panic!("{e}"),
+                _ => {}
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let yahoo = opentern_data::yahoo::Yahoo::default();
+    let now: f64 = us
+        .iter()
+        .zip(&units)
+        .map(|(t, u)| u * yahoo.quote(&Symbol::bare(&format!("NASDAQ:{t}"))).unwrap().0)
+        .sum();
+    println!(
+        "batches {}, first live {live:?}, ticks {ticks:?}",
+        opentern_data::overview::spark_requests()
+    );
+    for (chart, tf) in charts {
+        let b = last[&chart];
+        let off = (b.close / now - 1.0) * 100.0;
+        println!("{tf}: {:.3} against {now:.3} ({off:+.4}%), bar {}", b.close, b.time);
+        // (Ten seconds of trading apart, at most.)
+        assert!(off.abs() < 0.05, "{tf}: {off}%");
+        assert!(b.time >= history[&chart].time);
+    }
+}

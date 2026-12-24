@@ -14,6 +14,7 @@ use crate::icons::ph;
 use crate::keys::{Action, Hold};
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::{Align, Align2, CornerRadius, Id, Layout, Margin, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use opentern_core::{Timeframe, Unit};
@@ -970,7 +971,7 @@ impl App {
                 );
             }
             if star
-                .on_hover_text(if fav {
+                .tip(if fav {
                     tr("Remove from the top bar")
                 } else {
                     tr("Show in the top bar")
@@ -1373,7 +1374,7 @@ impl App {
             true => resp,
             false => resp.on_hover_cursor(egui::CursorIcon::PointingHand),
         };
-        if resp.on_hover_text(tip).clicked() {
+        if resp.tip(tip).clicked() {
             self.update_action(ui.ctx());
         }
     }
@@ -1466,14 +1467,14 @@ impl App {
             let has_divs = self.chart.corporate.as_ref().is_some_and(|c| !c.dividends.is_empty());
             if has_divs
                 && small_button(ui, t, tr("ADJ"), self.chart.adj)
-                    .on_hover_text(tr("Adjust prices for dividends"))
+                    .tip(tr("Adjust prices for dividends"))
                     .clicked()
             {
                 let on = !self.chart.adj;
                 self.chart.set_adj(on);
             }
             if self.chart.can_ext() {
-                let ext = small_button(ui, t, tr("EXT"), self.chart.ext).on_hover_text(tr("Extended trading hours"));
+                let ext = small_button(ui, t, tr("EXT"), self.chart.ext).tip(tr("Extended trading hours"));
                 cursor::mark(ui, Spot::Bar("ext"), ext.rect);
                 if ext.clicked() {
                     self.toggle_ext();
@@ -1491,8 +1492,8 @@ impl App {
                     now.strftime("%H:%M"),
                     crate::timezones::offset_label(&self.chart.tz)
                 );
-                let resp = small_button(ui, t, &clock, false)
-                    .on_hover_text(crate::timezones::choice_name(&self.chart.style.timezone));
+                let resp =
+                    small_button(ui, t, &clock, false).tip(crate::timezones::choice_name(&self.chart.style.timezone));
                 cursor::mark(ui, Spot::Bar("clock"), resp.rect);
                 self.still_open(ui, &resp, "timezone");
                 egui::Popup::menu(&resp)
@@ -1863,7 +1864,7 @@ fn row_star(ui: &mut Ui, t: &Theme, row: &egui::Response, fav: bool) -> bool {
             );
         }
     }
-    star.on_hover_text(if fav {
+    star.tip(if fav {
         tr("Remove from the top bar")
     } else {
         tr("Show in the top bar")
@@ -1914,7 +1915,7 @@ fn interval_row(ui: &mut Ui, t: &Theme, tf: Timeframe, current: bool, fav: bool)
         }
     }
     let star = star
-        .on_hover_text(if fav {
+        .tip(if fav {
             tr("Remove from the top bar")
         } else {
             tr("Show in the top bar")
@@ -1992,6 +1993,6 @@ fn tool_menu_row(
     } else {
         tr("Add to favorites")
     };
-    let star = star.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
+    let star = star.on_hover_cursor(egui::CursorIcon::PointingHand).tip(tip);
     (resp, star)
 }

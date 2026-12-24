@@ -115,7 +115,7 @@ impl App {
         let Some(board) = self.index_board(ticker) else {
             return error("That index was deleted.");
         };
-        let now = self.index_now(&def);
+        let now = self.index_now(&def.ticker);
         let members: Vec<Value> = board
             .rows
             .iter()
@@ -177,7 +177,7 @@ impl App {
             return false;
         }
         let waiting = self.index_board(ticker).map_or(0, |b| b.waiting);
-        waiting == 0 && !def.pending && (def.ready() || def.members.is_empty())
+        waiting == 0 && !self.indices.catching_up(&def) && !def.pending && (def.ready() || def.members.is_empty())
     }
 
     /// An index's board, or the chart of it `args` asks for.
@@ -217,7 +217,7 @@ impl App {
                 let list: Vec<Value> = defs
                     .iter()
                     .map(|d| {
-                        let now = self.index_now(d);
+                        let now = self.index_now(&d.ticker);
                         json!({
                             "name": d.name,
                             "symbol": d.id(),
@@ -265,7 +265,7 @@ impl App {
                     .iter()
                     .filter_map(|d| {
                         let b = self.index_board(&d.ticker)?;
-                        let now = self.index_now(d);
+                        let now = self.index_now(&d.ticker);
                         Some(json!({
                             "name": d.name,
                             "symbol": d.id(),

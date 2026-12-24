@@ -36,6 +36,7 @@ use crate::icons::ph;
 use crate::motion;
 use crate::shell::{CARD_R, GAP, SIDE_MAX, SIDE_MIN, Tab, Widget, round_corners, small_button};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use crate::workspaces::Workspaces;
 use dock::{CORNER, Drawn};
@@ -324,6 +325,16 @@ impl Desks {
 
     fn now(&self) -> &Desk {
         &self.list[self.current]
+    }
+
+    /// This is the desk last worked on, the one the agent's tools act on.
+    pub(crate) fn at_front(&self) -> bool {
+        self.front == self.who
+    }
+
+    /// A script waits for this chart (`run_on_chart`).
+    pub(crate) fn sent_to(&self, chart: u64) -> bool {
+        self.to_run.iter().any(|(k, _)| *k == chart)
     }
 
     /// Where the shown desk's workspaces are saved.
@@ -1624,7 +1635,7 @@ impl App {
                             p.rect_filled(b, CornerRadius::same(6), motion::with_alpha(t.hover_wash(), h));
                             let ink = motion::lerp_color(t.text3, t.text, h);
                             w::paint_icon(&p, b.center(), ph::PENCIL_SIMPLE, 13.0, ink);
-                            if br.on_hover_text(tr("Rename")).clicked() {
+                            if br.tip(tr("Rename")).clicked() {
                                 self.desks.renaming = Some((id, title));
                                 pressed = true;
                             }
@@ -1645,7 +1656,7 @@ impl App {
                             }
                             let b = Rect::from_min_size(pos2(x - 24.0, map.top() + 6.0), vec2(24.0, 24.0));
                             x -= 27.0;
-                            let br = ui.interact(b, resp.id.with(icon), Sense::click()).on_hover_text(tip);
+                            let br = ui.interact(b, resp.id.with(icon), Sense::click()).tip(tip);
                             let h = motion::hover(&br);
                             let red = what == 0 && h > 0.0;
                             p.rect_filled(b, CornerRadius::same(6), motion::with_alpha(t.popup(), 0.94));

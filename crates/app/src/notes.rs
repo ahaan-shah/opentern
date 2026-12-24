@@ -6,6 +6,7 @@ use crate::app::App;
 use crate::i18n::{tr, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{CornerRadius, Sense, Ui, pos2, vec2};
 use std::time::Instant;
 
@@ -414,9 +415,7 @@ fn card(ui: &mut Ui, t: &Theme, n: &Note, _newest: bool, ringing: bool) -> Optio
         if ui.rect_contains_pointer(inside) || ringing {
             let mut button = |at: f32, glyph: &str, tip: &str, what: Press| {
                 let x = egui::Rect::from_center_size(inside.right_top() + vec2(at, 18.0), vec2(22.0, 22.0));
-                let r = ui
-                    .interact(x, ui.id().with((glyph, n.time)), Sense::click())
-                    .on_hover_text(tip);
+                let r = ui.interact(x, ui.id().with((glyph, n.time)), Sense::click()).tip(tip);
                 #[cfg(test)]
                 ui.ctx()
                     .data_mut(|d| d.insert_temp(egui::Id::new(("note-button", glyph)), x));

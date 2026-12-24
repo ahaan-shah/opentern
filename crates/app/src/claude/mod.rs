@@ -44,6 +44,7 @@ use crate::app::App;
 use crate::i18n::{date, msg, nt, tr, trf, trl, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 pub use agent::Agent;
 use egui::text::{LayoutJob, TextFormat};
@@ -579,6 +580,11 @@ pub(crate) struct Panel {
 }
 
 impl Claude {
+    /// A chat is working, or a tool call waits for something.
+    pub(crate) fn working(&self) -> bool {
+        self.chats.iter().any(|c| c.busy) || !self.waiting.is_empty() || !self.leads.is_empty()
+    }
+
     pub(crate) fn another_panel(&self) -> Panel {
         Panel {
             agent: self.agent,
@@ -1317,7 +1323,7 @@ impl App {
             c.tf.label(),
             c.style.kind.name().to_lowercase()
         );
-        if let Some(b) = c.bars.last() {
+        if let Some(b) = c.bars.last().filter(|_| !c.asleep) {
             s.push_str(&format!(
                 ", last price {}",
                 crate::format::price(b.close, c.precision())
@@ -2249,7 +2255,7 @@ impl App {
                 let link = ui.add(egui::Label::new(job).wrap().sense(Sense::click()));
                 if link
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text(agent.install_url())
+                    .tip(agent.install_url())
                     .clicked()
                 {
                     crate::app::open_url(agent.install_url());
@@ -2548,7 +2554,8 @@ impl App {
                     list = true;
                 }
                 // What's used of the plan's limits.
-                let used = self.claude.limits_for(agent).first().map(|l| l.used);
+                let used = self.claude.limits_for(agent).first();
+                let used = used.and_then(|l| l.used_at(now_ms() / 1000));
                 let fill = if used.is_some_and(|u| u >= HIGH) {
                     t.neg
                 } else {
@@ -2682,7 +2689,7 @@ impl App {
         }
         let resp = resp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(tr("Switch agent"));
+            .tip(tr("Switch agent"));
         self.claude_still_menu(ui, &resp, "account");
         match agent_menu(t, &resp, egui::RectAlign::BOTTOM_START, agent, choices, can_add)? {
             Pick::Agent(a, dir) => Some((a, dir)),
@@ -3742,7 +3749,7 @@ impl App {
                             for &m in Mode::offered(agent) {
                                 let (icon, title, body) = (mode_icon(m), mode_title(agent, m), mode_about(agent, m));
                                 if menu_pick(ui, t, &format!("{icon}  {title}"), "", m == mode)
-                                    .on_hover_text(body)
+                                    .tip(body)
                                     .clicked()
                                 {
                                     set_mode = Some(m);
@@ -3771,7 +3778,7 @@ impl App {
                             .add_enabled_ui(!busy, |ui| model_pill(ui, t, model_icon, &label, &level))
                             .inner;
                         let resp = if label != full_label || level != full_effort {
-                            resp.on_hover_text(format!("{full_label} {full_effort}").trim().to_string())
+                            resp.tip(format!("{full_label} {full_effort}").trim())
                         } else {
                             resp
                         };
@@ -4057,7 +4064,7 @@ impl App {
                     }
                     let used = c.context as f64 / c.room as f64;
                     let of = format!("{} / {}", tokens(c.context), tokens(c.room));
-                    usage_meter(ui, t, tr("Context"), used, &of, None, behind);
+                    usage_meter(ui, t, tr("Context"), Some(used), &of, None, behind);
                 }
                 ui.add_space(10.0);
                 let row = |ui: &mut Ui, k: &str, v: String| {
@@ -4107,13 +4114,25 @@ fn usage_meters(ui: &mut Ui, t: &Theme, limits: &[Window], behind: Color32) {
             .filter(|_| left > 0)
             .map(|w| 1.0 - (left as f32 / 60.0 / w as f32).clamp(0.0, 1.0));
         let note = if left > 0 { time_left(left) } else { String::new() };
-        usage_meter(ui, t, &process::window_name(&l.name), l.used, &note, mark, behind);
+        usage_meter(
+            ui,
+            t,
+            &process::window_name(&l.name),
+            l.used_at(now),
+            &note,
+            mark,
+            behind,
+        );
     }
 }
 
 /// One meter: its name, how much is used and a note after it, over the bar.
-fn usage_meter(ui: &mut Ui, t: &Theme, name: &str, used: f64, note: &str, mark: Option<f32>, behind: Color32) {
-    let fill = if used >= HIGH { t.neg } else { t.accent };
+fn usage_meter(ui: &mut Ui, t: &Theme, name: &str, used: Option<f64>, note: &str, mark: Option<f32>, behind: Color32) {
+    let fill = match used {
+        Some(u) if u >= HIGH => t.neg,
+        Some(_) => t.accent,
+        None => t.text3,
+    };
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
     let p = ui.painter();
     p.text(
@@ -4137,13 +4156,13 @@ fn usage_meter(ui: &mut Ui, t: &Theme, name: &str, used: f64, note: &str, mark: 
     p.text(
         egui::pos2(right, r.center().y),
         egui::Align2::RIGHT_CENTER,
-        format!("{:.0}%", used * 100.0),
+        used.map_or("—".to_string(), |u| format!("{:.0}%", u * 100.0)),
         theme::semibold(12.5),
         fill,
     );
     let (m, _) = ui.allocate_exact_size(vec2(ui.available_width(), 14.0), Sense::hover());
     let bar = egui::Rect::from_center_size(m.center(), vec2(m.width(), 7.0));
-    style::meter(ui.painter(), t, bar, used as f32, fill, mark, behind);
+    style::meter(ui.painter(), t, bar, used.unwrap_or(0.0) as f32, fill, mark, behind);
 }
 
 /// Time left as people say it: "42m", "1h 53m", "4d 18h".
@@ -5474,7 +5493,7 @@ fn file_chips(ui: &mut Ui, t: &Theme, files: &[String], width: f32, right: bool,
             if !on_x
                 && resp
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text(&files[k])
+                    .tip(&files[k])
                     .clicked()
             {
                 out = Chip::Open(k);
@@ -5546,11 +5565,10 @@ fn queued_bubble(ui: &mut Ui, t: &Theme, q: &Queued, width: f32, key: (u64, usiz
     let size = galley.size() + pad * 2.0;
     let (row, _) = ui.allocate_exact_size(vec2(width, size.y), Sense::hover());
     let r = egui::Rect::from_min_size(egui::pos2(row.right() - size.x, row.top()), size);
-    ui.interact(r, ui.id().with(("queued", key)), Sense::hover())
-        .on_hover_text({
-            let ctrl = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
-            trf!("↑ to edit, {ctrl} Enter to send now")
-        });
+    ui.interact(r, ui.id().with(("queued", key)), Sense::hover()).tip({
+        let ctrl = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
+        trf!("↑ to edit, {ctrl} Enter to send now")
+    });
     let p = ui.painter();
     p.rect_stroke(r, style::CARD, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     p.galley(r.min + pad, galley, t.text3);
@@ -5932,11 +5950,7 @@ fn menu_pick(ui: &mut Ui, t: &Theme, label: &str, hint: &str, on: bool) -> egui:
         font.clone(),
         crate::motion::lerp_color(t.text2, t.text, hover.max(picked)),
     );
-    let resp = if shown != label {
-        resp.on_hover_text(label)
-    } else {
-        resp
-    };
+    let resp = if shown != label { resp.tip(label) } else { resp };
     if !hint.is_empty() {
         p.text(
             egui::pos2(g.right() + 6.0, r.center().y),

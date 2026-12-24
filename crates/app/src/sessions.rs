@@ -13,6 +13,7 @@ use crate::i18n::{tr, trf};
 use crate::motion::with_alpha;
 use crate::side::CalMarket;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Color32, Pos2, Sense, Stroke, Ui, pos2, vec2};
 use jiff::Timestamp;
 use jiff::civil::{Date, Time, Weekday};
@@ -312,7 +313,7 @@ impl App {
                     .font(theme::regular(12.0))
                     .color(t.text2),
             )
-            .on_hover_text(tr("Usually the busiest hours of the day"));
+            .tip(tr("Usually the busiest hours of the day"));
         }
         if both {
             heading(ui, tr("Markets"), false);
@@ -336,7 +337,7 @@ impl App {
             .collect();
         let mut on = !shaded.is_empty();
         if crate::widgets::checkbox(ui, &mut on, tr("Shade forex sessions on the chart"))
-            .on_hover_text(tr(
+            .tip(tr(
                 "Colours each session's hours behind the candles, on intraday intervals",
             ))
             .changed()
@@ -417,14 +418,10 @@ impl App {
                 t.text3,
             );
             let tip = match r.hours {
-                Some(h) => format!("{}  {}", tr(r.name), hours_label(h, &tz, now)),
+                Some(h) => crate::tip::row(tr(r.name), &hours_label(h, &tz, now)),
                 None => tr(r.name).to_string(),
             };
-            if resp
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(tip)
-                .clicked()
-            {
+            if resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(tip).clicked() {
                 clicked = true;
             }
         }
@@ -594,7 +591,7 @@ fn session_row(ui: &mut Ui, t: &Theme, logos: &crate::logos::Logos, r: &Row, tz:
         t.text3,
     );
     if shown != name {
-        resp.on_hover_text(name);
+        resp.tip(name);
     }
 }
 

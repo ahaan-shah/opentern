@@ -37,8 +37,8 @@ impl Market {
 
     pub fn label(self) -> &'static str {
         match self {
-            Market::Us => "US Markets",
-            Market::India => "Indian Markets",
+            Market::Us => "NYSE · NASDAQ",
+            Market::India => "NSE · BSE",
             Market::Crypto => "Crypto",
         }
     }
@@ -765,6 +765,11 @@ fn spark_cache() -> &'static SparkCache {
 /// twenty a request, a few at once. Tickers fetched in the last few
 /// seconds come from the cache (a `2y` spark also answers `5d`).
 pub(crate) fn sparks(tickers: &[String], range: &str) -> HashMap<String, Spark> {
+    sparks_within(tickers, range, SPARK_FRESH)
+}
+
+/// [`sparks`], none of them older than `age`.
+pub(crate) fn sparks_within(tickers: &[String], range: &str, age: std::time::Duration) -> HashMap<String, Spark> {
     let long = range != "5d";
     let mut cached = HashMap::new();
     let mut wanted = Vec::new();
@@ -773,7 +778,7 @@ pub(crate) fn sparks(tickers: &[String], range: &str) -> HashMap<String, Spark> 
         c.retain(|_, (at, _, _)| at.elapsed() < SPARK_FRESH);
         for t in tickers {
             match c.get(t) {
-                Some((_, l, s)) if *l || !long => {
+                Some((at, l, s)) if (*l || !long) && at.elapsed() < age => {
                     cached.insert(t.clone(), s.clone());
                 }
                 _ if !wanted.contains(t) => wanted.push(t.clone()),

@@ -105,6 +105,13 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 If you need a meaning that isn't here, look for where the app already shows it
 (`grep -rn "ph::" crates/app/src`) before picking a new icon.
 
+## 5a. Tooltips
+
+Always `.tip(..)` (`tip.rs`), never egui's `on_hover_text`: a small raised card that points
+at what it's about. `tip::keys` adds a shortcut as keys, `titled` a heading, `row` a name
+and its value; a script's or a file's own text goes through `plain`. In a vertical rail use
+`tip_beside`. Something painted by hand uses `tip::at`. A test fails on the old calls.
+
 ## 6. Words
 
 - Short, plain and friendly. No captions explaining a control, no headings over

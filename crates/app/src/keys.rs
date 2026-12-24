@@ -637,13 +637,9 @@ impl Keymap {
         }
     }
 
-    /// `text` with the action's shortcut after it, for a tooltip:
-    /// "Log scale (Alt L)".
+    /// `text` with the action's shortcut after it, for a tooltip.
     pub fn tip(&self, text: &str, a: Action) -> String {
-        match self.chord(a) {
-            Some(c) => format!("{text} ({})", c.label()),
-            None => text.to_string(),
-        }
+        crate::tip::keys(text, &self.label(a))
     }
 
     /// The action a chord does. When two share it, one the user set wins

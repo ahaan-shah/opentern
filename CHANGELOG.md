@@ -16,10 +16,15 @@
 - **Run a script on a desk without a chart** and the chart comes up over it. Have a look and close it, or add it to the desk.
 - **Run on:** the ⋯ menu beside Run lists every chart open on any desk, so you can edit a script on one desk and watch it on another. Run keeps to the chart you picked.
 - **Hidden files in the Editor's explorer:** `Ctrl H` there shows and hides them.
+- **Screen a whole index:** pick one of your indices in the Screener and it runs on the index itself, at the top, and on every member below, with your own scripts and indicators too.
 - **A default timezone** in Settings → General. Charts use it unless you gave them their own from the clock below the chart.
 
 ### Changed
 - **A clearer Screener:** every row has the symbol's logo, its change in a green or red pill and a small chart of its last bars, and Add indicator sits beside Add filter and opens the list of indicators right away.
+- **The Screener and Strategy Lab run on your own lists:** your watchlists and your indices. The three ready-made lists are gone.
+- **The Indices tab is easier to read:** brighter numbers in the Screener's look, with the index's own row always in view.
+- **Nicer tooltips** everywhere: a small card that points at its button, with shortcuts drawn as keys.
+- **Markets go by their names:** NYSE · NASDAQ and NSE · BSE instead of US and Indian markets.
 - **Themes fade into each other** when you switch, instead of flickering.
 - **Everything that opens and folds glides** the way panels do: sections, filters, folders, the chart's legend.
 - **Small panels fold their buttons** into icons and menus, so nothing overlaps or gets cut off.
@@ -33,6 +38,11 @@
 
 ### Fixed
 - **OpenCode in Ask first** now asks before the tools of your other MCP servers too, and what you denied in your own OpenCode settings stays denied.
+- **Custom indices show one value everywhere,** and it's live: the header, the table, the list, Compare and the map could differ. After a rebalance or an edit, an index's price kept its old weights until you restarted.
+- **An index moves with all its members:** currencies, commodities and world indices in it stood still until the next day. A stock split no longer makes it jump, and members in different currencies weigh what they're worth.
+- **Indices load without stalling the app,** and an index of many stocks on a chart makes far fewer requests, so everything else stays quick.
+- **Prices no longer go stale** on desks in other windows, and Opentern only follows what's on screen (plus your alerts and paper trades).
+- **The agent's limits** never read over 100%, or show the last window's figure after it has reset.
 - The Screener showed cheap coins with only two decimals (TRX at 0.28).
 - **Files that aren't UTF-8 in the Editor** (Excel's plain CSV, UTF-16) opened blank, and typing and saving replaced what was in them. They open as they read and are saved the way they came; a file that isn't text doesn't open.
 - **CSV files** split at semicolons, tabs and bars too, whichever the file uses, and Excel's mark at the start or a quote nobody closed no longer upsets the columns. Large ones open about ten times faster and scroll smoothly.

@@ -965,6 +965,9 @@ msgstr "每个品种的 K 线数"
 msgid "Bars style"
 msgstr "K 线样式"
 
+msgid "Base"
+msgstr "基点"
+
 msgid "Base Line"
 msgstr "基准线"
 
@@ -1105,9 +1108,6 @@ msgstr "砖块大小"
 
 msgid "Boxing Day"
 msgstr "节礼日"
-
-msgid "Brazilian Markets"
-msgstr "巴西市场"
 
 msgid "Brazilian stocks"
 msgstr "巴西股票"
@@ -1606,6 +1606,9 @@ msgstr "点价格刻度旁的 +，即可在该价格添加警报或水平线。"
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "点击分组标题上的 +，即可把品种直接添加到该分组。"
 
+msgid "Click to put the best of these on the chart"
+msgstr "点击将其中最佳应用到图表"
+
 msgid "Close"
 msgstr "关闭"
 
@@ -2037,6 +2040,12 @@ msgstr "与 NSE 一样，只计入公众可交易的股份。"
 msgid "Create"
 msgstr "创建"
 
+msgid "Create a watchlist or an index first"
+msgstr "请先创建自选列表或指数"
+
+msgid "Create a watchlist or an index to run the screener"
+msgstr "创建自选列表或指数后即可运行筛选器"
+
 msgid "Create alert"
 msgstr "创建警报"
 
@@ -2079,9 +2088,6 @@ msgstr "加密货币"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "加密货币（Binance、Bybit、OKX、Coinbase、Kraken）和 Yahoo 无需设置。要使用需要账户的数据源，请添加密钥。密钥保存在系统钥匙串中。"
-
-msgid "Crypto majors"
-msgstr "主流加密货币"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "按住 Ctrl 点击绘图，或按住 Ctrl 拖出一个框，即可一起移动、改色或删除它们。"
@@ -3482,15 +3488,6 @@ msgstr "指数"
 msgid "India"
 msgstr "印度"
 
-msgid "Indian Markets"
-msgstr "印度市场"
-
-msgid "Indian large caps"
-msgstr "印度大盘股"
-
-msgid "Indian stocks"
-msgstr "印度股票"
-
 msgid "Indicator"
 msgstr "指标"
 
@@ -3759,6 +3756,9 @@ msgstr "上次备份 {when}"
 
 msgid "Last bar"
 msgstr "最后一根 K 线"
+
+msgid "Last rebalanced"
+msgstr "上次再平衡"
 
 #, message
 msgid "Last rebalanced {0}."
@@ -4659,6 +4659,12 @@ msgstr "在此新建脚本"
 msgid "NIFTY 500"
 msgstr ""
 
+msgid "NSE · BSE"
+msgstr ""
+
+msgid "NYSE · NASDAQ"
+msgstr ""
+
 msgid "Nairobi"
 msgstr "内罗毕"
 
@@ -4800,6 +4806,9 @@ msgstr "下一个匹配"
 
 msgid "Next match ({0})"
 msgstr "下一个匹配 ({0})"
+
+msgid "Next rebalance"
+msgstr "下次再平衡"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -4998,6 +5007,9 @@ msgstr "历史周数尚不足"
 
 msgid "Not installed"
 msgstr "未安装"
+
+msgid "Not run"
+msgstr "未运行"
 
 msgid "Not saved"
 msgstr "未保存"
@@ -6083,6 +6095,9 @@ msgstr "立即再平衡：获取今日股本并据此设定权重，指数点位
 msgid "Rebalance {0}"
 msgstr "再平衡 {0}"
 
+msgid "Rebalanced every 1 April and 1 October"
+msgstr "每年 4 月 1 日和 10 月 1 日再平衡"
+
 #, message
 msgid "Rebalanced {0}"
 msgstr "已再平衡 {0}"
@@ -6909,6 +6924,9 @@ msgstr ""
 msgid "Shapes"
 msgstr "形状"
 
+msgid "Share of the map"
+msgstr "占地图比例"
+
 msgid "Sharpe"
 msgstr "夏普"
 
@@ -7623,9 +7641,6 @@ msgstr "文件太大，无法导入。"
 msgid "That isn't an Opentern export file."
 msgstr "这不是 Opentern 导出文件。"
 
-msgid "That list has no symbols."
-msgstr "该列表没有品种。"
-
 #, message
 msgid "That price isn't valid."
 msgstr "价格无效。"
@@ -8162,20 +8177,8 @@ msgstr "随处输入"
 msgid "UO"
 msgstr ""
 
-msgid "US Markets"
-msgstr "美国市场"
-
-msgid "US and Indian stocks"
-msgstr "美股和印度股票"
-
 msgid "US index futures"
 msgstr "美国股指期货"
-
-msgid "US large caps"
-msgstr "美国大盘股"
-
-msgid "US stocks"
-msgstr "美股"
 
 msgid "USA"
 msgstr "美国"
@@ -9087,12 +9090,6 @@ msgstr "较 SMA 50 %"
 msgid "your other device"
 msgstr "另一台设备"
 
-msgid "{0}\nNo new price for {1}"
-msgstr "{0}\n已有 {1} 没有新价格"
-
-msgid "{0}\n{1}% of the map\n{2}: {3}"
-msgstr "{0}\n占地图 {1}%\n{2}：{3}"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  添加自选列表"
 
@@ -9466,9 +9463,6 @@ msgstr "{ticker} {study}：任意 alert() 调用"
 
 msgid "{ticker} {title} {0} the price"
 msgstr "{ticker} {title} {0} 价格"
-
-msgid "{tip}\nClick to put the best of these on the chart"
-msgstr "{tip}\n点击将其中最佳应用到图表"
 
 #, message
 msgid "{title} {0} the price"

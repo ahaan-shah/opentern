@@ -323,6 +323,11 @@ pub struct Chart {
     pub legend_collapsed: bool,
     next_uid: u64,
     asked_more: bool,
+    /// No data session: its desk shows no charts and nothing there reads
+    /// it (`follow.rs`). It keeps the bars it had.
+    pub asleep: bool,
+    /// Since when nothing has read it, on such a desk.
+    pub unread: Option<std::time::Instant>,
     /// A date range to fit once bars arrive (the range bar's 1D…All):
     /// days back, 0 for year to date, -1 for everything.
     pub fit_days: Option<i64>,
@@ -723,6 +728,8 @@ impl Chart {
             legend_collapsed: false,
             next_uid: 1,
             asked_more: false,
+            asleep: false,
+            unread: None,
             fit_days: None,
             drawings: Vec::new(),
             drawings_changed: 0,

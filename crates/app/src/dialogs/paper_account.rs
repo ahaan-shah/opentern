@@ -6,6 +6,7 @@ use super::{Done, form_row, frame};
 use crate::app::App;
 use crate::i18n::tr;
 use crate::theme::Theme;
+use crate::tip::Tip;
 use egui::Ui;
 
 pub struct PaperAccountForm {
@@ -54,7 +55,7 @@ impl PaperAccountForm {
                     })
                     .response;
                 if !self.new {
-                    r.on_hover_text(tr("Profit and loss made so far is kept"));
+                    r.tip(tr("Profit and loss made so far is kept"));
                 }
             });
             form_row(ui, t, tr("Currency"), |ui| {
@@ -70,8 +71,8 @@ impl PaperAccountForm {
                         });
                 })
                 .response
-                .on_disabled_hover_text(tr("Reset the account to change its currency"))
-                .on_hover_text(tr("Profit and loss in other currencies is converted at live rates"));
+                .tip_off(tr("Reset the account to change its currency"))
+                .tip(tr("Profit and loss in other currencies is converted at live rates"));
             });
             form_row(ui, t, tr("Commission"), |ui| {
                 ui.scope(|ui| {
@@ -79,7 +80,7 @@ impl PaperAccountForm {
                     crate::widgets::amount(ui, id, &mut self.commission, 0.01, 0.0, 100.0, 4, "%");
                 })
                 .response
-                .on_hover_text(tr("Of each fill's value"));
+                .tip(tr("Of each fill's value"));
             });
             form_row(ui, t, tr("Slippage"), |ui| {
                 ui.scope(|ui| {
@@ -87,7 +88,7 @@ impl PaperAccountForm {
                     crate::widgets::amount(ui, id, &mut self.slippage, 0.01, 0.0, 10.0, 4, "%");
                 })
                 .response
-                .on_hover_text(tr(
+                .tip(tr(
                     "Against market, stop and trailing fills; limits fill at their price",
                 ));
             });
@@ -97,7 +98,7 @@ impl PaperAccountForm {
                     crate::widgets::amount(ui, id, &mut self.leverage, 0.5, 1.0, 100.0, 2, "×");
                 })
                 .response
-                .on_hover_text(tr(
+                .tip(tr(
                     "1× is cash only. Below half the margin in use, every position is closed",
                 ));
             });

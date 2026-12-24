@@ -761,6 +761,10 @@ impl App {
     /// Reads script results and starts new runs when the data or the
     /// inputs changed. Called every frame.
     pub(crate) fn poll_scripts(&mut self) {
+        // (Its scripts start with it.)
+        if self.chart.asleep {
+            return;
+        }
         self.sync_scripts();
         self.request_feeds();
         self.poll_footprints();

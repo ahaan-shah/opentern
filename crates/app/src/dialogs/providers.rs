@@ -6,6 +6,7 @@
 use crate::app::App;
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::theme::Theme;
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::Ui;
 use opentern_core::secrets;
@@ -95,8 +96,8 @@ fn market_index(m: Market) -> usize {
 /// A market's name in Settings.
 fn market_name(m: Market) -> &'static str {
     match m {
-        Market::Us => tr("US stocks"),
-        Market::India => tr("Indian stocks"),
+        Market::Us => "NYSE · NASDAQ",
+        Market::India => "NSE · BSE",
         Market::Forex => tr("Forex"),
     }
 }
@@ -464,7 +465,7 @@ impl Providers {
             ui.add_space(6.0);
             let text = if busy { tr("Testing") } else { tr("Test") };
             test = w::button(ui, w::Kind::Secondary, self.can_check && !busy, None, text)
-                .on_hover_text(trf!(
+                .tip(trf!(
                     "Loads {} from this source",
                     m.sample().split(':').nth(1).unwrap_or_default()
                 ))
@@ -539,7 +540,7 @@ impl Providers {
                 self.source_row(ui, t, lw, m);
             }
         });
-        super::section(ui, t, tr("US stocks"));
+        super::section(ui, t, "NYSE · NASDAQ");
         let saved = self.have[0] || self.have[1];
         self.keyed_card(ui, t, Source::Alpaca, saved, |me, ui| {
             note(
@@ -555,11 +556,11 @@ impl Providers {
             });
             form_row(ui, t, tr("Feed"), &mut |ui| {
                 crate::widgets::checkbox(ui, &mut me.alpaca_sip, tr("My plan includes SIP"))
-                    .on_hover_text(tr("SIP: prices from all US exchanges, not just IEX"));
+                    .tip(tr("SIP: prices from all US exchanges, not just IEX"));
             });
             me.problem(ui, t, Keyed::Alpaca);
         });
-        super::section(ui, t, tr("Indian stocks"));
+        super::section(ui, t, "NSE · BSE");
         let saved = self.have[3];
         self.keyed_card(ui, t, Source::Upstox, saved, |me, ui| {
             note(
@@ -599,7 +600,7 @@ impl Providers {
             });
             me.problem(ui, t, Keyed::Oanda);
         });
-        super::section(ui, t, tr("US and Indian stocks"));
+        super::section(ui, t, "NYSE · NASDAQ · NSE · BSE");
         card(ui, t, |ui| {
             card_head(ui, t, "Interactive Brokers", false);
             note(

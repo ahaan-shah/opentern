@@ -93,10 +93,19 @@ pub struct Launch {
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Window {
     pub name: String,
-    /// 0–1.
+    /// 0–1, or a little over when the last message ran past the limit.
     pub used: f64,
     /// Unix seconds.
     pub resets: i64,
+}
+
+impl Window {
+    /// How much is used at `now` (unix seconds), 1 at most. None once it
+    /// has reset: what's used since comes with the next message.
+    pub fn used_at(&self, now: i64) -> Option<f64> {
+        let over = self.resets > 0 && self.resets <= now;
+        (!over).then(|| self.used.clamp(0.0, 1.0))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -995,6 +1004,22 @@ mod tests {
 
     fn p(s: &str) -> Vec<Event> {
         parse(&serde_json::from_str(s).unwrap())
+    }
+
+    /// A limit never reads over 100%, and a window that has reset says
+    /// nothing of the one before.
+    #[test]
+    fn a_limit_ends_at_its_reset() {
+        let w = |used, resets| Window {
+            name: "five_hour".into(),
+            used,
+            resets,
+        };
+        assert_eq!(w(1.01, 2000).used_at(1000), Some(1.0));
+        assert_eq!(w(0.4, 2000).used_at(1999), Some(0.4));
+        assert_eq!(w(1.01, 2000).used_at(2000), None);
+        // No reset given: the last word stands.
+        assert_eq!(w(0.4, 0).used_at(2000), Some(0.4));
     }
 
     #[test]

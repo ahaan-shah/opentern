@@ -9,6 +9,7 @@ use crate::i18n::{nt, tr, trf, trl, trm};
 use crate::icons::ph;
 use crate::sound::{Repeat, Tone};
 use crate::theme::Theme;
+use crate::tip::Tip;
 use egui::{Ui, vec2};
 use opentern_engine::alerts::{Alert, Condition, Dir, Freq, ListTarget, Op};
 use opentern_series::study::PlotStyle;
@@ -852,7 +853,7 @@ impl AlertForm {
                     ..defaults
                 };
                 if crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, Some(ph::PLAY), "")
-                    .on_hover_text(tr("Play"))
+                    .tip(tr("Play"))
                     .clicked()
                 {
                     crate::sound::preview(spec);

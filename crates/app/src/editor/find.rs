@@ -10,6 +10,7 @@ use crate::icons::ph;
 use crate::keys::{Action, Chord, Ed};
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::text::{CCursor, CCursorRange};
 use egui::{Align2, CornerRadius, Id, Key, Modifiers, Rect, Sense, Stroke, Ui, pos2, vec2};
@@ -738,7 +739,7 @@ impl App {
                     let c = motion::lerp_color(t.text2, t.text, hover);
                     p.text(b.center(), Align2::CENTER_CENTER, label, font, c);
                     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-                    *hit = if tip.is_empty() { resp } else { resp.on_hover_text(tip) }.clicked();
+                    *hit = if tip.is_empty() { resp } else { resp.tip(tip) }.clicked();
                     right -= wide + 2.0;
                 }
                 let field = Rect::from_min_max(pos2(x, y), pos2(right - 6.0, y + ROW));
@@ -824,7 +825,7 @@ impl App {
         let resp = ui
             .interact(r, Id::new("editor-caret"), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(self.keys.tip(tr("Go to line"), Action::Editor(Ed::Line)));
+            .tip(self.keys.tip(tr("Go to line"), Action::Editor(Ed::Line)));
         let c = if resp.hovered() { t.text } else { code_colors(t).dim };
         ui.painter()
             .text(r.left_center(), Align2::LEFT_CENTER, text, theme::regular(11.5), c);

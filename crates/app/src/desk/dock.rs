@@ -11,6 +11,7 @@ use crate::i18n::tr;
 use crate::motion;
 use crate::shell::{GAP, RAIL_W, SIDE_MIN, STRIP_H, Tab, Widget, panel_name};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::{Align, Color32, CornerRadius, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use std::collections::HashMap;
@@ -195,7 +196,7 @@ pub(crate) fn fold_button(ui: &Ui, t: &Theme, id: Id, c: Pos2, side: Side, open:
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), lit));
     sidebar(p, c, side, open, motion::lerp_color(t.text2, t.text, lit));
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(tip)
 }
 
 /// Whether these pieces' names fit in `room` as tabs.

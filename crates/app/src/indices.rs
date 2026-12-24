@@ -32,14 +32,16 @@ use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::motion::lerp_color;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::{Align2, Color32, Id, Rect, Sense, Stroke, Ui, pos2, vec2};
+use opentern_core::calendar::{self, Market};
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
 use opentern_data::Request;
 use opentern_data::fundamentals::Fundamentals;
 use opentern_data::overview::Period;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -139,6 +141,10 @@ pub struct IndexDef {
     /// the first common day and are built again.
     #[serde(default)]
     pub chain: u32,
+    /// The weights count members' caps in one currency (more than one is
+    /// among them).
+    #[serde(default)]
+    pub exchanged: bool,
 }
 
 impl Default for IndexDef {
@@ -155,6 +161,7 @@ impl Default for IndexDef {
             off: Vec::new(),
             start: Vec::new(),
             chain: CHAIN,
+            exchanged: false,
         }
     }
 }
@@ -207,22 +214,30 @@ impl IndexDef {
         self.segments.iter().map(|s| (s.from, s.formula())).collect()
     }
 
-    /// Every symbol whose prices the index needs: today's members and the
-    /// current segment's (a removed member still sets the level until the
-    /// next segment starts).
-    fn needs(&self) -> Vec<Symbol> {
+    /// Every symbol whose prices the index needs: today's members, those
+    /// of the segments before (a removed member still sets the level then),
+    /// and the exchange rates that make their market caps comparable.
+    fn needs(&self, data: &HashMap<String, MemberData>) -> Vec<Symbol> {
+        let mut seen: HashSet<&str> = self.members.iter().map(|m| m.id.as_str()).collect();
         let mut out = self.members.clone();
-        if let Some(last) = self.segments.last() {
-            for id in &last.members {
-                if !out.iter().any(|m| m.id == *id) {
-                    out.push(Symbol {
-                        timezone: opentern_data::expr::guess_tz(id),
-                        ..Symbol::bare(id)
-                    });
-                }
+        for id in self.segments.iter().rev().flat_map(|s| &s.members) {
+            if seen.insert(id) {
+                out.push(bare(id));
             }
         }
+        let fund = |id: &str| data.get(id)?.fund.as_ref()?.as_ref().ok();
+        let used = self.currencies(fund);
+        if self.weighting != Weighting::Equal && used.iter().any(|c| *c != used[0]) {
+            out.extend(used.iter().filter_map(|c| Some(bare(&usd_pair(c)?.0))));
+        }
         out
+    }
+
+    /// The currency of each member that counts ("" unknown), the first
+    /// one's being the index's.
+    fn currencies<'a>(&'a self, fund: impl Fn(&str) -> Option<&'a Fundamentals>) -> Vec<&'a str> {
+        let counted = self.members.iter().filter(|m| self.includes(&m.id));
+        counted.map(|m| currency(m, fund(&m.id))).collect()
     }
 
     /// The index as a chart symbol (hours and currency of its first member).
@@ -323,6 +338,12 @@ impl Metric {
             Metric::Sma200 => nt!("200 SMA"),
             m => m.name(),
         }
+    }
+
+    /// A move or a distance: its sign is the news.
+    fn signed(self) -> bool {
+        use Metric::*;
+        matches!(self, Ret1M | Ret3M | Ret6M | Ret1Y | RevGrowth | Sma50 | Sma200)
     }
 
     fn group(self) -> &'static str {
@@ -431,6 +452,57 @@ fn ticker_for(name: &str, taken: &[String]) -> String {
     t
 }
 
+fn bare(id: &str) -> Symbol {
+    Symbol {
+        timezone: opentern_data::expr::guess_tz(id),
+        ..Symbol::bare(id)
+    }
+}
+
+/// The currency a member's price and market cap are in.
+fn currency<'a>(m: &'a Symbol, f: Option<&'a Fundamentals>) -> &'a str {
+    f.map(|f| f.currency.as_str())
+        .filter(|c| !c.is_empty())
+        .unwrap_or(&m.currency)
+}
+
+/// A currency's pair with the dollar, and whether that's dollars for one
+/// of it (else one dollar in it). `None` for the dollar itself.
+fn usd_pair(c: &str) -> Option<(String, bool)> {
+    Some(match major(c).0 {
+        "" | "USD" | "USDT" | "USDC" => return None,
+        c @ ("EUR" | "GBP" | "AUD" | "NZD") => (format!("FX:{c}USD"), true),
+        c => (format!("FX:USD{c}"), false),
+    })
+}
+
+/// Prices in pence and the like: the currency, and how much of it one is.
+fn major(c: &str) -> (&str, f64) {
+    match c {
+        "GBp" | "GBX" => ("GBP", 0.01),
+        "ZAc" => ("ZAR", 0.01),
+        "ILA" => ("ILS", 0.01),
+        c => (c, 1.0),
+    }
+}
+
+/// What one of `from` is worth in `to`, by the pairs' latest prices. NaN
+/// while one isn't in.
+fn exchange(from: &str, to: &str, price: impl Fn(&str) -> Option<f64>) -> f64 {
+    if from == to || from.is_empty() || to.is_empty() {
+        return 1.0;
+    }
+    let dollars = |c: &str| {
+        let rate = match usd_pair(c) {
+            None => 1.0,
+            Some((id, true)) => price(&id).unwrap_or(f64::NAN),
+            Some((id, false)) => 1.0 / price(&id).unwrap_or(f64::NAN),
+        };
+        rate * major(c).1
+    };
+    dollars(from) / dollars(to)
+}
+
 /// What's been fetched for one member.
 #[derive(Clone)]
 struct MemberData {
@@ -452,6 +524,74 @@ struct MemberData {
     hist: u64,
     /// Bumped on any change: history, a live price, fundamentals.
     stamp: u64,
+    market: Option<Market>,
+    /// The close its live price is measured against, and the day (bar)
+    /// that price belongs to.
+    prev: Option<(i64, f64)>,
+    /// Since when that close hasn't been the one in its history: a split,
+    /// or a day it lacks. The history is asked for again.
+    odd: Option<Instant>,
+}
+
+impl MemberData {
+    /// Its daily bars, once there are any.
+    fn days(&self) -> Option<&[Bar]> {
+        match &self.bars {
+            Some(Ok(b)) if !b.is_empty() => Some(b),
+            _ => None,
+        }
+    }
+
+    /// The close its live price is measured against, while that price is
+    /// its newest day's.
+    fn live_prev(&self) -> Option<f64> {
+        let day = self.days()?.last()?.time;
+        self.prev.filter(|p| p.0 == day).map(|p| p.1)
+    }
+
+    /// Its day's change: against what the live price is, else the bar before.
+    fn change(&self) -> f64 {
+        let Some(b) = self.days() else { return f64::NAN };
+        let before = || Some(b[b.len().checked_sub(2)?].close);
+        match self.live_prev().or_else(before) {
+            Some(p) if p != 0.0 => (b[b.len() - 1].close / p - 1.0) * 100.0,
+            _ => f64::NAN,
+        }
+    }
+
+    /// A live price, on the daily bar of the session it's from: that bar
+    /// moves, or starts. Whether anything changed.
+    fn quote(&mut self, market: Market, last: f64, prev: f64, now: i64) -> bool {
+        let Some(Ok(bars)) = &mut self.bars else { return false };
+        let Some(newest) = bars.last().map(|b| b.time) else {
+            return false;
+        };
+        if calendar::auction(market, now) {
+            return false;
+        }
+        let day = calendar::bar_day(market, newest, now);
+        let prev = Some(prev).filter(|p| p.is_finite() && *p > 0.0);
+        let before = if day > newest { bars.len() } else { bars.len() - 1 };
+        let ours = before.checked_sub(1).map(|k| bars[k].close);
+        match (prev, ours) {
+            (Some(p), Some(o)) if (p / o - 1.0).abs() > SPLIT_TOLERANCE => {
+                let since = *self.odd.get_or_insert_with(Instant::now);
+                // A price on another footing than its history waits for a
+                // new one, or the index would jump by the split.
+                if self.bars_at.is_none_or(|at| at < since) && since.elapsed() < Duration::from_secs(60) {
+                    return false;
+                }
+            }
+            _ => self.odd = None,
+        }
+        let moved = take_quote(bars, Some(day), last);
+        let prev = prev.map(|p| (day, p));
+        let rebased = prev.is_some() && prev != self.prev;
+        if rebased {
+            self.prev = prev;
+        }
+        moved || rebased
+    }
 }
 
 impl Default for MemberData {
@@ -466,6 +606,9 @@ impl Default for MemberData {
             fund_price: f64::NAN,
             hist: 0,
             stamp: 0,
+            market: None,
+            prev: None,
+            odd: None,
         }
     }
 }
@@ -532,19 +675,36 @@ fn seg_at(segs: &[Segment], t: i64) -> Option<&Segment> {
     segs.get(k.saturating_sub(1))
 }
 
-/// Times every one of `ids` has a bar.
-fn common_times(ids: &[String], bars: &HashMap<String, &[Bar]>) -> Vec<i64> {
-    let mut sets = ids
-        .iter()
-        .map(|id| bars.get(id).map(|b| b.iter().map(|x| x.time).collect::<BTreeSet<_>>()));
-    let Some(Some(mut all)) = sets.next() else {
-        return Vec::new();
-    };
-    for s in sets {
-        let Some(s) = s else { return Vec::new() };
-        all.retain(|t| s.contains(t));
+/// The first time from `from` on that every one of `ids` has a bar.
+fn first_common(ids: &[String], bars: &HashMap<String, &[Bar]>, from: i64) -> Option<i64> {
+    let legs: Vec<&[Bar]> = ids.iter().map(|id| bars.get(id).copied()).collect::<Option<_>>()?;
+    let mut t = from;
+    loop {
+        let next = |b: &&[Bar]| b.get(b.partition_point(|x| x.time < t)).map(|x| x.time);
+        let far = legs.iter().map(next).try_fold(i64::MIN, |m, x| Some(m.max(x?)))?;
+        if far == t || legs.is_empty() {
+            return (!legs.is_empty()).then_some(t);
+        }
+        t = far;
     }
-    all.into_iter().collect()
+}
+
+/// The last time before `before` that every one of `ids` has a bar.
+fn last_common(ids: &[String], bars: &HashMap<String, &[Bar]>, before: i64) -> Option<i64> {
+    let legs: Vec<&[Bar]> = ids.iter().map(|id| bars.get(id).copied()).collect::<Option<_>>()?;
+    if legs.is_empty() {
+        return None;
+    }
+    let mut end = before;
+    loop {
+        let last = |b: &&[Bar]| Some(b[b.partition_point(|x| x.time < end).checked_sub(1)?].time);
+        let near = legs.iter().map(last).try_fold(i64::MAX, |m, x| Some(m.min(x?)))?;
+        if legs.iter().all(|b| b.binary_search_by_key(&near, |x| x.time).is_ok()) {
+            return Some(near);
+        }
+        // (Whoever lacks that day steps further back.)
+        end = near + 1;
+    }
 }
 
 /// Units so `Σ units × price` is `level` at `prices`: share counts for cap
@@ -643,6 +803,13 @@ fn adjust_for_splits(seg: &mut Segment, bars: &HashMap<String, &[Bar]>) -> bool 
 /// its last close (as the hub's chart of it); a day comes in once every
 /// member of its segment has a first price.
 fn index_series(segs: &[Segment], bars: &HashMap<String, &[Bar]>) -> Vec<Bar> {
+    // Not while a member it holds today is loading: it would end years ago.
+    if !segs
+        .last()
+        .is_some_and(|s| s.members.iter().all(|m| bars.contains_key(m)))
+    {
+        return Vec::new();
+    }
     index_series_from(segs, bars, Vec::new(), i64::MIN)
 }
 
@@ -660,7 +827,8 @@ fn index_series_from(segs: &[Segment], bars: &HashMap<String, &[Bar]>, mut kept:
             }
         }
     }
-    times.sort_unstable();
+    // (Stable: it joins the members' runs, each already in order.)
+    times.sort();
     times.dedup();
     let mut out = kept;
     let mut k = 0;
@@ -752,10 +920,11 @@ fn link(
     after: i64,
 ) -> Option<(i64, i64, f64, Vec<f64>)> {
     let old = &segs.last()?.members;
-    let old_days = common_times(old, bars);
-    for start in common_times(next, bars).into_iter().filter(|t| *t > after) {
-        let k = old_days.partition_point(|t| *t < start);
-        let Some(&anchor) = k.checked_sub(1).and_then(|k| old_days.get(k)) else {
+    let mut from = after.checked_add(1)?;
+    loop {
+        let start = first_common(next, bars, from)?;
+        from = start + 1;
+        let Some(anchor) = last_common(old, bars, start) else {
             continue;
         };
         let level = level_at(segs, bars, anchor);
@@ -764,7 +933,6 @@ fn link(
             return Some((start, anchor, level, prices));
         }
     }
-    None
 }
 
 /// An index's segments from scratch, chain-linked as NSE adds a stock:
@@ -789,7 +957,7 @@ fn chain(
         .map(|(id, _)| id.clone())
         .collect();
     let share_of = |ms: &[String]| -> Vec<f64> { ms.iter().map(|id| shares[id]).collect() };
-    let base_time = *common_times(&members, bars).first()?;
+    let base_time = first_common(&members, bars, i64::MIN)?;
     let p0: Vec<f64> = members.iter().map(|id| close_at(bars[id], base_time)).collect();
     let (units, mut fb) = units_for(&p0, &share_of(&members), def.weighting, def.base)?;
     let mut segs = vec![Segment {
@@ -858,22 +1026,50 @@ fn settle(
     if ids.is_empty() || ids.iter().any(|id| !bars.contains_key(id)) {
         return changed;
     }
+    let due = def.segments.last().and_then(|s| rebalance_due(s.made, now));
+    // Weights held in a member that's gone for good can't be valued any
+    // more, and the whole index with them: it's worked out again without it.
+    let lost = |id: &String| failed.contains(id) && !bars.contains_key(id);
+    let lost = def.segments.last().is_some_and(|s| s.members.iter().any(lost));
+    // Members in and out of the index changed (one came back, or failed).
+    let regrouped = def.segments.last().is_some_and(|s| {
+        let now: HashSet<&String> = ids.iter().collect();
+        s.members.len() != ids.len() || !s.members.iter().all(|m| now.contains(m))
+    });
+    let fund = |id: &str| funds.get(id).copied().flatten();
+    // Caps in different currencies count at their worth in the first one's.
+    // An index weighted before that was so gets new weights, its level kept.
+    let used = def.currencies(fund);
+    let mixed = def.weighting != Weighting::Equal && used.iter().any(|c| *c != used[0]);
+    let reweigh = mixed && !def.exchanged;
+    if !(def.segments.is_empty() || lost || def.pending || regrouped || due.is_some() || reweigh) {
+        return changed;
+    }
     // Shares, once every member's fundamentals have answered (cap weights).
     if def.weighting != Weighting::Equal && ids.iter().any(|id| !funds.contains_key(id)) {
         return changed;
     }
-    let shares: Vec<f64> = ids
-        .iter()
-        .map(|id| shares_for(def.weighting, funds.get(id).copied().flatten()))
-        .collect();
-    let times = common_times(&ids, bars);
-    let Some(&first) = times.first() else { return changed };
-    let due = def.segments.last().and_then(|s| rebalance_due(s.made, now));
-    let _ = first;
-    // Weights held in a member that's gone for good can't be valued any
-    // more, and the whole index with them: it's worked out again without it.
-    let lost = |id: &String| failed.contains(id) && !bars.contains_key(id);
-    if def.segments.iter().any(|s| s.members.iter().any(lost)) {
+    let mut shares: Vec<f64> = ids.iter().map(|id| shares_for(def.weighting, fund(id))).collect();
+    if mixed {
+        let pairs: Vec<String> = used.iter().filter_map(|c| Some(usd_pair(c)?.0)).collect();
+        // (A rate that can't be had leaves its members without a cap.)
+        if pairs.iter().any(|p| !bars.contains_key(p) && !failed.contains(p)) {
+            return changed;
+        }
+        let price = |p: &str| Some(bars.get(p)?.last()?.close);
+        let worth: HashMap<&str, f64> = def
+            .members
+            .iter()
+            .map(|m| (m.id.as_str(), exchange(currency(m, fund(&m.id)), used[0], price)))
+            .collect();
+        for (n, id) in shares.iter_mut().zip(&ids) {
+            *n *= worth[id.as_str()];
+        }
+    }
+    if first_common(&ids, bars, i64::MIN).is_none() {
+        return changed;
+    }
+    if lost {
         def.segments.clear();
         changed = true;
     }
@@ -883,26 +1079,16 @@ fn settle(
             def.segments = segs;
             def.equal_fallback = fb;
             def.pending = false;
+            def.exchanged = mixed;
             changed = true;
         }
-        return changed;
-    }
-    // Members in and out of the index changed (one came back, or failed).
-    let regrouped = def.segments.last().is_some_and(|s| {
-        let mut a = s.members.clone();
-        let mut b = ids.clone();
-        a.sort();
-        b.sort();
-        a != b
-    });
-    if !(def.pending || regrouped || due.is_some()) {
         return changed;
     }
     // The new weights start on `start`; they're set at the last close the
     // old weights valued, where their level is kept (`link`).
     let start = match due {
-        Some(d) if !def.pending => times.iter().copied().find(|t| *t >= d),
-        _ => times.last().copied(),
+        Some(d) if !def.pending => first_common(&ids, bars, d),
+        _ => last_common(&ids, bars, i64::MAX),
     };
     let Some(start) = start else { return changed };
     // Re-editing on the day a segment started replaces that segment.
@@ -925,6 +1111,7 @@ fn settle(
     });
     def.equal_fallback = fb;
     def.pending = false;
+    def.exchanged = mixed;
     true
 }
 
@@ -1064,14 +1251,30 @@ fn at_price(f: &Fundamentals, then: f64, now: f64) -> Fundamentals {
     g
 }
 
+/// A company's figures in the index's currency, to add them up.
+fn in_currency(mut f: Fundamentals, m: &Symbol, base: &str, price: impl Fn(&str) -> Option<f64>) -> Fundamentals {
+    let k = exchange(currency(m, Some(&f)), base, price);
+    if k != 1.0 {
+        for v in [
+            &mut f.market_cap,
+            &mut f.enterprise_value,
+            &mut f.ebitda,
+            &mut f.revenue,
+            &mut f.net_income,
+        ] {
+            *v *= k;
+        }
+    }
+    f
+}
+
 /// Everything the board shows for `def`: members' rows from their kept
-/// measures (`calc`), prices and day changes from the live quotes as the
-/// watchlist shows them, and the index's own numbers from `series`.
+/// measures (`calc`), live prices and day changes as the watchlist shows
+/// them, and the index's own numbers from `series`.
 fn board_for(
     def: &IndexDef,
     data: &HashMap<String, MemberData>,
     calc: &HashMap<String, MemberCalc>,
-    quotes: &HashMap<String, (f64, f64)>,
     series: &[Bar],
     steps: &mut Option<Steps>,
 ) -> Board {
@@ -1083,6 +1286,9 @@ fn board_for(
     let mut funds: Vec<(Fundamentals, f64)> = Vec::new();
     let current = def.segments.last();
     let mut caps = Vec::new();
+    let fund = |id: &str| data.get(id)?.fund.as_ref()?.as_ref().ok();
+    let base = def.currencies(fund).first().copied().unwrap_or_default();
+    let rate = |pair: &str| Some(data.get(pair)?.days()?.last()?.close);
     for m in &def.members {
         let d = data.get(&m.id);
         let included = def.includes(&m.id);
@@ -1102,15 +1308,7 @@ fn board_for(
                 let n = b.len();
                 row.history = Some((b[0].time, b[n - 1].time, n >= BARS));
                 row.price = b[n - 1].close;
-                match quotes.get(&m.id) {
-                    // The watchlist's day change (the session before, as
-                    // the exchange counts it).
-                    Some(&(_, prev)) if prev != 0.0 => row.change = (row.price / prev - 1.0) * 100.0,
-                    _ if n >= 2 && b[n - 2].close != 0.0 => {
-                        row.change = (b[n - 1].close / b[n - 2].close - 1.0) * 100.0
-                    }
-                    _ => {}
-                }
+                row.change = d.map_or(f64::NAN, MemberData::change);
                 if let Some(c) = calc.get(&m.id) {
                     row.values = c.values.clone();
                 }
@@ -1132,7 +1330,10 @@ fn board_for(
         }
         match d.and_then(|d| d.fund.as_ref()) {
             Some(Ok(f)) => {
-                let f = clean(&at_price(f, d.map_or(f64::NAN, |d| d.fund_price), row.price));
+                // (The price Yahoo's figures go with; else ours back then.)
+                let then = Some(f.price).filter(|p| *p > 0.0);
+                let then = then.or(d.map(|d| d.fund_price)).unwrap_or(f64::NAN);
+                let f = clean(&at_price(f, then, row.price));
                 member_fundamentals(&f, &mut row.values);
                 row.market_cap = f.market_cap;
                 // The part of the company the index holds today.
@@ -1140,7 +1341,7 @@ fn board_for(
                     .and_then(|s| s.members.iter().position(|x| *x == m.id).map(|k| s.units[k]))
                     .map_or(f64::NAN, |u| u / f.shares);
                 if included && current.is_some_and(|s| s.members.contains(&m.id)) {
-                    funds.push((f, held));
+                    funds.push((in_currency(f, m, base, rate), held));
                 }
             }
             Some(Err(e)) if row.error.is_none() => row.error = Some(msg!("Fundamentals: {e}")),
@@ -1174,9 +1375,26 @@ fn board_for(
         }
         if let Some(last) = series.last() {
             board.value = last.close;
+            // Against its members' last closes, so its change is theirs
+            // by weight. One with nothing on its newest day hasn't moved.
+            let before = |id: &String| {
+                let d = data.get(id)?;
+                let b = d.days()?;
+                let k = b.len() - 1;
+                let bar = || match b[k].time < last.time {
+                    true => Some(b[k].close),
+                    false => Some(b[k.checked_sub(1)?].close),
+                };
+                d.live_prev().or_else(bar)
+            };
             let n = series.len();
-            if n >= 2 && series[n - 2].close != 0.0 {
-                board.change = (last.close / series[n - 2].close - 1.0) * 100.0;
+            let whole = current.and_then(|s| {
+                let legs = s.members.iter().zip(&s.units);
+                legs.map(|(id, u)| Some(u * before(id)?)).sum::<Option<f64>>()
+            });
+            let prev = whole.or_else(|| Some(series[n.checked_sub(2)?].close));
+            if let Some(p) = prev.filter(|p| *p != 0.0) {
+                board.change = (last.close / p - 1.0) * 100.0;
             }
         }
         price_measures(series, steps, &mut board.index);
@@ -1314,13 +1532,15 @@ fn price_measures(bars: &[Bar], steps: &mut Option<Steps>, out: &mut HashMap<Met
     }
 }
 
-/// A score's text colour: the further from the middle, the stronger the
-/// green or red; middling values stay a quiet grey.
-fn tone(t: &Theme, s: Option<f32>) -> Color32 {
-    match s {
-        None => t.text3,
-        Some(s) if s.abs() < 0.08 => t.text2,
-        Some(s) => lerp_color(t.text2, if s > 0.0 { t.up() } else { t.down() }, 0.35 + 0.65 * s.abs()),
+/// A metric's text colour: a move by its direction, any other number plain
+/// and bright, a missing one quiet.
+fn ink(t: &Theme, m: Metric, v: f64) -> Color32 {
+    let flat = m.format(v) == m.format(0.0);
+    match v.is_finite() {
+        false => t.text3,
+        true if !m.signed() || flat => t.text,
+        true if v > 0.0 => t.up(),
+        true => t.down(),
     }
 }
 
@@ -1436,6 +1656,12 @@ pub struct Indices {
     rebalancing: Option<(String, Instant)>,
     /// The list's search, while it's open (filters the cards by name).
     pub search: Option<String>,
+    /// Members' data came in since weights were last worked out.
+    unsettled: bool,
+    /// When what's missing was last looked for, and whether something
+    /// changed since that may leave more to ask for.
+    looked: Option<Instant>,
+    stirred: bool,
 }
 
 /// What the tab shows: which index, and which of its views.
@@ -1522,6 +1748,9 @@ impl Indices {
             chart_when_ready: None,
             rebalancing: None,
             search: None,
+            unsettled: false,
+            looked: None,
+            stirred: false,
         };
         ix.register();
         ix
@@ -1541,14 +1770,17 @@ impl Indices {
         self.defs.iter().find(|d| d.ticker == t)
     }
 
-    /// The indices ready to chart (for live quotes).
-    pub fn symbols(&self) -> Vec<Symbol> {
-        self.defs.iter().filter(|d| d.ready()).map(|d| d.symbol()).collect()
+    /// Members' bars are being fetched again (`missed_a_close`).
+    pub(crate) fn catching_up(&self, def: &IndexDef) -> bool {
+        def.members.iter().filter_map(|m| self.data.get(&m.id)).any(|d| {
+            d.bars_asked
+                .is_some_and(|(t, _)| t.elapsed() < Duration::from_secs(60) && d.bars_at.is_some_and(|a| a < t))
+        })
     }
 
     /// An index's board, brought up to date first (see [`Indices::refresh`]).
-    pub(crate) fn board(&mut self, ticker: &str, quotes: &HashMap<String, (f64, f64)>) -> Option<Arc<Board>> {
-        self.refresh(Some(ticker), quotes);
+    pub(crate) fn board(&mut self, ticker: &str) -> Option<Arc<Board>> {
+        self.refresh(Some(ticker));
         self.calcs.get(ticker).map(|c| c.board.clone())
     }
 
@@ -1570,10 +1802,10 @@ impl Indices {
     /// from scratch when its definition or a member's history changed,
     /// else only from its newest day on. Indices with work to do are
     /// worked out side by side on every core.
-    fn refresh(&mut self, only: Option<&str>, quotes: &HashMap<String, (f64, f64)>) {
+    fn refresh(&mut self, only: Option<&str>) {
         use rayon::prelude::*;
         // Nothing changed since every index was last brought up to date.
-        if only.is_none() && self.refreshed == Some(self.version) {
+        if self.refreshed == Some(self.version) {
             return;
         }
         if only.is_none() {
@@ -1659,7 +1891,7 @@ impl Indices {
                         None,
                     ),
                 };
-                let board = board_for(def, data, calc, quotes, &series, &mut steps);
+                let board = board_for(def, data, calc, &series, &mut steps);
                 (
                     def.ticker.clone(),
                     IndexCalc {
@@ -1691,14 +1923,26 @@ pub(crate) struct MapBoard {
 }
 
 impl Indices {
-    pub(crate) fn map_board(&mut self, quotes: &HashMap<String, (f64, f64)>) -> MapBoard {
+    /// The members' market caps together, in dollars when the indices are
+    /// in different currencies.
+    fn whole_cap(&self, def: &IndexDef) -> f64 {
+        let fund = |id: &str| self.data.get(id)?.fund.as_ref()?.as_ref().ok();
+        let base = |d| IndexDef::currencies(d, fund).first().copied().unwrap_or_default();
+        let cap = self.calcs.get(&def.ticker).map_or(f64::NAN, |c| c.board.total_cap);
+        if self.defs.iter().all(|d| base(d) == base(def)) {
+            return cap;
+        }
+        cap * exchange(base(def), "USD", |p| Some(self.data.get(p)?.days()?.last()?.close))
+    }
+
+    pub(crate) fn map_board(&mut self) -> MapBoard {
         if let Some((v, b)) = &self.map_board
             && *v == self.version
         {
             return b.clone();
         }
         use opentern_data::overview::{self as ov, Member, Sizing};
-        self.refresh(None, quotes);
+        self.refresh(None);
         let now_s = jiff::Timestamp::now().as_second();
         // Changes per period need about a year back (1Y, YTD), not the
         // whole history; the day's change is the watchlist's when there's
@@ -1738,32 +1982,26 @@ impl Indices {
             }
             names.push(name.clone());
             if def.ready() && !c.series.is_empty() {
-                out.changes.insert(name.clone(), changes_of(&c.series, None));
+                let day = Some(c.board.change).filter(|c| c.is_finite());
+                out.changes.insert(name.clone(), changes_of(&c.series, day));
             }
-            groups.push((name, c.board.clone()));
+            groups.push((name, c.board.clone(), self.whole_cap(def)));
         }
-        let all_caps = groups.iter().all(|g| g.1.total_cap > 0.0);
+        let all_caps = groups.iter().all(|g| g.2 > 0.0);
         let mut india = 0;
-        for (name, b) in &groups {
-            let size = if all_caps { b.total_cap } else { 1.0 };
+        for (name, b, cap) in &groups {
+            let size = if all_caps { *cap } else { 1.0 };
             for r in &b.rows {
                 if !(r.included && r.weight.is_finite() && r.weight > 0.0) {
                     continue;
                 }
-                let Some(Some(Ok(bars))) = self.data.get(&r.symbol.id).map(|d| d.bars.as_ref()) else {
-                    continue;
-                };
-                if bars.is_empty() {
-                    continue;
-                }
+                let Some(d) = self.data.get(&r.symbol.id) else { continue };
+                let Some(bars) = d.days() else { continue };
                 if r.symbol.id.starts_with("NSE:") || r.symbol.id.starts_with("BSE:") {
                     india += 1;
                 }
                 let from = bars.len().saturating_sub(66);
-                let day = quotes
-                    .contains_key(&r.symbol.id)
-                    .then_some(r.change)
-                    .filter(|c| c.is_finite());
+                let day = d.live_prev().map(|_| r.change).filter(|c| c.is_finite());
                 out.board.members.push(Member {
                     symbol: r.symbol.clone(),
                     name: r.symbol.description.clone(),
@@ -1811,7 +2049,7 @@ fn chart_history(bars: &[Bar], now: i64) -> Vec<(i64, f64)> {
 
 impl Indices {
     /// One index's members (and the index itself) for the charts.
-    pub(crate) fn index_set(&mut self, ticker: &str, quotes: &HashMap<String, (f64, f64)>) -> Option<Arc<Set>> {
+    pub(crate) fn index_set(&mut self, ticker: &str) -> Option<Arc<Set>> {
         if let Some((v, s)) = self.sets.get(ticker)
             && *v == self.version
         {
@@ -1825,13 +2063,12 @@ impl Indices {
             if !(r.included && r.weight.is_finite() && r.weight > 0.0) {
                 continue;
             }
-            let Some(Some(Ok(bars))) = self.data.get(&r.symbol.id).map(|d| d.bars.as_ref()) else {
-                continue;
-            };
+            let Some(d) = self.data.get(&r.symbol.id) else { continue };
+            let Some(bars) = d.days() else { continue };
             let history = chart_history(bars, today);
             let mut change = analysis::changes_of(&history, history.last().map_or(today, |l| l.0));
             // The day's change as the board shows it, with a live quote.
-            if quotes.contains_key(&r.symbol.id) && r.change.is_finite() {
+            if d.live_prev().is_some() && r.change.is_finite() {
                 change[Period::Day.index()] = r.change;
             }
             items.push(Item {
@@ -1895,7 +2132,7 @@ impl Indices {
             if c.board.change.is_finite() {
                 change[Period::Day.index()] = c.board.change;
             }
-            let cap = c.board.total_cap;
+            let cap = self.whole_cap(d);
             items.push(Item {
                 key: d.ticker.clone(),
                 name: d.name.clone(),
@@ -1929,23 +2166,20 @@ impl Indices {
     }
 }
 
-/// No quotes, for demo data (its quotes don't add up with its bars).
-static NO_QUOTES: std::sync::LazyLock<HashMap<String, (f64, f64)>> = std::sync::LazyLock::new(HashMap::new);
+struct IndexRow {
+    ticker: String,
+    name: String,
+    members: usize,
+    ready: bool,
+}
 
 impl App {
-    /// The live prices the indices go by.
-    pub(crate) fn index_quotes(demo: bool, quotes: &HashMap<String, (f64, f64)>) -> &HashMap<String, (f64, f64)> {
-        if demo { &NO_QUOTES } else { quotes }
-    }
-
     pub(crate) fn index_board(&mut self, ticker: &str) -> Option<Arc<Board>> {
-        let q = App::index_quotes(self.demo, &self.quotes);
-        self.indices.board(ticker, q)
+        self.indices.board(ticker)
     }
 
     pub(crate) fn indices_map_board(&mut self) -> MapBoard {
-        let q = App::index_quotes(self.demo, &self.quotes);
-        self.indices.map_board(q)
+        self.indices.map_board()
     }
 }
 
@@ -1968,25 +2202,76 @@ impl App {
         self.indices.version += 1;
     }
 
-    /// Asks for whatever any index's members are missing (the list shows
-    /// every index's value, Compare every board).
+    /// Every pass of the logic: weights are worked out for the data that
+    /// came in (once, however much did), and what's missing is asked for.
+    /// Every index while the tab shows somewhere, else only those followed:
+    /// their members' new days and splits, not their fundamentals.
+    pub(crate) fn tend_indices(&mut self) {
+        if self.indices.defs.is_empty() {
+            return;
+        }
+        if std::mem::take(&mut self.indices.unsettled) {
+            self.indices_settle();
+        }
+        let looked = self
+            .indices
+            .looked
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(1));
+        if looked && !self.indices.stirred {
+            return;
+        }
+        let mut shown = false;
+        self.each_desk(|a| shown |= a.tab_shows(crate::shell::Tab::Indices));
+        let used = |d: &IndexDef| shown || !d.ready() || self.follow.has(&d.id());
+        let used: Vec<bool> = self.indices.defs.iter().map(used).collect();
+        self.indices_ask(shown, &|k| used[k]);
+    }
+
+    /// Asks for whatever any index's members are missing.
     pub(crate) fn indices_want(&mut self) {
+        self.indices_ask(true, &|_| true);
+    }
+
+    /// Asks for what the members of the indices `used` says (by place) are
+    /// missing; `whole` for their fundamentals too.
+    fn indices_ask(&mut self, whole: bool, used: &dyn Fn(usize) -> bool) {
         // A few requests out at a time, the index on screen first: asking
         // for every member of every index at once queued them in no useful
         // order and made Yahoo slow down.
         const BARS_OUT: usize = 8;
         const FUND_OUT: usize = 3;
-        let open = (!self.indices.compare && !self.indices.map)
-            .then(|| self.indices.open.clone())
-            .flatten();
-        let mut need: Vec<Symbol> = Vec::new();
-        let first = self.indices.defs.iter().filter(|d| Some(&d.ticker) == open.as_ref());
-        let rest = self.indices.defs.iter().filter(|d| Some(&d.ticker) != open.as_ref());
-        for d in first.chain(rest) {
-            for m in d.needs() {
-                if !need.iter().any(|n| n.id == m.id) {
-                    need.push(m);
-                }
+        let ix = &mut self.indices;
+        (ix.looked, ix.stirred) = (Some(Instant::now()), false);
+        let open = (!ix.compare && !ix.map).then_some(ix.open.as_ref()).flatten();
+        let now = jiff::Timestamp::now().as_millisecond();
+        let mut need: Vec<(Symbol, bool)> = Vec::new();
+        let mut at: HashMap<String, usize> = HashMap::new();
+        let mut add = |s: Symbol, fund: bool| match at.get(&s.id) {
+            Some(k) => need[*k].1 |= fund,
+            None => {
+                at.insert(s.id.clone(), need.len());
+                need.push((s, fund));
+            }
+        };
+        let used = ix.defs.iter().enumerate().filter(|(k, _)| used(*k)).map(|(_, d)| d);
+        let (first, rest): (Vec<&IndexDef>, Vec<&IndexDef>) = used.partition(|d| Some(&d.ticker) == open);
+        for d in first.iter().chain(&rest) {
+            let due = d.segments.last().is_none_or(|s| rebalance_due(s.made, now).is_some());
+            for s in d.needs(&ix.data) {
+                let member = d.members.iter().any(|m| m.id == s.id);
+                add(s, member && (whole || due || d.pending));
+            }
+        }
+        // Rates that make indices in different currencies comparable.
+        let fund = |id: &str| ix.data.get(id)?.fund.as_ref()?.as_ref().ok();
+        let bases: Vec<&str> = first
+            .iter()
+            .chain(&rest)
+            .filter_map(|d| Some(*d.currencies(fund).first()?))
+            .collect();
+        if whole && bases.iter().any(|b| *b != bases[0]) {
+            for (pair, _) in bases.iter().filter_map(|b| usd_pair(b)) {
+                add(bare(&pair), false);
             }
         }
         let today = jiff::Zoned::now().date();
@@ -1995,23 +2280,30 @@ impl App {
             asked.is_some_and(|(t, _)| t.elapsed() < Duration::from_secs(60) && at.is_none_or(|a| a < t))
         };
         let (mut bars_out, mut fund_out) = (0, 0);
-        for d in self.indices.data.values() {
+        for d in ix.data.values() {
             bars_out += usize::from(waiting(d.bars_asked, d.bars_at));
             fund_out += usize::from(waiting(d.fund_asked, d.fund_at));
         }
-        for m in need {
+        for (m, fund) in need {
             if bars_out >= BARS_OUT && fund_out >= FUND_OUT {
                 break;
             }
             let d = self.indices.data.entry(m.id.clone()).or_default();
+            let market = *d.market.get_or_insert_with(|| Market::of(&m));
             let bars = bars_out < BARS_OUT && {
                 let retry = match &d.bars {
                     Some(Err(e)) if !gone(e) => RETRY_SOON,
                     _ => RETRY,
                 };
-                due(d.bars_asked, matches!(d.bars, Some(Ok(_))), retry, today)
+                // Nobody followed it while a trading day ended (its tab was
+                // shut, or the computer asleep): that day's close is missing.
+                let live = d.bars_at.max(self.quote_at.get(&m.id).copied());
+                let missed = d.bars_asked.is_some_and(|(t, _)| t.elapsed() >= RETRY_SOON)
+                    && live.is_some_and(|at| crate::follow::missed_a_close(market, at));
+                let odd = d.odd.is_some_and(|o| d.bars_asked.is_none_or(|(t, _)| t < o));
+                odd || missed || due(d.bars_asked, matches!(d.bars, Some(Ok(_))), retry, today)
             };
-            let fund = fund_out < FUND_OUT && due(d.fund_asked, matches!(d.fund, Some(Ok(_))), RETRY, today);
+            let fund = fund && fund_out < FUND_OUT && due(d.fund_asked, matches!(d.fund, Some(Ok(_))), RETRY, today);
             if !(bars || fund) {
                 continue;
             }
@@ -2049,58 +2341,38 @@ impl App {
             self.indices.touch(id, true);
         }
         // The bars may be minutes old: the live quote goes on top.
-        if let Some((last, _)) = self.quotes.get(id).copied() {
-            self.indices_quote(id, last);
+        if let Some((last, prev)) = self.quote(id) {
+            self.indices_quote(id, last, prev);
         }
-        self.indices_settle();
+        (self.indices.unsettled, self.indices.stirred) = (true, true);
     }
 
-    /// A member's live price (the quote worker's, every 30 s while its
-    /// market trades) moves its newest daily bar, or starts today's once
-    /// the session has opened. So prices, 1D, weights and the index's own
-    /// numbers follow the market between the bars' downloads.
-    pub(crate) fn indices_quote(&mut self, id: &str, last: f64) {
+    /// A member's live price and the close before it: its newest daily bar
+    /// follows (`MemberData::quote`), and with it prices, 1D, weights and
+    /// the index's own numbers.
+    pub(crate) fn indices_quote(&mut self, id: &str, last: f64, prev: f64) {
         if self.demo || !(last.is_finite() && last > 0.0) {
             return;
         }
-        // Only members with bars (most quotes are for other symbols).
-        if !matches!(self.indices.data.get(id), Some(MemberData { bars: Some(Ok(_)), .. })) {
-            return;
+        // (Most quotes are for other symbols.)
+        let Some(d) = self.indices.data.get_mut(id) else { return };
+        let market = *d.market.get_or_insert_with(|| Market::of(&Symbol::bare(id)));
+        let was = d.odd;
+        let changed = d.quote(market, last, prev, jiff::Timestamp::now().as_millisecond());
+        self.indices.stirred |= d.odd.is_some() && was.is_none();
+        if changed {
+            self.indices.touch(id, false);
         }
-        let Some(sym) = self
-            .indices
-            .defs
-            .iter()
-            .flat_map(|d| d.members.iter())
-            .find(|m| m.id == id)
-            .cloned()
-        else {
-            return;
-        };
-        let Some(MemberData {
-            bars: Some(Ok(bars)), ..
-        }) = self.indices.data.get_mut(id)
-        else {
-            return;
-        };
-        let now = jiff::Timestamp::now().as_millisecond();
-        let today = opentern_core::calendar::session_day(opentern_core::calendar::Market::of(&sym), now);
-        if !take_quote(bars, today, last) {
-            return;
-        }
-        self.indices.touch(id, false);
     }
 
     pub(crate) fn indices_fundamentals(&mut self, id: &str, result: Result<Fundamentals, String>) {
+        let live = self.quote(id).map(|q| q.0);
         let d = self.indices.data.entry(id.to_string()).or_default();
         if result.is_ok() || !matches!(d.fund, Some(Ok(_))) {
             d.fund = Some(result);
             // The price these figures were taken at (P/E and EV/EBITDA
             // follow the live one from here).
-            d.fund_price = self
-                .quotes
-                .get(id)
-                .map(|q| q.0)
+            d.fund_price = live
                 .or_else(|| match &d.bars {
                     Some(Ok(b)) => b.last().map(|b| b.close),
                     _ => None,
@@ -2109,7 +2381,7 @@ impl App {
         }
         d.fund_at = Some(Instant::now());
         self.indices.touch(id, false);
-        self.indices_settle();
+        (self.indices.unsettled, self.indices.stirred) = (true, true);
     }
 
     /// Works out weights wherever the data allows (`settle`), and charts
@@ -2132,11 +2404,9 @@ impl App {
         }
         if !settled.is_empty() {
             self.save_indices();
-            self.subscribe_quotes();
-            let id = self.chart.symbol.id.clone();
-            if let Some(def) = settled.iter().find(|d| d.id() == id) {
-                self.open_symbol(def.symbol());
-            }
+            self.indices.stirred = true;
+            let symbols: Vec<Symbol> = settled.iter().map(IndexDef::symbol).collect();
+            self.reweighed(&symbols);
         }
         if let Some(t) = self.indices.chart_when_ready.take()
             && let Some(def) = self.indices.by_ticker(&t).cloned()
@@ -2149,27 +2419,53 @@ impl App {
         }
     }
 
-    /// An index's value and day change: live when there's a quote (not in
-    /// demo, whose quotes don't add up), else from its daily bars.
-    pub(crate) fn index_now(&mut self, def: &IndexDef) -> Option<(f64, f64)> {
+    /// Whatever shows these indices, in any window, starts over on their
+    /// new weights: charts, comparisons and alerts.
+    fn reweighed(&mut self, symbols: &[Symbol]) {
+        self.each_desk(|a| {
+            for i in 0..a.chart_count() {
+                a.with_slot(i, |a| {
+                    let on = symbols.iter().find(|s| s.id == a.chart.symbol.id);
+                    if let Some(s) = on.filter(|_| !a.chart.asleep) {
+                        a.open_symbol(s.clone());
+                        return;
+                    }
+                    for k in 0..a.chart.compares.len() {
+                        if symbols.iter().any(|s| s.id == a.chart.compares[k].symbol.id) {
+                            a.open_compare(k);
+                        }
+                    }
+                });
+            }
+        });
+        let hub = self.hub.sender();
+        self.alerts.watcher.start_over(symbols, &|r| {
+            let _ = hub.send(r);
+        });
+    }
+
+    /// An index's value and day change: its board's once its members are
+    /// in, so every place shows the same number, else its own quote.
+    pub(crate) fn index_now(&mut self, ticker: &str) -> Option<(f64, f64)> {
+        let b = self.index_board(ticker)?;
+        if b.value.is_finite() && b.value > 0.0 {
+            return Some((b.value, b.change));
+        }
         if !self.demo
-            && let Some((l, p)) = self.quotes.get(&def.id()).copied()
+            && let Some((l, p)) = self.quote(&format!("CUSTOM:{ticker}"))
             && p != 0.0
         {
             return Some((l, (l / p - 1.0) * 100.0));
         }
-        let b = self.index_board(&def.ticker)?;
-        (b.value.is_finite() && b.value > 0.0).then_some((b.value, b.change))
+        None
     }
 
     // ------------------------------------------------------------- tab
 
     pub(crate) fn indices_tab(&mut self, ui: &mut Ui, t: &Theme) {
-        self.indices_want();
         // Every index at once (the list shows each one's value), so the
         // ones with work to do share the cores.
-        let q = App::index_quotes(self.demo, &self.quotes);
-        self.indices.refresh(None, q);
+        self.indices.refresh(None);
         // Waiting to chart an index whose weights are already known.
         if let Some(def) = self
             .indices
@@ -2228,6 +2524,18 @@ impl App {
 
     /// A card per index (name, value, day change), and Compare on top
     /// once there are two.
+    /// What the list and Compare show of each index (its definition holds
+    /// every member and past weight: too much to copy each frame).
+    fn index_rows(&self) -> Vec<IndexRow> {
+        let row = |d: &IndexDef| IndexRow {
+            ticker: d.ticker.clone(),
+            name: d.name.clone(),
+            members: d.members.len(),
+            ready: d.ready(),
+        };
+        self.indices.defs.iter().map(row).collect()
+    }
+
     fn indices_list(&mut self, ui: &mut Ui, t: &Theme) {
         let wide = ui.max_rect().width();
         ui.horizontal(|ui| {
@@ -2251,7 +2559,7 @@ impl App {
             });
         });
         ui.add_space(6.0);
-        let defs = self.indices.defs.clone();
+        let defs = self.index_rows();
         let mut pick = None;
         let mut compare = false;
         // ↑ ↓ walk the indices, Enter opens one.
@@ -2262,7 +2570,7 @@ impl App {
             && let Some(d) = defs.iter().find(|d| &d.ticker == tk)
             && (self.indices.compare || self.indices.map || self.indices.open.as_deref() != Some(tk))
         {
-            pick = Some(d.clone());
+            pick = Some(d.ticker.clone());
         }
         egui::ScrollArea::vertical()
             .id_salt("indices-list")
@@ -2336,7 +2644,7 @@ impl App {
                     ui.set_opacity(before * cursor::shown(ui, spot));
                     card(ui, t, r, on, crate::motion::hover(&resp));
                     keys.row(ui, t, d.ticker.clone(), r, on);
-                    let now = self.index_now(d);
+                    let now = self.index_now(&d.ticker);
                     let p = ui.painter();
                     let name = crate::format::elide_to(p, &d.name, &theme::semibold(13.0), r.width() - 24.0);
                     p.text(
@@ -2365,7 +2673,7 @@ impl App {
                             p.text(
                                 pos2(r.left() + 12.0, y),
                                 Align2::LEFT_CENTER,
-                                trf!("{} symbols", d.members.len()),
+                                trf!("{} symbols", d.members),
                                 theme::regular(12.0),
                                 t.text3,
                             );
@@ -2373,7 +2681,7 @@ impl App {
                     }
                     ui.set_opacity(before);
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                        pick = Some(d.clone());
+                        pick = Some(d.ticker.clone());
                     }
                 }
                 keys.end(ui);
@@ -2382,23 +2690,26 @@ impl App {
             self.indices.compare = true;
             self.indices.map = false;
         }
-        if let Some(d) = pick {
+        if let Some(ticker) = pick {
             self.indices.compare = false;
             self.indices.map = false;
-            self.indices.open = Some(d.ticker.clone());
-            if d.ready() {
-                self.open_symbol_synced(d.symbol());
-            } else {
-                self.indices.chart_when_ready = Some(d.ticker.clone());
+            let ready = self
+                .indices
+                .by_ticker(&ticker)
+                .filter(|d| d.ready())
+                .map(IndexDef::symbol);
+            match ready {
+                Some(s) => self.open_symbol_synced(s),
+                None => self.indices.chart_when_ready = Some(ticker.clone()),
             }
+            self.indices.open = Some(ticker);
         }
     }
 
     /// An index's members for the charts, once its board is worked out.
     pub(crate) fn index_chart_set(&mut self, ticker: &str) -> Option<Arc<Set>> {
         self.index_board(ticker)?;
-        let q = App::index_quotes(self.demo, &self.quotes);
-        self.indices.index_set(ticker, q)
+        self.indices.index_set(ticker)
     }
 
     fn index_dashboard(&mut self, ui: &mut Ui, t: &Theme) {
@@ -2406,11 +2717,8 @@ impl App {
         let Some(board) = self.index_board(&def.ticker) else {
             return;
         };
-        let now = self.index_now(&def);
-        let set = {
-            let q = App::index_quotes(self.demo, &self.quotes);
-            self.indices.index_set(&def.ticker, q)
-        };
+        let now = self.index_now(&def.ticker);
+        let set = self.indices.index_set(&def.ticker);
         // Every chart, even while members' numbers load (one without
         // them yet says so).
         let offered = Chart::ALL;
@@ -2467,7 +2775,7 @@ impl App {
                         .sense(Sense::click()),
                 );
                 if name
-                    .on_hover_text(tr("Open on the chart"))
+                    .tip(tr("Open on the chart"))
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .clicked()
                     && def.ready()
@@ -2490,8 +2798,7 @@ impl App {
                 } else {
                     (ph::INFO, t.text3)
                 };
-                ui.label(egui::RichText::new(icon).color(color))
-                    .on_hover_text(method_note(&def).lines().map(trm).collect::<Vec<_>>().join("\n"));
+                ui.label(egui::RichText::new(icon).color(color)).tip(method_tip(&def));
                 // Members the source no longer has, flagged for replacing.
                 let gone: Vec<&str> = def
                     .members
@@ -2502,7 +2809,7 @@ impl App {
                 if !gone.is_empty() {
                     let what = if gone.len() == 1 { "symbol" } else { "symbols" };
                     ui.label(egui::RichText::new(ph::WARNING_CIRCLE).color(t.warn))
-                        .on_hover_text(trf!(
+                        .tip(trf!(
                             "Yahoo no longer has {} ({what} renamed or delisted?). They count at their last price. \
                          Replace them with Edit.",
                             gone.join(", ")
@@ -2555,8 +2862,8 @@ impl App {
             symbol: None,
             click: def.ready().then(|| Click::Index(def.ticker.clone())),
             weight: f64::NAN,
-            price: board.value,
-            change: board.change,
+            price: now.map_or(board.value, |n| n.0),
+            change: now.map_or(board.change, |n| n.1),
             values: board.index.clone(),
             error: None,
         };
@@ -2662,7 +2969,7 @@ impl App {
 
     /// Every index side by side: the same metrics, a row (or tile) each.
     fn indices_compare(&mut self, ui: &mut Ui, t: &Theme) {
-        let defs = self.indices.defs.clone();
+        let defs = self.index_rows();
         let mut rows = Vec::new();
         let mut caps = Vec::new();
         let mut waiting = false;
@@ -2670,7 +2977,7 @@ impl App {
             let Some(b) = self.index_board(&d.ticker) else {
                 continue;
             };
-            let now = self.index_now(d);
+            let now = self.index_now(&d.ticker);
             waiting |= b.waiting > 0;
             caps.push(b.total_cap);
             rows.push(TRow {
@@ -2678,7 +2985,7 @@ impl App {
                 history: None,
                 label: d.name.clone(),
                 symbol: None,
-                click: d.ready().then(|| Click::Index(d.ticker.clone())),
+                click: d.ready.then(|| Click::Index(d.ticker.clone())),
                 weight: f64::NAN,
                 price: now.map_or(f64::NAN, |n| n.0),
                 change: now.map_or(f64::NAN, |n| n.1),
@@ -2905,7 +3212,40 @@ fn weighting_help(ui: &mut Ui, t: &Theme) {
     }
 }
 
+/// When it's rebalanced next.
+fn next_rebalance() -> Option<i64> {
+    let now = jiff::Timestamp::now().as_millisecond();
+    let ahead = (1..=8).map(|k| now + k * 46 * 86_400_000);
+    ahead.into_iter().find_map(|t| rebalance_due(now, t))
+}
+
 /// How the index is built, for the info icon.
+fn method_tip(def: &IndexDef) -> String {
+    use crate::tip::row;
+    let date = |ms: i64| {
+        let at = jiff::Timestamp::from_millisecond(ms).unwrap_or_default();
+        crate::i18n::date(&at.to_zoned(jiff::tz::TimeZone::UTC), "%-d %b %Y")
+    };
+    let mut rows = vec![
+        row(tr("Weighting"), tr(def.weighting.name())),
+        row(tr("Base"), &def.base.to_string()),
+    ];
+    if let Some(last) = def.segments.last() {
+        if last.from != i64::MIN {
+            rows.push(row(tr("Last rebalanced"), &date(last.from)));
+        }
+        if let Some(next) = next_rebalance() {
+            rows.push(row(tr("Next rebalance"), &date(next)));
+            rows.push(tr("Rebalanced every 1 April and 1 October").to_string());
+        }
+    }
+    if def.equal_fallback {
+        rows.push(tr("Weighted equally for now: a member has no share count.").to_string());
+    }
+    rows.join("\n")
+}
+
+/// The same for the agent, in a few sentences.
 pub(crate) fn method_note(def: &IndexDef) -> String {
     let date = |ms: i64| {
         jiff::Timestamp::from_millisecond(ms)
@@ -2922,11 +3262,7 @@ pub(crate) fn method_note(def: &IndexDef) -> String {
             s.push('\n');
             s.push_str(&msg!("Last rebalanced {}.", date(last.from)));
         }
-        let now = jiff::Timestamp::now().as_millisecond();
-        if let Some(next) = (1..=8)
-            .map(|k| now + k * 46 * 86_400_000)
-            .find_map(|t| rebalance_due(now, t))
-        {
+        if let Some(next) = next_rebalance() {
             s.push('\n');
             s.push_str(&msg!("Next rebalance {} (1 April and 1 October).", date(next)));
         }
@@ -2962,8 +3298,13 @@ fn change_pill(p: &egui::Painter, t: &Theme, at: egui::Pos2, ch: f64) {
     if !ch.is_finite() {
         return;
     }
-    let c = if ch >= 0.0 { t.up() } else { t.down() };
-    let g = p.layout_no_wrap(crate::format::signed_pct(ch), theme::semibold(11.5), c);
+    let text = crate::format::signed_pct(ch);
+    let c = match ch >= 0.0 {
+        _ if text == crate::format::signed_pct(0.0) => t.text2,
+        true => t.up(),
+        false => t.down(),
+    };
+    let g = p.layout_no_wrap(text, theme::semibold(11.5), c);
     let r = Rect::from_min_size(pos2(at.x, at.y - 10.0), vec2(g.size().x + 14.0, 20.0));
     p.rect_filled(r, 6, lerp_color(t.card, c, 0.16));
     p.galley(r.center() - g.size() / 2.0, g, c);
@@ -3015,26 +3356,23 @@ fn view_switch(ui: &mut Ui, t: &Theme, id: &str, view: &mut View, metric: &mut M
 fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) {
     let gap = 8.0;
     let label_font = theme::regular(11.5);
-    let widest = Metric::ALL
-        .iter()
-        .map(|m| {
-            ui.painter()
-                .layout_no_wrap(tr(m.name()).to_string(), label_font.clone(), t.text)
-                .size()
-                .x
-        })
-        .fold(0.0, f32::max);
+    let widest = w::widest(ui, label_font.clone(), Metric::ALL.iter().map(|m| tr(m.name())));
     let avail = ui.available_width();
     let fits = |n: f32| (avail - gap * (n - 1.0)) / n >= widest + 26.0;
     let per_row = [14.0, 7.0, 5.0].into_iter().find(|n| fits(*n)).unwrap_or(3.0);
     let tile_w = ((avail - gap * (per_row - 1.0)) / per_row).floor();
     let mut nth = 0;
-    for row in Metric::ALL.chunks(per_row as usize) {
+    // In a low panel the members come first: the index's own row has the
+    // numbers of the tiles that don't fit.
+    const TILE: f32 = 58.0;
+    const TABLE: f32 = 230.0;
+    let fit = ((ui.available_height() - TABLE) / (TILE + gap)).max(0.0) as usize;
+    for row in Metric::ALL.chunks(per_row as usize).take(fit) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
             for m in row {
                 let v = values.get(m).copied().unwrap_or(f64::NAN);
-                let (r, resp) = ui.allocate_exact_size(vec2(tile_w, 58.0), Sense::hover());
+                let (r, resp) = ui.allocate_exact_size(vec2(tile_w, TILE), Sense::hover());
                 let mut p = ui.painter().clone();
                 p.multiply_opacity(cursor::part(ui, cursor::Scene::Index, nth));
                 nth += 1;
@@ -3052,33 +3390,16 @@ fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) {
                     Align2::LEFT_TOP,
                     label,
                     label_font.clone(),
-                    t.text3,
+                    t.text2,
                 );
-                let signed = matches!(
-                    m,
-                    Metric::Ret1M
-                        | Metric::Ret3M
-                        | Metric::Ret6M
-                        | Metric::Ret1Y
-                        | Metric::RevGrowth
-                        | Metric::Sma50
-                        | Metric::Sma200
-                );
-                let c = if !v.is_finite() {
-                    t.text3
-                } else if signed {
-                    if v >= 0.0 { t.up() } else { t.down() }
-                } else {
-                    t.text
-                };
                 p.text(
                     r.left_bottom() + vec2(11.0, -10.0),
                     Align2::LEFT_BOTTOM,
                     m.format(v),
                     theme::semibold(15.0),
-                    c,
+                    ink(t, *m, v),
                 );
-                resp.on_hover_text(tr(m.tip()));
+                resp.tip(tr(m.tip()));
             }
         });
         ui.add_space(gap - ui.spacing().item_spacing.y);
@@ -3087,7 +3408,7 @@ fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) {
 
 /// The metrics table: a lead column (logo and ticker, or an index's
 /// name), weight (members only), price and day change, then each metric
-/// under its group. Numbers are coloured by how they stand among the rows.
+/// under its group. The index's own row stays put above the rest.
 #[allow(clippy::too_many_arguments)]
 fn metric_table(
     ui: &mut Ui,
@@ -3113,16 +3434,16 @@ fn metric_table(
     let lead_w = if boxes { 196.0 } else { 170.0 };
     let mut fixed: Vec<(&str, f32)> = Vec::new();
     if weights {
-        fixed.push((nt!("Weight"), 112.0));
+        fixed.push((nt!("Weight"), 116.0));
     }
     if boxes {
         fixed.push((nt!("History"), 86.0));
     }
-    fixed.push((if weights { nt!("Price") } else { nt!("Value") }, 92.0));
-    fixed.push(("1D", 78.0));
+    fixed.push((if weights { nt!("Price") } else { nt!("Value") }, 96.0));
+    fixed.push(("1D", 98.0));
     let mut widths: Vec<f32> = Metric::ALL
         .iter()
-        .map(|m| (measure(tr(m.short())) + 26.0).max(76.0))
+        .map(|m| (measure(tr(m.short())) + 34.0).max(78.0))
         .collect();
     let used: f32 = lead_w + fixed.iter().map(|f| f.1).sum::<f32>() + widths.iter().sum::<f32>();
     let spare = (ui.available_width() - used).max(0.0) / widths.len() as f32;
@@ -3139,23 +3460,18 @@ fn metric_table(
         })
         .collect();
     let total = x0 + widths.iter().sum::<f32>();
-    let row_h = 32.0;
-    let hair = Stroke::new(1.0, t.border.gamma_multiply(0.45));
-    let columns: HashMap<Metric, Vec<f64>> = Metric::ALL
-        .iter()
-        .map(|m| (*m, rows.iter().map(|r| r.get(*m)).collect()))
-        .collect();
+    let (head_h, row_h) = (26.0, 36.0);
+    let hair = Stroke::new(1.0, crate::motion::with_alpha(t.border, 0.7));
+    let weight_w = {
+        let all = rows.iter().filter(|r| r.weight.is_finite());
+        let all: Vec<String> = all.map(|r| format!("{:.1}%", r.weight)).collect();
+        w::widest(ui, cell_font.clone(), all.iter().map(String::as_str))
+    };
     let max_weight = rows
         .iter()
         .map(|r| r.weight)
         .filter(|w| w.is_finite())
         .fold(0.0, f64::max);
-    // Where one group ends and the next starts (a faint rule down the table).
-    let bounds: Vec<f32> = (1..Metric::ALL.len())
-        .filter(|k| Metric::ALL[*k].group() != Metric::ALL[k - 1].group())
-        .map(|k| xs[k])
-        .chain(std::iter::once(x0))
-        .collect();
     let mut order: Vec<&TRow> = rows.iter().collect();
     order.sort_by(|a, b| {
         let (x, y) = match sort.0 {
@@ -3185,17 +3501,24 @@ fn metric_table(
             let w: f32 = widths[k..k + n].iter().sum();
             let r = Rect::from_min_size(band.min + vec2(xs[k] + 3.0, 0.0), vec2(w - 6.0, 22.0));
             p.rect_filled(r, 6, lerp_color(t.bg, t.text, 0.05));
-            let label = crate::format::elide_to(p, g, &theme::medium(11.5), r.width() - 12.0);
+            let label = crate::format::elide_to(p, tr(g), &theme::medium(11.5), r.width() - 12.0);
             p.text(r.center(), Align2::CENTER_CENTER, label, theme::medium(11.5), t.text2);
             k += n;
         }
         // Column titles; click to sort.
-        let (head, _) = ui.allocate_exact_size(vec2(total, row_h), Sense::hover());
+        let (head, _) = ui.allocate_exact_size(vec2(total, head_h), Sense::hover());
         let mut sorted = None;
         let mut title = |ui: &mut Ui, r: Rect, text: &str, key: Option<Metric>, tip: &str, left: bool| {
-            let on = sort.0 == key;
+            // (By weight: its own title says so, not the symbols'.)
+            let on = sort.0 == key && !(left && weights);
             let c = if on { t.accent } else { t.text3 };
-            let shown = crate::format::elide_to(ui.painter(), text, &head_font, r.width() - 16.0);
+            let arrow = match on {
+                false => "",
+                true if sort.1 => " ↓",
+                true => " ↑",
+            };
+            let room = r.width() - if on { 30.0 } else { 16.0 };
+            let shown = crate::format::elide_to(ui.painter(), text, &head_font, room) + arrow;
             let (pos, align) = if left {
                 (r.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER)
             } else {
@@ -3205,7 +3528,7 @@ fn metric_table(
             if ui
                 .interact(r, ui.id().with((salt, "head", text)), Sense::click())
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(tip)
+                .tip(tip)
                 .clicked()
             {
                 sorted = Some(key);
@@ -3219,7 +3542,7 @@ fn metric_table(
         };
         title(
             ui,
-            Rect::from_min_size(head.min, vec2(lead_w, row_h)),
+            Rect::from_min_size(head.min, vec2(lead_w, head_h)),
             lead_title,
             None,
             lead_tip,
@@ -3227,7 +3550,7 @@ fn metric_table(
         );
         let mut x = lead_w;
         for (name, wd) in &fixed {
-            let r = Rect::from_min_size(head.min + vec2(x, 0.0), vec2(*wd, row_h));
+            let r = Rect::from_min_size(head.min + vec2(x, 0.0), vec2(*wd, head_h));
             let tip = match *name {
                 "Weight" => tr("Today's weight in the index"),
                 "History" => tr("How far back its prices go"),
@@ -3246,244 +3569,223 @@ fn metric_table(
                 );
                 if !tip.is_empty() {
                     ui.interact(r, ui.id().with((salt, "fixed", *name)), Sense::hover())
-                        .on_hover_text(tip);
+                        .tip(tip);
                 }
             }
             x += wd;
         }
         for (k, m) in Metric::ALL.iter().enumerate() {
-            let r = Rect::from_min_size(head.min + vec2(xs[k], 0.0), vec2(widths[k], row_h));
+            let r = Rect::from_min_size(head.min + vec2(xs[k], 0.0), vec2(widths[k], head_h));
             title(
                 ui,
                 r,
                 tr(m.short()),
                 Some(*m),
-                &format!("{}: {}", tr(m.name()), tr(m.tip())),
+                &crate::tip::titled(tr(m.name()), tr(m.tip())),
                 false,
             );
         }
         if let Some(key) = sorted {
             *sort = (key, if sort.0 == key { !sort.1 } else { true });
         }
-        ui.painter()
-            .hline(head.x_range(), head.bottom(), Stroke::new(1.0, t.border));
-        let all: Vec<(&TRow, bool)> = pinned
-            .map(|p| (p, true))
-            .into_iter()
-            .chain(order.iter().map(|r| (*r, false)))
-            .collect();
         // ↑ ↓ walk the rows that open something, Enter opens one.
         let claim = crate::listnav::Claim::default();
         let (mut keys, nav) =
             crate::listnav::List::<String>::begin(ui, Id::new((salt, "keys")), ui.available_rect_before_wrap(), claim);
         if let Some(label) = nav.enter.as_ref()
-            && let Some((row, _)) = all.iter().find(|(r, _)| &r.label == label)
+            && let Some(row) = pinned.iter().chain(&order).find(|r| &r.label == label)
         {
             click = row.click.clone();
+        }
+        let mut draw = |ui: &mut Ui, keys: &mut crate::listnav::List<String>, nth: usize, row: &TRow, pin: bool| {
+            let before = ui.opacity();
+            ui.set_opacity(before * cursor::part(ui, cursor::Scene::Index, nth));
+            let sense = if row.click.is_some() {
+                Sense::click()
+            } else {
+                Sense::hover()
+            };
+            let (r, resp) = ui.allocate_exact_size(vec2(total, row_h), sense);
+            if matches!(row.click, Some(Click::Symbol(_) | Click::Index(_))) {
+                keys.row(ui, t, row.label.clone(), r, false);
+            }
+            // Not `hovered()`: the tick box takes the hover.
+            let hovered = !pin && ui.rect_contains_pointer(r);
+            let hover = crate::motion::hover_if(&resp, hovered);
+            if pin {
+                ui.painter().rect_filled(r, 8, lerp_color(t.bg, t.text, 0.05));
+            } else {
+                ui.painter().hline(r.x_range(), r.top(), hair);
+                ui.painter().rect_filled(
+                    r.shrink2(vec2(0.0, 1.0)),
+                    6,
+                    crate::motion::with_alpha(t.hover_wash(), hover),
+                );
+            }
+            if let Some(on) = row.included {
+                let b = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), vec2(17.0, 24.0));
+                let mut v = on;
+                let tip = if on {
+                    tr("Leave out of the index")
+                } else {
+                    tr("Count in the index")
+                };
+                // (On its own: `put` moved the next row up to the box's end.)
+                let mut c = ui.new_child(egui::UiBuilder::new().max_rect(b));
+                if w::checkbox(&mut c, &mut v, "").tip(tip).clicked()
+                    && let Some(s) = &row.symbol
+                {
+                    click = Some(Click::Toggle(s.id.clone()));
+                }
+            }
+            // A member left out reads quieter.
+            let mut painter = ui.painter().clone();
+            if row.included == Some(false) {
+                painter.multiply_opacity(0.45);
+            }
+            let p = &painter;
+            let strong = pin;
+            // Lead: logo and ticker, or the name.
+            let lead = if row.included.is_some() { 30.0 } else { 0.0 };
+            let mut tx = r.left() + 10.0 + lead;
+            if let Some(s) = &row.symbol {
+                logos.paint(p, t, s, pos2(r.left() + 19.0 + lead, r.center().y), 11.0);
+                tx = r.left() + 38.0 + lead;
+            }
+            let lead_font = if strong || row.symbol.is_none() {
+                theme::semibold(13.0)
+            } else {
+                theme::medium(13.0)
+            };
+            // A member the source no longer has: flagged by its name.
+            let gone = row.symbol.as_ref().is_some_and(|s| opentern_data::hub::is_gone(&s.id));
+            let room = r.left() + lead_w - tx - 8.0 - if gone { 20.0 } else { 0.0 };
+            let label = crate::format::elide_to(p, &row.label, &lead_font, room);
+            let lr = p.text(pos2(tx, r.center().y), Align2::LEFT_CENTER, label, lead_font, t.text);
+            if gone {
+                p.text(
+                    lr.right_center() + vec2(6.0, 0.0),
+                    Align2::LEFT_CENTER,
+                    ph::WARNING_CIRCLE,
+                    theme::regular(13.0),
+                    t.warn,
+                );
+            }
+            let mut x = lead_w;
+            for (name, wd) in &fixed {
+                let cell = Rect::from_min_size(r.min + vec2(x, 0.0), vec2(*wd, row_h));
+                let right = cell.right_center() - vec2(10.0, 0.0);
+                match *name {
+                    "Weight" if row.weight.is_finite() => {
+                        p.text(
+                            right,
+                            Align2::RIGHT_CENTER,
+                            format!("{:.1}%", row.weight),
+                            cell_font.clone(),
+                            t.text,
+                        );
+                        // Its bar, all of them starting on one line.
+                        let end = right.x - weight_w - 10.0;
+                        let w = (end - (cell.left() + 6.0)).min(40.0);
+                        if w >= 12.0 {
+                            let track = Rect::from_min_size(pos2(end - w, cell.center().y - 2.0), vec2(w, 4.0));
+                            p.rect_filled(track, 2, t.hover_wash());
+                            if max_weight > 0.0 {
+                                let fill = Rect::from_min_size(
+                                    track.min,
+                                    vec2(track.width() * (row.weight / max_weight) as f32, 4.0),
+                                );
+                                p.rect_filled(fill, 2, t.accent.gamma_multiply(0.7));
+                            }
+                        }
+                    }
+                    "Price" | "Value" if row.price.is_finite() && row.price > 0.0 => {
+                        let d = row.symbol.as_ref().map_or(2, |s| s.precision_at(row.price).max(2));
+                        p.text(
+                            right,
+                            Align2::RIGHT_CENTER,
+                            crate::format::price(row.price, d),
+                            theme::semibold(13.0),
+                            t.text,
+                        );
+                    }
+                    "History" => {
+                        if let Some((a, b, capped)) = row.history {
+                            p.text(
+                                right,
+                                Align2::RIGHT_CENTER,
+                                span_label(a, b, capped),
+                                cell_font.clone(),
+                                t.text2,
+                            );
+                            ui.interact(cell, ui.id().with((salt, "hist", &row.label)), Sense::hover())
+                                .tip(trf!("Prices since {}", day_label(a)));
+                        }
+                    }
+                    "1D" if row.change.is_finite() => {
+                        w::change_pill(p, t, right + vec2(4.0, 0.0), row.change);
+                    }
+                    _ => {}
+                }
+                x += wd;
+            }
+            if row.error.is_some() && row.values.is_empty() {
+                p.text(
+                    r.left_center() + vec2(x0 + 10.0, 0.0),
+                    Align2::LEFT_CENTER,
+                    trm(row.error.as_deref().unwrap_or_default()),
+                    theme::regular(12.0),
+                    t.text3,
+                );
+            } else {
+                for (k, m) in Metric::ALL.iter().enumerate() {
+                    let v = row.get(*m);
+                    let cell = Rect::from_min_size(r.min + vec2(xs[k], 0.0), vec2(widths[k], row_h));
+                    let f = if strong {
+                        theme::semibold(12.5)
+                    } else {
+                        cell_font.clone()
+                    };
+                    p.text(
+                        cell.right_center() - vec2(10.0, 0.0),
+                        Align2::RIGHT_CENTER,
+                        m.format(v),
+                        f,
+                        ink(t, *m, v),
+                    );
+                }
+            }
+            let tip = match (&row.error, &row.symbol) {
+                (Some(e), _) => Some(trm(e).into_owned()),
+                (None, Some(s)) if opentern_data::hub::is_gone(&s.id) => Some(trf!(
+                    "{}: Yahoo no longer has this symbol; it may have been renamed or delisted. \
+                             It counts at its last price. Replace it with Edit.",
+                    s.id
+                )),
+                (None, Some(s)) => Some(s.id.clone()),
+                _ => None,
+            };
+            let resp = match tip {
+                Some(tip) => resp.tip(tip),
+                None => resp,
+            };
+            ui.set_opacity(before);
+            if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                click = row.click.clone();
+            }
+        };
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if let Some(row) = pinned {
+            draw(ui, &mut keys, 0, row, true);
+            ui.add_space(8.0);
         }
         egui::ScrollArea::vertical()
             .id_salt((salt, "v"))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                for (nth, (row, pin)) in all.into_iter().enumerate() {
-                    let before = ui.opacity();
-                    ui.set_opacity(before * cursor::part(ui, cursor::Scene::Index, nth));
-                    let sense = if row.click.is_some() {
-                        Sense::click()
-                    } else {
-                        Sense::hover()
-                    };
-                    let (r, resp) = ui.allocate_exact_size(vec2(total, row_h), sense);
-                    if matches!(row.click, Some(Click::Symbol(_) | Click::Index(_))) {
-                        keys.row(ui, t, row.label.clone(), r, false);
-                    }
-                    // Not `hovered()`: the tick box takes the hover.
-                    let hovered = !pin && ui.rect_contains_pointer(r);
-                    let hover = crate::motion::hover_if(&resp, hovered);
-                    if pin {
-                        ui.painter().rect_filled(r, 6, lerp_color(t.bg, t.text, 0.05));
-                    } else {
-                        // A soft rounded card inside the row's rules, which
-                        // step aside for it.
-                        ui.painter().rect_filled(
-                            r.shrink2(vec2(2.0, 2.0)),
-                            7,
-                            crate::motion::with_alpha(t.hover_wash(), hover),
-                        );
-                    }
-                    if let Some(on) = row.included {
-                        let b = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), vec2(17.0, 24.0));
-                        let mut v = on;
-                        let tip = if on {
-                            tr("Leave out of the index")
-                        } else {
-                            tr("Count in the index")
-                        };
-                        if ui
-                            .put(b, |ui: &mut Ui| w::checkbox(ui, &mut v, ""))
-                            .on_hover_text(tip)
-                            .clicked()
-                            && let Some(s) = &row.symbol
-                        {
-                            click = Some(Click::Toggle(s.id.clone()));
-                        }
-                    }
-                    // A member left out reads quieter.
-                    let mut painter = ui.painter().clone();
-                    if row.included == Some(false) {
-                        painter.multiply_opacity(0.45);
-                    }
-                    let p = &painter;
-                    if !hovered {
-                        for b in &bounds {
-                            p.vline(r.left() + b, r.y_range(), hair);
-                        }
-                    }
-                    let strong = pin;
-                    // Lead: logo and ticker, or the name.
-                    let lead = if row.included.is_some() { 30.0 } else { 0.0 };
-                    let mut tx = r.left() + 10.0 + lead;
-                    if let Some(s) = &row.symbol {
-                        logos.paint(p, t, s, pos2(r.left() + 19.0 + lead, r.center().y), 9.0);
-                        tx = r.left() + 36.0 + lead;
-                    }
-                    let lead_font = if strong || row.symbol.is_none() {
-                        theme::semibold(12.5)
-                    } else {
-                        theme::medium(12.5)
-                    };
-                    // A member the source no longer has: flagged by its name.
-                    let gone = row.symbol.as_ref().is_some_and(|s| opentern_data::hub::is_gone(&s.id));
-                    let room = r.left() + lead_w - tx - 8.0 - if gone { 20.0 } else { 0.0 };
-                    let label = crate::format::elide_to(p, &row.label, &lead_font, room);
-                    let lr = p.text(pos2(tx, r.center().y), Align2::LEFT_CENTER, label, lead_font, t.text);
-                    if gone {
-                        p.text(
-                            lr.right_center() + vec2(6.0, 0.0),
-                            Align2::LEFT_CENTER,
-                            ph::WARNING_CIRCLE,
-                            theme::regular(13.0),
-                            t.warn,
-                        );
-                    }
-                    let mut x = lead_w;
-                    for (name, wd) in &fixed {
-                        let cell = Rect::from_min_size(r.min + vec2(x, 0.0), vec2(*wd, row_h));
-                        let right = cell.right_center() - vec2(10.0, 0.0);
-                        match *name {
-                            "Weight" if row.weight.is_finite() => {
-                                // A small bar left of the number, never under it.
-                                let text = p.text(
-                                    right,
-                                    Align2::RIGHT_CENTER,
-                                    format!("{:.1}%", row.weight),
-                                    cell_font.clone(),
-                                    t.text2,
-                                );
-                                let end = text.left() - 8.0;
-                                let w = (end - (cell.left() + 10.0)).min(30.0);
-                                if w >= 12.0 {
-                                    let track = Rect::from_min_size(pos2(end - w, cell.center().y - 2.0), vec2(w, 4.0));
-                                    p.rect_filled(track, 2, t.hover_wash());
-                                    if max_weight > 0.0 {
-                                        let fill = Rect::from_min_size(
-                                            track.min,
-                                            vec2(track.width() * (row.weight / max_weight) as f32, 4.0),
-                                        );
-                                        p.rect_filled(fill, 2, t.accent.gamma_multiply(0.7));
-                                    }
-                                }
-                            }
-                            "Price" | "Value" if row.price.is_finite() && row.price > 0.0 => {
-                                let d = row.symbol.as_ref().map_or(2, |s| s.precision_at(row.price).max(2));
-                                p.text(
-                                    right,
-                                    Align2::RIGHT_CENTER,
-                                    crate::format::price(row.price, d),
-                                    cell_font.clone(),
-                                    t.text,
-                                );
-                            }
-                            "History" => {
-                                if let Some((a, b, capped)) = row.history {
-                                    p.text(
-                                        right,
-                                        Align2::RIGHT_CENTER,
-                                        span_label(a, b, capped),
-                                        cell_font.clone(),
-                                        t.text2,
-                                    );
-                                    ui.interact(cell, ui.id().with((salt, "hist", &row.label)), Sense::hover())
-                                        .on_hover_text(trf!("Prices since {}", day_label(a)));
-                                }
-                            }
-                            "1D" if row.change.is_finite() => {
-                                let c = if row.change >= 0.0 { t.up() } else { t.down() };
-                                p.text(
-                                    right,
-                                    Align2::RIGHT_CENTER,
-                                    crate::format::signed_pct(row.change),
-                                    cell_font.clone(),
-                                    c,
-                                );
-                            }
-                            _ => {}
-                        }
-                        x += wd;
-                    }
-                    if row.error.is_some() && row.values.is_empty() {
-                        p.text(
-                            r.left_center() + vec2(x0 + 10.0, 0.0),
-                            Align2::LEFT_CENTER,
-                            trm(row.error.as_deref().unwrap_or_default()),
-                            theme::regular(12.0),
-                            t.text3,
-                        );
-                    } else {
-                        for (k, m) in Metric::ALL.iter().enumerate() {
-                            let v = row.get(*m);
-                            let cell = Rect::from_min_size(r.min + vec2(xs[k], 0.0), vec2(widths[k], row_h));
-                            let c = if strong {
-                                if v.is_finite() { t.text } else { t.text3 }
-                            } else {
-                                tone(t, m.score(v, &columns[m]))
-                            };
-                            let f = if strong {
-                                theme::semibold(12.5)
-                            } else {
-                                cell_font.clone()
-                            };
-                            p.text(
-                                cell.right_center() - vec2(10.0, 0.0),
-                                Align2::RIGHT_CENTER,
-                                m.format(v),
-                                f,
-                                c,
-                            );
-                        }
-                    }
-                    if !pin && !hovered {
-                        p.hline(r.x_range(), r.bottom(), hair);
-                    }
-                    let tip = match (&row.error, &row.symbol) {
-                        (Some(e), _) => Some(trm(e).into_owned()),
-                        (None, Some(s)) if opentern_data::hub::is_gone(&s.id) => Some(trf!(
-                            "{}: Yahoo no longer has this symbol; it may have been renamed or delisted. \
-                             It counts at its last price. Replace it with Edit.",
-                            s.id
-                        )),
-                        (None, Some(s)) => Some(s.id.clone()),
-                        _ => None,
-                    };
-                    let resp = match tip {
-                        Some(tip) => resp.on_hover_text(tip),
-                        None => resp,
-                    };
-                    ui.set_opacity(before);
-                    if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                        click = row.click.clone();
-                    }
+                for (k, row) in order.into_iter().enumerate() {
+                    draw(ui, &mut keys, k + usize::from(pinned.is_some()), row, false);
                 }
                 keys.end(ui);
             });
@@ -3793,7 +4095,7 @@ impl IndexEditor {
                                         font.clone(),
                                         t.text,
                                     );
-                                    resp.on_hover_text(&m.id);
+                                    resp.tip(&m.id);
                                     let x =
                                         Rect::from_center_size(r.right_center() - vec2(13.0, 0.0), vec2(20.0, 20.0));
                                     let xr = ui
@@ -3825,7 +4127,7 @@ impl IndexEditor {
             ui.horizontal(|ui| {
                 label(ui, tr("Weighting"));
                 ui.label(egui::RichText::new(ph::INFO).color(t.text3))
-                    .on_hover_ui(|ui| weighting_help(ui, t));
+                    .tip_ui(|ui| weighting_help(ui, t));
             });
             w::segmented(
                 ui,
@@ -3948,14 +4250,11 @@ fn treemap(
             }
         }
         if hot {
-            let tip = trf!(
-                "{}\n{:.1}% of the map\n{}: {}",
-                row.symbol.as_ref().map_or(row.label.clone(), |s| s.id.clone()),
-                wgt / total * 100.0,
-                tr(metric.name()),
-                metric.format(v)
-            );
-            if resp.clone().on_hover_text(tip).clicked() {
+            let share = crate::tip::row(tr("Share of the map"), &format!("{:.1}%", wgt / total * 100.0));
+            let value = crate::tip::row(tr(metric.name()), &metric.format(v));
+            let name = row.symbol.as_ref().map_or(&row.label, |s| &s.id);
+            let tip = crate::tip::titled(name, &format!("{value}\n{share}"));
+            if resp.clone().tip(tip).clicked() {
                 click = row.click.clone();
             }
         }
@@ -4019,7 +4318,6 @@ impl App {
             self.indices.open = self.indices.defs.first().map(|d| d.ticker.clone());
         }
         self.save_indices();
-        self.subscribe_quotes();
     }
 }
 
@@ -4088,7 +4386,7 @@ mod tests {
         )]
         .into_iter()
         .collect();
-        let row = &board_for(&d, &data, &HashMap::new(), &HashMap::new(), &[], &mut None).rows[0];
+        let row = &board_for(&d, &data, &HashMap::new(), &[], &mut None).rows[0];
         assert_eq!(row.price, 120.0);
         assert!((row.change - (120.0 / 115.0 - 1.0) * 100.0).abs() < 1e-9);
     }
@@ -4464,6 +4762,9 @@ mod incremental {
             chart_when_ready: None,
             rebalancing: None,
             search: None,
+            unsettled: false,
+            looked: None,
+            stirred: false,
         }
     }
 
@@ -4506,8 +4807,7 @@ mod incremental {
     fn live_prices_give_what_a_full_rebuild_gives() {
         let (defs, data) = universe(4, 5, 600);
         let mut live = indices(defs.clone(), data.clone());
-        let mut quotes: HashMap<String, (f64, f64)> = HashMap::new();
-        live.refresh(None, &quotes);
+        live.refresh(None);
         let mut seed = 99u64;
         for step in 0..12 {
             // Every member moves; every third step a new day starts.
@@ -4526,13 +4826,13 @@ mod incremental {
                     b[b.len() - 2].close
                 };
                 assert!(take_quote(b, Some(today), last));
-                quotes.insert(id.clone(), (last, prev));
+                live.data.get_mut(id).unwrap().prev = Some((today, prev));
                 live.touch(id, false);
             }
-            live.refresh(None, &quotes);
+            live.refresh(None);
             // From scratch: same data, nothing kept.
             let mut fresh = indices(live.defs.clone(), live.data.clone());
-            fresh.refresh(None, &quotes);
+            fresh.refresh(None);
             same(&numbers(&live), &numbers(&fresh));
         }
         // A new history download starts that member's steps over.
@@ -4543,9 +4843,9 @@ mod incremental {
             }
         }
         live.touch(&id, true);
-        live.refresh(None, &quotes);
+        live.refresh(None);
         let mut fresh = indices(live.defs.clone(), live.data.clone());
-        fresh.refresh(None, &quotes);
+        fresh.refresh(None);
         same(&numbers(&live), &numbers(&fresh));
     }
 
@@ -4597,6 +4897,206 @@ mod incremental {
         }
     }
 
+    fn bar(day: i64, close: f64) -> Bar {
+        Bar {
+            time: day * DAY,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            quote_volume: None,
+            volume: 1.0,
+        }
+    }
+
+    fn member(bars: Vec<Bar>, fund: Option<Fundamentals>) -> MemberData {
+        MemberData {
+            bars: Some(Ok(bars)),
+            fund: fund.map(Ok),
+            bars_at: Some(Instant::now()),
+            hist: 1,
+            stamp: 1,
+            ..Default::default()
+        }
+    }
+
+    fn company(shares: f64, price: f64, currency: &str) -> Fundamentals {
+        Fundamentals {
+            shares,
+            float_shares: shares,
+            market_cap: shares * price,
+            pe: 10.0,
+            price,
+            currency: currency.into(),
+            ..Default::default()
+        }
+    }
+
+    fn settled(d: &mut IndexDef, data: &HashMap<String, MemberData>) -> bool {
+        let bars = bars_of(data);
+        let funds = data
+            .iter()
+            .filter_map(|(k, d)| Some((k.clone(), d.fund.as_ref()?.as_ref().ok())));
+        settle(d, &bars, &funds.collect(), &without_prices(data), 0)
+    }
+
+    fn index_of(ids: &[&str], weighting: Weighting) -> IndexDef {
+        IndexDef {
+            ticker: "X".into(),
+            name: "X".into(),
+            members: ids.iter().map(|id| Symbol::bare(id)).collect(),
+            weighting,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_first_and_last_day_they_share() {
+        let bars = |days: &[i64]| days.iter().map(|d| bar(*d, 1.0)).collect::<Vec<_>>();
+        let legs = [
+            bars(&[1, 2, 4, 5, 7, 9]),
+            bars(&[2, 3, 5, 6, 7, 8]),
+            bars(&[0, 2, 5, 7, 10]),
+        ];
+        let ids: Vec<String> = (0..3).map(|k| k.to_string()).collect();
+        let all: HashMap<String, &[Bar]> = ids.iter().cloned().zip(legs.iter().map(Vec::as_slice)).collect();
+        for (from, want) in [
+            (i64::MIN, Some(2)),
+            (3 * DAY, Some(5)),
+            (5 * DAY, Some(5)),
+            (8 * DAY, None),
+        ] {
+            assert_eq!(first_common(&ids, &all, from), want.map(|d| d * DAY));
+        }
+        for (before, want) in [
+            (i64::MAX, Some(7)),
+            (7 * DAY, Some(5)),
+            (5 * DAY, Some(2)),
+            (2 * DAY, None),
+        ] {
+            assert_eq!(last_common(&ids, &all, before), want.map(|d| d * DAY));
+        }
+        assert_eq!(first_common(&["gone".into()], &all, 0), None);
+        assert_eq!(last_common(&[], &all, 9 * DAY), None);
+    }
+
+    /// The index moves by its members' moves, each by its weight, and no
+    /// index is shown from an older day while one of them still loads.
+    #[test]
+    fn the_index_moves_as_its_members_do() {
+        let mut d = index_of(&["NSE:A", "NSE:B"], Weighting::MarketCap);
+        let mut data: HashMap<String, MemberData> = [
+            (
+                "NSE:A".into(),
+                member(
+                    vec![bar(0, 50.0), bar(1, 100.0), bar(2, 110.0)],
+                    Some(company(3.0, 110.0, "INR")),
+                ),
+            ),
+            // Lists a day later, so the index has two segments.
+            (
+                "NSE:B".into(),
+                member(vec![bar(1, 200.0), bar(2, 190.0)], Some(company(1.0, 190.0, "INR"))),
+            ),
+        ]
+        .into();
+        assert!(settled(&mut d, &data));
+        assert_eq!(d.segments.len(), 2);
+        // The exchange counts A from 104, not from its last bar.
+        data.get_mut("NSE:A").unwrap().prev = Some((2 * DAY, 104.0));
+        let board = |data: &HashMap<String, MemberData>| {
+            let mut ix = indices(vec![d.clone()], data.clone());
+            (ix.board("X").unwrap(), ix)
+        };
+        let (b, mut ix) = board(&data);
+        let before: f64 = 3.0 * 104.0 + 200.0;
+        assert!(
+            (b.change - ((330.0 + 190.0) / before - 1.0) * 100.0).abs() < 1e-9,
+            "{}",
+            b.change
+        );
+        assert!((b.rows[0].change - (110.0 / 104.0 - 1.0) * 100.0).abs() < 1e-9);
+        // The map says the same.
+        let day = Period::Day.index();
+        assert!((ix.map_board().changes["X"][day] - b.change).abs() < 1e-9);
+        // B's prices aren't in yet: no number, not the one of day 0.
+        let mut half = data.clone();
+        half.get_mut("NSE:B").unwrap().bars = None;
+        let (b, _) = board(&half);
+        assert!(b.value.is_nan() && b.change.is_nan() && b.waiting > 0);
+    }
+
+    /// Members in different currencies weigh what their caps are worth.
+    #[test]
+    fn caps_in_two_currencies_are_weighed_in_one() {
+        let mut d = index_of(&["NASDAQ:A", "NSE:B"], Weighting::MarketCap);
+        let mut data: HashMap<String, MemberData> = [
+            (
+                "NASDAQ:A".into(),
+                member(vec![bar(1, 10.0), bar(2, 10.0)], Some(company(100.0, 10.0, "USD"))),
+            ),
+            (
+                "NSE:B".into(),
+                member(vec![bar(1, 80.0), bar(2, 80.0)], Some(company(1000.0, 80.0, "INR"))),
+            ),
+        ]
+        .into();
+        // It waits for the rate, which it asks for.
+        assert!(d.needs(&data).iter().any(|s| s.id == "FX:USDINR"));
+        assert!(!settled(&mut d, &data));
+        data.insert("FX:USDINR".into(), member(vec![bar(2, 80.0)], None));
+        assert!(settled(&mut d, &data) && d.exchanged && !d.equal_fallback);
+        let mut ix = indices(vec![d.clone()], data.clone());
+        let b = ix.board("X").unwrap();
+        // 1,000 dollars each.
+        assert!((b.rows[0].weight - 50.0).abs() < 1e-9 && (b.rows[1].weight - 50.0).abs() < 1e-9);
+        assert!((b.total_cap - 2000.0).abs() < 1e-9);
+        // One weighted before (as if rupees were dollars) is set right.
+        d.exchanged = false;
+        assert!(settled(&mut d, &data) && d.exchanged);
+        assert!(!settled(&mut d, &data), "once");
+        // Pence are pounds.
+        let rate = |p: &str| (p == "FX:GBPUSD").then_some(1.25);
+        assert!((exchange("GBp", "USD", rate) - 0.0125).abs() < 1e-12);
+        assert_eq!(exchange("USD", "USD", rate), 1.0);
+    }
+
+    /// A live price goes on the day it's from; one on another footing than
+    /// the history (a split) waits for a new history.
+    #[test]
+    fn a_live_price_goes_on_its_own_day() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        // Wednesday 2 December 2026; NSE trades from 03:45 to 10:00 UTC.
+        let (tue, wed) = (ms("2026-12-01T00:00:00Z"), ms("2026-12-02T00:00:00Z"));
+        let days = |last: i64| vec![bar(last / DAY - 1, 90.0), bar(last / DAY, 100.0)];
+        let mut d = member(days(tue), None);
+        let m = Market::India;
+        // Before the open the price is Tuesday's close; the auction's isn't.
+        assert!(d.quote(m, 101.0, 90.0, ms("2026-12-02T02:00:00Z")));
+        assert_eq!((d.days().unwrap().len(), d.change()), (2, (101.0 / 90.0 - 1.0) * 100.0));
+        assert!(!d.quote(m, 140.0, 101.0, ms("2026-12-02T03:40:00Z")));
+        // In the session it starts the day.
+        assert!(d.quote(m, 102.0, 101.0, ms("2026-12-02T04:00:00Z")));
+        assert_eq!(d.days().unwrap().last().unwrap().time, wed);
+        // The close it's measured from may change alone.
+        assert!(d.quote(m, 102.0, 100.5, ms("2026-12-02T04:01:00Z")));
+        assert!((d.change() - (102.0 / 100.5 - 1.0) * 100.0).abs() < 1e-9);
+        // Split 2:1 overnight: held till the history is asked for again.
+        let next = ms("2026-12-03T04:00:00Z");
+        assert!(!d.quote(m, 52.0, 51.0, next) && d.odd.is_some());
+        assert_eq!(d.days().unwrap().last().unwrap().close, 102.0);
+        d.bars = Some(Ok(vec![bar(tue / DAY, 50.5), bar(wed / DAY, 51.0)]));
+        d.bars_at = Some(Instant::now());
+        assert!(d.quote(m, 52.0, 51.0, next) && d.odd.is_none());
+        assert!((d.change() - (52.0 / 51.0 - 1.0) * 100.0).abs() < 1e-9);
+        // Gold and currencies move too.
+        let mut g = member(days(wed), None);
+        assert!(g.quote(Market::Forex, 101.0, 90.0, ms("2026-12-02T15:00:00Z")));
+        assert_eq!(g.days().unwrap().len(), 2);
+        assert!(g.quote(Market::Forex, 101.0, 101.0, ms("2026-12-03T15:00:00Z")));
+        assert_eq!(g.days().unwrap().len(), 3);
+    }
+
     /// How long Compare's numbers take, as the maintainer's 63 indices of
     /// 575 stocks: `cargo test --release -p opentern --bin opentern
     /// indices_timing -- --ignored --nocapture`.
@@ -4604,12 +5104,24 @@ mod incremental {
     #[ignore]
     fn indices_timing() {
         let (defs, data) = universe(63, 9, 6000);
-        let quotes: HashMap<String, (f64, f64)> = HashMap::new();
+        // One member's history comes in: every index looks whether its
+        // weights are due.
+        let (bars, mut all) = (bars_of(&data), defs.clone());
+        let funds: HashMap<String, Option<&Fundamentals>> = data
+            .iter()
+            .map(|(k, d)| (k.clone(), d.fund.as_ref().and_then(|f| f.as_ref().ok())))
+            .collect();
+        let now = all[0].segments.last().unwrap().made;
+        let t = Instant::now();
+        for d in &mut all {
+            assert!(!settle(d, &bars, &funds, &BTreeSet::new(), now));
+        }
+        println!("weights looked at for every index: {:?}", t.elapsed());
         for threads in [1, 4, 0] {
             let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
             let mut ix = indices(defs.clone(), data.clone());
             let t = Instant::now();
-            pool.install(|| ix.refresh(None, &quotes));
+            pool.install(|| ix.refresh(None));
             let first = t.elapsed();
             // A 30-second batch: every member gets a live price.
             let ids: Vec<String> = ix.data.keys().cloned().collect();
@@ -4623,16 +5135,16 @@ mod incremental {
                 take_quote(b, Some(today), last);
                 ix.touch(id, false);
             }
-            pool.install(|| ix.refresh(None, &quotes));
+            pool.install(|| ix.refresh(None));
             let batch = t.elapsed();
             // One member's price.
             let t = Instant::now();
             ix.touch("NSE:S0", false);
-            pool.install(|| ix.refresh(None, &quotes));
+            pool.install(|| ix.refresh(None));
             let one = t.elapsed();
             // Nothing changed (every frame while the table shows).
             let t = Instant::now();
-            ix.refresh(None, &quotes);
+            ix.refresh(None);
             let idle = t.elapsed();
             println!(
                 "threads {}: first load {first:?}, 30 s batch (all 575 move) {batch:?}, one price {one:?}, nothing new {idle:?}",

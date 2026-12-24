@@ -14,6 +14,7 @@
 
 use crate::motion;
 use crate::theme::Theme;
+use crate::tip::Tip;
 use egui::{Color32, CornerRadius, Rect, Response, TextureHandle, Ui, vec2};
 use resvg::{tiny_skia, usvg};
 
@@ -155,5 +156,5 @@ pub fn rail_look(ui: &Ui, t: &Theme, resp: Response, tip: &str, active: bool) ->
         let blink = (hover * std::f32::consts::PI).sin();
         face(ui, rect.center(), size * 0.29, t, 0.82 + 0.18 * hover.max(on), blink);
     }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(tip)
 }

@@ -14,6 +14,7 @@ use crate::i18n::{date, tr, trc, trf, trm};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::epaint::Mesh;
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Painter, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::Bar;
@@ -1190,7 +1191,7 @@ fn show_as(
                 actions.push(Action::EditAlert(id));
             }
             let resp = match chart.alerts.iter().find(|a| a.id == id) {
-                Some(a) if cui.alert_drag.is_none() => resp.on_hover_text(a.label.clone()),
+                Some(a) if cui.alert_drag.is_none() => resp.tip(a.label.clone()),
                 _ => resp,
             };
             if resp.dragged()
@@ -1239,7 +1240,7 @@ fn show_as(
         }
         let _ = resp
             .on_hover_cursor(egui::CursorIcon::ResizeVertical)
-            .on_hover_text_at_pointer(tr("Drag to scale · double-click to fit · right-click for options"));
+            .tip(tr("Drag to scale · double-click to fit · right-click for options"));
     }
     // A / L / % under each price scale (the main one, then each own scale).
     {
@@ -2467,7 +2468,7 @@ fn show_as(
             theme::regular(14.0),
             t.text2,
         );
-        if resp.on_hover_text(tr("Scroll to the most recent bar")).clicked() {
+        if resp.tip(tr("Scroll to the most recent bar")).clicked() {
             chart.view.right = chart.latest_right();
         }
     }
@@ -2845,7 +2846,7 @@ fn axis_toggles(
             motion::lerp_color(pal.scale_text, pal.text, hov)
         };
         painter.text(r.center(), Align2::CENTER_CENTER, labels[k], theme::medium(11.0), col);
-        if resp.on_hover_text(tips[k]).clicked() {
+        if resp.tip(tips[k]).clicked() {
             hit = Some(k);
         }
     }
@@ -4190,15 +4191,7 @@ fn draw_corporate(
         }
     }
     if let Some(text) = tip {
-        egui::Tooltip::always_open(
-            p.ctx().clone(),
-            p.layer_id(),
-            egui::Id::new("corporate-tip"),
-            egui::PopupAnchor::Pointer,
-        )
-        .show(|ui| {
-            ui.label(text);
-        });
+        crate::tip::at(p.ctx(), p.layer_id(), Id::new("corporate-tip"), None, &text);
     }
 }
 
@@ -4813,7 +4806,7 @@ fn legend(
             let tf_rect = tf_text.expand2(vec2(TITLE_WASH_X, 1.0));
             let tf_resp = ui
                 .interact(tf_rect, Id::new(("legend-tf", chart.id)), Sense::click())
-                .on_hover_text(tr("Intervals"));
+                .tip(tr("Intervals"));
             if tf_resp.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
@@ -4879,8 +4872,7 @@ fn legend(
                     }
                 };
                 let hit = Rect::from_center_size(c + vec2((w - 14.0) / 2.0, 0.0), vec2(w, 14.0));
-                ui.interact(hit, ui.id().with("market-state"), Sense::hover())
-                    .on_hover_text(tip);
+                ui.interact(hit, ui.id().with("market-state"), Sense::hover()).tip(tip);
                 xx += w + 2.0;
             }
             // Free prices that run behind the exchange (CME's rule; B3 on Yahoo).
@@ -4897,8 +4889,7 @@ fn legend(
                      Daily closes are the official settlements.",
                     )
                 };
-                ui.interact(r, ui.id().with("delayed"), Sense::hover())
-                    .on_hover_text(tip);
+                ui.interact(r, ui.id().with("delayed"), Sense::hover()).tip(tip);
                 xx = r.right() + 8.0;
             }
             // A pair its exchange stopped trading: why the chart ends.
@@ -4908,10 +4899,9 @@ fn legend(
                 painter.rect_filled(r, CornerRadius::same(4), t.warn.gamma_multiply(0.14));
                 painter.galley(r.min + vec2(5.0, 1.0), g, t.warn);
                 let venue = crate::dialogs::symbol::venue_name(chart.symbol.exchange());
-                ui.interact(r, ui.id().with("delisted"), Sense::hover())
-                    .on_hover_text(trf!(
-                        "{venue} no longer trades this pair. Its chart ends where trading stopped."
-                    ));
+                ui.interact(r, ui.id().with("delisted"), Sense::hover()).tip(trf!(
+                    "{venue} no longer trades this pair. Its chart ends where trading stopped."
+                ));
                 xx = r.right() + 8.0;
             }
             // After the title: a perpetual's funding, then the bar's values.
@@ -5008,10 +4998,9 @@ fn legend(
                     rows = rows.max(row);
                     last_cell = Some(r);
                     if funding_tip && k == 0 {
-                        ui.interact(r, ui.id().with("funding"), Sense::hover())
-                            .on_hover_text(tr(
-                                "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts.",
-                            ));
+                        ui.interact(r, ui.id().with("funding"), Sense::hover()).tip(tr(
+                            "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts.",
+                        ));
                     }
                 }
             }
@@ -5139,7 +5128,7 @@ fn legend(
                             theme::regular(13.0),
                             pal.text2,
                         );
-                        resp.on_hover_text(tip).clicked()
+                        resp.tip(tip).clicked()
                     };
                     let visible = c.visible;
                     let eye = btn(
@@ -5272,7 +5261,7 @@ fn legend(
                         theme::regular(15.0),
                         pal.text2,
                     );
-                    resp.on_hover_text(tip).clicked()
+                    resp.tip(tip).clicked()
                 };
                 let eye = if s.visible { ph::EYE } else { ph::EYE_SLASH };
                 let toggle = btn(eye, if s.visible { tr("Hide") } else { tr("Show") }, "eye");
@@ -5349,7 +5338,7 @@ fn legend(
             // Double-click the title for settings, as on TradingView.
             let mut title_resp = ui.interact(title_rect, Id::new(("legend-title", chart.id, uid)), Sense::click());
             if cut {
-                title_resp = title_resp.on_hover_text(&title);
+                title_resp = title_resp.tip(&title);
             }
             if title_resp.double_clicked() {
                 actions.push(Action::StudySettings(uid));
@@ -5409,7 +5398,7 @@ fn legend_toggle(
     } else {
         tr("Hide indicator legend")
     };
-    if resp.on_hover_text(tip).clicked() {
+    if resp.tip(tip).clicked() {
         chart.legend_collapsed = !collapsed;
         chart.touch();
     }
@@ -5445,7 +5434,7 @@ fn more_row(
         .filter_map(|u| chart.studies.iter().find(|s| s.uid == *u))
         .map(|s| chart.study_title(s, false))
         .collect();
-    if resp.on_hover_text(names.join("\n")).clicked() {
+    if resp.tip(names.join("\n")).clicked() {
         actions.push(Action::ObjectTree);
     }
 }
@@ -5475,8 +5464,7 @@ fn daily_rate_tags(
         // The wording the New York Fed's terms ask for, kept in English.
         opentern_data::nyfed::NOTICE,
     );
-    ui.interact(r, ui.id().with("daily-rate"), Sense::hover())
-        .on_hover_text(tip);
+    ui.interact(r, ui.id().with("daily-rate"), Sense::hover()).tip(tip);
     xx = r.right() + 8.0;
     // The range on the bar's last day (a week's or month's end).
     let end = idx

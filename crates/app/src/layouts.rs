@@ -7,6 +7,7 @@ use crate::icons::ph;
 use crate::multi::LayoutState;
 use crate::saving::Unsaved;
 use crate::theme::Theme;
+use crate::tip::Tip;
 use crate::workspaces::UNTITLED;
 use egui::Ui;
 
@@ -318,8 +319,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.add_space(10.0);
             ui.set_min_height(34.0);
-            w::checkbox(ui, &mut auto, tr("Autosave"))
-                .on_hover_text(tr("Off: changes are kept only when you save the layout"));
+            w::checkbox(ui, &mut auto, tr("Autosave")).tip(tr("Off: changes are kept only when you save the layout"));
         });
         if auto != self.layout_autosave {
             self.set_layout_autosave(auto);

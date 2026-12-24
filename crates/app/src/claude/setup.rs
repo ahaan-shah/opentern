@@ -13,6 +13,7 @@ use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::settings::{Cat, SettingsPage};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets::{self as w, Kind};
 use egui::{Align, Align2, CornerRadius, Layout, Margin, RichText, Sense, Stroke, Ui, pos2, vec2};
 use std::path::Path;
@@ -589,9 +590,7 @@ impl App {
                     crate::motion::with_alpha(if pr.hovered() { t.text } else { t.text3 }, shown),
                 );
             }
-            let pr = pr
-                .on_hover_text(tr("Rename"))
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let pr = pr.tip(tr("Rename")).on_hover_cursor(egui::CursorIcon::PointingHand);
             if pr.clicked() {
                 clicked = false;
             }
@@ -600,7 +599,7 @@ impl App {
         if rename {
             self.claude.renaming_account = Some((a, acc.dir.clone(), acc.shown()));
         }
-        resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(
+        resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(
             accounts::folder(a, &acc.dir)
                 .map(|f| f.to_string_lossy().to_string())
                 .unwrap_or_default(),
@@ -777,7 +776,7 @@ fn card_head(ui: &mut Ui, t: &Theme, a: Agent, status: &Status, version: Option<
             .layout(Layout::right_to_left(Align::Center)),
     );
     let remove = w::tool_button(&mut right, t, ph::TRASH, tr("Remove"), false, 28.0)
-        .on_hover_text(tr("Takes it out of Opentern. Its chats stay."))
+        .tip(tr("Takes it out of Opentern. Its chats stay."))
         .clicked();
     right.add_space(8.0);
     let (dot, text) = match status {
@@ -840,7 +839,7 @@ fn card_head(ui: &mut Ui, t: &Theme, a: Agent, status: &Status, version: Option<
         let shown = crate::format::elide_to(p, &home_short(exe), &font, room - left);
         let g = p.text(pos2(left, low), Align2::LEFT_CENTER, shown, font, t.text3);
         ui.interact(g, egui::Id::new(("agent-card-path", a)), Sense::hover())
-            .on_hover_text(exe.to_string_lossy());
+            .tip(exe.to_string_lossy());
     }
     remove
 }

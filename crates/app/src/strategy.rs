@@ -9,6 +9,7 @@ use crate::claude::cursor;
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::shell::small_button;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::{Bar, Symbol, Timeframe};
 use opentern_engine::{Broker, Order, OrderKind, Props, Report, Trade};
@@ -386,7 +387,7 @@ impl App {
                 };
                 cursor::mark(ui, cursor::Spot::ReportSettings, settings.rect);
                 if settings
-                    .on_hover_text(tr(
+                    .tip(tr(
                         "Strategy settings: capital, order size, commission, slippage and margin",
                     ))
                     .clicked()
@@ -402,7 +403,7 @@ impl App {
                     };
                     ui.add_space(4.0);
                     if export
-                        .on_hover_text(tr("Export: save the list of trades as a CSV file"))
+                        .tip(tr("Export: save the list of trades as a CSV file"))
                         .clicked()
                     {
                         self.export_trades();
@@ -819,7 +820,7 @@ pub(crate) fn kpi(ui: &mut Ui, t: &Theme, w: f32, compact: bool, label: &str, va
             t.text3,
         );
         if !sub.is_empty() && !shown_sub {
-            resp.on_hover_text(sub);
+            resp.tip(sub);
         }
         return;
     }
@@ -848,7 +849,7 @@ pub(crate) fn kpi(ui: &mut Ui, t: &Theme, w: f32, compact: bool, label: &str, va
         } else if label_w + 10.0 + sw <= room {
             p.galley(pos2(r.right() - 12.0 - sw, r.top() + 9.0), sub_g, t.text2);
         } else {
-            resp.on_hover_text(sub);
+            resp.tip(sub);
         }
     }
 }

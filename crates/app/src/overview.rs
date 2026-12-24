@@ -12,6 +12,7 @@ use crate::i18n::{nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::motion::{self, lerp_color, with_alpha};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use crate::widgets as w;
 use egui::{Align, Align2, Color32, CornerRadius, Id, Layout, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_data::overview::{Board, Market, Member, Period, Sizing};
@@ -334,7 +335,7 @@ pub fn map_button(ui: &mut Ui, t: &Theme, active: bool, size: f32, tip: &str) ->
         let x2 = x + (r.right() - x) * 0.5;
         p.vline(x2, (r.top() + r.height() * 0.48)..=r.bottom(), s);
     }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(tip)
 }
 
 impl App {
@@ -396,7 +397,7 @@ impl App {
         if !(last.is_finite() && last > 0.0) {
             return;
         }
-        if let Some(Ok(rows)) = &mut self.side.hot {
+        for rows in self.lists.hot_rows() {
             for r in rows.iter_mut().filter(|r| r.symbol.id == id) {
                 r.last = last;
                 // Crypto hotlists rank by Binance's rolling 24 hours, not
@@ -419,8 +420,8 @@ impl App {
         let (mut feed, mut fetched) = (Vec::new(), Vec::new());
         for m in &b.members {
             let id = &m.symbol.id;
-            if self.quoted.contains(id) {
-                if let Some(&(last, prev)) = self.quotes.get(id) {
+            if self.follow.has(id) {
+                if let Some((last, prev)) = self.quote(id) {
                     feed.push((m.key.clone(), last, prev));
                 }
             } else {
@@ -437,6 +438,7 @@ impl App {
         }
         for (id, last, prev) in fetched {
             self.hot_quote(&id, last, prev);
+            self.quote_at.insert(id.clone(), Instant::now());
             self.quotes.insert(id, (last, prev));
         }
     }
@@ -444,13 +446,13 @@ impl App {
     /// The same for a newly fetched hotlist. Crypto rows' change is their
     /// exchange's rolling 24 hours, so only their price goes in, against
     /// the day's base the table already has.
-    pub(crate) fn share_hotlist(&mut self) {
-        let Some(Ok(rows)) = &self.side.hot else { return };
+    pub(crate) fn share_hotlist(&mut self, list: crate::side::HotList) {
+        let Some(Ok(rows)) = self.lists.hot(list) else { return };
         let (mut feed, mut fetched) = (Vec::new(), Vec::new());
         for r in rows {
             let id = &r.symbol.id;
-            let known = self.quotes.get(id).copied();
-            if self.quoted.contains(id) {
+            let known = self.quote(id);
+            if self.follow.has(id) {
                 if let Some((last, prev)) = known {
                     feed.push((id.clone(), last, prev));
                 }
@@ -470,6 +472,7 @@ impl App {
         }
         for (id, last, prev) in fetched {
             self.boards_quote(&id, last, prev);
+            self.quote_at.insert(id.clone(), Instant::now());
             self.quotes.insert(id, (last, prev));
         }
     }
@@ -655,8 +658,8 @@ impl App {
     fn overview_header(&mut self, ui: &mut Ui, t: &Theme) {
         // Its name where there's no room for more.
         let short = |m| match m {
-            Market::Us => tr("USA"),
-            Market::India => tr("India"),
+            Market::Us => "NYSE",
+            Market::India => "NSE",
             Market::Crypto => tr("Crypto"),
         };
         ui.spacing_mut().item_spacing.x = 4.0;
@@ -742,6 +745,13 @@ impl App {
             cursor::mark(ui, Spot::OverMap, map.rect);
             let back = map.clicked() && self.overview.chart.take().is_some();
             let room = ui.available_width() - if folds { 110.0 } else { chips + 64.0 };
+            // A narrower picker rather than no colour key on the right.
+            let keyed = room - LEGEND_ROOM;
+            let room = if self.overview.chart.is_none() && !folds && keyed >= 140.0 {
+                keyed
+            } else {
+                room
+            };
             let left = ui.cursor().min;
             let picked = analysis::picker(ui, t, "overview-chart", &mut self.overview.chart, &offered, room);
             let at = Rect::from_min_max(left, pos2(ui.min_rect().right(), ui.max_rect().bottom()));
@@ -793,7 +803,7 @@ impl App {
             .flatten();
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            if room > 150.0 && !slim {
+            if room > LEGEND_ROOM && !slim {
                 legend(ui, t, self.overview.period, board);
             }
             if let Some(e) = extended.filter(|_| room > 330.0) {
@@ -813,7 +823,7 @@ impl App {
                         .font(theme::regular(14.0))
                         .color(t.warn),
                 )
-                .on_hover_text(w);
+                .tip(w);
             }
         });
     }
@@ -1417,10 +1427,12 @@ fn extended_chip(ui: &mut Ui, t: &Theme, e: opentern_core::calendar::Extended) {
             .font(theme::medium(12.0))
             .color(col),
     )
-    .on_hover_text(tr(
+    .tip(tr(
         "Tiles show the regular session. Hover one for its extended-hours price.",
     ));
 }
+
+const LEGEND_ROOM: f32 = 150.0;
 
 /// −3% ▮▮▮▮▮▮▮ +3%, for the period's scale.
 pub(crate) fn legend(ui: &mut Ui, t: &Theme, period: Period, board: Option<&Board>) {
@@ -1455,7 +1467,7 @@ pub(crate) fn legend(ui: &mut Ui, t: &Theme, period: Period, board: Option<&Boar
             Sizing::Volume => trf!("Sized by 24h volume, from {}", b.source),
             Sizing::Equal => tr("Market caps didn't load, so every tile is the same size").into(),
         };
-        resp.on_hover_text(sized);
+        resp.tip(sized);
     }
 }
 

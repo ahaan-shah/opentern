@@ -34,6 +34,9 @@ pub struct Fundamentals {
     pub pat_margin: f64,
     pub net_income: f64,
     pub currency: String,
+    /// The share price the market cap and the ratios were taken at (0:
+    /// not known).
+    pub price: f64,
 }
 
 impl Default for Fundamentals {
@@ -54,6 +57,7 @@ impl Default for Fundamentals {
             pat_margin: f64::NAN,
             net_income: f64::NAN,
             currency: String::new(),
+            price: 0.0,
         }
     }
 }
@@ -194,6 +198,7 @@ pub(crate) fn parse(v: &serde_json::Value) -> Result<Fundamentals> {
         pat_margin: raw(&fd["profitMargins"]),
         net_income: net * fx,
         currency,
+        price: if last.is_finite() { last } else { 0.0 },
     })
 }
 
@@ -279,6 +284,8 @@ fn made_up(symbol: &Symbol) -> Fundamentals {
         pat_margin: pat_m,
         net_income: net,
         currency: symbol.currency.clone(),
+        // (Demo prices don't go with these.)
+        price: 0.0,
     }
 }
 

@@ -190,10 +190,13 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   left them out), NSE's IWF banding, historical float (past segments use
   the float known when they were made).
 - Board: tiles for the index's own numbers (one row when names fit, else
-  7 or 5 a row), then a table (logos, weight with a mini bar, price, 1D,
-  metrics under group bands with rules between groups; numbers coloured
-  by score, no cell boxes; P/E and EV/EBITDA rank lower-better,
-  loss-makers worst) or a treemap. **Compare** (top of the list once
+  7 or 5 a row), then a table in the Screener's look (0.4.0: logos, weight
+  with a mini bar, price in semibold, 1D as a pill, moves in green or red,
+  every other number plain and bright; the index's own row stays above) or
+  a treemap (coloured by score: P/E and EV/EBITDA rank lower-better,
+  loss-makers worst). **No boxes or washes behind the numbers** (the
+  maintainer, 24 Dec 2026: "too cluttery and in my face"; "keep it minimal,
+  yet so easy to glance"). **Compare** (top of the list once
   there are two indices): every index's own numbers side by side, table
   or map (tiles by members' total market cap). Index P/E = Σcap/Σearnings,
   EV/EBITDA = ΣEV/ΣEBITDA, margins revenue-weighted. `clean`: Yahoo's 0

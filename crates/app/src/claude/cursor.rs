@@ -1001,7 +1001,7 @@ impl App {
                     b.bars = charts.map(|c| (c.id, Arc::new(c.bars.clone()))).collect();
                 }
             }
-            "screener" => b.screen = Some((self.screener.setup.clone(), self.universe_label())),
+            "screener" => b.screen = Some((self.screener.setup.clone(), self.universe_name())),
             "strategy_lab" => b.lab = Some((self.lab_mode(), self.lab_rows())),
             "market_overview" => b.overview = self.overview_open(),
             _ => {}
@@ -1296,6 +1296,20 @@ impl App {
     /// Runs a tool call, or has it wait for the cursor (or for the calls
     /// before it): then `None`, and `poll_leads` runs and answers it.
     pub(crate) fn claude_tool(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
+        if a.get("_live").is_none() && !self.live_for(name, a) {
+            self.claude.waiting.push(super::control::Waiting {
+                chat,
+                request: request.to_string(),
+                id: id.clone(),
+                wait: super::control::Wait::Live {
+                    name: name.to_string(),
+                    args: a.clone(),
+                },
+                since: Instant::now(),
+            });
+            self.egui_ctx.request_repaint_after(Duration::from_millis(100));
+            return None;
+        }
         let free = self.claude.leads.is_empty() && !self.stepping();
         let steps = if free && self.agent_anim {
             self.agent_leads(name, a)
@@ -1741,12 +1755,11 @@ mod drive_tests {
         frames(&mut d, 4.0);
         assert!(!d.app.cursor.active() && stage(&d.ctx).is_none());
 
-        // Running it: the rows come in after Run is pressed.
-        call(
-            &mut d,
-            "screener",
-            json!({"action": "run", "universe": "Crypto majors"}),
-        );
+        // Running it on another list: the rows come in after Run is pressed.
+        let mut few = d.app.watchlists[0].clone();
+        (few.id, few.name) = (77, "Few".into());
+        d.app.watchlists.push(few);
+        call(&mut d, "screener", json!({"action": "run", "universe": "Few"}));
         frames(&mut d, 5.0);
         assert!(!d.app.cursor.playing());
 

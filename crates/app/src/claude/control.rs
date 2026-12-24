@@ -27,6 +27,12 @@ pub enum Wait {
         /// How many bars there were when older ones were last asked for.
         asked_at: Option<usize>,
     },
+    /// What the call `name(args)` reads, coming in: prices nothing on
+    /// screen follows, a chart that was asleep (`follow.rs`).
+    Live {
+        name: String,
+        args: Value,
+    },
     Screener,
     Lab,
     Snapshot,
@@ -294,6 +300,18 @@ impl App {
                             *asked_at = Some(n);
                             self.hub.send(opentern_data::Request::More { chart: self.chart.id });
                         }
+                        None
+                    }
+                }
+                Wait::Live { name, args } => {
+                    if self.live_for(name, args) || App::waited_enough(age) {
+                        let (name, mut args) = (name.clone(), args.clone());
+                        args["_live"] = json!(true);
+                        match self.claude_tool(w.chat, &w.request, &w.id, &name, &args) {
+                            Some(r) => Some(r),
+                            None => continue,
+                        }
+                    } else {
                         None
                     }
                 }
@@ -1192,6 +1210,44 @@ impl App {
             .or_else(|| self.watchlists.iter().position(|w| norm(&w.name) == norm(name)))
     }
 
+    /// The symbol a call names, found among the watchlists' when it leaves
+    /// the exchange out; the chart's when it names none.
+    fn symbol_named(&self, s: &str) -> String {
+        if s.is_empty() || self.chart.symbol.ticker().eq_ignore_ascii_case(s) {
+            return self.chart.symbol.id.clone();
+        }
+        let up = s.to_uppercase();
+        if up.contains(':') {
+            return up;
+        }
+        let known: Vec<opentern_core::Symbol> = self.watchlists.iter().flat_map(|w| w.symbols()).collect();
+        opentern_data::expr::resolve(&up, &known)
+    }
+
+    /// The symbols whose prices a call reads, on screen or not.
+    pub(crate) fn tool_quotes(&self, tool: &str, a: &Value) -> Vec<opentern_core::Symbol> {
+        match (tool, st(a, "action")) {
+            ("watchlist", "show") => self
+                .list_index(st(a, "name"))
+                .map(|k| self.watchlists[k].symbols())
+                .unwrap_or_default(),
+            ("watchlist", "list") => {
+                let mut all = self.watchlists[self.active_list].symbols();
+                all.extend(self.flags.iter().map(|f| f.symbol.clone()));
+                all
+            }
+            ("paper_trading", "order" | "close") => {
+                vec![opentern_core::Symbol::bare(&self.symbol_named(st(a, "symbol")))]
+            }
+            ("custom_index", "get") => self.index_named(st(a, "name")).map(|d| d.members).unwrap_or_default(),
+            ("custom_index", "compare" | "list") => {
+                let members = self.indices.defs.iter().flat_map(|d| d.members.iter().cloned());
+                members.collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
     fn watchlist_json(&self, k: usize) -> Value {
         use crate::watchlists::Item;
         let w = &self.watchlists[k];
@@ -1201,7 +1257,7 @@ impl App {
             .map(|i| match i {
                 Item::Section { section, .. } => json!({"section": section}),
                 Item::Symbol(s) => {
-                    let q = self.quotes.get(&s.id);
+                    let q = self.quote(&s.id);
                     json!({
                         "symbol": s.id,
                         "last": q.map(|q| q.0),
@@ -1514,37 +1570,35 @@ impl App {
         use crate::screener::Field;
         let sc = &self.screener;
         let setup = &sc.setup;
-        let mut rows: Vec<&crate::screener::Row> = sc.rows.iter().filter(|r| r.passes(&setup.filters)).collect();
+        let members = || sc.rows.iter().filter(|r| !r.whole);
+        let mut rows: Vec<&crate::screener::Row> = members().filter(|r| r.passes(&setup.filters)).collect();
         rows.sort_by(|a, b| {
             b.get(Field::Change)
                 .partial_cmp(&a.get(Field::Change))
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
-        let out: Vec<Value> = rows
-            .iter()
-            .take(top)
-            .map(|r| {
-                let mut o = serde_json::Map::new();
-                o.insert("symbol".into(), json!(r.symbol.id));
-                for f in Field::all(&setup.scripts) {
-                    let v = r.get(f);
-                    if v.is_finite() {
-                        o.insert(f.key(), json!(crate::format::sound(v)));
-                    }
+        let row = |r: &crate::screener::Row| {
+            let mut o = serde_json::Map::new();
+            o.insert("symbol".into(), json!(r.symbol.id));
+            for f in Field::all(&setup.scripts) {
+                let v = r.get(f);
+                if v.is_finite() {
+                    o.insert(f.key(), json!(crate::format::sound(v)));
                 }
-                Value::Object(o)
-            })
-            .collect();
+            }
+            Value::Object(o)
+        };
+        let out: Vec<Value> = rows.iter().take(top).map(|r| row(r)).collect();
         let errors: Vec<Value> = sc
             .rows
             .iter()
             .filter_map(|r| r.error.as_ref().map(|e| json!({"symbol": r.symbol.id, "error": e})))
             .collect();
-        pretty(&json!({
+        let mut v = json!({
             "status": sc.status,
             "universe": self.universe_name(),
             "timeframe": setup.tf,
-            "symbols": sc.rows.len(),
+            "symbols": members().count(),
             "passing_filters": rows.len(),
             "rows": out,
             "errors": errors,
@@ -1553,7 +1607,12 @@ impl App {
                 Field::Script(i) => Some(json!({"column": f.key(), "name": self.screen_col_name(i as usize)})),
                 _ => None,
             }).collect::<Vec<_>>(),
-        }))
+        });
+        // A custom index's own figures, beside its members'.
+        if let Some(r) = sc.whole() {
+            v["index"] = row(r);
+        }
+        pretty(&v)
     }
 
     /// A screener column by the agent's name for it (`rsi`, `script_2`), or
@@ -1615,31 +1674,16 @@ impl App {
     }
 
     pub(crate) fn tool_screener(&mut self, (chat, request, id): (u64, &str, &Value), a: &Value) -> Option<Value> {
-        use crate::screener::{Field, Filter, Op, ScreenScript, ScriptCol, Universe};
+        use crate::screener::{Field, Filter, Op, ScreenScript, ScriptCol};
         self.poll_screener();
         let action = st(a, "action");
         if matches!(action, "set" | "run") {
             let u = st(a, "universe");
             if !u.is_empty() {
-                let preset = crate::screener::presets()
-                    .into_iter()
-                    .map(|(n, _)| n)
-                    .find(|n| norm(n) == norm(crate::screener::preset_name(u)));
-                let list = self.watchlists.iter().find(|w| norm(&w.name) == norm(u)).map(|w| w.id);
-                self.screener.setup.universe = match (list, preset) {
-                    (Some(id), _) => Universe::Watchlist(id),
-                    (None, Some(p)) => Universe::Preset(p.to_string()),
-                    _ => {
-                        return Some(error(format!(
-                            "No watchlist or preset called \"{u}\". Presets: {}.",
-                            crate::screener::presets()
-                                .iter()
-                                .map(|(n, _)| *n)
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        )));
-                    }
-                };
+                match self.universe_named(u) {
+                    Ok(u) => self.screener.setup.universe = u,
+                    Err(e) => return Some(error(e)),
+                }
             }
             let tf = st(a, "timeframe");
             if !tf.is_empty() {
@@ -1753,6 +1797,9 @@ impl App {
         }
         Some(match action {
             "run" => {
+                if self.universe(&self.screener.setup.universe).is_none() {
+                    return Some(error(format!("Nothing to screen. {}", self.universes_there())));
+                }
                 self.run_screener();
                 self.agent_opens(chat, Piece::Tab(Tab::Screener));
                 if self.screener.pending == 0 {
@@ -1801,8 +1848,8 @@ impl App {
                         }
                         o
                     }).collect::<Vec<_>>(),
-                    "presets": crate::screener::presets().iter().map(|(n, _)| *n).collect::<Vec<_>>(),
                     "watchlists": self.watchlists.iter().map(|w| w.name.clone()).collect::<Vec<_>>(),
+                    "custom_indices": self.indices.defs.iter().map(|d| d.name.clone()).collect::<Vec<_>>(),
                     "fields": Field::all(&s.scripts).iter().map(|x| x.key()).collect::<Vec<_>>(),
                     "hidden_columns": s.hidden.iter().map(|x| x.key()).collect::<Vec<_>>(),
                 }))
@@ -1899,23 +1946,9 @@ impl App {
     pub(crate) fn tool_paper(&mut self, a: &Value) -> Value {
         use opentern_engine::paper::{Kind, Ticket};
         let now = crate::alerts::now_ms();
-        let resolve = |app: &App, s: &str| -> String {
-            if s.is_empty() {
-                return app.chart.symbol.id.clone();
-            }
-            let up = s.to_uppercase();
-            if up.contains(':') {
-                return up;
-            }
-            if app.chart.symbol.ticker().eq_ignore_ascii_case(s) {
-                return app.chart.symbol.id.clone();
-            }
-            let known: Vec<opentern_core::Symbol> = app.watchlists.iter().flat_map(|w| w.symbols()).collect();
-            opentern_data::expr::resolve(&up, &known)
-        };
         let r = match st(a, "action") {
             "order" => {
-                let symbol = resolve(self, st(a, "symbol"));
+                let symbol = self.symbol_named(st(a, "symbol"));
                 let buy = !matches!(norm(st(a, "side")).as_str(), "sell" | "short");
                 let Some(qty) = num(a, "qty") else {
                     return error("order needs \"qty\".");
@@ -1976,7 +2009,7 @@ impl App {
                 _ => Err("modify needs \"order_id\" and \"price\".".into()),
             },
             "close" => {
-                let symbol = resolve(self, st(a, "symbol"));
+                let symbol = self.symbol_named(st(a, "symbol"));
                 match (self.paper.account.position(&symbol).is_some(), self.last_price(&symbol)) {
                     (false, _) => Err(format!("No open position in {symbol}.")),
                     (true, None) => Err(format!("No price for {symbol} yet.")),
@@ -3027,8 +3060,7 @@ mod drive_tests {
         let tickers: Vec<String> = d.app.indices.defs.iter().map(|x| x.ticker.clone()).collect();
         for t in &tickers {
             let board = d.app.index_board(t).unwrap();
-            let q = crate::app::App::index_quotes(d.app.demo, &d.app.quotes).clone();
-            let set = d.app.indices.index_set(t, &q).unwrap();
+            let set = d.app.indices.index_set(t).unwrap();
             let bench = set.bench.as_ref().unwrap();
             println!("{t}: {} members", set.items.len());
             for it in &set.items {

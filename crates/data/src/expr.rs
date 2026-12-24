@@ -10,8 +10,8 @@ use crate::provider::{Error, Live, Provider, Result};
 use crossbeam_channel::{RecvTimeoutError, unbounded};
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
 use std::collections::BTreeMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -389,11 +389,24 @@ pub fn is_custom(id: &str) -> bool {
     id.starts_with(CUSTOM)
 }
 
+/// Counts the changes to them (`customs_changed`).
+static CHANGES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Replaces every custom index (id → segments).
 pub fn set_customs(all: impl IntoIterator<Item = (String, Segments)>) {
     if let Ok(mut m) = customs().write() {
-        *m = all.into_iter().collect();
+        let all = all.into_iter().collect();
+        if *m != all {
+            *m = all;
+            CHANGES.fetch_add(1, Ordering::Release);
+        }
     }
+}
+
+/// Goes up whenever an index's weights change: whatever holds on to its
+/// formula reads it again (the quote worker).
+pub(crate) fn customs_changed() -> u64 {
+    CHANGES.load(Ordering::Acquire)
 }
 
 /// A custom index's segments.
@@ -497,6 +510,8 @@ pub struct ExprProvider {
     segs: Vec<Seg>,
     legs: Vec<(Symbol, Arc<dyn Provider>)>,
     demo: bool,
+    /// Each leg's newest bar as last downloaded: a stream goes on from them.
+    newest: Mutex<Vec<Option<Bar>>>,
 }
 
 /// A leg's error with the leg's name in front ("NSE:TATAMOTORS: …"); a
@@ -558,7 +573,12 @@ impl ExprProvider {
                 (s, p)
             })
             .collect();
-        Some(ExprProvider { segs, legs, demo })
+        Some(ExprProvider {
+            segs,
+            newest: Mutex::new(vec![None; ids.len()]),
+            legs,
+            demo,
+        })
     }
 
     /// Runs `f` for every leg at once (a custom index can have dozens) and
@@ -578,10 +598,95 @@ impl ExprProvider {
                 .collect()
         });
         let mut all = Vec::new();
-        for ((s, _), r) in self.legs.iter().zip(results) {
-            all.push(r.map_err(|e| named(s, e))?);
+        let held = &self.segs.last().expect("a segment").used;
+        for (k, ((s, _), r)) in self.legs.iter().zip(results).enumerate() {
+            all.push(match r {
+                // Held only once, and gone since: those days are left out.
+                Err(Error::Bad(m)) if !held.contains(&k) && m.contains(crate::provider::GONE) => Vec::new(),
+                r => r.map_err(|e| named(s, e))?,
+            });
         }
+        let mut newest = self.newest.lock().unwrap_or_else(|e| e.into_inner());
+        newest.resize(all.len(), None);
+        for (n, bars) in newest.iter_mut().zip(&all) {
+            if let Some(b) = bars.last()
+                && n.is_none_or(|n| b.time >= n.time)
+            {
+                *n = Some(*b);
+            }
+        }
+        drop(newest);
         Ok(combine_segs(&self.segs, &all))
+    }
+}
+
+/// The legs' latest bars, by time, and what the formula makes of them. A
+/// leg's bar that closed is worked in on its own time, though another
+/// leg's next one may have started.
+struct Latest<'a> {
+    seg: &'a Seg,
+    rows: BTreeMap<i64, Vec<Option<Bar>>>,
+    /// Each leg's close before the first row.
+    before: Vec<Option<f64>>,
+    sent: BTreeMap<i64, Bar>,
+}
+
+impl<'a> Latest<'a> {
+    /// Bars to look back on.
+    const KEPT: usize = 3;
+
+    fn new(seg: &'a Seg, legs: usize) -> Latest<'a> {
+        Latest {
+            seg,
+            rows: BTreeMap::new(),
+            before: vec![None; legs],
+            sent: BTreeMap::new(),
+        }
+    }
+
+    /// A leg's bar. The formula's bars that it changes, oldest first.
+    fn add(&mut self, leg: usize, b: Bar) -> Vec<Bar> {
+        let n = self.before.len();
+        let first = self.rows.keys().next().copied();
+        if self.rows.len() >= Self::KEPT && first.is_some_and(|t| b.time < t) {
+            return Vec::new();
+        }
+        self.rows.entry(b.time).or_insert_with(|| vec![None; n])[leg] = Some(b);
+        while self.rows.len() > Self::KEPT {
+            let (t, row) = self.rows.pop_first().expect("some");
+            self.sent.remove(&t);
+            for (c, b) in self.before.iter_mut().zip(row) {
+                *c = b.map(|b| b.close).or(*c);
+            }
+        }
+        let mut close = self.before.clone();
+        let mut out = Vec::new();
+        for (&t, row) in &self.rows {
+            // Legs without a bar then count at their last close.
+            let flat = |c: f64| Bar {
+                time: t,
+                open: c,
+                high: c,
+                low: c,
+                close: c,
+                quote_volume: None,
+                volume: 0.0,
+            };
+            let full: Vec<Option<Bar>> = row.iter().zip(&close).map(|(b, c)| b.or(c.map(flat))).collect();
+            for (c, b) in close.iter_mut().zip(&full) {
+                *c = b.map(|b| b.close).or(*c);
+            }
+            if t < b.time {
+                continue;
+            }
+            if let Some(bar) = combine_at(self.seg, &full, t)
+                && self.sent.get(&t) != Some(&bar)
+            {
+                self.sent.insert(t, bar);
+                out.push(bar);
+            }
+        }
+        out
     }
 }
 
@@ -631,10 +736,41 @@ impl Provider for ExprProvider {
         let mut threads = Vec::new();
         // Only the current segment's legs stream; the live bar uses it.
         let live = self.segs.last().expect("a segment").clone();
-        for (k, (s, p)) in self.legs.iter().enumerate() {
-            if !live.used.contains(&k) {
-                continue;
+        let newest = self.newest.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let newest = |k: usize| newest.get(k).copied().flatten();
+        let mut latest = Latest::new(&live, self.legs.len());
+        for &k in &live.used {
+            if let Some(b) = newest(k) {
+                latest.add(k, b);
             }
+        }
+        // (The first live price sends the newest bar, changed or not.)
+        latest.sent.clear();
+        // Many of Yahoo's go together.
+        let batched = |k: &usize| !self.demo && crate::basket::batched(&self.legs[*k].0);
+        let (mut many, mut own): (Vec<usize>, Vec<usize>) = live.used.iter().copied().partition(batched);
+        if many.len() < crate::basket::MANY {
+            own.append(&mut many);
+        }
+        if !many.is_empty() {
+            let legs: Vec<crate::basket::Leg> = many
+                .iter()
+                .map(|&k| crate::basket::Leg {
+                    at: k,
+                    symbol: self.legs[k].0.clone(),
+                    provider: self.legs[k].1.clone(),
+                    bar: newest(k),
+                })
+                .collect();
+            let names: BTreeMap<usize, Symbol> = legs.iter().map(|l| (l.at, l.symbol.clone())).collect();
+            let (tx, stop) = (tx.clone(), stop.clone());
+            threads.push(std::thread::spawn(move || {
+                let mut tell = |k: usize, r: Result<Bar>| tx.send((k, r.map_err(|e| named(&names[&k], e)))).is_ok();
+                crate::basket::follow(legs, tf, &mut tell, &|| stop.load(Ordering::Relaxed));
+            }));
+        }
+        for k in own {
+            let (s, p) = &self.legs[k];
             let (s, p, tx, stop) = (s.clone(), p.clone(), tx.clone(), stop.clone());
             threads.push(std::thread::spawn(move || {
                 let mut backoff = Duration::from_secs(2);
@@ -659,42 +795,15 @@ impl Provider for ExprProvider {
             }));
         }
         drop(tx);
-        let mut last: Vec<Option<Bar>> = vec![None; self.legs.len()];
         let mut failing: Vec<bool> = vec![false; self.legs.len()];
-        let result = loop {
+        let result = 'run: loop {
             match rx.recv_timeout(Duration::from_millis(250)) {
                 Ok((k, Ok(b))) => {
-                    last[k] = Some(b);
                     failing[k] = false;
-                    // Once every leg has a price: legs behind the newest
-                    // bar count at their last close.
-                    let Some(t) = live.used.iter().filter_map(|&i| last[i]).map(|b| b.time).max() else {
-                        continue;
-                    };
-                    let row: Vec<Option<Bar>> = last
-                        .iter()
-                        .map(|b| {
-                            b.map(|b| {
-                                if b.time == t {
-                                    b
-                                } else {
-                                    Bar {
-                                        time: t,
-                                        open: b.close,
-                                        high: b.close,
-                                        low: b.close,
-                                        close: b.close,
-                                        quote_volume: None,
-                                        volume: 0.0,
-                                    }
-                                }
-                            })
-                        })
-                        .collect();
-                    if let Some(bar) = combine_at(&live, &row, t)
-                        && !sink(Live::Bar(bar))
-                    {
-                        break Ok(());
+                    for bar in latest.add(k, b) {
+                        if !sink(Live::Bar(bar)) {
+                            break 'run Ok(());
+                        }
                     }
                 }
                 Ok((k, Err(e))) => {
@@ -830,6 +939,28 @@ mod tests {
         let e = p.stream(&Symbol::bare("X"), tf, &mut |_| true).unwrap_err().to_string();
         assert!(e.ends_with(": Yahoo is too slow to answer right now."), "{e}");
         assert!(e.starts_with('A') || e.starts_with('B'), "{e}");
+    }
+
+    #[test]
+    fn a_member_closing_late_is_worked_into_its_own_bar() {
+        let p = ExprProvider::from_segments(&[(i64::MIN, "1*A + 2*B".into())], true).unwrap();
+        let mut l = Latest::new(&p.segs[0], 2);
+        let flat = |t: i64, c: f64| bar(t, c, c, c, c);
+        let closes = |v: Vec<Bar>| v.iter().map(|b| (b.time, b.close)).collect::<Vec<_>>();
+        assert!(l.add(0, flat(1, 10.0)).is_empty(), "B has no price yet");
+        assert_eq!(closes(l.add(1, flat(1, 5.0))), [(1, 20.0)]);
+        // A goes on to the next bar; B counts at its last close there.
+        assert_eq!(closes(l.add(0, flat(2, 11.0))), [(2, 21.0)]);
+        // B's last trade in the bar before comes in after that.
+        assert_eq!(closes(l.add(1, flat(1, 6.0))), [(1, 22.0), (2, 23.0)]);
+        assert!(l.add(1, flat(1, 6.0)).is_empty(), "nothing new");
+        assert_eq!(closes(l.add(1, flat(2, 7.0))), [(2, 25.0)]);
+        // Old ones leave, their closes stay.
+        for t in 3..=6 {
+            assert_eq!(closes(l.add(0, flat(t, 1.0))), [(t, 15.0)]);
+        }
+        assert_eq!(l.rows.len(), 3);
+        assert!(l.add(1, flat(2, 9.0)).is_empty(), "too old");
     }
 
     #[test]

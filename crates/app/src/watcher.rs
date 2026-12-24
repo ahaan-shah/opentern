@@ -91,6 +91,11 @@ impl Watcher {
         }
     }
 
+    /// The symbols the alerts watch (one on two intervals twice).
+    pub fn symbols(&self) -> impl Iterator<Item = &Symbol> {
+        self.feeds.values().map(|f| &f.symbol)
+    }
+
     /// Opens sessions for these alerts' symbols and closes the rest.
     pub fn sync<'a>(&mut self, alerts: impl Iterator<Item = &'a Alert>, send: &dyn Fn(Request)) {
         let mut wanted: HashMap<String, (Symbol, Timeframe)> = HashMap::new();
@@ -137,6 +142,19 @@ impl Watcher {
             );
         }
         self.runs.retain(|(id, _), _| ids.contains(id));
+    }
+
+    /// Forgets these symbols' data (indices whose weights changed): `sync`
+    /// opens them again.
+    pub fn start_over(&mut self, symbols: &[Symbol], send: &dyn Fn(Request)) {
+        let on = |id: &str| symbols.iter().any(|s| s.id == id);
+        self.feeds.retain(|_, f| {
+            if on(&f.symbol.id) {
+                send(Request::Close { chart: f.session });
+            }
+            !on(&f.symbol.id)
+        });
+        self.runs.retain(|(_, id), _| !on(id));
     }
 
     /// Takes the hub events meant for its sessions; hands back the rest.

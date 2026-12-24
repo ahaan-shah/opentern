@@ -18,6 +18,7 @@ use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align, Align2, CornerRadius, Layout, Rect, Sense, Ui, pos2, vec2};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
@@ -132,7 +133,7 @@ impl ChartSettings {
         ui.add_space(8.0);
         let changed = if self.app_wide {
             crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts"))
-                .on_hover_text(tr("Also change the charts already open, in every workspace"))
+                .tip(tr("Also change the charts already open, in every workspace"))
                 .changed()
         } else {
             crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts in current workspace")).changed()
@@ -210,7 +211,7 @@ impl ChartSettings {
                         motion::with_alpha(motion::lerp_color(t.text3, t.neg, motion::hover(&b)), near),
                     );
                 }
-                if b.on_hover_text(tr("Delete")).clicked() {
+                if b.tip(tr("Delete")).clicked() {
                     app.delete_template(TemplateKind::Chart, &tpl.name);
                 } else if resp.clicked()
                     && let Ok(mut s) = serde_json::from_str::<ChartStyle>(&tpl.json)
@@ -395,7 +396,7 @@ fn theme_color(ui: &mut Ui, t: &Theme, c: &mut Option<Rgba>, fallback: egui::Col
     }
     if c.is_some()
         && crate::widgets::text_link(ui, t, tr("Theme"))
-            .on_hover_text(tr("Follow the app theme"))
+            .tip(tr("Follow the app theme"))
             .clicked()
     {
         *c = None;
@@ -488,7 +489,7 @@ fn session_rows(ui: &mut Ui, t: &Theme, ext: &mut bool) -> bool {
     let mut changed = false;
     form_row(ui, t, tr("Extended trading hours"), |ui| {
         changed = crate::widgets::checkbox(ui, ext, "")
-            .on_hover_text(tr("Pre-market and after hours for US stocks, on intraday charts"))
+            .tip(tr("Pre-market and after hours for US stocks, on intraday charts"))
             .changed();
     });
     changed

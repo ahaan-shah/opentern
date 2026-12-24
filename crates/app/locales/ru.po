@@ -965,6 +965,9 @@ msgstr "Баров на символ"
 msgid "Bars style"
 msgstr "Стиль баров"
 
+msgid "Base"
+msgstr "База"
+
 msgid "Base Line"
 msgstr "Базовая линия"
 
@@ -1105,9 +1108,6 @@ msgstr "Размер блока"
 
 msgid "Boxing Day"
 msgstr "День подарков"
-
-msgid "Brazilian Markets"
-msgstr "Рынки Бразилии"
 
 msgid "Brazilian stocks"
 msgstr "Бразильские акции"
@@ -1606,6 +1606,9 @@ msgstr "Нажмите + у ценовой шкалы, чтобы добавит
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Нажмите + в заголовке раздела, чтобы добавить инструмент сразу в него."
 
+msgid "Click to put the best of these on the chart"
+msgstr "Щёлкните, чтобы применить лучшие на графике"
+
 msgid "Close"
 msgstr "Закрыть"
 
@@ -2037,6 +2040,12 @@ msgstr "Учитывает только акции в свободном обр�
 msgid "Create"
 msgstr "Создать"
 
+msgid "Create a watchlist or an index first"
+msgstr "Сначала создайте список или индекс"
+
+msgid "Create a watchlist or an index to run the screener"
+msgstr "Создайте список или индекс, чтобы запустить скринер"
+
 msgid "Create alert"
 msgstr "Создать оповещение"
 
@@ -2079,9 +2088,6 @@ msgstr "Крипто"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "Крипто (Binance, Bybit, OKX, Coinbase, Kraken) и Yahoo работают без ключей. Добавьте ключ для источника, которому нужен счёт. Ключи хранятся в системной связке ключей."
-
-msgid "Crypto majors"
-msgstr "Основные криптовалюты"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "Ctrl+клик по рисункам или рамка с Ctrl, чтобы двигать, перекрашивать или удалять их вместе."
@@ -3482,15 +3488,6 @@ msgstr "Индекс"
 msgid "India"
 msgstr "Индия"
 
-msgid "Indian Markets"
-msgstr "Рынки Индии"
-
-msgid "Indian large caps"
-msgstr "Крупные компании Индии"
-
-msgid "Indian stocks"
-msgstr "Акции Индии"
-
 msgid "Indicator"
 msgstr "Индикатор"
 
@@ -3759,6 +3756,9 @@ msgstr "Последняя копия {when}"
 
 msgid "Last bar"
 msgstr "Последний бар"
+
+msgid "Last rebalanced"
+msgstr "Последняя ребалансировка"
 
 #, message
 msgid "Last rebalanced {0}."
@@ -4659,6 +4659,12 @@ msgstr "НОВЫЙ СКРИПТ"
 msgid "NIFTY 500"
 msgstr ""
 
+msgid "NSE · BSE"
+msgstr ""
+
+msgid "NYSE · NASDAQ"
+msgstr ""
+
 msgid "Nairobi"
 msgstr "Найроби"
 
@@ -4800,6 +4806,9 @@ msgstr "Следующее совпадение"
 
 msgid "Next match ({0})"
 msgstr "Следующее совпадение ({0})"
+
+msgid "Next rebalance"
+msgstr "Следующая ребалансировка"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -4998,6 +5007,9 @@ msgstr "Пока недостаточно недель истории"
 
 msgid "Not installed"
 msgstr "Не установлено"
+
+msgid "Not run"
+msgstr "Не запускалось"
 
 msgid "Not saved"
 msgstr "Не сохранено"
@@ -6083,6 +6095,9 @@ msgstr "Ребалансировать сейчас: загрузить теку
 msgid "Rebalance {0}"
 msgstr "Ребалансировать {0}"
 
+msgid "Rebalanced every 1 April and 1 October"
+msgstr "Ребалансировка каждое 1 апреля и 1 октября"
+
 #, message
 msgid "Rebalanced {0}"
 msgstr "Ребалансировано: {0}"
@@ -6909,6 +6924,9 @@ msgstr ""
 msgid "Shapes"
 msgstr "Фигуры"
 
+msgid "Share of the map"
+msgstr "Доля карты"
+
 msgid "Sharpe"
 msgstr "Шарп"
 
@@ -7623,9 +7641,6 @@ msgstr "Файл слишком велик для импорта."
 msgid "That isn't an Opentern export file."
 msgstr "Это не файл экспорта Opentern."
 
-msgid "That list has no symbols."
-msgstr "В этом списке нет символов."
-
 #, message
 msgid "That price isn't valid."
 msgstr "Недопустимая цена."
@@ -8162,20 +8177,8 @@ msgstr "Печатайте где угодно"
 msgid "UO"
 msgstr ""
 
-msgid "US Markets"
-msgstr "Рынки США"
-
-msgid "US and Indian stocks"
-msgstr "Акции США и Индии"
-
 msgid "US index futures"
 msgstr "Фьючерсы на индексы США"
-
-msgid "US large caps"
-msgstr "Крупные компании США"
-
-msgid "US stocks"
-msgstr "Акции США"
 
 msgid "USA"
 msgstr "США"
@@ -9087,12 +9090,6 @@ msgstr "к SMA 50 %"
 msgid "your other device"
 msgstr "другое устройство"
 
-msgid "{0}\nNo new price for {1}"
-msgstr "{0}\nНовой цены нет {1}"
-
-msgid "{0}\n{1}% of the map\n{2}: {3}"
-msgstr "{0}\n{1}% карты\n{2}: {3}"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Добавить список"
 
@@ -9466,9 +9463,6 @@ msgstr "{ticker} {study}: любой вызов alert()"
 
 msgid "{ticker} {title} {0} the price"
 msgstr "{ticker} {title} {0} цену"
-
-msgid "{tip}\nClick to put the best of these on the chart"
-msgstr "{tip}\nЩёлкните, чтобы применить лучшие на графике"
 
 #, message
 msgid "{title} {0} the price"

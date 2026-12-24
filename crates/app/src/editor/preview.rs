@@ -100,7 +100,7 @@ fn csv_table(ui: &mut Ui, t: &Theme, key: &str, text: &str) {
                     let shown = p.text(spot, Align2::LEFT_CENTER, &g, f.clone(), c.text);
                     if g != **s && ui.rect_contains_pointer(shown) {
                         let tip = egui::Id::new("csv-tip");
-                        egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), tip, r).show(|ui| ui.label(&**s));
+                        crate::tip::at(ui.ctx(), ui.layer_id(), tip, Some(r), &crate::tip::plain(s));
                     }
                 }
             };

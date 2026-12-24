@@ -15,6 +15,7 @@ use crate::icons::ph;
 use crate::shell::small_button;
 use crate::strategy::{Fmt, closed_broker, kpi, num, pct, table, time_text, tone};
 use crate::theme::{self, Theme};
+use crate::tip::Tip;
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::{Bar, Symbol, Timeframe};
 use opentern_engine::Broker;
@@ -92,7 +93,7 @@ pub struct LabSetup {
     pub out_sample: usize,
     pub anchored: bool,
     pub mc: McSetup,
-    pub universe: crate::screener::Universe,
+    pub universe: crate::universe::Universe,
     pub port_bars: usize,
     /// Parameter tables by study id (`pine:file.pine`, …).
     pub params: HashMap<String, Vec<ParamRow>>,
@@ -110,7 +111,7 @@ impl Default for LabSetup {
             out_sample: 100,
             anchored: false,
             mc: McSetup::default(),
-            universe: crate::screener::Universe::Preset("Crypto majors".into()),
+            universe: Default::default(),
             port_bars: 2000,
             params: HashMap::new(),
         }
@@ -608,19 +609,12 @@ impl App {
             self.lab.status = nt!("This strategy reads another indicator, so it can't run on other symbols.").into();
             return;
         }
-        let symbols = match &self.lab.setup.universe {
-            crate::screener::Universe::Watchlist(id) => self
-                .watchlists
-                .iter()
-                .find(|w| w.id == *id)
-                .map(|w| w.symbols())
-                .unwrap_or_default(),
-            crate::screener::Universe::Preset(name) => crate::screener::preset(name),
-        };
-        if symbols.is_empty() {
-            self.lab.status = nt!("That list has no symbols.").into();
+        let Some((universe, _)) = self.universe(&self.lab.setup.universe) else {
+            self.lab.status = nt!("Create a watchlist or an index first").into();
             return;
-        }
+        };
+        let symbols = self.universe_symbols(&universe);
+        self.lab.setup.universe = universe;
         let capital = self
             .strategies
             .current()
@@ -931,16 +925,7 @@ impl App {
         }
         let u = st("universe");
         if !u.is_empty() {
-            let list = self.watchlists.iter().find(|w| norm(&w.name) == norm(&u)).map(|w| w.id);
-            let preset = crate::screener::presets()
-                .into_iter()
-                .map(|(p, _)| p)
-                .find(|p| norm(p) == norm(crate::screener::preset_name(&u)));
-            self.lab.setup.universe = match (list, preset) {
-                (Some(id), _) => crate::screener::Universe::Watchlist(id),
-                (None, Some(p)) => crate::screener::Universe::Preset(p.to_string()),
-                _ => return Err(format!("No watchlist or preset called \"{u}\".")),
-            };
+            self.lab.setup.universe = self.universe_named(&u)?;
         }
         if let Some(ps) = a.get("params").and_then(|v| v.as_array()) {
             let meta = self.lab_target()?.meta;
@@ -1005,7 +990,7 @@ impl App {
             "out_sample": s.out_sample,
             "anchored": s.anchored,
             "monte_carlo": s.mc,
-            "portfolio_universe": format!("{:?}", s.universe),
+            "portfolio_universe": self.universe(&s.universe).map(|u| u.1),
             "portfolio_bars": s.port_bars,
             "params": params,
             "status": self.lab.status,
@@ -1217,13 +1202,13 @@ impl App {
                     };
                     if has {
                         if small_button(ui, t, tr("JSON"), false)
-                            .on_hover_text(tr("Save the results as JSON"))
+                            .tip(tr("Save the results as JSON"))
                             .clicked()
                         {
                             self.lab_export(true);
                         }
                         if small_button(ui, t, tr("CSV"), false)
-                            .on_hover_text(tr("Save the results as CSV"))
+                            .tip(tr("Save the results as CSV"))
                             .clicked()
                         {
                             self.lab_export(false);
@@ -1404,7 +1389,7 @@ impl App {
                     });
                     row(ui, t, tr("Anchored"), |ui| {
                         crate::widgets::checkbox(ui, &mut s.anchored, "")
-                            .on_hover_text(tr("Every in-sample window starts at the first bar"));
+                            .tip(tr("Every in-sample window starts at the first bar"));
                     });
                 }
                 let setup = self.lab_opt_setup(meta);
@@ -1470,44 +1455,15 @@ impl App {
                 });
             }
             Mode::Portfolio => {
-                let current = match &self.lab.setup.universe {
-                    crate::screener::Universe::Watchlist(id) => self
-                        .watchlists
-                        .iter()
-                        .find(|w| w.id == *id)
-                        .map(|w| w.name.clone())
-                        .unwrap_or_else(|| "Watchlist".into()),
-                    crate::screener::Universe::Preset(n) => tr(crate::screener::preset_name(n)).to_string(),
-                };
-                let lists = self.watchlists.clone();
-                let s = &mut self.lab.setup;
+                let now = self.lab.setup.universe.clone();
                 row(ui, t, tr("Symbols"), |ui| {
-                    crate::widgets::combo("lab-universe")
-                        .selected_text(current)
-                        .width(ui.available_width().min(150.0))
-                        .truncate()
-                        .show_ui(ui, |ui| {
-                            for (name, _) in crate::screener::presets() {
-                                let u = crate::screener::Universe::Preset(name.into());
-                                if crate::widgets::option(ui, s.universe == u, tr(name)).clicked() {
-                                    s.universe = u;
-                                }
-                            }
-                            ui.separator();
-                            for wl in &lists {
-                                let u = crate::screener::Universe::Watchlist(wl.id);
-                                if crate::widgets::option(
-                                    ui,
-                                    s.universe == u,
-                                    format!("{}  {}", ph::LIST_BULLETS, wl.name),
-                                )
-                                .clicked()
-                                {
-                                    s.universe = u;
-                                }
-                            }
-                        });
+                    let width = ui.available_width().min(150.0);
+                    let empty = tr("Create a watchlist or an index first");
+                    if let Some(u) = self.universe_picker(ui, "lab-universe", width, &now, None, empty) {
+                        self.lab.setup.universe = u;
+                    }
                 });
+                let s = &mut self.lab.setup;
                 row(ui, t, tr("Bars per symbol"), |ui| {
                     crate::widgets::whole(
                         ui,
@@ -1618,7 +1574,7 @@ impl App {
                         .collect();
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if small_button(ui, t, tr("Apply best"), false)
-                            .on_hover_text(tr("Put the best inputs on the chart's strategy"))
+                            .tip(tr("Put the best inputs on the chart's strategy"))
                             .clicked()
                         {
                             apply = Some(b.values.clone());
@@ -1633,7 +1589,7 @@ impl App {
                         );
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                             ui.add(egui::Label::new(egui::RichText::new(&text).color(t.text2)).truncate())
-                                .on_hover_text(&text);
+                                .tip(&text);
                         });
                     });
                 }
@@ -1720,8 +1676,7 @@ impl App {
                     t.text3,
                 );
                 if shown != *h {
-                    ui.interact(cell, ui.id().with(("lab-head", k)), Sense::hover())
-                        .on_hover_text(h);
+                    ui.interact(cell, ui.id().with(("lab-head", k)), Sense::hover()).tip(h);
                 }
             }
             ui.painter().hline(r.x_range(), r.bottom(), Stroke::new(1.0, t.border));
@@ -1776,7 +1731,7 @@ impl App {
                         } else if resp.clicked() {
                             self.lab.selected = Some(i);
                         }
-                        resp.on_hover_text(tr("Double-click to put these inputs on the chart"));
+                        resp.tip(tr("Double-click to put these inputs on the chart"));
                     }
                 });
         });
@@ -1895,16 +1850,18 @@ impl App {
         }
         let mut apply = None;
         if let Some((x, y, v)) = hovered {
-            let tip = format!(
-                "{} {} · {} {}\n{}: {}",
-                setup.params[px].title,
-                heat.xs[x],
-                setup.params[py].title,
-                heat.ys[y],
-                tr(setup.objective.name()),
-                if v.is_nan() { "not run".into() } else { num(v, 2) }
+            let cell = format!(
+                "{} {} · {} {}",
+                setup.params[px].title, heat.xs[x], setup.params[py].title, heat.ys[y]
             );
-            let resp = resp.on_hover_text(trf!("{tip}\nClick to put the best of these on the chart"));
+            let value = if v.is_nan() {
+                tr("Not run").to_string()
+            } else {
+                num(v, 2)
+            };
+            let value = crate::tip::row(tr(setup.objective.name()), &value);
+            let how = tr("Click to put the best of these on the chart");
+            let resp = resp.tip(crate::tip::titled(&cell, &format!("{value}\n{how}")));
             if resp.clicked() && !v.is_nan() {
                 apply = outcome
                     .trials
@@ -2085,7 +2042,7 @@ impl App {
                     .color(t.text3)
                     .size(11.5),
             )
-            .on_hover_text(self.lab.port_errors.join("\n"));
+            .tip(self.lab.port_errors.join("\n"));
         }
         ui.add_space(4.0);
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), self.chart_h()), Sense::hover());
@@ -2179,7 +2136,7 @@ fn row(ui: &mut Ui, t: &Theme, label: &str, control: impl FnOnce(&mut Ui)) {
         let (r, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::hover());
         let text = crate::format::elide_to(ui.painter(), label, &theme::regular(13.0), w - 6.0);
         if text != label {
-            resp.on_hover_text(label);
+            resp.tip(label);
         }
         ui.painter().text(
             r.left_center(),
@@ -2274,8 +2231,7 @@ fn grid_table(ui: &mut Ui, t: &Theme, id: &str, heads: &[String], rows: &[Vec<(S
             let (at, align) = anchor(k, c);
             ui.painter().text(at, align, &shown, font.clone(), t.text3);
             if shown != *h {
-                ui.interact(c, ui.id().with((id, "head", k)), Sense::hover())
-                    .on_hover_text(h);
+                ui.interact(c, ui.id().with((id, "head", k)), Sense::hover()).tip(h);
             }
         }
         ui.painter().hline(r.x_range(), r.bottom(), Stroke::new(1.0, t.border));

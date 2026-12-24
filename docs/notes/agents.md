@@ -912,6 +912,10 @@ All seen live that day (Claude Code 2.1.357, Codex 0.179, agy 1.6.3, OpenCode 2.
 | Antigravity | `usage_update.size` | never says so: no line |
 | OpenCode | `usage_update.size` | `session_info_update` with `_meta["opencode/compaction"].status` "completed" |
 
+- **Limits read 0 to 100%** (`Window::used_at`): Claude Code can report 1.01, and a window
+  whose reset time has passed shows "—" until the next message brings its new figure.
+- **Prices for the agent** come through `App::quote`; for a symbol nothing on screen follows,
+  the tool asks for it and answers when it's in (`Wait::Live`), never with an old one.
 - The usage card shows the context as a meter once both numbers are known, else
   the "Context now" row. A compaction sets the context to 0 (not known) until the
   next request: Claude Code's `post_tokens` leaves out the system prompt and tools.
