@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Clear a watchlist without deleting it.** The list's menu has Clear list, beside Delete list: every symbol and section goes, and the list keeps its name, its place among the tabs and its alerts. Ctrl+Z brings them back. Handy before importing a file into it.
+
 ## 0.3.30 (2026-12-22)
 
 Agents can change far more of the app, with a glowing dot showing where they work, their own modes and `/` commands, and lighter, quicker messages; symbol search opens exactly what you type; hotlists cover every crypto exchange; indicator lines can be dashed or dotted; Telegram alerts are easier to read.

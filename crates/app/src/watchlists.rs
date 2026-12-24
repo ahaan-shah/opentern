@@ -174,6 +174,8 @@ enum Undo {
     Removed(i64, usize, Item),
     /// A colour's list: the flag taken off.
     Unflagged(Symbol, Flag),
+    /// Clear list: everything list `id` held.
+    Cleared(i64, Vec<Item>),
 }
 
 /// Ids for the bits of edit state the widget keeps between frames.
@@ -644,6 +646,7 @@ impl App {
         let mut open_rename = false;
         let mut add_section = false;
         let mut delete = false;
+        let mut clear = false;
         ui.horizontal(|ui| {
             ui.set_height(30.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -727,9 +730,23 @@ impl App {
                                     self.subscribe_quotes();
                                     ui.close();
                                 }
-                            } else if self.watchlists.len() > 1 {
-                                crate::widgets::menu_rule(ui, t);
-                                if crate::widgets::menu_danger(ui, t, Some(ph::TRASH), tr("Delete list")).clicked() {
+                            } else {
+                                let filled = !self.watchlists[self.active_list].items.is_empty();
+                                let several = self.watchlists.len() > 1;
+                                if filled || several {
+                                    crate::widgets::menu_rule(ui, t);
+                                }
+                                // Empties it and keeps it (its name, place
+                                // and alerts); Ctrl+Z brings the rows back.
+                                if filled
+                                    && crate::widgets::menu_danger(ui, t, Some(ph::BROOM), tr("Clear list")).clicked()
+                                {
+                                    clear = true;
+                                    ui.close();
+                                }
+                                if several
+                                    && crate::widgets::menu_danger(ui, t, Some(ph::TRASH), tr("Delete list")).clicked()
+                                {
                                     delete = true;
                                     ui.close();
                                 }
@@ -751,6 +768,15 @@ impl App {
             let at = list.items.len() - 1;
             self.save_watchlists();
             ui.data_mut(|d| d.insert_temp(state_id("section-rename"), Some((at, tr("New section").to_string()))));
+        }
+        if clear {
+            let l = &mut self.watchlists[self.active_list];
+            let items = std::mem::take(&mut l.items);
+            let id = l.id;
+            ui.data_mut(|d| d.insert_temp(state_id("undo"), Some(Undo::Cleared(id, items))));
+            // Its menu took the keys: back to the list, for Ctrl+Z.
+            crate::listnav::give(ui.ctx(), state_id("keys"));
+            self.save_watchlists();
         }
         if delete && self.watchlists.len() > 1 {
             self.watchlists.remove(self.active_list);
@@ -1625,6 +1651,18 @@ impl App {
                 }
                 Act::SetFlag(s, f) => self.set_flag(&s, f),
                 Act::Undo(Undo::Unflagged(s, f)) => self.set_flag(&s, Some(f)),
+                Act::Undo(Undo::Cleared(id, items)) => {
+                    if let Some(l) = self.watchlists.iter_mut().find(|l| l.id == id) {
+                        // Anything added since stays, after them.
+                        let added = std::mem::replace(&mut l.items, items);
+                        for i in added {
+                            if !l.items.contains(&i) {
+                                l.items.push(i);
+                            }
+                        }
+                        changed = true;
+                    }
+                }
                 Act::Undo(Undo::Removed(id, k, item)) => {
                     if let Some(l) = self.watchlists.iter_mut().find(|l| l.id == id) {
                         l.items.insert(k.min(l.items.len()), item);
@@ -2009,6 +2047,67 @@ mod flag_tests {
             "{:?}",
             d.app.watchlists[d.app.active_list].items.last()
         );
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Clear list, beside Delete list: the list stays (its name and id)
+    /// with nothing in it, saved so; Ctrl+Z brings every row back in its
+    /// place. An empty list doesn't offer it.
+    #[test]
+    fn clear_list_empties_it_and_undo_brings_it_back() {
+        let mut d = Driver::new("watch-clear-list");
+        d.frame(vec![]);
+        let k = d.app.active_list;
+        let (id, name) = (d.app.watchlists[k].id, d.app.watchlists[k].name.clone());
+        d.app.watchlists[k].items.insert(
+            1,
+            Item::Section {
+                section: "Majors".into(),
+                collapsed: false,
+            },
+        );
+        d.app.save_watchlists();
+        let before = d.app.watchlists[k].items.clone();
+        assert!(before.len() > 2);
+        let open_menu = |d: &mut Driver| {
+            let title = d
+                .text_rects(&name)
+                .into_iter()
+                .min_by(|a, b| a.top().total_cmp(&b.top()));
+            d.click(title.expect("the list's name").center());
+            d.frame(vec![]);
+        };
+        open_menu(&mut d);
+        let clear = d.text_rect(tr("Clear list")).expect("Clear list in the menu");
+        assert!(d.text_rect(tr("Delete list")).is_none(), "one list: no Delete list");
+        d.click(clear.center());
+        d.frame(vec![]);
+        let k = d
+            .app
+            .watchlists
+            .iter()
+            .position(|l| l.id == id)
+            .expect("the list stays");
+        assert_eq!(d.app.watchlists[k].name, name);
+        assert!(d.app.watchlists[k].items.is_empty(), "emptied");
+        let saved = &d
+            .app
+            .store
+            .watchlists()
+            .iter()
+            .find(|l| l.id == id)
+            .expect("saved")
+            .json;
+        assert_eq!(saved, "[]");
+        // Ctrl+Z right after: back as it was.
+        d.key(egui::Key::Z, egui::Modifiers::COMMAND);
+        d.frame(vec![]);
+        assert_eq!(d.app.watchlists[k].items, before, "undone");
+        // Empty: nothing to clear.
+        d.app.watchlists[k].items.clear();
+        d.frame(vec![]);
+        open_menu(&mut d);
+        assert!(d.text_rect(tr("Clear list")).is_none());
         assert_eq!(d.app.panics, 0);
     }
 

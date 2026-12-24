@@ -83,6 +83,17 @@ pub fn release(ctx: &Context) {
     ctx.data_mut(|d| d.remove::<Owner>(owner_id()));
 }
 
+/// Gives list `id` the keyboard, as a press inside it would (after one of
+/// its own menus changed it: Clear list, then Ctrl+Z).
+pub fn give(ctx: &Context, id: Id) {
+    let o = Owner {
+        id,
+        pass: ctx.cumulative_pass_nr(),
+        claim: Claim::default(),
+    };
+    ctx.data_mut(|d| d.insert_temp(owner_id(), o));
+}
+
 /// Whether the keys can reach a list now: no text field, menu or dialog.
 fn free(ctx: &Context) -> bool {
     !ctx.data(|d| d.get_temp::<bool>(blocked_id()).unwrap_or(false))
@@ -248,8 +259,11 @@ impl<K: Clone + PartialEq + Send + Sync + 'static> List<K> {
                 });
                 taken
             });
-            if !st.keys.is_empty() {
-                for e in events {
+            for e in events {
+                // An empty list moves nothing, but Ctrl+Z can still bring
+                // back what was cleared out of it.
+                let undo = matches!(e, Event::Key { key: Key::Z, .. });
+                if !st.keys.is_empty() || undo {
                     step(&mut st, &mut nav, &e, claim);
                 }
             }
