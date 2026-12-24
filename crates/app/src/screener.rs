@@ -1568,7 +1568,6 @@ impl App {
             );
             if let Some(id) = nav.enter.as_ref()
                 && let Some(r) = rows.iter().find(|r| &r.symbol.id == id)
-                && r.symbol.id != self.chart.symbol.id
             {
                 open = Some(r.symbol.clone());
             }
@@ -1676,7 +1675,7 @@ impl App {
                 });
         });
         if let Some(s) = open {
-            self.open_symbol_synced(s);
+            self.open_on_chart(s);
         }
     }
 

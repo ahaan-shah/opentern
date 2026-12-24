@@ -208,7 +208,7 @@ pub struct Desks {
     /// The tabs as last drawn, for the builder to take pieces by.
     tabs: Vec<(Piece, Rect)>,
     /// Where the desk was last drawn.
-    area: Rect,
+    pub(crate) area: Rect,
     /// The panel shown over the whole desk for now (and its stack's tabs).
     pub(crate) max: Option<Piece>,
     /// What the main desk's docks showed before one of them (or the charts)

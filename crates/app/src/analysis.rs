@@ -688,12 +688,6 @@ fn color(t: &Theme, k: usize) -> Color32 {
     if t.dark { lerp_color(c, Color32::WHITE, 0.12) } else { c }
 }
 
-/// White on a dark fill, the theme's text on a light one.
-fn ink(t: &Theme, fill: Color32) -> Color32 {
-    let l = 0.2126 * fill.r() as f32 + 0.7152 * fill.g() as f32 + 0.0722 * fill.b() as f32;
-    if l > 200.0 { t.text } else { Color32::WHITE }
-}
-
 /// How far an entrance has come, 0 → 1, restarting when `what` changes.
 fn entrance(ui: &Ui, what: impl std::hash::Hash + std::fmt::Debug) -> f32 {
     motion::ease_out(motion::tween_from(
@@ -1390,7 +1384,7 @@ fn ranking(ui: &mut Ui, t: &Theme, set: &Set, p: Period, rect: Rect) -> Option<S
                     vec2(wd.max(1.5), bh),
                 )
             };
-            let fill = crate::overview::fill(t, *ch, p);
+            let fill = crate::overview::fill_alone(t, *ch, p);
             pr.rect_filled(bar, CornerRadius::same(4), lerp_color(fill, t.text, 0.08 * hv));
             let (vx, align) = if *ch >= 0.0 {
                 (bar.right() + 8.0, Align2::LEFT_CENTER)
@@ -1538,7 +1532,7 @@ fn returns(ui: &mut Ui, t: &Theme, set: &Set, sort: Period, rect: Rect) -> Optio
                         } else {
                             theme::medium(12.0)
                         },
-                        with_alpha(ink(t, fill), a),
+                        with_alpha(crate::overview::ink(t, fill), a),
                     );
                 }
                 if over && let Some(h) = resp.hover_pos() {
@@ -1956,13 +1950,12 @@ fn correlation(ui: &mut Ui, t: &Theme, set: &Set, p: Period, rect: Rect) -> Opti
         if !c.is_finite() {
             return neutral;
         }
-        let k = c.abs().clamp(0.0, 1.0).powf(1.2) as f32;
         let end = if c >= 0.0 { t.up() } else { t.down() };
-        lerp_color(
-            neutral,
-            lerp_color(end, Color32::BLACK, if t.dark { 0.2 } else { 0.05 }),
-            k * 0.9,
-        )
+        if !t.dark {
+            return crate::overview::light_fill(end, c.abs() as f32);
+        }
+        let k = c.abs().clamp(0.0, 1.0).powf(1.2) as f32;
+        lerp_color(neutral, lerp_color(end, Color32::BLACK, 0.2), k * 0.9)
     };
     let hover = ui.ctx().pointer_hover_pos().filter(|_| ui.rect_contains_pointer(rect));
     let cell_at = |h: Pos2| -> Option<(usize, usize)> {
@@ -2005,7 +1998,7 @@ fn correlation(ui: &mut Ui, t: &Theme, set: &Set, p: Period, rect: Rect) -> Opti
                     Align2::CENTER_CENTER,
                     format!("{c:.2}"),
                     theme::regular(11.0),
-                    with_alpha(ink(t, fill), a),
+                    with_alpha(crate::overview::ink(t, fill), a),
                 );
             }
         }
@@ -2301,7 +2294,7 @@ fn valuation(ui: &mut Ui, t: &Theme, set: &Set, p: Period, st: &mut ChartState, 
     });
     for (k, c, r) in &placed {
         let ch = set.items[*k].change(p);
-        let fill = crate::overview::fill(t, ch, p);
+        let fill = crate::overview::fill_alone(t, ch, p);
         let is_hot = hot.is_some_and(|h| h.0 == *k);
         let fill = if is_hot { lerp_color(fill, t.text, 0.12) } else { fill };
         pr.circle(*c, *r, with_alpha(fill, 0.92), Stroke::new(1.5, t.bg));
@@ -2328,11 +2321,17 @@ fn valuation(ui: &mut Ui, t: &Theme, set: &Set, p: Period, st: &mut ChartState, 
         if !is_hot && (n >= names_for || hot.is_some()) {
             continue;
         }
-        let fill = crate::overview::fill(t, it.change(p), p);
+        let fill = crate::overview::fill_alone(t, it.change(p), p);
         let g = pr.layout_no_wrap(it.name.clone(), f.clone(), t.text);
         let sz = g.size();
         if sz.x + 6.0 <= r * 2.0 && !is_hot {
-            pr.text(*c, Align2::CENTER_CENTER, &it.name, f.clone(), ink(t, fill));
+            pr.text(
+                *c,
+                Align2::CENTER_CENTER,
+                &it.name,
+                f.clone(),
+                crate::overview::ink(t, fill),
+            );
             continue;
         }
         let spots = [
@@ -2515,7 +2514,7 @@ fn contribution(ui: &mut Ui, t: &Theme, set: &Set, p: Period, rect: Rect) -> Opt
         );
         let hot = hot_col == Some(c as i64);
         let fill = match who {
-            Some(_) => crate::overview::fill(t, v * 4.0, p),
+            Some(_) => crate::overview::fill_alone(t, v * 4.0, p),
             None => lerp_color(t.card, t.text3, 0.45),
         };
         let fill = if hot { lerp_color(fill, t.text, 0.12) } else { fill };
@@ -2580,7 +2579,13 @@ fn contribution(ui: &mut Ui, t: &Theme, set: &Set, p: Period, rect: Rect) -> Opt
         (x + cw * 0.12)..=(x + cw * 0.88),
         y_of((total * tk).max(0.0))..=y_of((total * tk).min(0.0)),
     );
-    pr.rect_filled(r, CornerRadius::same(3), up_down(t, total));
+    let whole = if t.dark {
+        up_down(t, total)
+    } else {
+        // As deep as the scale goes: it stands apart from what adds up to it.
+        crate::overview::fill(t, crate::overview::scale(p).copysign(total), p)
+    };
+    pr.rect_filled(r, CornerRadius::same(3), whole);
     if tk >= 0.999 {
         pr.text(
             pos2(

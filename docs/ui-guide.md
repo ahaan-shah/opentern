@@ -172,5 +172,7 @@ state that's hard to reach, add a still for it.
 | #109 | A checkbox beside a 0–100% slider for the same thing → the slider alone (0% is off) |
 | #109 | A tooltip on a labelled slider, covering the row under it → no tooltip; sliders show the pointing hand |
 | #115 | Icons a pixel above the text beside them, Chinese and Japanese a pixel below it → fallback fonts on the interface font's baseline (`theme::baseline_shift`), icons unhinted |
+| — | A click that opens a chart doing nothing to see on a desk without charts (Overview tiles) → `open_on_chart` or `show_chart`, never `open_symbol_synced` alone |
+| — | Heatmap tiles in light themes all the same loud mid-tone, 0.8% as strong as 14% → pale to deep in even steps of lightness (`overview::light_fill`), text by `overview::ink`; bars and bubbles alone on the page use `fill_alone` |
 | — | Sessions beside the bottom bar's clock as outlined, tinted pills → plain text like the clock, with the bar's hover wash |
 | #127 | A settings page of loose rows under small caps titles, with "Beta" pills and a test's result on its own line → a section title per group, its rows on a card (Data providers); a result beside its button |

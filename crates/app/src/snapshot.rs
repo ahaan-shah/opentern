@@ -93,7 +93,9 @@ impl App {
         let Some(image) = image else { return };
         self.snap = None;
         let ppp = ctx.pixels_per_point();
-        let r = self.grid_rect;
+        // With no chart to be seen, the picture is of the desk.
+        let charts = self.charts_drawn(ctx) || self.overview_open();
+        let r = if charts { self.grid_rect } else { self.desks.area };
         let [w, h] = image.size;
         let x0 = ((r.left() * ppp).round().max(0.0) as usize).min(w);
         let y0 = ((r.top() * ppp).round().max(0.0) as usize).min(h);
@@ -119,7 +121,7 @@ impl App {
                 ctx.copy_image(crop);
                 self.notify(ph::CAMERA, nt!("Snapshot copied"), nt!("Paste it anywhere."), None);
             }
-            Snap::Save => match self.save_png(&crop) {
+            Snap::Save => match self.save_png(&crop, charts) {
                 Ok(path) => {
                     let name = path
                         .file_name()
@@ -132,26 +134,23 @@ impl App {
         }
     }
 
-    pub(crate) fn save_png(&self, img: &egui::ColorImage) -> Result<std::path::PathBuf, String> {
-        write_png(&self.snapshots_dir(), &self.chart, img)
+    pub(crate) fn save_png(&self, img: &egui::ColorImage, charts: bool) -> Result<std::path::PathBuf, String> {
+        let what = if charts {
+            format!("{}_{}", self.chart.symbol.ticker(), self.chart.tf.label())
+        } else {
+            self.desks.list[self.desks.current].title()
+        };
+        write_png(&self.snapshots_dir(), &what, img)
     }
 }
 
-/// Saves a chart picture in `dir`, named after the chart and the time.
-pub(crate) fn write_png(
-    dir: &std::path::Path,
-    chart: &crate::chart::Chart,
-    img: &egui::ColorImage,
-) -> Result<std::path::PathBuf, String> {
+/// Saves a picture in `dir`, named after what it's of and the time.
+fn write_png(dir: &std::path::Path, what: &str, img: &egui::ColorImage) -> Result<std::path::PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let now = jiff::Zoned::now();
     let name = format!(
-        "{}_{}_{}.png",
-        chart
-            .symbol
-            .ticker()
-            .replace(['/', '\\', ':', ' ', '*', '?', '"', '<', '>', '|'], "-"),
-        chart.tf.label(),
+        "{}_{}.png",
+        what.replace(['/', '\\', ':', ' ', '*', '?', '"', '<', '>', '|'], "-"),
         now.strftime("%Y-%m-%d_%H-%M-%S")
     );
     let path = dir.join(name);

@@ -455,7 +455,7 @@ impl App {
                     view.range = None;
                     view.of = run.uid;
                 }
-                jump = overview(ui, t, run, &mut view, colors, &ctx);
+                jump = overview(ui, t, run, &mut view, colors, &ctx).map(|i| (i, true));
                 if view.from_first_trade != from_first {
                     let start = if view.from_first_trade { "first" } else { "all" };
                     self.save_value(crate::equity::START_KEY, start);
@@ -475,7 +475,10 @@ impl App {
                 properties(ui, t, run, &self.chart.bars, &sym, &tf, &ctx)
             }
         }
-        if let Some(i) = jump {
+        if let Some((i, clicked)) = jump {
+            if clicked {
+                self.show_chart();
+            }
             self.show_bar(i);
         }
     }
@@ -1046,8 +1049,8 @@ fn ratios(ui: &mut Ui, t: &Theme, r: &Report, f: &Fmt) {
 }
 
 /// The trades, newest first. A click or ↑ ↓ shows that trade on the
-/// chart: returns its middle bar.
-fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) -> Option<usize> {
+/// chart: returns its middle bar, and whether it was clicked (or Enter).
+fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) -> Option<(usize, bool)> {
     if b.trades.is_empty() {
         ui.label(egui::RichText::new(tr("No closed trades yet.")).color(t.text3));
         return None;
@@ -1097,7 +1100,7 @@ fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) -> Option<usize> 
             crate::listnav::Claim::default(),
         );
         if let Some(idx) = nav.moved.or(nav.enter) {
-            jump = middle(idx);
+            jump = middle(idx).map(|i| (i, nav.enter.is_some()));
         }
         keys.order((0..n).rev().collect());
         let stride = row_h * 2.0 + ui.spacing().item_spacing.y;
@@ -1115,7 +1118,7 @@ fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) -> Option<usize> 
                     first.get_or_insert(r);
                     keys.row(ui, t, idx, r, false);
                     if resp.clicked() {
-                        jump = middle(idx);
+                        jump = middle(idx).map(|i| (i, true));
                     }
                     let p = ui.painter();
                     p.rect_filled(

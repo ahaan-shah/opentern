@@ -325,7 +325,7 @@ impl App {
             }
         }
         if let Some(s) = open {
-            self.open_symbol_synced(s);
+            self.pick_symbol(s);
         }
     }
 

@@ -920,8 +920,32 @@ impl App {
         }
     }
 
+    /// A click on something that opens a symbol's chart: a heatmap's tile, a
+    /// Screener row, an index's member.
+    pub(crate) fn open_on_chart(&mut self, symbol: opentern_core::Symbol) {
+        self.change_symbol(symbol);
+        self.show_chart();
+    }
+
+    /// A symbol picked from a list of them, for whatever is about it.
+    pub(crate) fn pick_symbol(&mut self, symbol: opentern_core::Symbol) {
+        self.change_symbol(symbol);
+        self.show_picked();
+    }
+
+    /// (The one it already has loads again only if it couldn't before.)
+    fn change_symbol(&mut self, symbol: opentern_core::Symbol) {
+        use opentern_data::hub::Status;
+        self.layout.overview = false;
+        let failed = matches!(self.chart.status, Status::Offline(_) | Status::Error(_));
+        if self.chart.symbol.id != symbol.id || failed {
+            self.open_symbol_synced(symbol);
+        }
+    }
+
     /// Applies a symbol to the active chart, and to all of them when the
-    /// symbol is synced.
+    /// symbol is synced. What the user clicks goes through `open_on_chart`
+    /// or `pick_symbol`, which also bring the chart into view.
     pub fn open_symbol_synced(&mut self, symbol: opentern_core::Symbol) {
         // Picking a symbol anywhere shows its chart.
         self.layout.overview = false;

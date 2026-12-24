@@ -140,29 +140,108 @@ pub fn scale(p: Period) -> f64 {
 }
 
 /// A tile's colour: the neutral tile for no change, then the up or down
-/// colour, stronger the bigger the move. Small moves are a darker (light
-/// themes: paler) shade of it, never a blend with grey: that left them a
-/// dusty teal and maroon.
+/// colour, stronger the bigger the move. Dark themes go from a dark shade of
+/// it to full colour, light ones from pale to deep (`light_fill`); never a
+/// blend with grey, which left small moves a dusty teal and maroon.
 pub fn fill(t: &Theme, change: f64, period: Period) -> Color32 {
+    fill_from(t, change, period, 0.0)
+}
+
+/// The same for a bar or a bubble, alone on the page: on a light one the
+/// palest shades would hardly show.
+pub fn fill_alone(t: &Theme, change: f64, period: Period) -> Color32 {
+    fill_from(t, change, period, 0.3)
+}
+
+fn fill_from(t: &Theme, change: f64, period: Period, least: f32) -> Color32 {
     if !change.is_finite() || change.abs() < 0.005 {
-        // Light themes get a mid-grey, so white text reads on every tile.
         return if t.dark {
             lerp_color(t.card, t.border, 0.85)
         } else {
-            lerp_color(t.border, t.text3, 0.6)
+            lerp_color(t.border, t.text3, least)
         };
     }
-    let k = (change.abs() / scale(period)).min(1.0).powf(0.75) as f32;
-    let full = vivid(if change > 0.0 { t.up() } else { t.down() });
-    let (soft, deep) = if t.dark {
-        (lerp_color(Color32::from_rgb(8, 10, 14), full, 0.46), full)
-    } else {
-        (
-            lerp_color(full, Color32::WHITE, 0.30),
-            lerp_color(full, Color32::BLACK, 0.10),
-        )
+    let size = (change.abs() / scale(period)).min(1.0);
+    let c = if change > 0.0 { t.up() } else { t.down() };
+    if !t.dark {
+        return light_fill(c, least + (1.0 - least) * size.powf(0.85) as f32);
+    }
+    let full = vivid(c);
+    let soft = lerp_color(Color32::from_rgb(8, 10, 14), full, 0.46);
+    lerp_color(soft, full, size.powf(0.75) as f32)
+}
+
+/// Light themes: `c`'s hue from pale (no move) to deep (`k` = 1), in even
+/// steps of lightness, so a move twice as big looks it.
+pub(crate) fn light_fill(c: Color32, k: f32) -> Color32 {
+    // Lightness and chroma at no move, a third, two thirds and full.
+    const COOL: [(f32, f32); 4] = [(0.950, 0.045), (0.800, 0.130), (0.620, 0.150), (0.440, 0.115)];
+    const WARM: [(f32, f32); 4] = [(0.945, 0.032), (0.800, 0.115), (0.625, 0.195), (0.450, 0.170)];
+    let hue = match oklch_of(c).2 {
+        // Teals and limes lean to green, as in `vivid`.
+        h if (120.0..200.0).contains(&h) => 155.0 + (h - 155.0) * 0.15,
+        h => h,
     };
-    lerp_color(soft, deep, k)
+    let stops = if (100.0..290.0).contains(&hue) { COOL } else { WARM };
+    let x = k.clamp(0.0, 1.0) * 3.0;
+    let i = (x as usize).min(2);
+    let ((l0, c0), (l1, c1)) = (stops[i], stops[i + 1]);
+    let f = x - i as f32;
+    oklch(l0 + (l1 - l0) * f, c0 + (c1 - c0) * f, hue)
+}
+
+/// One channel in linear light.
+fn to_lin(x: u8) -> f32 {
+    let x = x as f32 / 255.0;
+    if x <= 0.04045 {
+        x / 12.92
+    } else {
+        ((x + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// A colour's lightness, chroma and hue (OKLCH, where even steps look even).
+fn oklch_of(c: Color32) -> (f32, f32, f32) {
+    let [r, g, b] = [c.r(), c.g(), c.b()].map(to_lin);
+    let l = (0.41222146 * r + 0.53633255 * g + 0.051445995 * b).cbrt();
+    let m = (0.2119035 * r + 0.6806995 * g + 0.10739696 * b).cbrt();
+    let s = (0.08830246 * r + 0.28171885 * g + 0.6299787 * b).cbrt();
+    let a = 1.9779985 * l - 2.4285922 * m + 0.4505937 * s;
+    let bb = 0.025904037 * l + 0.78277177 * m - 0.80867577 * s;
+    (
+        0.21045426 * l + 0.7936178 * m - 0.004072047 * s,
+        a.hypot(bb),
+        bb.atan2(a).to_degrees().rem_euclid(360.0),
+    )
+}
+
+/// The colour, with less chroma where a screen can't show that much.
+fn oklch(l: f32, c: f32, h: f32) -> Color32 {
+    let rgb = |c: f32| {
+        let (a, b) = (c * h.to_radians().cos(), c * h.to_radians().sin());
+        let l_ = (l + 0.39633778 * a + 0.21580376 * b).powi(3);
+        let m_ = (l - 0.105561346 * a - 0.06385417 * b).powi(3);
+        let s_ = (l - 0.08948418 * a - 1.2914855 * b).powi(3);
+        [
+            4.0767417 * l_ - 3.3077116 * m_ + 0.23096994 * s_,
+            -1.268438 * l_ + 2.6097574 * m_ - 0.34131938 * s_,
+            -0.0041960863 * l_ - 0.7034186 * m_ + 1.7076147 * s_,
+        ]
+    };
+    let mut c = c;
+    while c > 0.0 && rgb(c).iter().any(|x| !(-0.001..=1.001).contains(x)) {
+        c -= 0.004;
+    }
+    let [r, g, b] = rgb(c.max(0.0)).map(|x| {
+        let x = x.clamp(0.0, 1.0);
+        let x = if x <= 0.0031308 {
+            x * 12.92
+        } else {
+            1.055 * x.powf(1.0 / 2.4) - 0.055
+        };
+        (x * 255.0).round() as u8
+    });
+    Color32::from_rgb(r, g, b)
 }
 
 /// How bright a tile may get while white text still reads on it.
@@ -203,9 +282,32 @@ fn vivid(c: Color32) -> Color32 {
     lerp_color(Color32::BLACK, full, (TILE_LUMA / luma(full)).min(1.0))
 }
 
-/// White on dark fills, the theme's text on light ones.
-fn ink(t: &Theme, fill: Color32) -> Color32 {
-    if luma(fill) > 200.0 { t.text } else { Color32::WHITE }
+/// What's written on a tile: white on dark fills; on light ones a very dark
+/// shade of the tile's own colour.
+pub fn ink(t: &Theme, fill: Color32) -> Color32 {
+    if t.dark {
+        return if luma(fill) > 200.0 { t.text } else { Color32::WHITE };
+    }
+    let (l, c, h) = oklch_of(fill);
+    if l > 0.655 {
+        oklch(0.27, c.min(0.07), h)
+    } else {
+        Color32::WHITE
+    }
+}
+
+/// A letter disc (its wash and letter) on a tile of a light theme: a shade
+/// of the tile, so only real logos bring in other colours.
+fn disc(t: &Theme, fill: Color32, ink: Color32) -> Option<(Color32, Color32)> {
+    if t.dark {
+        return None;
+    }
+    Some(if ink == Color32::WHITE {
+        (lerp_color(fill, Color32::WHITE, 0.20), ink)
+    } else {
+        let hue = oklch_of(fill).2;
+        (lerp_color(fill, Color32::WHITE, 0.62), oklch(0.42, 0.10, hue))
+    })
 }
 
 /// What a tile shows: the coin, not the pair.
@@ -667,14 +769,14 @@ impl App {
                     self.save_overview();
                 }
                 Some(analysis::Out::Open(key)) => match board.members.iter().find(|m| m.symbol.id == key) {
-                    Some(m) if self.overview.sector.is_some() => self.open_symbol_synced(m.symbol.clone()),
+                    Some(m) if self.overview.sector.is_some() => self.open_on_chart(m.symbol.clone()),
                     _ => self.overview.sector = Some(key),
                 },
                 None => {}
             }
         } else if let Some(click) = self.heat_map_scrolled(ui, t, &board, map, &self.overview_spec(), m.key()) {
             match click {
-                Click::Tile(sym) => self.open_symbol_synced(sym),
+                Click::Tile(sym) => self.open_on_chart(sym),
                 Click::Sector(s) => self.overview.sector = Some(s),
             }
         }
@@ -963,7 +1065,7 @@ impl App {
         let only = spec.only;
         let groups = sectors(board, only);
         let mut click = None;
-        let mut hot: Option<(&Member, Rect)> = None;
+        let mut hot: Option<(&Member, Rect, Color32)> = None;
         let scratch = std::cell::RefCell::new(Drawn::default());
         let mut drawn = spec.drawn.unwrap_or(&scratch).borrow_mut();
         drawn.tiles.clear();
@@ -1054,15 +1156,15 @@ impl App {
                 );
                 self.tile_label(&p, t, m, c, f, tr);
                 if hover.is_some_and(|h| tr.contains(h)) || spec.still_hover == Some(short(m).as_str()) {
-                    hot = Some((m, tr));
+                    hot = Some((m, tr, f));
                 }
             }
         }
-        if let Some((m, r)) = hot {
+        if let Some((m, r, f)) = hot {
             p.rect_stroke(
                 r,
                 CornerRadius::same(2),
-                Stroke::new(1.5, with_alpha(Color32::WHITE, 0.85)),
+                Stroke::new(1.5, with_alpha(ink(t, f), 0.85)),
                 egui::StrokeKind::Inside,
             );
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -1089,7 +1191,8 @@ impl App {
             let small = (big * 0.78).max(9.5);
             let block = lr * 2.0 + 6.0 + big + 3.0 + small;
             let top = r.center().y - block / 2.0;
-            self.logos.paint(p, t, &m.symbol, pos2(r.center().x, top + lr), lr);
+            self.logos
+                .paint_on(p, t, &m.symbol, pos2(r.center().x, top + lr), lr, disc(t, fill, ink));
             let font = theme::semibold(big);
             let label = crate::format::elide_to(p, &name, &font, r.width() - 10.0);
             p.text(
@@ -1124,7 +1227,8 @@ impl App {
             let label = crate::format::elide_to(p, &line, &font, r.width() - 8.0);
             p.text(r.center(), Align2::CENTER_CENTER, label, font, ink);
         } else if side >= 18.0 {
-            self.logos.paint(p, t, &m.symbol, r.center(), (side * 0.32).min(10.0));
+            self.logos
+                .paint_on(p, t, &m.symbol, r.center(), (side * 0.32).min(10.0), disc(t, fill, ink));
         }
     }
 
@@ -1603,20 +1707,64 @@ mod tests {
     use super::*;
 
     /// Even a small move is clearly green or red in every theme, a bigger
-    /// one is stronger, and white reads on both.
+    /// one is stronger, and what's written on both reads.
     #[test]
     fn heatmap_tiles_are_never_dull() {
         for t in crate::theme::THEMES {
             for sign in [1.0, -1.0] {
-                let [small, big] = [0.3, 3.0].map(|v| fill(t, v * sign, Period::Day));
-                for c in [small, big] {
+                let steps = [0.05, 0.3, 1.0, 2.0, 3.0].map(|v| fill(t, v * sign, Period::Day));
+                for c in steps {
                     let (hi, lo) = (c.r().max(c.g()).max(c.b()), c.r().min(c.g()).min(c.b()));
-                    assert!(hi - lo > 55, "{} {sign}: {c:?} is grey", t.name);
-                    assert!(luma(c) < 200.0, "{} {sign}: {c:?} is too bright", t.name);
+                    assert!(
+                        hi - lo > if t.dark { 55 } else { 20 },
+                        "{} {sign}: {c:?} is grey",
+                        t.name
+                    );
+                    let least = if t.dark { 2.4 } else { 3.2 };
+                    assert!(
+                        contrast(ink(t, c), c) > least,
+                        "{} {sign}: {c:?} hides its text",
+                        t.name
+                    );
                 }
-                let (a, b) = (luma(small), luma(big));
-                assert!(if t.dark { b > a + 20.0 } else { a > b + 20.0 }, "{} {sign}", t.name);
+                for two in steps.windows(2) {
+                    let (a, b) = (luma(two[0]), luma(two[1]));
+                    let far = if t.dark { b > a + 5.0 } else { a > b + 5.0 };
+                    assert!(far, "{} {sign}: {two:?}", t.name);
+                }
             }
+        }
+    }
+
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let y = |c: Color32| 0.2126 * to_lin(c.r()) + 0.7152 * to_lin(c.g()) + 0.0722 * to_lin(c.b());
+        let (a, b) = (y(a) + 0.05, y(b) + 0.05);
+        (a / b).max(b / a)
+    }
+
+    /// Light themes: moves as far apart look as far apart, whatever colours
+    /// the user picked for up and down.
+    #[test]
+    fn light_tiles_spread_evenly() {
+        let own = [
+            "#089981", "#F23645", "#2962FF", "#FF9800", "#9C27B0", "#7CB342", "#26C6DA",
+        ];
+        for c in own.map(|h| Color32::from_hex(h).unwrap()) {
+            let l: Vec<f32> = (0..=10).map(|k| oklch_of(light_fill(c, k as f32 / 10.0)).0).collect();
+            for two in l.windows(2) {
+                let step = two[0] - two[1];
+                assert!((0.03..0.08).contains(&step), "{c:?}: {l:?}");
+            }
+        }
+        // There and back.
+        for c in own.map(|h| Color32::from_hex(h).unwrap()) {
+            let (l, ch, h) = oklch_of(c);
+            let back = oklch(l, ch, h);
+            let off = |a: u8, b: u8| a.abs_diff(b) < 6;
+            assert!(
+                off(c.r(), back.r()) && off(c.g(), back.g()) && off(c.b(), back.b()),
+                "{c:?} {back:?}"
+            );
         }
     }
 

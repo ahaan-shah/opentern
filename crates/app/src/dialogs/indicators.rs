@@ -383,6 +383,7 @@ pub(crate) fn add_entry(app: &mut App, e: Entry) -> bool {
     match e {
         Entry::Builtin(m) => {
             app.add_study(m);
+            app.show_chart();
             false
         }
         Entry::Script { file, .. } => {
@@ -391,7 +392,11 @@ pub(crate) fn add_entry(app: &mut App, e: Entry) -> bool {
             if !confirms && let Some(r) = app.scripts.iter_mut().rfind(|r| r.file == file) {
                 r.tell = true;
             }
-            confirms || app.show_broken(&file)
+            let broken = !confirms && app.show_broken(&file);
+            if !broken {
+                app.show_chart();
+            }
+            confirms || broken
         }
     }
 }

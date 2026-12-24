@@ -174,6 +174,16 @@ impl App {
             && self.grid_rect.is_positive()
     }
 
+    /// Whether the active chart can be seen: drawn within the last frame
+    /// or so, or in a window of its own.
+    pub(crate) fn chart_in_sight(&self, ctx: &egui::Context) -> bool {
+        self.active_in_window() || self.charts_drawn(ctx)
+    }
+
+    pub(crate) fn charts_drawn(&self, ctx: &egui::Context) -> bool {
+        self.favbar.charts_pass + 2 >= ctx.cumulative_pass_nr()
+    }
+
     /// The floating bar, drawn after the charts.
     pub(crate) fn favorite_toolbar(&mut self, ctx: &egui::Context) {
         // Only where the charts are, and gone at once (no fade) when they

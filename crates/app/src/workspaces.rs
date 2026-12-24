@@ -527,6 +527,7 @@ impl App {
     pub fn open_in_new_workspace(&mut self, symbol: opentern_core::Symbol) {
         self.add_blank_workspace();
         self.open_symbol(symbol);
+        self.show_chart();
     }
 
     /// Adds and shows a workspace with the throwaway Untitled layout.

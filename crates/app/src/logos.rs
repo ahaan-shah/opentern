@@ -1024,6 +1024,19 @@ impl Logos {
 
     /// Paints a symbol's logo as a disc of radius `r` at `c`.
     pub fn paint(&self, p: &egui::Painter, t: &Theme, s: &Symbol, c: Pos2, r: f32) {
+        self.paint_on(p, t, s, c, r, None);
+    }
+
+    /// The same, a letter disc in these colours (its wash and its letter).
+    pub fn paint_on(
+        &self,
+        p: &egui::Painter,
+        t: &Theme,
+        s: &Symbol,
+        c: Pos2,
+        r: f32,
+        letter: Option<(Color32, Color32)>,
+    ) {
         if let Some(look) = self.marks.get(&s.id) {
             crate::marks::paint(p, t, look, crate::marks::tile(c, r));
             return;
@@ -1080,7 +1093,7 @@ impl Logos {
                     Color32::WHITE,
                 );
             }
-            None => letter_disc(p, t, s, c, r),
+            None => letter_disc(p, t, s, c, r, letter),
         }
     }
 }
@@ -1127,9 +1140,10 @@ fn badge(s: &Symbol) -> Option<(Color32, &'static str)> {
 
 /// A softly tinted disc with the symbol's first letter in the same colour
 /// (which stays with the name), so it sits quietly beside real logos.
-pub fn letter_disc(p: &egui::Painter, t: &Theme, s: &Symbol, c: Pos2, r: f32) {
+/// `look` gives it other colours.
+fn letter_disc(p: &egui::Painter, t: &Theme, s: &Symbol, c: Pos2, r: f32, look: Option<(Color32, Color32)>) {
     let name = s.ticker();
-    let (wash, ink) = crate::marks::tint(t, crate::marks::color_of(name));
+    let (wash, ink) = look.unwrap_or_else(|| crate::marks::tint(t, crate::marks::color_of(name)));
     p.circle_filled(c, r, wash);
     let letter = match s.kind {
         AssetKind::Index if opentern_data::expr::is_expr(&s.id) => "ƒ".to_string(),

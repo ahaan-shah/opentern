@@ -1819,7 +1819,7 @@ mod tests {
 
         // Snapshots save there.
         let img = egui::ColorImage::new([4, 4], vec![egui::Color32::WHITE; 16]);
-        let png = d.app.save_png(&img).unwrap();
+        let png = d.app.save_png(&img, true).unwrap();
         assert_eq!(png.parent(), Some(snaps.as_path()));
 
         // The page shows them.

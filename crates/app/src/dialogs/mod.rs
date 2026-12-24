@@ -423,6 +423,7 @@ fn interval(ui: &mut Ui, app: &mut App, t: &Theme, text: &mut String) -> Done {
             && let Some(tf) = parsed
         {
             app.set_interval_synced(tf);
+            app.show_picked();
             done = Done::Close;
         }
     }) {

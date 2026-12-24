@@ -1667,3 +1667,143 @@ fn the_chart_over_a_desk_fits_its_buttons() {
         assert_eq!(d.app.panics, 0);
     }
 }
+
+/// Where the heatmap has a tile that isn't the chart's symbol.
+fn other_tile(d: &mut Driver) -> (String, Pos2) {
+    d.wait(|a| !a.overview.drawn.borrow().tiles.is_empty());
+    settle(d, 5);
+    let tiles = d.app.overview.drawn.borrow().tiles.clone();
+    let on = d.app.chart.symbol.id.clone();
+    let (id, r) = tiles.into_iter().find(|(id, _)| *id != on).unwrap();
+    (id, r.center())
+}
+
+/// A click that opens a symbol's chart shows it over a desk without one,
+/// also when it's the symbol the chart had already.
+#[test]
+fn a_click_shows_the_chart_over_a_desk_without_one() {
+    let mut d = plain("desk-click", &[Piece::Overview, WATCH]);
+    let (id, at) = other_tile(&mut d);
+    for _ in 0..2 {
+        d.click(at);
+        settle(&mut d, 60);
+        assert!(d.app.glancing() && d.app.chart.symbol.id == id);
+        d.wait(|a| !a.chart.bars.is_empty());
+        assert!(d.app.grid_rect.width() > 300.0);
+        d.key(Key::Escape, Modifiers::NONE);
+        settle(&mut d, 60);
+        assert!(!d.app.glancing());
+    }
+    // A watchlist's row too, twice over.
+    let row = d.app.watchlists[d.app.active_list].items.iter().find_map(|i| match i {
+        crate::watchlists::Item::Symbol(s) => Some(s.clone()),
+        _ => None,
+    });
+    let s = row.unwrap();
+    for _ in 0..2 {
+        let list = tile(&d, WATCH);
+        let all = d.text_rects(s.ticker());
+        let r = all.into_iter().find(|r| list.contains(r.center())).expect("its row");
+        d.click(r.center());
+        settle(&mut d, 60);
+        assert!(d.app.glancing() && d.app.chart.symbol.id == s.id);
+        d.key(Key::Escape, Modifiers::NONE);
+        settle(&mut d, 60);
+    }
+    // So does an alert's, an indicator and a trade.
+    d.app.open_alert_chart(0, &s.id);
+    assert!(d.app.glancing());
+    d.app.desks.glance = false;
+    let m = &opentern_series::builtins::all()[0];
+    crate::dialogs::add_entry(&mut d.app, crate::dialogs::Entry::Builtin(m));
+    assert!(d.app.glancing());
+    assert_eq!(d.app.panics, 0);
+}
+
+/// With the order flow there, picking from a list changes what it's on and
+/// nothing covers it; Open chart still opens the chart.
+#[test]
+fn a_symbol_picked_for_the_order_flow_covers_nothing() {
+    let dom = Piece::Widget(Widget::Dom);
+    let mut d = plain("desk-pick-dom", &[WATCH]);
+    let both = vec![(0.5, Node::one(dom)), (0.5, Node::one(WATCH))];
+    d.app.add_desk("Orders", Node::split(true, both));
+    settle(&mut d, 30);
+    let all = opentern_core::starter_watchlist();
+    let other: Vec<_> = all.into_iter().filter(|s| s.id != d.app.chart.symbol.id).collect();
+    d.app.pick_symbol(other[0].clone());
+    settle(&mut d, 5);
+    assert!(!d.app.glancing() && d.app.chart.symbol.id == other[0].id);
+    d.app.open_on_chart(other[1].clone());
+    settle(&mut d, 5);
+    assert!(d.app.glancing() && d.app.chart.symbol.id == other[1].id);
+    assert_eq!(d.app.panics, 0);
+}
+
+/// A chart behind another tab, folded, under a panel that fills the window
+/// or under Settings comes out.
+#[test]
+fn a_click_brings_the_chart_out_from_behind() {
+    let screener = Piece::Tab(Tab::Screener);
+    let mut d = plain("desk-behind", &[Piece::Charts, WATCH]);
+    let k = d.app.desks.current;
+    let tree = d.app.desks.list[k].tree.as_mut().unwrap();
+    let at = tree.path_of(Piece::Charts).unwrap();
+    let into = super::tree::Place::Into(at, super::tree::LAST);
+    tree.place(Node::one(Piece::Overview), &into);
+    tree.bring(Piece::Overview);
+    settle(&mut d, 30);
+    let front = |d: &Driver| d.app.desk_tree().unwrap().in_front(Piece::Charts);
+    assert!(!front(&d));
+    let (id, at) = other_tile(&mut d);
+    d.click(at);
+    settle(&mut d, 30);
+    assert!(front(&d) && d.app.chart.symbol.id == id, "in front of the overview");
+    d.app.desks.list[k].tree.as_mut().unwrap().fold(Piece::Charts, true);
+    d.app.show_chart();
+    assert!(front(&d), "unfolded");
+    d.app.toggle_whole(WATCH);
+    settle(&mut d, 10);
+    d.app.show_chart();
+    settle(&mut d, 10);
+    assert_eq!(d.app.desks.max, None);
+
+    // The main desk: the Screener filling the window, then Settings.
+    d.app.switch_desk(0);
+    d.app.layout.tab = Some(Tab::Screener);
+    settle(&mut d, 20);
+    d.app.toggle_whole(screener);
+    settle(&mut d, 20);
+    assert_eq!(d.app.desks.max, Some(screener));
+    d.app.open_on_chart(opentern_core::starter_watchlist().remove(1));
+    settle(&mut d, 20);
+    assert!(d.app.desks.max.is_none() && d.app.layout.tab == Some(Tab::Screener));
+    d.app.open_settings(crate::settings::Cat::General);
+    settle(&mut d, 5);
+    let on = d.app.chart.symbol.id.clone();
+    d.app.open_alert_chart(0, &on);
+    settle(&mut d, 5);
+    assert!(d.app.settings.is_none());
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Undo leaves a chart nobody can see alone.
+#[test]
+fn a_chart_out_of_sight_is_left_alone() {
+    // (A watchlist would take Ctrl+Z for itself.)
+    let mut d = plain("desk-unseen", &[Piece::Widget(Widget::Hotlists)]);
+    d.app.chart.push_undo();
+    let undone = |d: &Driver| d.app.chart.can_redo();
+    let ctx = d.ctx.clone();
+    assert!(!d.app.chart_in_sight(&ctx));
+    d.key(Key::Z, Modifiers::COMMAND);
+    settle(&mut d, 2);
+    assert!(!undone(&d), "not out of sight");
+    d.app.show_chart();
+    settle(&mut d, 60);
+    assert!(d.app.chart_in_sight(&ctx));
+    d.key(Key::Z, Modifiers::COMMAND);
+    settle(&mut d, 2);
+    assert!(undone(&d));
+    assert_eq!(d.app.panics, 0);
+}

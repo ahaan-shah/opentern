@@ -2805,7 +2805,7 @@ impl App {
                     .clicked()
                     && def.ready()
                 {
-                    self.open_symbol_synced(def.symbol());
+                    self.open_on_chart(def.symbol());
                 }
                 match now {
                     Some((v, ch)) => {
@@ -2967,7 +2967,7 @@ impl App {
         };
         let click = self.heat_map_scrolled(ui, t, &mb.board, area, &spec, "indices");
         match click {
-            Some(crate::overview::Click::Tile(sym)) => self.open_symbol_synced(sym),
+            Some(crate::overview::Click::Tile(sym)) => self.open_on_chart(sym),
             Some(crate::overview::Click::Sector(s)) => self.indices.zoom = Some(s),
             None => {}
         }
@@ -3147,7 +3147,7 @@ impl App {
 
     fn index_click(&mut self, click: Option<Click>) {
         match click {
-            Some(Click::Symbol(s)) => self.open_symbol_synced(s),
+            Some(Click::Symbol(s)) => self.open_on_chart(s),
             Some(Click::Index(ticker)) => {
                 if let Some(d) = self.indices.by_ticker(&ticker).cloned() {
                     self.indices.compare = false;

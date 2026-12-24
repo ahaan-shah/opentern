@@ -1543,9 +1543,8 @@ impl App {
             .filter(|a| a.condition.on_study())
             .and_then(|a| Timeframe::parse(&a.tf));
         let fits = |c: &crate::chart::ChartState| c.symbol.id == sym.id && tf.is_none_or(|tf| tf == c.tf);
-        self.layout.overview = false;
         if self.chart.symbol.id == sym.id && tf.is_none_or(|tf| tf == self.chart.tf) {
-            return;
+            return self.show_chart();
         }
         let current = self.ws.current;
         let shown =
@@ -1554,7 +1553,7 @@ impl App {
             });
         if let Some(i) = shown {
             self.switch_workspace(i);
-            return;
+            return self.show_chart();
         }
         self.open_in_new_workspace(sym);
         if let Some(tf) = tf {

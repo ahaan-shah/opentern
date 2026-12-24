@@ -19,6 +19,7 @@
 - **Hidden files in the Editor's explorer:** `Ctrl H` there shows and hides them.
 - **Screen a whole index:** pick one of your indices in the Screener and it runs on the index itself, in a card of its own at the top, and on every member below, with your own scripts and indicators too. Filters only sort through the members.
 - **Overnight prices for US stocks** (issue #150): from 8 PM to 4 AM New York time, the nights before a trading day, a moon with stars sits beside the symbol and a purple line shows the overnight price on the chart, like pre-market and after hours. The Overview shows it too, and price alerts on US stocks can watch the extended hours, night included. With EXT on, Alpaca and IBKR charts get the night's candles; Yahoo has none yet, and they'll appear by themselves if it adds them.
+- **Charts open over a desk without one** wherever you click for them: a heatmap's tile, a Screener row, an index's member, a watchlist, an alert, a trade in the report. A chart behind another tab, folded, or under a panel that fills the window comes out.
 - **An icon for each of your indices:** choose from over a hundred icons or any emoji, in any colour, when you make or edit one. Until you choose, it gets one that fits its name.
 - **Date ranges say what they show:** rest the pointer on 1D, 5D and the others for the candles each one uses (issue #151).
 - **Clear a watchlist without deleting it:** Clear list, beside Delete list in the list's menu, takes out every symbol and section and keeps the list's name, place and alerts. Handy before importing a file into it. `Ctrl Z` brings them back until something new goes into the list. Thanks to the author of pull request #152.
@@ -33,7 +34,7 @@
 - **Markets go by their names:** NYSE · NASDAQ and NSE · BSE instead of US and Indian markets.
 - **Themes fade into each other** when you switch, instead of flickering.
 - **Everything that opens and folds glides** the way panels do: sections, filters, folders, the chart's legend.
-- **Clearer greens and reds on the heatmaps:** small moves are a deeper shade of the same colour, not a greyed one, in every theme.
+- **Clearer greens and reds on the heatmaps:** small moves are a shade of the same colour, not a greyed one. Light themes go from pale to deep in even steps, so the size of a move shows at a glance, with text that reads on every tile.
 - **Bar change and Volume in the status line** show on their own too, without the open, high, low and close.
 - **Small panels fold their buttons** into icons and menus, so nothing overlaps or gets cut off.
 - **Updates say so in the title row:** "Update available" beside the buttons at the top right, filling up as it downloads, then "Restart Opentern". It was a small icon in the right-hand bar. Notification cards now start below the title row.
@@ -50,6 +51,7 @@
 - **An index moves with all its members:** currencies, commodities and world indices in it stood still until the next day. A stock split no longer makes it jump, and members in different currencies weigh what they're worth.
 - **Indices load without stalling the app,** and an index of many stocks on a chart makes far fewer requests, so everything else stays quick.
 - **Prices no longer go stale** on desks in other windows, and Opentern only follows what's on screen (plus your alerts and paper trades).
+- **Undo and Delete** no longer change a chart's drawings while the chart is out of sight, and a snapshot of a desk without charts is of the desk.
 - **When the agent runs the Strategy Lab,** the best run no longer shows before its cursor presses Run.
 - **The agent's limits** never read over 100%, or show the last window's figure after it has reset.
 - **A day missing from Yahoo's daily candles** is put together from its hourly ones. It had left a gap on some charts and made that stock's change read from the day before.

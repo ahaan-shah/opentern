@@ -147,6 +147,8 @@ enum SortBy {
 /// What a click in the widget asked for, applied after drawing.
 enum Act {
     Pick(Symbol),
+    /// Open chart.
+    Open(Symbol),
     /// Open in new workspace.
     PickNew(Symbol),
     Remove(usize),
@@ -1218,9 +1220,7 @@ impl App {
                 _ => None,
             })
         };
-        if let Some((_, s)) = nav.enter.as_ref().and_then(|id| symbol_at(id))
-            && s.id != self.chart.symbol.id
-        {
+        if let Some((_, s)) = nav.enter.as_ref().and_then(|id| symbol_at(id)) {
             acts.push(Act::Pick(s));
         }
         if let Some(id) = &nav.delete
@@ -1485,7 +1485,7 @@ impl App {
                             None => s.description.clone(),
                         };
                         let resp = resp.tip(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
-                        if resp.clicked() && !active {
+                        if resp.clicked() {
                             acts.push(Act::Pick(s.clone()));
                         }
                         resp.context_menu(|ui| {
@@ -1493,7 +1493,7 @@ impl App {
                             ui.spacing_mut().item_spacing.y = 1.0;
                             let w = crate::widgets::menu_item;
                             if w(ui, t, Some(ph::CHART_LINE), tr("Open chart"), "", false).clicked() {
-                                acts.push(Act::Pick(s.clone()));
+                                acts.push(Act::Open(s.clone()));
                                 ui.close();
                             }
                             if w(ui, t, Some(ph::BROWSERS), tr("Open in new workspace"), "", false).clicked() {
@@ -1612,7 +1612,8 @@ impl App {
         for a in acts {
             let items = &mut self.watchlists[self.active_list].items;
             match a {
-                Act::Pick(s) => self.open_symbol_synced(s),
+                Act::Pick(s) => self.pick_symbol(s),
+                Act::Open(s) => self.open_on_chart(s),
                 Act::PickNew(s) => self.open_in_new_workspace(s),
                 Act::Remove(k) => {
                     items.remove(k);

@@ -1054,6 +1054,14 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
 - **The chart over a desk without one** (`glance.rs`, the maintainer, 23 Dec 2026): Run
   brings it up, on the side away from the Editor, and so does Charts in the Panels menu. (A button that
   opened it in a workspace of its own was tried and taken out the same day.)
+- **A click that means "show me this on the chart"** (24 Dec 2026) goes through
+  `open_on_chart` (heatmap tiles, Screener rows, index members, Open chart) or
+  `show_chart` (alerts, trades, an added indicator): the chart comes up over a desk
+  without one, or out from behind a tab, a fold, a panel that fills the window, Settings
+  or the overview. A symbol or interval picked from a list or typed goes through
+  `pick_symbol`/`show_picked`, which leave the desk alone while Order flow, Paper trading,
+  the report, the Lab or Seasonality is there to see it on. `open_symbol_synced` alone
+  only loads it: for the agent, sync, and an index picked in the Indices tab.
 - **Run on** (`reach.rs`, `editor/run_on.rs`): `open_charts` lists every desk's charts by
   `Chart::key`; a desk not visited yet is read into `Desks::parked` for it. A script sent
   to one waits in `Desks::to_run` until that chart is polled (`sync_scripts`), at once if

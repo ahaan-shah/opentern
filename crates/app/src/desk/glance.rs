@@ -5,7 +5,7 @@ use super::tree::Side;
 use super::{GAP, Piece};
 use crate::app::App;
 use crate::motion;
-use crate::shell::Tab;
+use crate::shell::{Tab, Widget};
 use crate::theme::Theme;
 use egui::{Id, Rect, pos2, vec2};
 
@@ -20,6 +20,57 @@ impl App {
             self.settings = None;
             self.desks.glance = true;
             self.egui_ctx.request_repaint();
+        }
+    }
+
+    /// A click asked for something on the chart, so it comes into view: over
+    /// a desk that has none, else out from under Settings, the overview, the
+    /// tab in front of it, a fold or the panel that fills the window.
+    pub(crate) fn show_chart(&mut self) {
+        self.settings = None;
+        self.layout.overview = false;
+        self.egui_ctx.request_repaint();
+        if self.active_in_window() {
+            return;
+        }
+        if !self.desk_has_charts() {
+            self.desks.glance = true;
+            return;
+        }
+        if let Some(p) = self.desks.max
+            && !self.arrangement().stack_of(p).contains(&Piece::Charts)
+        {
+            self.leave_whole();
+        }
+        let Some(tree) = self.desk_tree() else { return };
+        if !tree.in_front(Piece::Charts)
+            && let Some(front) = tree.stack_front(Piece::Charts)
+        {
+            self.pick_piece(front, Piece::Charts);
+            let k = self.desks.current;
+            if let Some(tree) = self.desks.list[k].tree.as_mut() {
+                tree.fold(Piece::Charts, false);
+            }
+        }
+    }
+
+    /// Something on the desk is about the chart's symbol, whatever happens
+    /// to the chart: orders, the order book, a strategy's results.
+    fn symbol_in_use(&self) -> bool {
+        let covered = |p: Piece| {
+            self.desk_tree().is_some() && (self.desks.max).is_some_and(|m| !self.arrangement().stack_of(m).contains(&p))
+        };
+        let tabs = [Tab::Paper, Tab::Report, Tab::Lab, Tab::Seasonality];
+        (self.widget_shows(Widget::Dom) && !covered(Piece::Widget(Widget::Dom)))
+            || (tabs.into_iter()).any(|x| self.tab_shows(x) && !covered(Piece::Tab(x)))
+    }
+
+    /// The symbol or interval was changed from a list or by typing. The
+    /// chart comes into view, unless there's something else to see it on.
+    pub(crate) fn show_picked(&mut self) {
+        self.settings = None;
+        if !self.symbol_in_use() {
+            self.show_chart();
         }
     }
 

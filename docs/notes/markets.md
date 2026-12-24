@@ -46,10 +46,16 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Periods (`changes`): 1W = close at or before 7 days ago, 1M/3M/1Y by
   calendar months, YTD vs the last close of the previous year (UTC); too
   little history = NaN (grey tile). Colour scale per period (±3% 1D … ±30%).
-  Tile colours (`fill`): a small move is a deeper shade of the full colour,
-  never mixed with grey, and `vivid` keeps teals and olives reading as green
-  in every theme (`heatmap_tiles_are_never_dull`; the maintainer: dull ones
-  "look ugly").
+  Tile colours (`fill`): a small move is a shade of the full colour, never
+  mixed with grey (the maintainer: dull ones "look ugly"). Dark themes go
+  from a dark shade up to `vivid`, which keeps teals and olives reading as
+  green. Light ones (`light_fill`, picked from mockups on 24 Dec 2026) go
+  from pale to deep in even steps of OKLCH lightness, so 0.8% can't look
+  like 14%; `ink` writes on them (white on deep tiles, a very dark shade of
+  the tile on pale ones) and letter discs take the tile's colour, so only
+  real logos bring in others. Bars and bubbles alone on the page start a
+  third of the way up (`fill_alone`). Tests: `heatmap_tiles_are_never_dull`,
+  `light_tiles_spread_evenly`.
 - UI (`app/src/overview.rs`): sectors squarified by total size, then members
   (reuses `indices::squarify`); `plan` keeps the map filling the view as
   before; sectors too small there for their name (the maintainer: don't

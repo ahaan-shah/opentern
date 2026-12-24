@@ -3301,13 +3301,17 @@ impl App {
                     modifiers,
                     ..
                 } if modifiers.command && modifiers.shift => {
-                    self.redo_step();
+                    self.run_shortcut(ctx, crate::keys::Action::Redo);
                 }
                 egui::Event::Key {
                     key: egui::Key::Delete | egui::Key::Backspace,
                     pressed: true,
                     ..
-                } => self.delete_selected_drawing(),
+                } => {
+                    if self.chart_in_sight(ctx) {
+                        self.delete_selected_drawing();
+                    }
+                }
                 egui::Event::Key {
                     key: egui::Key::Escape,
                     pressed: true,
@@ -3344,12 +3348,10 @@ impl App {
                 self.set_overview(!open);
             }
             Action::FullScreen => crate::titlebar::toggle_fullscreen(ctx, self.own_titlebar),
-            Action::Undo => {
-                self.undo_step();
-            }
-            Action::Redo => {
-                self.redo_step();
-            }
+            // Not on a chart that's out of sight: nobody would see it change.
+            Action::Undo | Action::Redo if !self.chart_in_sight(ctx) => {}
+            Action::Undo => self.undo_step(),
+            Action::Redo => self.redo_step(),
             Action::HideDrawings => self.layout.hide_drawings = !self.layout.hide_drawings,
             Action::Magnet => self.layout.magnet = !self.layout.magnet,
             Action::Hold(_) | Action::Editor(_) => {}

@@ -827,7 +827,10 @@ impl SymbolSearch {
             }
             app.remember_symbol(&s);
             match self.purpose {
-                Pick::Chart => app.open_symbol_synced(s),
+                Pick::Chart => {
+                    app.open_symbol_synced(s);
+                    app.show_picked();
+                }
                 Pick::Watchlist => app.add_to_watchlist(s),
                 Pick::Section { list, header } => app.add_to_section(list, header, s),
                 Pick::Compare { mode } => app.add_compare(s, mode),
