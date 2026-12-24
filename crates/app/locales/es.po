@@ -5625,6 +5625,9 @@ msgstr "Pega la contraseña del correo (una contraseña de aplicación)."
 msgid "Paste your Telegram bot token."
 msgstr "Pega el token de tu bot de Telegram."
 
+msgid "Paste your list"
+msgstr "Pega tu lista"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "Se pegó {dest}."
@@ -7942,9 +7945,6 @@ msgstr "No hay un libro de órdenes gratuito para este mercado. Los exchanges de
 
 msgid "There's no image or file on the clipboard."
 msgstr "No hay imagen ni archivo en el portapapeles."
-
-msgid "There's nothing to paste."
-msgstr "No hay nada que pegar."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Pueden crear y cambiar escritorios por ti, o terminar una tarea en segundo plano mientras sigues con lo tuyo."

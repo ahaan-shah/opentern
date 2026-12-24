@@ -5625,6 +5625,9 @@ msgstr "Klistra in e-postlösenordet (ett applösenord)."
 msgid "Paste your Telegram bot token."
 msgstr "Klistra in din Telegram-bots token."
 
+msgid "Paste your list"
+msgstr "Klistra in din lista"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "Klistrade in {dest}."
@@ -7942,9 +7945,6 @@ msgstr "Det finns ingen gratis orderbok för den här marknaden. Kryptobörser h
 
 msgid "There's no image or file on the clipboard."
 msgstr "Ingen bild eller fil i urklipp."
-
-msgid "There's nothing to paste."
-msgstr "Det finns inget att klistra in."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "De kan bygga och ändra skrivbord åt dig, eller göra klart ett jobb i bakgrunden medan du fortsätter."

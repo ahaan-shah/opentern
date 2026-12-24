@@ -19,7 +19,10 @@
 use crate::app::App;
 use crate::i18n::{nt, tr, trf};
 use crate::icons::ph;
+use crate::theme::Theme;
+use crate::tip::Tip;
 use crate::watchlists::Item;
+use egui::{Sense, Ui, vec2};
 use std::path::Path;
 
 /// Lookups for an import are numbered from here (above the agent's,
@@ -314,20 +317,21 @@ pub fn best(query: &str, results: &[opentern_core::Symbol]) -> Option<opentern_c
         .cloned()
 }
 
-/// The clipboard's text, held to a file's size cap (it's untrusted input).
-fn clipboard_text() -> Result<String, String> {
-    if crate::app::headless() {
-        return Err(nt!("There's nothing to paste.").into());
-    }
-    let mut cb = arboard::Clipboard::new().map_err(|e| trf!("Couldn't open the clipboard: {e}"))?;
-    let text = cb.get_text().map_err(|_| tr("There's nothing to paste.").to_string())?;
-    if text.trim().is_empty() {
-        return Err(tr("There's nothing to paste.").into());
-    }
-    if text.len() as u64 > MAX_BYTES {
-        return Err(tr("That's too much text for a list.").into());
-    }
-    Ok(text)
+/// A list waiting for Ctrl+V, and the last frame that showed it: with the
+/// panel closed it stops waiting.
+pub struct ListPaste {
+    list: i64,
+    seen: Option<u64>,
+}
+
+/// The text pasted this frame.
+fn pasted(ui: &Ui) -> Option<String> {
+    ui.input(|i| {
+        i.events.iter().find_map(|e| match e {
+            egui::Event::Paste(s) => Some(s.clone()),
+            _ => None,
+        })
+    })
 }
 
 impl App {
@@ -372,21 +376,92 @@ impl App {
         }
     }
 
-    /// Import → Paste: the text copied (a TradingView export, a list of
-    /// tickers, or a CSV/TSV table, told apart as a file's are) goes into
-    /// the open list.
-    pub(crate) fn import_list_clipboard(&mut self) {
-        if self.list_import.is_some() || self.list_pick.is_some() {
-            return;
-        }
-        let list = self.watchlists[self.active_list].id;
-        match clipboard_text() {
-            Ok(text) => self.import_copied(list, &text),
-            Err(e) => self.notify(ph::WARNING, nt!("Couldn't import"), &e, None),
+    /// Import → Paste: the open list makes room for what's copied.
+    pub(crate) fn ask_for_paste(&mut self) {
+        if !self.importing_list() {
+            let list = self.watchlists[self.active_list].id;
+            self.list_paste = Some(ListPaste { list, seen: None });
         }
     }
 
+    /// Where the rows of list `shown` were, a place to paste into: Ctrl+V
+    /// loads what's copied as a file does, Esc or × brings the rows back.
+    /// False when that list isn't waiting for any.
+    pub(crate) fn paste_area(&mut self, ui: &mut Ui, t: &Theme, shown: Option<i64>) -> bool {
+        let pass = ui.ctx().cumulative_pass_nr();
+        // (Another list was opened, or the panel closed.)
+        self.list_paste
+            .take_if(|p| Some(p.list) != shown || p.seen.is_some_and(|s| pass.saturating_sub(s) > 2));
+        let Some(waiting) = &mut self.list_paste else {
+            return false;
+        };
+        let first = waiting.seen.replace(pass).is_none();
+        let id = egui::Id::new("list-paste");
+        let r = ui.available_rect_before_wrap().shrink2(vec2(2.0, 6.0));
+        ui.advance_cursor_after_rect(r);
+        let area = ui.interact(r, id, Sense::click());
+        if first || area.clicked() {
+            area.request_focus();
+        }
+        // Esc is the list's, not the app's.
+        ui.memory_mut(|m| {
+            m.set_focus_lock_filter(
+                id,
+                egui::EventFilter {
+                    escape: true,
+                    ..Default::default()
+                },
+            )
+        });
+        let focused = ui.memory(|m| m.has_focus(id));
+        let any = egui::Event::Paste(String::new());
+        let ready = focused
+            || (area.contains_pointer() && crate::listnav::free(ui.ctx()) && !crate::listnav::claims(ui.ctx(), &any));
+
+        let p = ui.painter();
+        let line = if ready { t.accent } else { t.text3 };
+        p.rect_filled(r, 12.0, crate::motion::with_alpha(line, 0.06));
+        let edge = egui::Stroke::new(1.2, crate::motion::with_alpha(line, 0.7));
+        crate::desk::dashed(p, r.shrink(0.5), 12.0, edge);
+        let mid = r.center() - vec2(0.0, 6.0);
+        crate::widgets::paint_icon(p, mid - vec2(0.0, 34.0), ph::CLIPBOARD_TEXT, 30.0, line);
+        p.text(
+            mid,
+            egui::Align2::CENTER_CENTER,
+            tr("Paste your list"),
+            crate::theme::semibold(14.0),
+            t.text,
+        );
+        let keys = if cfg!(target_os = "macos") { "Cmd V" } else { "Ctrl V" };
+        crate::tip::caps(p, t, mid + vec2(0.0, 27.0), keys);
+
+        let at = egui::Rect::from_center_size(r.right_top() + vec2(-18.0, 18.0), vec2(24.0, 24.0));
+        let x = ui.interact(at, id.with("x"), Sense::click()).tip(tr("Cancel"));
+        let c = crate::motion::lerp_color(t.text3, t.text, crate::motion::hover(&x));
+        crate::widgets::paint_icon(ui.painter(), at.center(), ph::X, 14.0, c);
+
+        let esc = focused && ui.input(|i| i.key_pressed(egui::Key::Escape));
+        if x.clicked() || esc {
+            self.list_paste = None;
+        } else if ready && let Some(text) = pasted(ui) {
+            self.import_copied(shown.unwrap_or_default(), &text);
+        }
+        if self.list_paste.is_none() {
+            // Back to the rows, for the arrows and Ctrl+Z.
+            ui.memory_mut(|m| m.surrender_focus(id));
+            crate::watchlists::take_keys(ui.ctx());
+            ui.ctx().request_repaint();
+        }
+        true
+    }
+
     fn import_copied(&mut self, list: i64, text: &str) {
+        // (Untrusted, as a file is.)
+        if text.len() as u64 > MAX_BYTES {
+            let much = tr("That's too much text for a list.");
+            self.notify(ph::WARNING, nt!("Couldn't import"), much, None);
+            return;
+        }
         self.import_entries(list, parse_copied(text), tr("No symbols in what you copied."));
     }
 
@@ -398,6 +473,7 @@ impl App {
             return;
         }
         crate::diag::crumb(format!("importing {} list entries", entries.len()));
+        self.list_paste = None;
         self.list_import = Some(ListImport {
             list,
             entries,
@@ -890,6 +966,71 @@ mod tests {
         undo(&mut d);
         assert!(!d.app.importing_list());
         assert_eq!(d.app.watchlists[k].items, before);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Import → Paste makes the list a place to paste into: nothing goes in
+    /// until Ctrl+V, what's in the list already isn't added twice, and Esc,
+    /// × or another list leaves everything as it was.
+    #[test]
+    fn paste_waits_for_ctrl_v() {
+        use crate::drive::Driver;
+        use egui::{Event, Key, Modifiers};
+        let mut d = Driver::new("list-paste-area");
+        d.frame(vec![]);
+        let k = d.app.active_list;
+        let before = d.app.watchlists[k].items.clone();
+        let paste = |d: &mut Driver, text: &str| {
+            d.frame(vec![Event::Paste(text.into())]);
+            d.frame(vec![]);
+        };
+        let ask = |d: &mut Driver| {
+            let name = d.app.watchlists[k].name.clone();
+            let title = (d.text_rects(&name).into_iter()).min_by(|a, b| a.top().total_cmp(&b.top()));
+            d.click(title.expect("the list's name").center());
+            d.frame(vec![]);
+            for label in ["Import", "Paste"] {
+                let r = d.text_rect(tr(label)).expect(label);
+                d.click(r.center());
+                (0..3).for_each(|_| d.frame(vec![]));
+            }
+            assert!(d.text_rect(tr("Paste your list")).is_some());
+            assert!(d.app.list_paste.is_some() && !d.app.importing_list());
+        };
+        // Ctrl+V in the list by itself does nothing.
+        paste(&mut d, "NASDAQ:MSFT");
+        assert_eq!(d.app.watchlists[k].items, before);
+        // Esc, ×, and what isn't a list.
+        ask(&mut d);
+        d.key(Key::Escape, Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(d.app.list_paste.is_none() && d.text_rect(tr("Paste your list")).is_none());
+        ask(&mut d);
+        paste(&mut d, "see you on Friday");
+        assert!(d.app.list_paste.is_some(), "it waits on");
+        // (NASDAQ:AAPL is in the starter list.)
+        paste(&mut d, "NASDAQ:MSFT, NASDAQ:AAPL, NSE:TCS");
+        assert!(d.app.list_paste.is_none());
+        d.wait(|a| !a.importing_list());
+        let now = d.app.watchlists[k].items.clone();
+        assert_eq!(now[..before.len()], before[..], "what was there stays");
+        assert_eq!(now.len(), before.len() + 2, "no symbol twice");
+        // Ctrl+Z is the list's right away.
+        d.frame(vec![]);
+        d.key(Key::Z, Modifiers::COMMAND);
+        d.frame(vec![]);
+        assert_eq!(d.app.watchlists[k].items, before);
+        // Another list: this one stops waiting.
+        d.app.ask_for_paste();
+        d.frame(vec![]);
+        d.app.watchlists.push(crate::watchlists::Watchlist {
+            id: 77,
+            name: "Other".into(),
+            items: Vec::new(),
+        });
+        d.app.active_list = d.app.watchlists.len() - 1;
+        d.frame(vec![]);
+        assert!(d.app.list_paste.is_none());
         assert_eq!(d.app.panics, 0);
     }
 

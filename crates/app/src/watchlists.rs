@@ -726,7 +726,7 @@ impl App {
                                 self.new_watchlist(ui.ctx());
                                 ui.close();
                             }
-                            // Import: a file, or the text on the clipboard.
+                            // Import: a file, or copied text.
                             if flagged.is_none() && !self.importing_list() {
                                 crate::widgets::submenu(ui, t, Some(ph::FILE_ARROW_UP), tr("Import"), 200.0, |ui| {
                                     if w(ui, t, Some(ph::FILE), tr("File"), "", false).clicked() {
@@ -735,8 +735,7 @@ impl App {
                                         ui.close();
                                     }
                                     if w(ui, t, Some(ph::CLIPBOARD_TEXT), tr("Paste"), "", false).clicked() {
-                                        self.import_list_clipboard();
-                                        take_keys(ui.ctx());
+                                        self.ask_for_paste();
                                         ui.close();
                                     }
                                 });
@@ -1047,6 +1046,9 @@ impl App {
         let list = self.shown_list();
         // A colour's list: no sections, no reordering, and × takes the flag off.
         let view = self.flag_view;
+        if self.paste_area(ui, t, view.is_none().then_some(list.id)) {
+            return;
+        }
         let last_flag = self.last_flag;
         let now_ms = jiff::Timestamp::now().as_millisecond();
         if !self.demo && !self.quotes.is_empty() {

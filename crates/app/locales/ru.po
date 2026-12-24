@@ -5625,6 +5625,9 @@ msgstr "Вставьте пароль почты (пароль приложен�
 msgid "Paste your Telegram bot token."
 msgstr "Вставьте токен вашего Telegram-бота."
 
+msgid "Paste your list"
+msgstr "Вставьте свой список"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "Вставлено: {dest}."
@@ -7942,9 +7945,6 @@ msgstr "Для этого рынка нет бесплатного стакан�
 
 msgid "There's no image or file on the clipboard."
 msgstr "В буфере обмена нет изображения или файла."
-
-msgid "There's nothing to paste."
-msgstr "Вставлять нечего."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Они могут создавать и менять столы за вас или закончить работу в фоне, пока вы заняты своим делом."

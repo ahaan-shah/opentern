@@ -5625,6 +5625,9 @@ msgstr "Collez le mot de passe de messagerie (un mot de passe d'application)."
 msgid "Paste your Telegram bot token."
 msgstr "Collez le jeton de votre bot Telegram."
 
+msgid "Paste your list"
+msgstr "Collez votre liste"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "{dest} collé."
@@ -7942,9 +7945,6 @@ msgstr "Il n’y a pas de carnet d’ordres gratuit pour ce marché. Les platefo
 
 msgid "There's no image or file on the clipboard."
 msgstr "Aucune image ni fichier dans le presse-papiers."
-
-msgid "There's nothing to paste."
-msgstr "Il n'y a rien à coller."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Ils peuvent créer et modifier des bureaux pour vous, ou finir une tâche en arrière-plan pendant que vous continuez."

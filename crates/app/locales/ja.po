@@ -5625,6 +5625,9 @@ msgstr "メールのパスワード（アプリパスワード）を貼り付け
 msgid "Paste your Telegram bot token."
 msgstr "Telegram ボットのトークンを貼り付けてください。"
 
+msgid "Paste your list"
+msgstr "リストを貼り付け"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "{dest}を貼り付けました。"
@@ -7942,9 +7945,6 @@ msgstr "この市場には無料の板情報がありません。暗号資産の
 
 msgid "There's no image or file on the clipboard."
 msgstr "クリップボードに画像もファイルもありません。"
-
-msgid "There's nothing to paste."
-msgstr "貼り付けるものがありません。"
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "デスクの作成や変更を任せたり、作業を続けている間にバックグラウンドで仕事を終わらせたりできます。"

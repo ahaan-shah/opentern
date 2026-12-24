@@ -5625,6 +5625,9 @@ msgstr ""
 msgid "Paste your Telegram bot token."
 msgstr ""
 
+msgid "Paste your list"
+msgstr ""
+
 #, message
 msgid "Pasted {dest}."
 msgstr ""
@@ -7941,9 +7944,6 @@ msgid "There's no free order book for this market. Crypto exchanges have one."
 msgstr ""
 
 msgid "There's no image or file on the clipboard."
-msgstr ""
-
-msgid "There's nothing to paste."
 msgstr ""
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."

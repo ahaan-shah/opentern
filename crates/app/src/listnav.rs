@@ -102,7 +102,7 @@ pub fn give(ctx: &Context, id: Id) {
 }
 
 /// Whether the keys can reach a list now: no text field, menu or dialog.
-fn free(ctx: &Context) -> bool {
+pub fn free(ctx: &Context) -> bool {
     !ctx.data(|d| d.get_temp::<bool>(blocked_id()).unwrap_or(false))
         && ctx.memory(|m| m.focused().is_none())
         && !egui::Popup::is_any_open(ctx)

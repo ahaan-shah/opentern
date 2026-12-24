@@ -5625,6 +5625,9 @@ msgstr "ईमेल पासवर्ड पेस्ट करें (एक 
 msgid "Paste your Telegram bot token."
 msgstr "अपने Telegram बॉट का टोकन पेस्ट करें।"
 
+msgid "Paste your list"
+msgstr "अपनी सूची पेस्ट करें"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "{dest} पेस्ट किया गया।"
@@ -7942,9 +7945,6 @@ msgstr "इस मार्केट की कोई मुफ़्त ऑर�
 
 msgid "There's no image or file on the clipboard."
 msgstr "क्लिपबोर्ड पर चित्र या फ़ाइल नहीं है।"
-
-msgid "There's nothing to paste."
-msgstr "पेस्ट करने के लिए कुछ नहीं है।"
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "वे आपके लिए डेस्क बना और बदल सकते हैं, या आपके काम करते रहने पर पीछे से कोई काम पूरा कर सकते हैं।"

@@ -77,6 +77,8 @@ pub struct App {
     /// picker it waits on (the list's id).
     pub list_import: Option<crate::listimport::ListImport>,
     pub list_pick: Option<(i64, crossbeam_channel::Receiver<Option<std::path::PathBuf>>)>,
+    /// Import → Paste: the list waits for Ctrl+V.
+    pub list_paste: Option<crate::listimport::ListPaste>,
     pub import_seq: u64,
     /// Last price and previous close per symbol id.
     pub quotes: HashMap<String, (f64, f64)>,
@@ -423,6 +425,7 @@ impl App {
             last_flag: Default::default(),
             list_import: None,
             list_pick: None,
+            list_paste: None,
             import_seq: 0,
             quotes: HashMap::new(),
             quote_at: HashMap::new(),
@@ -1145,6 +1148,8 @@ impl App {
                 self.still_price_menu = true;
             } else if part == "fib" || part == "fib:levels" {
                 self.still_fib = Some(part == "fib:levels");
+            } else if part == "paste-list" {
+                self.ask_for_paste();
             } else if part == "flags" || part == "flags:red" {
                 // Flags on three starter symbols, for screenshots (not saved).
                 use crate::watchlists::{Flag, Flagged};

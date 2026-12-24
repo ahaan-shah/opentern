@@ -2091,7 +2091,7 @@ fn price_line(p: &egui::Painter, t: &Theme, r: Rect) {
 }
 
 /// A dashed rounded outline.
-fn dashed(p: &egui::Painter, r: Rect, rad: f32, stroke: Stroke) {
+pub(crate) fn dashed(p: &egui::Painter, r: Rect, rad: f32, stroke: Stroke) {
     use std::f32::consts::FRAC_PI_2;
     let mut pts = Vec::new();
     let corners = [

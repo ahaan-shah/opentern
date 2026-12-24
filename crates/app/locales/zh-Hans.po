@@ -5625,6 +5625,9 @@ msgstr "请粘贴邮箱密码（应用专用密码）。"
 msgid "Paste your Telegram bot token."
 msgstr "请粘贴你的 Telegram 机器人令牌。"
 
+msgid "Paste your list"
+msgstr "粘贴你的列表"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "已粘贴 {dest}。"
@@ -7942,9 +7945,6 @@ msgstr "此市场没有免费的订单簿。加密货币交易所有。"
 
 msgid "There's no image or file on the clipboard."
 msgstr "剪贴板中没有图片或文件。"
-
-msgid "There's nothing to paste."
-msgstr "没有可粘贴的内容。"
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "它们可以为你新建和更改工作台，或在你继续操作时在后台完成任务。"

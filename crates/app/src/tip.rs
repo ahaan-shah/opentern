@@ -254,6 +254,30 @@ fn cap_w(g: &Galley) -> f32 {
     (g.size().x + 2.0 * CAP_PAD).max(18.0)
 }
 
+fn cap(p: &egui::Painter, t: &Theme, key: Rect, g: &Arc<Galley>) {
+    p.rect(
+        key,
+        CornerRadius::same(5),
+        crate::motion::with_alpha(t.text, 0.07),
+        Stroke::new(1.0, crate::motion::with_alpha(t.text, 0.10)),
+        egui::StrokeKind::Inside,
+    );
+    p.galley(key.center() - g.size() / 2.0, g.clone(), t.text2);
+}
+
+/// A shortcut drawn as keys outside a tip, a little larger, around `mid`.
+pub fn caps(p: &egui::Painter, t: &Theme, mid: Pos2, shortcut: &str) {
+    let named = |k: &str| p.layout_no_wrap(k.to_string(), theme::medium(12.5), t.text2);
+    let keys: Vec<Arc<Galley>> = shortcut.split(' ').map(named).collect();
+    let wide = |g: &Galley| (g.size().x + 14.0).max(24.0);
+    let all: f32 = keys.iter().map(|g| wide(g)).sum::<f32>() + 4.0 * (keys.len() as f32 - 1.0);
+    let mut x = mid.x - all / 2.0;
+    for g in &keys {
+        cap(p, t, Rect::from_min_size(pos2(x, mid.y - 12.0), vec2(wide(g), 24.0)), g);
+        x += wide(g) + 4.0;
+    }
+}
+
 /// `text` in lines about as long as each other, not one long one and a word.
 fn paragraph(ui: &Ui, text: &str, font: egui::FontId, color: Color32) -> Arc<Galley> {
     let within = |most: f32| {
@@ -371,15 +395,7 @@ fn draw(ui: &mut Ui, text: &str) {
                 let mut x = r.right();
                 for g in caps.iter().rev() {
                     let key = Rect::from_min_size(pos2(x - cap_w(g), c - 9.0), vec2(cap_w(g), 18.0));
-                    p.rect(
-                        key,
-                        CornerRadius::same(5),
-                        crate::motion::with_alpha(t.text, 0.07),
-                        Stroke::new(1.0, crate::motion::with_alpha(t.text, 0.10)),
-                        egui::StrokeKind::Inside,
-                    );
-                    let ink = g.size();
-                    p.galley(key.center() - ink / 2.0, g.clone(), t.text2);
+                    cap(p, &t, key, g);
                     x = key.left() - CAP_GAP;
                 }
             }

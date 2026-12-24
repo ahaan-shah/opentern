@@ -5625,6 +5625,9 @@ msgstr "Cole a senha do e-mail (uma senha de app)."
 msgid "Paste your Telegram bot token."
 msgstr "Cole o token do seu bot do Telegram."
 
+msgid "Paste your list"
+msgstr "Cole sua lista"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "{dest} colado."
@@ -7942,9 +7945,6 @@ msgstr "Não há livro de ofertas gratuito para este mercado. As corretoras de c
 
 msgid "There's no image or file on the clipboard."
 msgstr "Não há imagem nem arquivo na área de transferência."
-
-msgid "There's nothing to paste."
-msgstr "Não há nada para colar."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Eles podem criar e mudar mesas para você, ou terminar uma tarefa em segundo plano enquanto você continua."

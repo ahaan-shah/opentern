@@ -5625,6 +5625,9 @@ msgstr "Füge das E-Mail-Passwort ein (ein App-Passwort)."
 msgid "Paste your Telegram bot token."
 msgstr "Füge den Token deines Telegram-Bots ein."
 
+msgid "Paste your list"
+msgstr "Füge deine Liste ein"
+
 #, message
 msgid "Pasted {dest}."
 msgstr "{dest} eingefügt."
@@ -7942,9 +7945,6 @@ msgstr "Für diesen Markt gibt es kein freies Orderbuch. Kryptobörsen haben ein
 
 msgid "There's no image or file on the clipboard."
 msgstr "Kein Bild und keine Datei in der Zwischenablage."
-
-msgid "There's nothing to paste."
-msgstr "Es gibt nichts zum Einfügen."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Sie bauen und ändern Desks für dich oder erledigen etwas im Hintergrund, während du weitermachst."
