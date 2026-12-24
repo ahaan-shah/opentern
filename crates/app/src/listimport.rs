@@ -12,7 +12,9 @@
 //! blocks bursts), and added to the list in the file's order as it's
 //! found, so the rows come in as it goes. A file is untrusted input: it's
 //! capped in size and in symbols, and only tokens that look like tickers
-//! are asked about.
+//! are asked about. Copied text (Import → Paste) can be anything, a message
+//! or a password too, so `parse_copied` is stricter. Ctrl+Z in the list
+//! takes an import out again, or stops it while it runs.
 
 use crate::app::App;
 use crate::i18n::{nt, tr, trf};
@@ -51,6 +53,8 @@ pub struct ListImport {
     /// The one being searched for now.
     trying: String,
     added: usize,
+    /// What it put in the list, for Ctrl+Z.
+    placed: Vec<Item>,
     missed: Vec<String>,
 }
 
@@ -87,6 +91,50 @@ const SYMBOL_HEADERS: [&str; 10] = [
 
 /// What a file asks for, in order, without repeats.
 pub fn parse(text: &str) -> Vec<Entry> {
+    read(text, |part| part.split_whitespace().map(str::to_string).collect())
+}
+
+/// The same for copied text. A sentence is not a list: from words with
+/// small letters among them, only those written as tickers count. Whatever
+/// is taken for a ticker is searched for online, so what looks like a
+/// password isn't.
+pub fn parse_copied(text: &str) -> Vec<Entry> {
+    read(text, |part| {
+        let words: Vec<&str> = part.split_whitespace().map(bare_word).collect();
+        let sentence = words.len() > 1 && part.chars().any(char::is_lowercase);
+        let takes = |w: &&str| if sentence { written_as_ticker(w) } else { plain_case(w) };
+        words.into_iter().filter(takes).map(str::to_string).collect()
+    })
+}
+
+/// A word without the brackets, quotes and full stop a sentence puts round
+/// it: `(AAPL)`, `“TSLA”.`
+fn bare_word(w: &str) -> &str {
+    w.trim_matches(|c| "()[]{}<>\"'“”‘’«»?*".contains(c) || c == '.' || c == ':')
+}
+
+/// `$nvda`, `NASDAQ:AAPL`, `BTCUSDT.P`, `TSLA`; not `Friday` or `I`.
+fn written_as_ticker(w: &str) -> bool {
+    if let Some(tag) = w.strip_prefix('$') {
+        return tag.chars().any(|c| c.is_ascii_alphabetic()) && plain_case(tag);
+    }
+    !w.chars().any(char::is_lowercase) && w.chars().filter(|c| c.is_ascii_alphabetic()).count() > 1 && plain_case(w)
+}
+
+/// Whether a word's letters are cased as a ticker's may be: all alike,
+/// `Aapl`, or `kPEPE`. A password mixes them, and an access key is longer
+/// than any ticker.
+fn plain_case(w: &str) -> bool {
+    let t = w.rsplit_once(':').map_or(w, |(_, t)| t);
+    let small: Vec<bool> = (t.chars().filter(|c| c.is_alphabetic()))
+        .map(char::is_lowercase)
+        .collect();
+    t.len() <= 24 && small.get(1..).is_none_or(|rest| rest.windows(2).all(|w| w[0] == w[1]))
+}
+
+/// The table's symbol column, or a plain list, each of its parts (between
+/// commas, tabs and line ends) split by `words`.
+fn read(text: &str, words: impl Fn(&str) -> Vec<String>) -> Vec<Entry> {
     let text = text.trim_start_matches('\u{feff}');
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     // A table is read by its symbol column; one without a header we know
@@ -117,7 +165,7 @@ pub fn parse(text: &str) -> Vec<Entry> {
                 }
                 continue;
             }
-            out.extend(part.split_whitespace().map(|w| Entry::Symbol(w.to_string())));
+            out.extend(words(part).into_iter().map(Entry::Symbol));
         }
         out
     };
@@ -319,7 +367,7 @@ impl App {
             Ok(String::from_utf8_lossy(&bytes).into_owned())
         };
         match read() {
-            Ok(text) => self.import_list_text(list, &text, tr("No symbols in that file.")),
+            Ok(text) => self.import_entries(list, parse(&text), tr("No symbols in that file.")),
             Err(e) => self.notify(ph::WARNING, nt!("Couldn't import"), &e, None),
         }
     }
@@ -333,15 +381,18 @@ impl App {
         }
         let list = self.watchlists[self.active_list].id;
         match clipboard_text() {
-            Ok(text) => self.import_list_text(list, &text, tr("No symbols in what you copied.")),
+            Ok(text) => self.import_copied(list, &text),
             Err(e) => self.notify(ph::WARNING, nt!("Couldn't import"), &e, None),
         }
     }
 
-    /// Starts adding `text`'s symbols to list `list`; `none` says so when
-    /// it has none.
-    pub(crate) fn import_list_text(&mut self, list: i64, text: &str, none: &str) {
-        let entries = parse(text);
+    fn import_copied(&mut self, list: i64, text: &str) {
+        self.import_entries(list, parse_copied(text), tr("No symbols in what you copied."));
+    }
+
+    /// Starts adding `entries` to list `list`; `none` says so when there's
+    /// no symbol among them.
+    fn import_entries(&mut self, list: i64, entries: Vec<Entry>, none: &str) {
         if !entries.iter().any(|e| matches!(e, Entry::Symbol(_))) {
             self.notify(ph::WARNING, nt!("Couldn't import"), none, None);
             return;
@@ -355,9 +406,37 @@ impl App {
             tries: Vec::new(),
             trying: String::new(),
             added: 0,
+            placed: Vec::new(),
             missed: Vec::new(),
         });
         self.import_step();
+    }
+
+    /// Ctrl+Z while list `list` is taking one in: it stops there, and what
+    /// it had added goes out again.
+    pub(crate) fn stop_import(&mut self, list: i64) {
+        if let Some(imp) = self.list_import.take_if(|i| i.list == list) {
+            self.take_out(list, &imp.placed);
+        }
+    }
+
+    /// Takes what an import put in `list` out again.
+    pub(crate) fn take_out(&mut self, list: i64, placed: &[Item]) {
+        let Some(l) = self.watchlists.iter_mut().find(|l| l.id == list) else {
+            return;
+        };
+        for x in placed.iter().rev() {
+            let same = |i: &Item| match (i, x) {
+                (Item::Symbol(a), Item::Symbol(b)) => a.id == b.id,
+                // (It may have been folded since.)
+                (Item::Section { section: a, .. }, Item::Section { section: b, .. }) => a == b,
+                _ => false,
+            };
+            if let Some(k) = l.items.iter().rposition(same) {
+                l.items.remove(k);
+            }
+        }
+        self.save_watchlists();
     }
 
     /// The picker's answer.
@@ -383,10 +462,12 @@ impl App {
         while let Some(e) = imp.entries.get(imp.next) {
             match e {
                 Entry::Section(name) => {
-                    self.watchlists[k].items.push(Item::Section {
+                    let head = Item::Section {
                         section: name.clone(),
                         collapsed: false,
-                    });
+                    };
+                    self.watchlists[k].items.push(head.clone());
+                    imp.placed.push(head);
                     imp.next += 1;
                 }
                 Entry::Symbol(q) => {
@@ -399,6 +480,7 @@ impl App {
         }
         let Some(imp) = self.list_import.take() else { return };
         self.save_watchlists();
+        crate::watchlists::keep_import(&self.egui_ctx, imp.list, imp.placed);
         let title = match imp.added {
             0 => tr("Nothing was added").to_string(),
             1 => tr("Added 1 symbol").to_string(),
@@ -453,9 +535,10 @@ impl App {
                 if let Some(w) = self.watchlists.iter_mut().find(|w| w.id == list)
                     && !w.items.iter().any(|i| matches!(i, Item::Symbol(x) if x.id == s.id))
                 {
-                    w.items.push(Item::Symbol(s));
+                    w.items.push(Item::Symbol(s.clone()));
                     if let Some(imp) = self.list_import.as_mut() {
                         imp.added += 1;
+                        imp.placed.push(Item::Symbol(s));
                     }
                     // Rows (and their prices) come in as it goes; saved
                     // now and then, and at the end.
@@ -704,18 +787,109 @@ mod tests {
         ];
         for (text, want) in pasted {
             d.app.watchlists[d.app.active_list].items.clear();
-            d.app.import_list_text(id, text, tr("No symbols in what you copied."));
+            d.app.import_copied(id, text);
             d.wait(|a| !a.importing_list());
             assert_eq!(ids(&d), want, "{text:?}");
         }
         // Nothing to import: it says so and changes nothing.
-        d.app.import_list_text(id, "  \n", tr("No symbols in what you copied."));
+        d.app.import_copied(id, "  \n");
         assert!(!d.app.importing_list());
         // The newest note comes first.
         assert_eq!(
             d.app.notes.list.first().map(|n| n.body.as_str()),
             Some(tr("No symbols in what you copied."))
         );
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Copied text can be anything: a sentence gives only what's written
+    /// as a ticker, and a password isn't searched for.
+    #[test]
+    fn copied_sentences_and_passwords_are_not_lists() {
+        let got = |text: &str| -> Vec<String> {
+            (parse_copied(text).into_iter())
+                .map(|e| match e {
+                    Entry::Symbol(s) => s,
+                    Entry::Section(s) => format!("###{s}"),
+                })
+                .collect()
+        };
+        let none: [&str; 0] = [];
+        assert_eq!(
+            got("Lunch with Sam on Friday at 5, I will bring all the notes. Call me."),
+            none
+        );
+        assert_eq!(got("Xk9mPq2vLw"), none);
+        assert_eq!(got("a1b2c3d4e5f6a7b8c9d0e1f2a3b4"), none);
+        assert_eq!(got("https://example.com/reset?token=abc123"), none);
+        assert_eq!(
+            got("I'd buy AAPL and (TSLA) tomorrow, maybe $nvda or NSE:TCS too."),
+            ["AAPL", "TSLA", "NVDA", "NSE:TCS"]
+        );
+        // A table without a header: the names beside the tickers don't count.
+        assert_eq!(got("Apple Inc\tAAPL\t10\nCoca Cola Co\tKO\t5"), ["AAPL", "KO"]);
+        // Lists stay lists, however they're written.
+        assert_eq!(got("aapl, tsla\nBrk.b"), ["AAPL", "TSLA", "BRK.B"]);
+        assert_eq!(got("AAPL TSLA NVDA"), ["AAPL", "TSLA", "NVDA"]);
+        assert_eq!(
+            got("1. AAPL\n2. MSFT\n- GC1!\nkPEPE"),
+            ["AAPL", "MSFT", "GC1!", "KPEPE"]
+        );
+        assert_eq!(
+            got("###My picks,NASDAQ:AAPL,BINANCE:BTCUSDT.P"),
+            ["###My picks", "NASDAQ:AAPL", "BINANCE:BTCUSDT.P"]
+        );
+        // A file is as it was.
+        assert_eq!(parse("aapl tsla").len(), 2);
+    }
+
+    /// Ctrl+Z takes an import out again and leaves the rest; after Clear
+    /// list, once more brings back what was cleared. While it runs, it
+    /// stops it.
+    #[test]
+    fn undo_takes_an_import_out_again() {
+        use crate::drive::Driver;
+        let mut d = Driver::new("list-import-undo");
+        d.frame(vec![]);
+        let k = d.app.active_list;
+        let id = d.app.watchlists[k].id;
+        let before = d.app.watchlists[k].items.clone();
+        let undo = |d: &mut Driver| {
+            crate::watchlists::take_keys(&d.ctx.clone());
+            (0..2).for_each(|_| d.frame(vec![]));
+            d.key(egui::Key::Z, egui::Modifiers::COMMAND);
+            d.frame(vec![]);
+        };
+        let text = "###Picks,NASDAQ:MSFT,NASDAQ:AAPL,NSE:TCS";
+        // Cleared, then the wrong thing pasted: back in two steps.
+        let name = d.app.watchlists[k].name.clone();
+        let title = (d.text_rects(&name).into_iter()).min_by(|a, b| a.top().total_cmp(&b.top()));
+        d.click(title.expect("the list's name").center());
+        d.frame(vec![]);
+        let clear = d.text_rect(tr("Clear list")).expect("Clear list");
+        d.click(clear.center());
+        d.frame(vec![]);
+        d.app.import_copied(id, text);
+        d.wait(|a| !a.importing_list());
+        assert_eq!(d.app.watchlists[k].items.len(), 4);
+        undo(&mut d);
+        assert!(d.app.watchlists[k].items.is_empty());
+        undo(&mut d);
+        assert_eq!(d.app.watchlists[k].items, before);
+        // Into a list with NASDAQ:AAPL in it already: that one stays.
+        d.app.import_copied(id, text);
+        d.wait(|a| !a.importing_list());
+        assert_eq!(d.app.watchlists[k].items.len(), before.len() + 3);
+        undo(&mut d);
+        assert_eq!(d.app.watchlists[k].items, before);
+        // Half way through a long one.
+        let long: Vec<String> = (0..400).map(|n| format!("NYSE:QZ{n}")).collect();
+        d.app.import_copied(id, &format!("NASDAQ:MSFT,{}", long.join(",")));
+        d.wait(|a| a.watchlists[k].items.len() > before.len());
+        assert!(d.app.importing_list());
+        undo(&mut d);
+        assert!(!d.app.importing_list());
+        assert_eq!(d.app.watchlists[k].items, before);
         assert_eq!(d.app.panics, 0);
     }
 

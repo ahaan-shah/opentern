@@ -167,6 +167,8 @@ enum Act {
     SetFlag(Symbol, Option<Flag>),
     /// Ctrl+Z after Delete.
     Undo(Undo),
+    /// Ctrl+Z while a file or copied text is going into this list.
+    StopImport(i64),
 }
 
 /// What Delete did in the list, for Ctrl+Z.
@@ -178,20 +180,34 @@ enum Undo {
     Unflagged(Symbol, Flag),
     /// Clear list: everything list `id` held.
     Cleared(i64, Vec<Item>),
+    /// Import: what it put in list `id`.
+    Imported(i64, Vec<Item>),
 }
 
 /// How many changes Ctrl+Z goes back through, over all lists.
 const UNDOS: usize = 50;
 
 /// Keeps `u` for Ctrl+Z.
-fn keep_undo(ui: &Ui, u: Undo) {
-    ui.data_mut(|d| {
+fn keep_undo(ctx: &egui::Context, u: Undo) {
+    ctx.data_mut(|d| {
         let all = d.get_temp_mut_or_default::<Vec<Undo>>(state_id("undo"));
         all.push(u);
         if all.len() > UNDOS {
             all.remove(0);
         }
     });
+}
+
+/// An import into list `id` is done: Ctrl+Z takes `placed` out again.
+pub(crate) fn keep_import(ctx: &egui::Context, id: i64, placed: Vec<Item>) {
+    if !placed.is_empty() {
+        keep_undo(ctx, Undo::Imported(id, placed));
+    }
+}
+
+/// The list takes the keys: a menu of its own had them.
+pub(crate) fn take_keys(ctx: &egui::Context) {
+    crate::listnav::give(ctx, state_id("keys"));
 }
 
 /// Takes the last change `mine` picks out: Ctrl+Z only touches the list
@@ -715,10 +731,12 @@ impl App {
                                 crate::widgets::submenu(ui, t, Some(ph::FILE_ARROW_UP), tr("Import"), 200.0, |ui| {
                                     if w(ui, t, Some(ph::FILE), tr("File"), "", false).clicked() {
                                         self.pick_list_file();
+                                        take_keys(ui.ctx());
                                         ui.close();
                                     }
                                     if w(ui, t, Some(ph::CLIPBOARD_TEXT), tr("Paste"), "", false).clicked() {
                                         self.import_list_clipboard();
+                                        take_keys(ui.ctx());
                                         ui.close();
                                     }
                                 });
@@ -776,9 +794,9 @@ impl App {
             let l = &mut self.watchlists[self.active_list];
             let items = std::mem::take(&mut l.items);
             let id = l.id;
-            keep_undo(ui, Undo::Cleared(id, items));
+            keep_undo(ui.ctx(), Undo::Cleared(id, items));
             // Its menu took the keys: back to the list, for Ctrl+Z.
-            crate::listnav::give(ui.ctx(), state_id("keys"));
+            take_keys(ui.ctx());
             self.save_watchlists();
         }
         if delete && self.watchlists.len() > 1 {
@@ -1245,12 +1263,17 @@ impl App {
                 (None, _) => Some(Undo::Removed(list.id, k, Item::Symbol(s))),
             };
             if let Some(u) = undo {
-                keep_undo(ui, u);
+                keep_undo(ui.ctx(), u);
             }
         }
-        if nav.undo
+        let importing = view.is_none() && self.list_import.as_ref().is_some_and(|i| i.list() == list.id);
+        if nav.undo && importing {
+            acts.push(Act::StopImport(list.id));
+        } else if nav.undo
             && let Some(u) = take_undo(ui, |u| match u {
-                Undo::Removed(id, ..) | Undo::Cleared(id, _) => view.is_none() && *id == list.id,
+                Undo::Removed(id, ..) | Undo::Cleared(id, _) | Undo::Imported(id, _) => {
+                    view.is_none() && *id == list.id
+                }
                 // A colour's list closes with its last flag.
                 Undo::Unflagged(_, f) => view == Some(*f) || !self.flags.iter().any(|x| x.flag == *f),
             })
@@ -1684,6 +1707,8 @@ impl App {
                         changed = true;
                     }
                 }
+                Act::Undo(Undo::Imported(id, placed)) => self.take_out(id, &placed),
+                Act::StopImport(id) => self.stop_import(id),
                 Act::Undo(Undo::Removed(id, k, item)) => {
                     if let Some(l) = self.watchlists.iter_mut().find(|l| l.id == id) {
                         l.items.insert(k.min(l.items.len()), item);

@@ -520,7 +520,12 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   worker), keeping its uid, inputs, look and pane; other workspaces, every
   saved layout's study ids and the strategy settings key follow.
 - **Watchlist import** (Dec 2026, Discussions #125; `listimport.rs`): "Import
-  from file" under a new list's empty state and in the list's menu. `parse` reads
+  from file" under a new list's empty state, and Import → File or Paste in the list's
+  menu (PR #153). `parse_copied` reads pasted text, which can be a message or a password:
+  in a part with small letters and more than one word, only `$nvda`, `NSE:TCS` and words
+  in capitals count, and words cased like passwords or over 24 long are never looked up.
+  Ctrl+Z takes an import out again (`Undo::Imported`), or stops it while it runs
+  (`stop_import`). `parse` reads
   TradingView's `###Section,EX:T,…`, plain lists, or a table by its symbol column
   (`SYMBOL_HEADERS`; no known header = plain list); Yahoo's `.NS`/`.BO`/`=X` become
   ours; `BTC/USDT`, `ETH-BTC` are joined (`join_pair`; a dash only before a known
