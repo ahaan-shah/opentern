@@ -394,8 +394,9 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
 - **Screener tab** (`screener.rs`): what it runs on (`universe.rs`, Strategy Lab's
   Portfolio too) is one of the user's watchlists or indices, never a list of ours (the
   maintainer, 24 Dec 2026); the picker nests them when there are both, and says to create one
-  when there's neither (an empty watchlist counts as none). An index is screened whole on top
-  (`Row::whole`, `WHOLE_GAP` under it, not in the filters or a new list), its members below.
+  when there's neither (an empty watchlist counts as none). An index is screened whole in a card
+  on top (`Row::whole`, `index_card`; one line when the panel is low; not in the filters or a new list),
+  then "Members" with their count and how many rise and fall (`members_head`), and the members' table.
   Stills: `menu:screen-universe`, `menu:lab-universe`. Columns price, change, 1W/1M perf, volume, rel
   volume, RSI, vs SMA 50/200, ATR %, plus an optional script column (any built-in
   plot, or a Pine file compiled per symbol) computed on rayon. Filters above/below.

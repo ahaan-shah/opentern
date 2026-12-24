@@ -779,7 +779,7 @@ pub fn state(m: Market, t: i64) -> State {
     }
 }
 
-/// US stocks' extended hours: pre-market and after-hours trading.
+/// US stocks' extended hours: pre-market, after-hours and overnight trading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Extended {
     /// 04:00 New York until the open.
@@ -787,19 +787,26 @@ pub enum Extended {
     /// The close until four hours after it (20:00, or 17:00 after an
     /// early close).
     Post,
+    /// 20:00 New York until 04:00, the night before a trading day (Sunday
+    /// to Thursday nights): Blue Ocean's hours, which the exchanges
+    /// themselves joined on 6 Dec 2026 from 21:00.
+    Night,
 }
 
 impl Extended {
+    pub fn is_night(self) -> bool {
+        self == Extended::Night
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Extended::Pre => "Pre-market",
             Extended::Post => "After hours",
+            Extended::Night => "Overnight",
         }
     }
 }
 
-/// Whether US pre-market or after-hours trading is on at `t` (ms). Only on
-/// days with a regular session.
 /// US stocks and funds: they trade before the open and after the close.
 pub fn has_extended_hours(s: &crate::Symbol) -> bool {
     Market::of(s) == Market::Us && matches!(s.kind, crate::AssetKind::Stock | crate::AssetKind::Fund)
@@ -813,23 +820,57 @@ pub fn closes_at(m: Market, t: i64) -> bool {
     session(m, ts.to_zoned(m.tz()).date()).is_some_and(|(_, close)| close == t)
 }
 
+/// Which of US stocks' extended hours are on at `t` (ms), if any. Pre-market
+/// and after hours only on days with a regular session, the night only
+/// before one.
 pub fn us_extended(t: i64) -> Option<Extended> {
     let ts = jiff::Timestamp::from_millisecond(t).ok()?;
-    let d = ts.to_zoned(Market::Us.tz()).date();
+    let z = ts.to_zoned(Market::Us.tz());
+    let d = z.date();
+    if z.hour() >= NIGHT_FROM {
+        return session(Market::Us, d.tomorrow().ok()?).map(|_| Extended::Night);
+    }
     let (open, close) = session(Market::Us, d)?;
-    let pre = d
-        .to_datetime(Time::constant(4, 0, 0, 0))
-        .to_zoned(Market::Us.tz())
-        .ok()?
-        .timestamp()
-        .as_millisecond();
-    if t >= pre && t < open {
+    if z.hour() < NIGHT_TO {
+        return Some(Extended::Night);
+    }
+    if t < open {
         Some(Extended::Pre)
     } else if t >= close && t < close + 4 * 3_600_000 {
         Some(Extended::Post)
     } else {
         None
     }
+}
+
+/// US stocks' night, on New York's clock.
+const NIGHT_FROM: i8 = 20;
+const NIGHT_TO: i8 = 4;
+
+/// Whether `t` (ms) is in US stocks' overnight trading.
+pub fn us_night(t: i64) -> bool {
+    us_extended(t) == Some(Extended::Night)
+}
+
+/// When the US night `t` is in began: 20:00 New York.
+pub fn us_night_start(t: i64) -> Option<i64> {
+    if !us_night(t) {
+        return None;
+    }
+    let z = jiff::Timestamp::from_millisecond(t).ok()?.to_zoned(Market::Us.tz());
+    let evening = match z.hour() < NIGHT_TO {
+        true => z.date().yesterday().ok()?,
+        false => z.date(),
+    };
+    let at = evening.to_datetime(Time::constant(NIGHT_FROM, 0, 0, 0));
+    Some(at.to_zoned(Market::Us.tz()).ok()?.timestamp().as_millisecond())
+}
+
+/// How long before local midnight a market's trading day begins: US stocks'
+/// at 20:00, when their night starts (nothing traded between then and
+/// midnight before there was one, so older bars are where they were).
+pub fn evening(m: Market) -> i64 {
+    if m == Market::Us { 4 * 3_600_000 } else { 0 }
 }
 
 /// The daily bar a price at `t` (ms) belongs to, dated like daily bars
@@ -902,9 +943,11 @@ pub fn us_regular(t: i64) -> bool {
 }
 
 /// Whether prices can move at `t` (ms): the market is open, or US stocks
-/// are in pre-market or after hours.
+/// are in pre-market or after hours. The night is asked about on its own
+/// (`us_night`): only what shows overnight prices has any then.
 pub fn trading(m: Market, t: i64) -> bool {
-    state(m, t) == State::Open || (m == Market::Us && us_extended(t).is_some())
+    let extended = || matches!(us_extended(t), Some(Extended::Pre | Extended::Post));
+    state(m, t) == State::Open || (m == Market::Us && extended())
 }
 
 /// How long before the open and after the close prices are asked for as
@@ -1017,18 +1060,49 @@ mod tests {
     #[test]
     fn us_extended_hours() {
         // Thursday 12 Nov 2026 (New York is UTC-5).
-        assert_eq!(us_extended(ms("2026-11-12T08:59:00Z")), None);
+        assert_eq!(us_extended(ms("2026-11-12T08:59:00Z")), Some(Extended::Night));
         assert_eq!(us_extended(ms("2026-11-12T09:00:00Z")), Some(Extended::Pre));
         assert_eq!(us_extended(ms("2026-11-12T14:29:00Z")), Some(Extended::Pre));
         assert_eq!(us_extended(ms("2026-11-12T14:30:00Z")), None);
         assert_eq!(us_extended(ms("2026-11-12T21:00:00Z")), Some(Extended::Post));
-        assert_eq!(us_extended(ms("2026-11-13T01:00:00Z")), None);
+        assert_eq!(us_extended(ms("2026-11-13T00:59:00Z")), Some(Extended::Post));
+        assert_eq!(us_extended(ms("2026-11-13T01:00:00Z")), Some(Extended::Night));
         // Day after Thanksgiving: closes 13:00, after hours to 17:00.
         assert_eq!(us_extended(ms("2026-11-27T21:59:00Z")), Some(Extended::Post));
         assert_eq!(us_extended(ms("2026-11-27T22:00:00Z")), None);
         // Saturday and Thanksgiving itself.
         assert_eq!(us_extended(ms("2026-11-14T13:00:00Z")), None);
         assert_eq!(us_extended(ms("2026-11-26T13:00:00Z")), None);
+    }
+
+    /// The night is 20:00 to 04:00 New York, before a trading day only, and
+    /// not counted as trading for what shows the regular session.
+    #[test]
+    fn us_nights() {
+        let night = |s: &str| us_night(ms(s));
+        // Friday's evening and Saturday's: no night. Sunday's: Monday's.
+        assert!(!night("2026-11-14T02:00:00Z"));
+        assert!(!night("2026-11-15T02:00:00Z"));
+        assert!(!night("2026-11-16T00:59:00Z"));
+        assert!(night("2026-11-16T01:00:00Z"));
+        assert_eq!(
+            us_night_start(ms("2026-11-16T07:00:00Z")),
+            Some(ms("2026-11-16T01:00:00Z"))
+        );
+        // The night before Thanksgiving has none, Thanksgiving's has.
+        assert!(!night("2026-11-26T03:00:00Z"));
+        assert!(night("2026-11-27T03:00:00Z"));
+        // After an early close: after hours to 17:00, a gap, no night (Friday).
+        assert_eq!(us_extended(ms("2026-11-27T23:00:00Z")), None);
+        // Christmas Eve closes early; the 25th is shut, so is its eve's night.
+        assert!(night("2026-12-24T04:22:00Z"));
+        assert!(!night("2026-12-25T04:00:00Z"));
+        assert!(night("2026-12-28T02:00:00Z"));
+        // Summer time: 20:00 is 00:00 UTC. The clocks change on a Sunday
+        // before dawn, never in a night.
+        assert!(!night("2026-07-06T23:59:00Z") && night("2026-07-07T00:00:00Z"));
+        assert!(night("2026-07-07T07:59:00Z") && !night("2026-07-07T08:00:00Z"));
+        assert!(!trading(Market::Us, ms("2026-11-16T07:00:00Z")));
     }
 
     fn ms(s: &str) -> i64 {
@@ -1201,7 +1275,7 @@ mod tests {
             State::Closed(_)
         ));
         assert_eq!(us_extended(ms("2026-11-02T09:00:00Z")), Some(Extended::Pre));
-        assert_eq!(us_extended(ms("2026-11-02T08:30:00Z")), None);
+        assert_eq!(us_extended(ms("2026-11-02T08:30:00Z")), Some(Extended::Night));
         // Forex opens Sunday 17:00 New York: 21:00 UTC on the 8 March change day.
         assert_eq!(
             state(Market::Forex, ms("2026-03-08T20:00:00Z")),

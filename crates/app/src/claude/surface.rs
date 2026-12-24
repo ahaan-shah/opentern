@@ -30,12 +30,12 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "get_bars",
-        short: "OHLCV bars as CSV, the chart's or any symbol's and interval's (the chart stays as it is): the latest count, or from/to.",
+        short: "OHLCV bars as CSV, the chart's or any symbol's and interval's: the latest count, or from/to.",
         from: &["get_bars"],
     },
     Public {
         name: "symbol_info",
-        short: "A symbol's facts: exchange, kind, currency, tick size, its session now or next, data delay.",
+        short: "A symbol's facts: exchange, kind, currency, tick size, session, data delay.",
         from: &["symbol_info"],
     },
     Public {
@@ -60,7 +60,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "snapshot",
-        short: "A picture of the charts as the user sees them; or one saved for the user (to: file or clipboard).",
+        short: "A picture of the charts as the user sees them, or one saved for them (to: file or clipboard).",
         from: &["snapshot"],
     },
     Public {
@@ -76,7 +76,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "check_script",
-        short: "Compiles a script as the chart would: its errors with line numbers, or what it declares. Run it after editing one.",
+        short: "Compiles a script: its errors with line numbers, or what it declares. Run it after editing one.",
         from: &["check_script"],
     },
     Public {

@@ -98,6 +98,9 @@ msgstr "1 diagram"
 msgid "1 day"
 msgstr "1 dag"
 
+msgid "1 day in 1 minute intervals"
+msgstr "1 dag i intervall om 1 minut"
+
 msgid "1 file has unsaved changes. Save it to include them."
 msgstr "1 fil har osparade ändringar. Spara den för att ta med dem."
 
@@ -110,6 +113,9 @@ msgstr "1 minut"
 msgid "1 month"
 msgstr "1 månad"
 
+msgid "1 month in 30 minute intervals"
+msgstr "1 månad i intervall om 30 minuter"
+
 msgid "1 more trade"
 msgstr "1 affär till"
 
@@ -121,6 +127,9 @@ msgstr "1 symbol"
 
 msgid "1 week"
 msgstr "1 vecka"
+
+msgid "1 year in 1 day intervals"
+msgstr "1 år i intervall om 1 dag"
 
 msgid "1M return"
 msgstr "Avkastning 1M"
@@ -143,14 +152,26 @@ msgstr "24h-volym"
 msgid "24h volume"
 msgstr "24h-volym"
 
+msgid "3 months in 1 hour intervals"
+msgstr "3 månader i intervall om 1 timme"
+
 msgid "3M return"
 msgstr "Avkastning 3M"
+
+msgid "5 days in 5 minute intervals"
+msgstr "5 dagar i intervall om 5 minuter"
+
+msgid "5 years in 1 week intervals"
+msgstr "5 år i intervall om 1 vecka"
 
 msgid "5-hour limit"
 msgstr "5-timmarsgräns"
 
 msgid "50 SMA"
 msgstr "SMA 50"
+
+msgid "6 months in 2 hour intervals"
+msgstr "6 månader i intervall om 2 timmar"
 
 msgid "6M return"
 msgstr "Avkastning 6M"
@@ -521,6 +542,9 @@ msgstr "Alla börser"
 msgid "All files"
 msgstr "Alla filer"
 
+msgid "All history in 1 month intervals"
+msgstr "All historik i intervall om 1 månad"
+
 msgid "All sectors (Esc)"
 msgstr "Alla sektorer (Esc)"
 
@@ -554,6 +578,9 @@ msgstr "Ändra även diagrammen som redan är öppna, i varje arbetsyta"
 
 msgid "Also used by {0}"
 msgstr "Används också av {0}"
+
+msgid "Also watch pre-market, after hours and overnight"
+msgstr "Bevaka även förhandel, efterhandel och natthandel"
 
 msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
 msgstr "Alt H, Alt V och de andra enpunktsverktygen ritar där pekaren är. Med magneten på hoppar hårkorset till öppning, högsta, lägsta eller stängning."
@@ -2629,6 +2656,9 @@ msgstr "Ellips"
 msgid "Email"
 msgstr "E-post"
 
+msgid "Emoji"
+msgstr "Emoji"
+
 msgid "Emoji in full colour"
 msgstr "Emojier i full färg"
 
@@ -2828,6 +2858,12 @@ msgstr "Förläng till sista stapeln"
 
 msgid "Extended hours"
 msgstr "Utökade handelstider"
+
+msgid "Extended hours price label"
+msgstr "Prisetikett för förlängda handelstider"
+
+msgid "Extended hours price line"
+msgstr "Prislinje för förlängda handelstider"
 
 msgid "Extended line"
 msgstr "Förlängd linje"
@@ -3406,6 +3442,9 @@ msgstr "INDATA ATT VARIERA"
 
 msgid "Ichimoku Cloud"
 msgstr "Ichimoku-moln"
+
+msgid "Icon"
+msgstr "Ikon"
 
 msgid "Icons"
 msgstr "Ikoner"
@@ -4404,6 +4443,9 @@ msgstr "Median av största nedgång"
 
 msgid "Medium"
 msgstr "Medel"
+
+msgid "Members"
+msgstr "Innehav"
 
 msgid "Memorial Day"
 msgstr "Memorial Day"
@@ -5422,6 +5464,9 @@ msgstr "Över diagrammet, med egen skala"
 msgid "Overbought"
 msgstr "Överköpt"
 
+msgid "Overnight"
+msgstr "Natthandel"
+
 msgid "Oversold"
 msgstr "Översålt"
 
@@ -5744,14 +5789,8 @@ msgstr ""
 msgid "Pre-market"
 msgstr "Förhandel"
 
-msgid "Pre-market and after hours for US stocks, on intraday charts"
-msgstr "Förhandel och efterhandel för amerikanska aktier, på intradagsdiagram"
-
-msgid "Pre/post market price label"
-msgstr "Prisetikett för för-/efterhandel"
-
-msgid "Pre/post market price line"
-msgstr "Prislinje för för-/efterhandel"
+msgid "Pre-market, after hours and overnight for US stocks, on intraday charts"
+msgstr "Förhandel, efterhandel och natthandel för amerikanska aktier, på intradagsdiagram"
 
 msgid "Precision"
 msgstr "Precision"
@@ -8854,6 +8893,9 @@ msgstr "Yangon"
 msgid "Year"
 msgstr "År"
 
+msgid "Year to date in 1 day intervals"
+msgstr "Sedan årsskiftet i intervall om 1 dag"
+
 msgid "Yearly"
 msgstr "Årsvis"
 
@@ -9433,6 +9475,9 @@ msgstr "{peer} slutade skicka"
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "{p} körningar av {combos} kombinationer på diagrammets {n} staplar."
 
+msgid "{shown} of {all}"
+msgstr "{shown} av {all}"
+
 msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
 msgstr "{sign}{0} ({1})\n{bars} staplar, {2} · {3}°"
 
@@ -9470,6 +9515,9 @@ msgstr "{title} {0} priset"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved} filer har osparade ändringar. Spara dem för att ta med dem."
+
+msgid "{up} up, {down} down"
+msgstr "{up} upp, {down} ner"
 
 msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
 msgstr "{venue} handlar inte längre det här paret. Diagrammet slutar där handeln upphörde."

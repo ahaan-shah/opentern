@@ -1045,6 +1045,7 @@ fn day_starts(sym: &Symbol) -> resample::Day {
         Market::Crypto => resample::Day::Midnight,
         Market::Forex if opentern_core::bartime::forex_grid(sym.exchange(), sym.kind) => resample::Day::Forex,
         Market::Forex => resample::Day::Futures,
+        Market::Us => resample::Day::Us,
         _ => resample::Day::FirstBar,
     }
 }
@@ -1841,6 +1842,10 @@ struct YahooQuotes {
     tried: HashMap<String, i64>,
     /// The newest spark used per ticker (fetched here or by the overview).
     seen: HashMap<String, Instant>,
+    /// When each symbol's extended-hours price was last asked for on its
+    /// own (ms): every US stock's overnight, and in pre-market and after
+    /// hours those of the stocks Alpaca or IBKR serve.
+    beside: HashMap<String, i64>,
     round: Option<Instant>,
 }
 
@@ -1857,11 +1862,58 @@ impl YahooQuotes {
                     || opentern_core::calendar::closed_between(m, at, now)))
     }
 
+    /// The extended-hours prices that don't come with a quote.
+    fn poll_beside(&mut self, q: &Mutex<Quoter>, now: i64) {
+        use opentern_core::calendar::Extended;
+        let Some(session) = opentern_core::calendar::us_extended(now) else {
+            return;
+        };
+        let night = session == Extended::Night;
+        let mine: Vec<(&Symbol, String)> = self
+            .syms
+            .iter()
+            .filter(|s| night || !yahoo_routed(s))
+            .filter_map(|s| Some((s, crate::night::ticker(s)?)))
+            .collect();
+        let age = |id: &str| self.beside.get(id).map_or(i64::MAX, |at| now - at);
+        if !mine.iter().any(|(s, _)| age(&s.id) >= QUOTE_EVERY) {
+            return;
+        }
+        // (Those nearly due go along: one request for the list.)
+        let due: Vec<(&Symbol, String)> = mine
+            .into_iter()
+            .filter(|(s, _)| age(&s.id) >= QUOTE_EVERY / 2)
+            .collect();
+        let tickers: Vec<String> = due.iter().map(|(_, t)| t.clone()).collect();
+        let prices: HashMap<String, Option<crate::yahoo::Ext>> = match night {
+            true => crate::night::prices(&tickers)
+                .into_iter()
+                .map(|(t, n)| (t, n.ext(now)))
+                .collect(),
+            false => crate::overview::sparks(&tickers, "5d")
+                .into_iter()
+                .map(|(t, s)| (t, crate::yahoo::Ext::at(now, s.price, s.regular)))
+                .collect(),
+        };
+        let ids: Vec<String> = due.iter().map(|(s, _)| s.id.clone()).collect();
+        for (id, t) in ids.into_iter().zip(&tickers) {
+            // (No answer: what's shown stays until it's too old.)
+            if let Some(ext) = prices.get(t) {
+                lock(q).emit(Event::Extended {
+                    id: id.clone(),
+                    ext: *ext,
+                });
+            }
+            self.beside.insert(id, now);
+        }
+    }
+
     fn poll(&mut self, yahoo: &Yahoo, q: &Mutex<Quoter>) {
         if self.round.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
             return;
         }
         self.round = Some(Instant::now());
+        self.poll_beside(q, crate::provider::now_ms());
         let generation = QUOTE_GENERATION.load(Ordering::Acquire);
         let now = crate::provider::now_ms();
         let mut sent = Vec::new();
@@ -1888,7 +1940,7 @@ impl YahooQuotes {
                 lock(q).set(s.id.clone(), last, prev);
                 sent.push(s.id.clone());
             }
-            if opentern_core::calendar::has_extended_hours(s) {
+            if opentern_core::calendar::has_extended_hours(s) && !opentern_core::calendar::us_night(now) {
                 let ext = crate::yahoo::Ext::at(now, sp.price, sp.regular);
                 lock(q).emit(Event::Extended { id: s.id.clone(), ext });
             }
@@ -1931,6 +1983,7 @@ impl YahooQuotes {
                 sent.push(s.id.clone());
             }
             if opentern_core::calendar::has_extended_hours(s)
+                && !opentern_core::calendar::us_night(now)
                 && (spark.is_some() || opentern_core::calendar::us_extended(now).is_none())
             {
                 let ext = spark.and_then(|sp| crate::yahoo::Ext::at(now, sp.price, sp.regular));
@@ -2003,10 +2056,10 @@ fn quote_worker(demo: bool, dir: PathBuf, cmds: Receiver<QuoteCmd>, out: Out) {
             for s in &plain {
                 let (last, prev) = demo::quote(s);
                 q.send(s.id.clone(), last, prev);
-                // US stocks and funds: pre-market and after-hours prices
-                // beside the regular ones.
+                // US stocks and funds: extended-hours prices beside the
+                // regular ones.
                 if opentern_core::calendar::has_extended_hours(s) {
-                    let ext = crate::yahoo::Ext::at(now, last * (1.0 + (last.fract() - 0.5) * 0.03), last);
+                    let ext = crate::yahoo::Ext::made_up(now, last * (1.0 + (last.fract() - 0.5) * 0.03), last);
                     q.emit(Event::Extended { id: s.id.clone(), ext });
                 }
             }
@@ -2153,6 +2206,7 @@ fn yahoo_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
         syms: Arc::default(),
         tried: HashMap::new(),
         seen: HashMap::new(),
+        beside: HashMap::new(),
         round: None,
     };
     let mut generation = QUOTE_GENERATION.load(Ordering::Acquire);
@@ -2162,6 +2216,7 @@ fn yahoo_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
             generation = current;
             yq.tried.clear();
             yq.seen.clear();
+            yq.beside.clear();
             yq.round = None;
         }
         yq.syms = list.read().unwrap_or_else(|e| e.into_inner()).clone();

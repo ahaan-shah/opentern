@@ -1555,20 +1555,65 @@ impl Instance {
     }
 }
 
-/// Marks the first bar of each trading day in `tz` (every bar, for daily
-/// and longer intervals).
+/// Marks the first bar of each day in `tz` (every bar, for daily and longer
+/// intervals).
 pub fn sessions(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone) -> Vec<bool> {
+    sessions_from(bars, tf, tz, 0)
+}
+
+/// `sessions`, with days that begin `evening` ms before local midnight
+/// (`calendar::evening`: a US stock's night is the next day's).
+pub fn sessions_from(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, evening: i64) -> Vec<bool> {
     if !tf.is_intraday() {
         return vec![true; bars.len()];
     }
     let mut out = Vec::with_capacity(bars.len());
     let mut last = None;
     for b in bars {
-        let day = jiff::Timestamp::from_millisecond(b.time)
+        let day = jiff::Timestamp::from_millisecond(b.time.saturating_add(evening))
             .map(|t| t.to_zoned(tz.clone()).date())
             .ok();
         out.push(day != last);
         last = day;
     }
     out
+}
+
+#[cfg(test)]
+mod day_tests {
+    use super::*;
+
+    /// A US stock's night opens the next trading day: with its evening
+    /// counted, the day turns over at 20:00 New York, not at midnight.
+    #[test]
+    fn a_night_belongs_to_the_next_day() {
+        let tz = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let bars: Vec<Bar> = [
+            "2026-12-22T20:00:00Z",
+            "2026-12-23T00:00:00Z",
+            "2026-12-23T01:00:00Z",
+            "2026-12-23T06:00:00Z",
+            "2026-12-23T15:00:00Z",
+        ]
+        .iter()
+        .map(|t| Bar {
+            time: ms(t),
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            quote_volume: None,
+            volume: 1.0,
+        })
+        .collect();
+        let tf = Timeframe::parse("1h").unwrap();
+        let evening = 4 * 3_600_000;
+        assert_eq!(
+            sessions_from(&bars, tf, &tz, evening),
+            [true, false, true, false, false],
+            "20:00 New York is 01:00 UTC"
+        );
+        assert_eq!(sessions(&bars, tf, &tz), [true, false, false, true, false]);
+    }
 }

@@ -29,6 +29,7 @@ pub mod ibkr;
 pub mod kraken;
 mod limits;
 mod lists;
+mod night;
 pub mod nyfed;
 pub mod oanda;
 pub mod oi;

@@ -779,6 +779,16 @@ impl AlertForm {
         right.push((tr("Expires"), &mut expires));
         crate::widgets::halves(ui, t, (tr("Trigger"), &mut trigger), &mut right);
         ui.add_space(10.0);
+        if self.extendable(app) {
+            let mut on = self.alert.ext.unwrap_or(app.chart.ext);
+            if crate::widgets::checkbox(ui, &mut on, tr("Extended trading hours"))
+                .tip(tr("Also watch pre-market, after hours and overnight"))
+                .changed()
+            {
+                self.alert.ext = Some(on);
+            }
+            ui.add_space(10.0);
+        }
         ui.add(
             crate::widgets::area(&mut self.alert.message)
                 .hint_text(tr("Something to remember"))
@@ -938,6 +948,22 @@ impl AlertForm {
                 ..a.clone()
             })
             .collect()
+    }
+
+    /// Whether what it watches trades outside regular hours (US stocks).
+    fn extendable(&self, app: &App) -> bool {
+        use opentern_core::calendar::has_extended_hours;
+        match self.list {
+            Some(k) => {
+                let mut lists = app.watchlists.iter();
+                match lists.find(|w| w.name == self.lists[k].0) {
+                    Some(w) => w.symbols().iter().any(has_extended_hours),
+                    None => crate::watcher::extendable(&self.alert),
+                }
+            }
+            None if self.symbol == app.chart.symbol.id => has_extended_hours(&app.chart.symbol),
+            None => crate::watcher::extendable(&self.alert),
+        }
     }
 
     fn build(&self, src: &Condition, app: &App) -> Result<Alert, String> {

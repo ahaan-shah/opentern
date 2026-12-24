@@ -187,6 +187,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   the clock hour). `IBKR:` stocks are `Market::Us` (sessions, holidays,
   EXT). Neither IBKR nor Alpaca has been run against a real account; the
   issue's author has an IBKR gateway.
+- **Alerts in extended hours** (issue #150, Dec 2026): `Alert::ext`, the
+  dialog's "Extended trading hours" (US stocks). A new alert takes the
+  chart's EXT; an older one keeps to regular hours (`Alert::extended`). The
+  watcher (`beside`, `extended_symbols`) hears pre-market, after hours and the
+  night from the `Extended` price where the source has no bars for them, in
+  the app and in `--daemon`. The agent: `extended_hours`.
 - **Journal: shelved** (the maintainer, 2 Nov 2026: "don't want it"). The
   module is in `git stash` ("shelved: trade journal"); its glue (tab, App
   field, `Snap::Journal`, notes' trade link) was removed. Don't bring it

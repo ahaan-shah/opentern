@@ -19,7 +19,8 @@
 //! - Stocks theSVG lacks: logoapi.sh's ticker logos (free, no key; its
 //!   terms allow keeping them in an app), real icons only. Indian
 //!   companies: public-domain Commons logos, bundled.
-//! - Anything else: a coloured disc with the first letter.
+//! - The user's own indices: their icon or emoji on a tile (`marks.rs`).
+//! - Anything else: a softly tinted disc with the first letter.
 //!
 //! A background thread finds and fetches each logo once, keeps the SVG in
 //! `<workspace>/logos/` (a miss as an empty file), and renders the disc with
@@ -56,6 +57,8 @@ pub struct Logos {
     /// Demo mode: only the logos bundled in the app, never a request.
     offline: bool,
     dir: PathBuf,
+    /// Custom indices' own marks, by symbol id (`App::save_indices`).
+    pub marks: HashMap<String, crate::marks::Look>,
     // Interior mutability: the chart paints logos through `&Logos`.
     slots: RefCell<HashMap<String, Slot>>,
     ask: RefCell<Option<Sender<(String, Symbol)>>>,
@@ -880,6 +883,7 @@ impl Logos {
             enabled,
             offline,
             dir,
+            marks: HashMap::new(),
             slots: RefCell::new(HashMap::new()),
             ask: RefCell::new(None),
             got,
@@ -1020,6 +1024,10 @@ impl Logos {
 
     /// Paints a symbol's logo as a disc of radius `r` at `c`.
     pub fn paint(&self, p: &egui::Painter, t: &Theme, s: &Symbol, c: Pos2, r: f32) {
+        if let Some(look) = self.marks.get(&s.id) {
+            crate::marks::paint(p, t, look, crate::marks::tile(c, r));
+            return;
+        }
         let stand = stand_in(s);
         let s = stand.as_ref().unwrap_or(s);
         if self.enabled
@@ -1117,15 +1125,12 @@ fn badge(s: &Symbol) -> Option<(Color32, &'static str)> {
     }
 }
 
-/// A coloured disc with the symbol's first letter (its hue from the name).
+/// A softly tinted disc with the symbol's first letter in the same colour
+/// (which stays with the name), so it sits quietly beside real logos.
 pub fn letter_disc(p: &egui::Painter, t: &Theme, s: &Symbol, c: Pos2, r: f32) {
     let name = s.ticker();
-    let hash = name
-        .bytes()
-        .fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
-    let hue = (hash % 360) as f32 / 360.0;
-    let col: Color32 = egui::ecolor::Hsva::new(hue, 0.45, if t.dark { 0.55 } else { 0.62 }, 1.0).into();
-    p.circle_filled(c, r, col);
+    let (wash, ink) = crate::marks::tint(t, crate::marks::color_of(name));
+    p.circle_filled(c, r, wash);
     let letter = match s.kind {
         AssetKind::Index if opentern_data::expr::is_expr(&s.id) => "ƒ".to_string(),
         _ => name.chars().find(|c| c.is_alphanumeric()).unwrap_or('?').to_string(),
@@ -1135,7 +1140,7 @@ pub fn letter_disc(p: &egui::Painter, t: &Theme, s: &Symbol, c: Pos2, r: f32) {
         egui::Align2::CENTER_CENTER,
         letter,
         crate::theme::semibold(r * 1.05),
-        Color32::WHITE,
+        ink,
     );
 }
 

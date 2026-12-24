@@ -57,6 +57,15 @@ pub fn bar_button(ui: &mut Ui, t: &Theme, icon: Option<&str>, text: &str, tip: &
 /// direction, ending at `end` (the middle of its right side). All are as wide
 /// as "99.99%" needs, so a column of them lines up.
 pub fn change_pill(p: &egui::Painter, t: &Theme, end: Pos2, pct: f64) {
+    pill(p, t, pct, |w| pos2(end.x - w, end.y));
+}
+
+/// The same, starting at `at` (the middle of its left side); its rect.
+pub fn change_pill_from(p: &egui::Painter, t: &Theme, at: Pos2, pct: f64) -> Rect {
+    pill(p, t, pct, |_| at)
+}
+
+fn pill(p: &egui::Painter, t: &Theme, pct: f64, left: impl Fn(f32) -> Pos2) -> Rect {
     let text = crate::format::signed_pct(pct.abs());
     let text = text.trim_start_matches('+').to_string();
     let flat = text == crate::format::signed_pct(0.0);
@@ -67,13 +76,14 @@ pub fn change_pill(p: &egui::Painter, t: &Theme, end: Pos2, pct: f64) {
     };
     let galley = p.layout_no_wrap(text, theme::semibold(12.0), ink);
     let size = vec2((galley.size().x + 31.0).max(76.0), 22.0);
-    let r = Rect::from_min_size(pos2(end.x - size.x, end.y - size.y / 2.0), size);
+    let at = left(size.x);
+    let r = Rect::from_min_size(pos2(at.x, at.y - size.y / 2.0), size);
     p.rect_filled(r, CornerRadius::same(7), motion::with_alpha(ink, 0.13));
     let wide = galley.size().x + if flat { 0.0 } else { 13.0 };
     let mut x = r.center().x - wide / 2.0;
     if !flat {
         let up = if pct > 0.0 { 1.0 } else { -1.0 };
-        let c = pos2(x + 4.0, end.y);
+        let c = pos2(x + 4.0, at.y);
         let tip = c + vec2(3.2, -3.2 * up);
         let line = Stroke::new(1.4, ink);
         p.line_segment([c - vec2(3.2, -3.2 * up), tip], line);
@@ -81,7 +91,8 @@ pub fn change_pill(p: &egui::Painter, t: &Theme, end: Pos2, pct: f64) {
         p.add(egui::Shape::line(head, line));
         x += 13.0;
     }
-    p.galley(pos2(x, end.y - galley.size().y / 2.0), galley, ink);
+    p.galley(pos2(x, at.y - galley.size().y / 2.0), galley, ink);
+    r
 }
 
 /// A small chart of these prices: a line in the colour of where they went,

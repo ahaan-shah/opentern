@@ -362,7 +362,7 @@ impl App {
         );
         let folders = crate::settings::Folders::load(&store);
         let backup = crate::backup::Routine::load(&store);
-        let logos = crate::logos::Logos::new(
+        let mut logos = crate::logos::Logos::new(
             store.dir().join("logos"),
             store.value("symbol_logos").as_deref() != Some("off"),
             demo,
@@ -405,6 +405,7 @@ impl App {
         );
         // Before any chart opens: a saved chart may be on a custom index.
         let indices = crate::indices::Indices::load(&store);
+        logos.marks = indices.looks();
         let overview = crate::overview::Overview::load(&store);
         crate::format::load_numbers(store.value(crate::format::NUMBERS_KEY).as_deref());
         let desks = crate::desk::Desks::load(&mut store);
@@ -1083,6 +1084,11 @@ impl App {
             {
                 self.egui_ctx
                     .data_mut(|d| d.insert_temp(egui::Id::new("analysis-scroll"), y));
+            } else if let Some(name) = part.strip_prefix("index:") {
+                let found = self.indices.defs.iter().find(|d| d.name == name || d.ticker == name);
+                self.indices.open = found.map(|d| d.ticker.clone());
+                (self.indices.compare, self.indices.map) = (false, false);
+                self.layout.tab = Some(crate::shell::Tab::Indices);
             } else if part == "index-overview" {
                 self.indices.map = true;
             } else if part == "index-edit" {

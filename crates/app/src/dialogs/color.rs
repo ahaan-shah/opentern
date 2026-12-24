@@ -233,7 +233,7 @@ fn parse_hex(s: &str) -> Option<[u8; 3]> {
 /// The custom colour: a square for saturation (across) and brightness
 /// (down) at the hue from the bar under it, then hex and R, G, B fields.
 /// The hue is kept apart so dragging to grey or black doesn't lose it.
-fn custom_picker(ui: &mut Ui, t: &Theme, color: &mut Rgba) -> bool {
+pub(crate) fn custom_picker(ui: &mut Ui, t: &Theme, color: &mut Rgba) -> bool {
     use egui::ecolor::HsvaGamma;
     let mut changed = false;
     let rgb = rgb_of(*color);

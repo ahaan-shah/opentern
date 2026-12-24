@@ -109,6 +109,40 @@ pub(crate) fn text(agent: &ureq::Agent, url: &str, cookie: Option<&str>) -> Resu
     Ok((status, body, cookies))
 }
 
+/// Yahoo's batch quotes for these tickers (two hundred at most), with
+/// `fields` (more parameters may follow them).
+pub(crate) fn quotes(tickers: &[String], fields: &str) -> Result<serde_json::Value> {
+    let agent = provider::agent();
+    let list: Vec<String> = tickers.iter().map(|t| crate::yahoo::urlencode(t)).collect();
+    for attempt in 0..2 {
+        let held = session().lock().ok().and_then(|s| s.clone());
+        let (cookie, crumb) = match held {
+            Some(s) if attempt == 0 => s,
+            _ => {
+                let s = new_session(&agent)?;
+                if let Ok(mut g) = session().lock() {
+                    *g = Some(s.clone());
+                }
+                s
+            }
+        };
+        let url = format!(
+            "https://query2.finance.yahoo.com/v7/finance/quote?symbols={}&fields={fields}&crumb={}",
+            list.join(","),
+            crate::yahoo::urlencode(&crumb)
+        );
+        let (status, body, _) = text(&agent, &url, Some(&cookie))?;
+        match status {
+            401 | 403 if attempt == 0 => continue,
+            429 => return Err(Error::Bad("Yahoo is limiting requests; try again in a minute.".into())),
+            _ => {}
+        }
+        return serde_json::from_str(&body)
+            .map_err(|_| Error::Bad(format!("Yahoo answered with an error ({status}).")));
+    }
+    Err(Error::Bad("Yahoo didn't start a session.".into()))
+}
+
 pub(crate) fn new_session(agent: &ureq::Agent) -> Result<(String, String)> {
     let (_, _, cookies) = text(agent, COOKIE, None)?;
     if cookies.is_empty() {

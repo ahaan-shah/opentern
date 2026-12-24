@@ -98,6 +98,9 @@ msgstr "1 график"
 msgid "1 day"
 msgstr "1 день"
 
+msgid "1 day in 1 minute intervals"
+msgstr "1 день с интервалом 1 минута"
+
 msgid "1 file has unsaved changes. Save it to include them."
 msgstr "В 1 файле есть несохранённые изменения. Сохраните его, чтобы включить их."
 
@@ -110,6 +113,9 @@ msgstr "1 минута"
 msgid "1 month"
 msgstr "1 месяц"
 
+msgid "1 month in 30 minute intervals"
+msgstr "1 месяц с интервалом 30 минут"
+
 msgid "1 more trade"
 msgstr "Ещё 1 сделка"
 
@@ -121,6 +127,9 @@ msgstr "1 символ"
 
 msgid "1 week"
 msgstr "1 неделя"
+
+msgid "1 year in 1 day intervals"
+msgstr "1 год с интервалом 1 день"
 
 msgid "1M return"
 msgstr "Доходность 1М"
@@ -143,14 +152,26 @@ msgstr "Объём за 24ч"
 msgid "24h volume"
 msgstr "Объём за 24ч"
 
+msgid "3 months in 1 hour intervals"
+msgstr "3 месяца с интервалом 1 час"
+
 msgid "3M return"
 msgstr "Доходность 3М"
+
+msgid "5 days in 5 minute intervals"
+msgstr "5 дней с интервалом 5 минут"
+
+msgid "5 years in 1 week intervals"
+msgstr "5 лет с интервалом 1 неделя"
 
 msgid "5-hour limit"
 msgstr "Лимит на 5 часов"
 
 msgid "50 SMA"
 msgstr "SMA 50"
+
+msgid "6 months in 2 hour intervals"
+msgstr "6 месяцев с интервалом 2 часа"
 
 msgid "6M return"
 msgstr "Доходность 6М"
@@ -521,6 +542,9 @@ msgstr "Все биржи"
 msgid "All files"
 msgstr "Все файлы"
 
+msgid "All history in 1 month intervals"
+msgstr "Вся история с интервалом 1 месяц"
+
 msgid "All sectors (Esc)"
 msgstr "Все секторы (Esc)"
 
@@ -554,6 +578,9 @@ msgstr "Изменить и уже открытые графики, во все�
 
 msgid "Also used by {0}"
 msgstr "Также используется: {0}"
+
+msgid "Also watch pre-market, after hours and overnight"
+msgstr "Следить и на премаркете, постмаркете и ночью"
 
 msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
 msgstr "Alt H, Alt V и другие инструменты с одной точкой рисуют там, где курсор. При включённом магните перекрестие прыгает к открытию, максимуму, минимуму или закрытию."
@@ -2629,6 +2656,9 @@ msgstr "Эллипс"
 msgid "Email"
 msgstr "Почта"
 
+msgid "Emoji"
+msgstr "Эмодзи"
+
 msgid "Emoji in full colour"
 msgstr "Цветные эмодзи"
 
@@ -2828,6 +2858,12 @@ msgstr "Продлить до последнего бара"
 
 msgid "Extended hours"
 msgstr "Расширенные часы"
+
+msgid "Extended hours price label"
+msgstr "Метка цены вне основных часов"
+
+msgid "Extended hours price line"
+msgstr "Линия цены вне основных часов"
 
 msgid "Extended line"
 msgstr "Продолженная линия"
@@ -3406,6 +3442,9 @@ msgstr "ПАРАМЕТРЫ ДЛЯ ПЕРЕБОРА"
 
 msgid "Ichimoku Cloud"
 msgstr "Облако Ишимоку"
+
+msgid "Icon"
+msgstr "Значок"
 
 msgid "Icons"
 msgstr "Значки"
@@ -4404,6 +4443,9 @@ msgstr "Медианная макс. просадка"
 
 msgid "Medium"
 msgstr "Среднее"
+
+msgid "Members"
+msgstr "Состав"
 
 msgid "Memorial Day"
 msgstr "День памяти"
@@ -5422,6 +5464,9 @@ msgstr "Поверх графика, со своей шкалой"
 msgid "Overbought"
 msgstr "Перекупленность"
 
+msgid "Overnight"
+msgstr "Ночная сессия"
+
 msgid "Oversold"
 msgstr "Перепроданность"
 
@@ -5744,14 +5789,8 @@ msgstr ""
 msgid "Pre-market"
 msgstr "До открытия"
 
-msgid "Pre-market and after hours for US stocks, on intraday charts"
-msgstr "Премаркет и постмаркет для акций США, на внутридневных графиках"
-
-msgid "Pre/post market price label"
-msgstr "Метка цены до/после рынка"
-
-msgid "Pre/post market price line"
-msgstr "Линия цены до/после рынка"
+msgid "Pre-market, after hours and overnight for US stocks, on intraday charts"
+msgstr "Премаркет, постмаркет и ночная сессия для акций США на внутридневных графиках"
 
 msgid "Precision"
 msgstr "Точность"
@@ -8854,6 +8893,9 @@ msgstr "Янгон"
 msgid "Year"
 msgstr "Год"
 
+msgid "Year to date in 1 day intervals"
+msgstr "С начала года с интервалом 1 день"
+
 msgid "Yearly"
 msgstr "Годовой"
 
@@ -9433,6 +9475,9 @@ msgstr "{peer} прекратил отправку"
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "Прогонов: {p} из {combos} комбинаций, баров на графике: {n}."
 
+msgid "{shown} of {all}"
+msgstr "{shown} из {all}"
+
 msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
 msgstr "{sign}{0} ({1})\nбаров: {bars}, {2} · {3}°"
 
@@ -9470,6 +9515,9 @@ msgstr "{title} {0} цену"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "Файлов с несохранёнными изменениями: {unsaved}. Сохраните их, чтобы включить."
+
+msgid "{up} up, {down} down"
+msgstr "{up} выросли, {down} упали"
 
 msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
 msgstr "{venue} больше не торгует этой парой. График заканчивается там, где прекратились торги."

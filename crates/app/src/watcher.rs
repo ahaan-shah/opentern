@@ -6,10 +6,11 @@
 //! here touches the UI.
 
 use opentern_core::{Bar, Symbol, Timeframe};
+use opentern_data::yahoo::Ext;
 use opentern_data::{Event, Request};
 use opentern_engine::alerts::{Alert, Condition};
 use opentern_pine::PineStudy;
-use opentern_series::study::{Inputs, Instance, sessions};
+use opentern_series::study::{Inputs, Instance};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -28,6 +29,8 @@ struct Feed {
     session: u64,
     symbol: Symbol,
     tf: Timeframe,
+    /// Asked for with extended hours.
+    ext: bool,
     bars: Vec<Bar>,
     /// The first bar of each day, kept along with `bars` (it took a pass
     /// over the whole history on every tick).
@@ -40,6 +43,14 @@ struct Feed {
     /// bars are the cache's, whose last close can be hours old; alerts
     /// wait, or they fired on it.
     live: bool,
+}
+
+impl Feed {
+    /// Which of `bars` open a trading day (US stocks: with their night).
+    fn day_starts(&self, bars: &[Bar]) -> Vec<bool> {
+        use opentern_core::calendar::{Market, evening};
+        opentern_series::study::sessions_from(bars, self.tf, &self.tz, evening(Market::of(&self.symbol)))
+    }
 }
 
 struct Run {
@@ -58,12 +69,27 @@ pub struct Watcher {
     feeds: HashMap<String, Feed>,
     /// Each alert's study, per symbol it watches.
     runs: HashMap<(i64, String), Run>,
+    /// US stocks' extended-hours prices, as the quotes bring them.
+    extended: HashMap<String, Ext>,
     scripts: PathBuf,
 }
 
-/// The data an alert needs for one symbol: that symbol on its interval.
-fn feed_key(symbol: &str, tf: &str) -> String {
-    format!("{symbol}|{tf}")
+/// The data an alert needs for one symbol: that symbol on its interval,
+/// with extended hours if it asks for them.
+fn feed_key(a: &Alert, symbol: &str) -> String {
+    let ext = if a.ext == Some(true) { "|ext" } else { "" };
+    format!("{symbol}|{}{ext}", a.tf)
+}
+
+/// The extended-hours price an alert goes by when its bars leave it out:
+/// (price, the time of the bar it counts in).
+pub fn beside(e: Option<Ext>, last: Option<i64>, tf: Timeframe, now: i64) -> Option<(f64, i64)> {
+    let e = e.filter(|e| e.fresh(now) && crate::chart::leaves_out(e, last, tf, now))?;
+    let bar = match tf.millis().filter(|_| tf.is_intraday()) {
+        Some(step) => now.div_euclid(step) * step,
+        None => last.unwrap_or(0),
+    };
+    Some((e.price, bar))
 }
 
 /// The symbols an alert watches, with their details: its own, or every
@@ -75,11 +101,17 @@ pub fn targets(a: &Alert) -> Vec<Symbol> {
     }
 }
 
+/// Whether any symbol it watches trades outside regular hours.
+pub fn extendable(a: &Alert) -> bool {
+    targets(a).iter().any(opentern_core::calendar::has_extended_hours)
+}
+
 impl Watcher {
     pub fn new(scripts: PathBuf) -> Watcher {
         Watcher {
             feeds: HashMap::new(),
             runs: HashMap::new(),
+            extended: HashMap::new(),
             scripts,
         }
     }
@@ -98,13 +130,14 @@ impl Watcher {
 
     /// Opens sessions for these alerts' symbols and closes the rest.
     pub fn sync<'a>(&mut self, alerts: impl Iterator<Item = &'a Alert>, send: &dyn Fn(Request)) {
-        let mut wanted: HashMap<String, (Symbol, Timeframe)> = HashMap::new();
+        let mut wanted: HashMap<String, (Symbol, Timeframe, bool)> = HashMap::new();
         let mut ids = Vec::new();
         for a in alerts {
             ids.push(a.id);
             let Some(tf) = Timeframe::parse(&a.tf) else { continue };
             for sym in targets(a) {
-                wanted.entry(feed_key(&sym.id, &a.tf)).or_insert((sym, tf));
+                let ext = a.extended(&sym);
+                wanted.entry(feed_key(a, &sym.id)).or_insert((sym, tf, ext));
             }
         }
         self.feeds.retain(|k, f| {
@@ -114,7 +147,7 @@ impl Watcher {
             }
             keep
         });
-        for (k, (symbol, tf)) in wanted {
+        for (k, (symbol, tf, ext)) in wanted {
             if self.feeds.contains_key(&k) {
                 continue;
             }
@@ -123,7 +156,7 @@ impl Watcher {
                 chart: session,
                 symbol: symbol.clone(),
                 tf,
-                ext: false,
+                ext,
             });
             let tz = jiff::tz::TimeZone::get(&symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
             self.feeds.insert(
@@ -132,6 +165,7 @@ impl Watcher {
                     session,
                     symbol,
                     tf,
+                    ext,
                     bars: Vec::new(),
                     sessions: Vec::new(),
                     tz,
@@ -159,6 +193,13 @@ impl Watcher {
 
     /// Takes the hub events meant for its sessions; hands back the rest.
     pub fn apply(&mut self, e: Event) -> Option<Event> {
+        if let Event::Extended { id, ext } = &e {
+            match ext {
+                Some(x) => self.extended.insert(id.clone(), *x),
+                None => self.extended.remove(id),
+            };
+            return Some(e);
+        }
         let chart = match &e {
             Event::Bars { chart, .. } | Event::Tick { chart, .. } | Event::Lot { chart, .. } => *chart,
             Event::Status { chart, .. } | Event::Corporate { chart, .. } => *chart,
@@ -169,7 +210,7 @@ impl Watcher {
         };
         match e {
             Event::Bars { bars, .. } => {
-                f.sessions = sessions(&bars, f.tf, &f.tz);
+                f.sessions = f.day_starts(&bars);
                 f.bars = bars;
                 f.version += 1;
                 f.resets += 1;
@@ -181,7 +222,7 @@ impl Watcher {
                     _ => {
                         f.bars.push(bar);
                         let n = f.bars.len();
-                        let tail = sessions(&f.bars[n.saturating_sub(2)..], f.tf, &f.tz);
+                        let tail = f.day_starts(&f.bars[n.saturating_sub(2)..]);
                         f.sessions.push(tail.last().copied().unwrap_or(true));
                     }
                 }
@@ -192,6 +233,31 @@ impl Watcher {
             _ => {}
         }
         None
+    }
+
+    /// The symbols followed with extended hours: whose prices the alerts
+    /// need when the bars have none.
+    pub fn extended_symbols(&self) -> Vec<Symbol> {
+        let mut out: Vec<Symbol> = Vec::new();
+        for f in self.feeds.values().filter(|f| f.ext) {
+            if !out.iter().any(|s| s.id == f.symbol.id) {
+                out.push(f.symbol.clone());
+            }
+        }
+        out.sort_by(|a, b| a.id.cmp(&b.id));
+        out
+    }
+
+    /// The price an alert watching extended hours goes by while its bars
+    /// leave it out.
+    pub fn price_beside(&self, a: &Alert, symbol: &str) -> Option<f64> {
+        let f = self
+            .feeds
+            .get(&feed_key(a, symbol))
+            .filter(|f| f.ext && a.condition.on_price())?;
+        let last = f.bars.last().map(|b| b.time);
+        let now = jiff::Timestamp::now().as_millisecond();
+        beside(self.extended.get(symbol).copied(), last, f.tf, now).map(|p| p.0)
     }
 
     /// The latest price of a symbol it follows, on any interval.
@@ -221,13 +287,19 @@ impl Watcher {
 
     /// What the alert sees now on `symbol` (one of a watchlist alert's).
     pub fn probe_on(&mut self, a: &Alert, symbol: &str, now: i64) -> Probe {
-        let Some(f) = self.feeds.get(&feed_key(symbol, &a.tf)).filter(|f| f.live) else {
+        let Some(f) = self.feeds.get(&feed_key(a, symbol)).filter(|f| f.live) else {
             return Probe::Nothing;
         };
         let Some(last) = f.bars.last() else {
             return Probe::Nothing;
         };
-        let (price, bucket) = (last.close, last.time);
+        let (mut price, mut bucket) = (last.close, last.time);
+        if f.ext
+            && a.condition.on_price()
+            && let Some(x) = beside(self.extended.get(symbol).copied(), Some(last.time), f.tf, now)
+        {
+            (price, bucket) = x;
+        }
         match &a.condition {
             Condition::Price { value, .. } => Probe::Values(price, *value, bucket),
             Condition::Line { .. } => match a.condition.line_price(now) {
@@ -271,7 +343,7 @@ impl Watcher {
     /// its feed.
     fn run(&mut self, a: &Alert, symbol: &str) -> Option<&Instance> {
         let spec = a.study_spec.as_ref()?;
-        let fk = feed_key(symbol, &a.tf);
+        let fk = feed_key(a, symbol);
         let f = self.feeds.get(&fk)?;
         let key = format!("{fk}|{}|{}", spec.id, spec.inputs);
         let rk = (a.id, symbol.to_string());
@@ -532,7 +604,7 @@ mod tests {
         }
         let f = w.feeds.values().next().unwrap();
         assert_eq!(f.bars.len(), 100);
-        assert_eq!(f.sessions, sessions(&f.bars, f.tf, &f.tz));
+        assert_eq!(f.sessions, f.day_starts(&f.bars));
         assert!(f.sessions.iter().filter(|s| **s).count() >= 4, "crossed days");
     }
 

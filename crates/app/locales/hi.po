@@ -98,6 +98,9 @@ msgstr "1 चार्ट"
 msgid "1 day"
 msgstr "1 दिन"
 
+msgid "1 day in 1 minute intervals"
+msgstr "1 मिनट के अंतराल में 1 दिन"
+
 msgid "1 file has unsaved changes. Save it to include them."
 msgstr "1 फ़ाइल में बिना सहेजे बदलाव हैं। उन्हें शामिल करने के लिए उसे सहेजें।"
 
@@ -110,6 +113,9 @@ msgstr "1 मिनट"
 msgid "1 month"
 msgstr "1 महीना"
 
+msgid "1 month in 30 minute intervals"
+msgstr "30 मिनट के अंतराल में 1 महीना"
+
 msgid "1 more trade"
 msgstr "1 और ट्रेड"
 
@@ -121,6 +127,9 @@ msgstr "1 सिंबल"
 
 msgid "1 week"
 msgstr "1 सप्ताह"
+
+msgid "1 year in 1 day intervals"
+msgstr "1 दिन के अंतराल में 1 साल"
 
 msgid "1M return"
 msgstr "1 माह रिटर्न"
@@ -143,14 +152,26 @@ msgstr "24घं वॉल्यूम"
 msgid "24h volume"
 msgstr "24घं वॉल्यूम"
 
+msgid "3 months in 1 hour intervals"
+msgstr "1 घंटे के अंतराल में 3 महीने"
+
 msgid "3M return"
 msgstr "3 माह रिटर्न"
+
+msgid "5 days in 5 minute intervals"
+msgstr "5 मिनट के अंतराल में 5 दिन"
+
+msgid "5 years in 1 week intervals"
+msgstr "1 हफ़्ते के अंतराल में 5 साल"
 
 msgid "5-hour limit"
 msgstr "5 घंटे की सीमा"
 
 msgid "50 SMA"
 msgstr "50 SMA"
+
+msgid "6 months in 2 hour intervals"
+msgstr "2 घंटे के अंतराल में 6 महीने"
 
 msgid "6M return"
 msgstr "6 माह रिटर्न"
@@ -521,6 +542,9 @@ msgstr "सभी एक्सचेंज"
 msgid "All files"
 msgstr "सभी फ़ाइलें"
 
+msgid "All history in 1 month intervals"
+msgstr "1 महीने के अंतराल में पूरा इतिहास"
+
 msgid "All sectors (Esc)"
 msgstr "सभी सेक्टर (Esc)"
 
@@ -554,6 +578,9 @@ msgstr "पहले से खुले चार्ट भी बदलें,
 
 msgid "Also used by {0}"
 msgstr "{0} भी इसका उपयोग करता है"
+
+msgid "Also watch pre-market, after hours and overnight"
+msgstr "प्री-मार्केट, आफ़्टर-आवर्स और रात भर भी नज़र रखें"
 
 msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
 msgstr "Alt H, Alt V और बाकी एक-पॉइंट टूल वहीं ड्रॉ करते हैं जहाँ पॉइंटर है। मैग्नेट चालू होने पर क्रॉसहेयर ओपन, हाई, लो या क्लोज़ पर जाकर टिकता है।"
@@ -2629,6 +2656,9 @@ msgstr "दीर्घवृत्त"
 msgid "Email"
 msgstr "ईमेल"
 
+msgid "Emoji"
+msgstr "इमोजी"
+
 msgid "Emoji in full colour"
 msgstr "रंगीन इमोजी"
 
@@ -2828,6 +2858,12 @@ msgstr "अंतिम बार तक बढ़ाएँ"
 
 msgid "Extended hours"
 msgstr "विस्तारित ट्रेडिंग घंटे"
+
+msgid "Extended hours price label"
+msgstr "विस्तारित घंटों का प्राइस लेबल"
+
+msgid "Extended hours price line"
+msgstr "विस्तारित घंटों की प्राइस लाइन"
 
 msgid "Extended line"
 msgstr "विस्तारित रेखा"
@@ -3406,6 +3442,9 @@ msgstr "बदलने वाले इनपुट"
 
 msgid "Ichimoku Cloud"
 msgstr "इचिमोकू क्लाउड"
+
+msgid "Icon"
+msgstr "आइकन"
 
 msgid "Icons"
 msgstr "आइकन"
@@ -4404,6 +4443,9 @@ msgstr "माध्यिका अधिकतम ड्रॉडाउन"
 
 msgid "Medium"
 msgstr "मध्यम"
+
+msgid "Members"
+msgstr "सदस्य"
 
 msgid "Memorial Day"
 msgstr "मेमोरियल डे"
@@ -5422,6 +5464,9 @@ msgstr "चार्ट के ऊपर, अपने स्केल के �
 msgid "Overbought"
 msgstr "ओवरबॉट"
 
+msgid "Overnight"
+msgstr "रात भर"
+
 msgid "Oversold"
 msgstr "ओवरसोल्ड"
 
@@ -5744,14 +5789,8 @@ msgstr "प्रकाश गुरुपर्व श्री गुरु �
 msgid "Pre-market"
 msgstr "बाज़ार से पहले"
 
-msgid "Pre-market and after hours for US stocks, on intraday charts"
-msgstr "अमेरिकी शेयरों के लिए प्री-मार्केट और आफ़्टर-आवर्स, इंट्राडे चार्ट पर"
-
-msgid "Pre/post market price label"
-msgstr "बाज़ार से पहले/बाद भाव लेबल"
-
-msgid "Pre/post market price line"
-msgstr "बाज़ार से पहले/बाद भाव रेखा"
+msgid "Pre-market, after hours and overnight for US stocks, on intraday charts"
+msgstr "अमेरिकी शेयरों के लिए प्री-मार्केट, आफ़्टर-आवर्स और रात भर, इंट्राडे चार्ट पर"
 
 msgid "Precision"
 msgstr "परिशुद्धता"
@@ -8854,6 +8893,9 @@ msgstr "यांगून"
 msgid "Year"
 msgstr "वर्ष"
 
+msgid "Year to date in 1 day intervals"
+msgstr "1 दिन के अंतराल में साल की शुरुआत से अब तक"
+
 msgid "Yearly"
 msgstr "वार्षिक"
 
@@ -9433,6 +9475,9 @@ msgstr "{peer} ने भेजना बंद कर दिया"
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "चार्ट के {n} बार पर {combos} संयोजनों में से {p} रन।"
 
+msgid "{shown} of {all}"
+msgstr "{all} में से {shown}"
+
 msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
 msgstr "{sign}{0} ({1})\n{bars} बार, {2} · {3}°"
 
@@ -9470,6 +9515,9 @@ msgstr "{title} {0} भाव"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved} फ़ाइलों में बिना सहेजे बदलाव हैं। उन्हें शामिल करने के लिए सहेजें।"
+
+msgid "{up} up, {down} down"
+msgstr "{up} ऊपर, {down} नीचे"
 
 msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
 msgstr "{venue} पर यह जोड़ी अब ट्रेड नहीं होती। इसका चार्ट वहीं खत्म होता है जहाँ ट्रेडिंग रुकी।"

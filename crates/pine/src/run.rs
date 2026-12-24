@@ -475,7 +475,7 @@ impl G {
     /// open, or midnight), as the chart's own are.
     pub fn bucket(&self, tf: Timeframe, t: i64) -> i64 {
         if !tf.is_intraday() {
-            return calendar_bucket(day_of(self.tf, t, &self.tz), tf);
+            return calendar_bucket(session_day(self.market, self.tf, t, &self.tz), tf);
         }
         if !self.tf.is_intraday() {
             return self.open_time(t);
@@ -512,6 +512,11 @@ impl G {
             return if self.forex_grid { open } else { first.unwrap_or(open) };
         }
         let open = session_on(self.market, day).map(|(o, _)| o);
+        // Counted from 20:00, as the chart's own (`resample::Day::Us`).
+        let first = first.map(|f| match self.market {
+            Market::Us => opentern_core::calendar::us_night_start(f).unwrap_or(f),
+            _ => f,
+        });
         match (open, first) {
             (Some(o), Some(f)) => o.min(f),
             (Some(o), None) => o,
@@ -525,8 +530,18 @@ pub(crate) fn day_key(market: Market, tf: Timeframe, t: i64, tz: &jiff::tz::Time
     if market == Market::Forex && tf.is_intraday() {
         opentern_core::bartime::forex_day(t)
     } else {
-        day_of(tf, t, tz)
+        session_day(market, tf, t, tz)
     }
+}
+
+/// The local trading day a session's bars share: a US stock's night is the
+/// next day's (`calendar::evening`).
+pub(crate) fn session_day(market: Market, tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone) -> i64 {
+    let evening = match tf.is_intraday() {
+        true => opentern_core::calendar::evening(market),
+        false => 0,
+    };
+    day_of(tf, t + evening, tz)
 }
 
 /// Whether a symbol's intraday bars sit on the 17:00 New York grid

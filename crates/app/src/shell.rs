@@ -1543,18 +1543,18 @@ impl App {
                 }
                 // TradingView's date ranges: each picks an interval and
                 // fits that much history on screen.
-                for (label, tf, days) in [
-                    ("1D", "1m", 1),
-                    ("5D", "5m", 5),
-                    ("1M", "30m", 30),
-                    ("3M", "1h", 91),
-                    ("6M", "2h", 182),
-                    (nt!("YTD"), "1D", 0),
-                    ("1Y", "1D", 365),
-                    ("5Y", "1W", 1826),
-                    (nt!("All"), "1M", -1),
+                for (label, tf, days, tip) in [
+                    ("1D", "1m", 1, nt!("1 day in 1 minute intervals")),
+                    ("5D", "5m", 5, nt!("5 days in 5 minute intervals")),
+                    ("1M", "30m", 30, nt!("1 month in 30 minute intervals")),
+                    ("3M", "1h", 91, nt!("3 months in 1 hour intervals")),
+                    ("6M", "2h", 182, nt!("6 months in 2 hour intervals")),
+                    (nt!("YTD"), "1D", 0, nt!("Year to date in 1 day intervals")),
+                    ("1Y", "1D", 365, nt!("1 year in 1 day intervals")),
+                    ("5Y", "1W", 1826, nt!("5 years in 1 week intervals")),
+                    (nt!("All"), "1M", -1, nt!("All history in 1 month intervals")),
                 ] {
-                    if small_button(ui, t, tr(label), false).clicked()
+                    if small_button(ui, t, tr(label), false).tip(tr(tip)).clicked()
                         && let Some(tf) = Timeframe::parse(tf)
                     {
                         self.set_interval_synced(tf);

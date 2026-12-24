@@ -2232,3 +2232,65 @@ fn an_index_of_many_streams_together() {
         assert!(b.time >= history[&chart].time);
     }
 }
+
+/// Overnight prices of US stocks, as the app follows them. Only between
+/// 20:00 and 04:00 New York, the night before a trading day.
+#[test]
+#[ignore]
+fn stocks_have_an_overnight_price() {
+    use opentern_core::calendar::{Extended, us_night};
+    let now = jiff::Timestamp::now().as_millisecond();
+    if !us_night(now) {
+        println!("  not in the night now");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let hub = opentern_data::Hub::start(dir.path().to_path_buf(), false, std::sync::Arc::new(|| {}));
+    let ids = ["NASDAQ:AAPL", "NASDAQ:NVDA", "AMEX:SPY", "NYSE:KO", "NSE:TCS"];
+    hub.send(opentern_data::Request::Quotes {
+        symbols: ids.iter().map(|i| Symbol::bare(i)).collect(),
+    });
+    let start = std::time::Instant::now();
+    let mut got = std::collections::HashMap::new();
+    while start.elapsed().as_secs() < 20 && got.len() < 4 {
+        for e in hub.poll() {
+            if let opentern_data::hub::Event::Extended { id, ext: Some(e) } = e {
+                println!(
+                    "  {:>5.1} s  {id} {} {:+.2}%",
+                    start.elapsed().as_secs_f32(),
+                    e.price,
+                    e.change()
+                );
+                assert_eq!(e.session, Extended::Night);
+                got.insert(id, e);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(got.len(), 4, "every US stock, and only those");
+}
+
+/// Yesterday is there on NSE stocks' daily bars, even when Yahoo sends it
+/// empty.
+#[test]
+#[ignore]
+fn no_day_is_missing_on_the_daily_chart() {
+    use opentern_data::provider::Provider;
+    let y = opentern_data::yahoo::Yahoo::default();
+    for id in ["NSE:INDIASHLTR", "NSE:UNOMINDA", "NSE:TCS", "NASDAQ:AAPL"] {
+        let bars = y
+            .latest(&Symbol::bare(id), Timeframe::parse("1D").unwrap(), 100)
+            .unwrap();
+        let last: Vec<String> = bars[bars.len() - 4..]
+            .iter()
+            .map(|b| {
+                let d = jiff::Timestamp::from_millisecond(b.time).unwrap();
+                format!("{} {:.2}", d.strftime("%d %b"), b.close)
+            })
+            .collect();
+        println!("  {id}: {}", last.join(" · "));
+        for w in bars[bars.len() - 4..].windows(2) {
+            assert!(w[1].time - w[0].time <= 4 * 86_400_000, "{id} misses a day");
+        }
+    }
+}

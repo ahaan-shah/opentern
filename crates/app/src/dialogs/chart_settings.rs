@@ -489,7 +489,9 @@ fn session_rows(ui: &mut Ui, t: &Theme, ext: &mut bool) -> bool {
     let mut changed = false;
     form_row(ui, t, tr("Extended trading hours"), |ui| {
         changed = crate::widgets::checkbox(ui, ext, "")
-            .tip(tr("Pre-market and after hours for US stocks, on intraday charts"))
+            .tip(tr(
+                "Pre-market, after hours and overnight for US stocks, on intraday charts",
+            ))
             .changed();
     });
     changed
@@ -713,8 +715,8 @@ fn scales_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle) -> bool {
         (&mut s.last_price_label, tr("Symbol last price label")),
         (&mut s.last_price_line, tr("Symbol last price line")),
         (&mut s.countdown, tr("Countdown to bar close")),
-        (&mut s.ext_price_label, tr("Pre/post market price label")),
-        (&mut s.ext_price_line, tr("Pre/post market price line")),
+        (&mut s.ext_price_label, tr("Extended hours price label")),
+        (&mut s.ext_price_line, tr("Extended hours price line")),
         (&mut s.study_labels, tr("Indicator value labels")),
         (&mut s.alert_tags, tr("Alerts on the price scale")),
         (&mut s.alert_lines, tr("Alert lines")),

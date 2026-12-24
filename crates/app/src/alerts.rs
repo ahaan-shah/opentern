@@ -1093,6 +1093,9 @@ impl App {
     pub(crate) fn save_alert(&mut self, mut a: Alert) {
         self.fill_alert_context(&mut a);
         let new = a.id == 0;
+        if new && a.ext.is_none() && crate::watcher::extendable(&a) {
+            a.ext = Some(self.chart.ext);
+        }
         match self.alerts.save(&mut self.store, a) {
             Err(e) if new => self.couldnt_save(e),
             Err(e) => {
@@ -1303,6 +1306,13 @@ impl App {
         {
             return false;
         }
+        // Told which hours to watch: the chart's bars, when they have those
+        // and no others.
+        if a.ext.is_some_and(|e| e != self.chart.shows_ext())
+            && opentern_core::calendar::has_extended_hours(&self.chart.symbol)
+        {
+            return false;
+        }
         match &a.condition {
             // A study's values depend on the interval (RSI on 5 minutes
             // isn't RSI on 1 hour): the chart's, when it shows the alert's.
@@ -1357,7 +1367,15 @@ impl App {
             Condition::Plot { .. } => self.chart.bars.last().map(|b| b.time),
             _ => self.chart.raw_time(),
         };
-        let b = b.unwrap_or(0);
+        let mut b = b.unwrap_or(0);
+        let mut price = price;
+        if self.chart.shows_ext()
+            && a.condition.on_price()
+            && let Some(x) =
+                crate::watcher::beside(self.chart.extended_now(), self.chart.raw_time(), self.chart.tf, now)
+        {
+            (price, b) = x;
+        }
         match &a.condition {
             Condition::Price { value, .. } => Probe::Values(price, *value, b),
             Condition::Line { drawing, .. } => {
@@ -1472,8 +1490,20 @@ impl App {
 
     fn fire_alert(&mut self, i: usize, script_message: String, on: Option<String>) {
         let symbol = on.clone().unwrap_or_else(|| self.alerts.list[i].0.symbol.clone());
+        let a = &self.alerts.list[i].0;
+        let on_chart = || {
+            let c = &self.chart;
+            let night = || crate::watcher::beside(c.extended_now(), c.raw_time(), c.tf, now_ms()).map(|p| p.0);
+            (self.on_chart(a) && c.shows_ext() && a.condition.on_price())
+                .then(night)
+                .flatten()
+        };
         let price = self
-            .chart_price(&symbol)
+            .alerts
+            .watcher
+            .price_beside(a, &symbol)
+            .or_else(on_chart)
+            .or_else(|| self.chart_price(&symbol))
             .or_else(|| self.alerts.watcher.price(&symbol))
             .or_else(|| self.quote(&symbol).map(|q| q.0))
             .unwrap_or(f64::NAN);
@@ -2228,6 +2258,84 @@ mod tests {
         // Once per bar: not again today.
         assert!(alerts.evaluate(&mut store, |a, w, now| w.probe(a, now)).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A price alert told to watch extended hours goes by the night's price
+    /// where the bars have none (Yahoo's), and one told not to doesn't.
+    #[test]
+    fn a_price_alert_hears_the_night() {
+        use opentern_core::calendar::Extended;
+        use opentern_data::{Event, Request, hub::Status, yahoo::Ext};
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        // The day closed at 100; at 23:30 New York it trades at 104.
+        let (close, now) = (ms("2026-12-23T20:55:00Z"), ms("2026-12-24T04:30:00Z"));
+        let alert = |id, ext| Alert {
+            id,
+            symbol: "NASDAQ:AAPL".into(),
+            tf: "5m".into(),
+            condition: Condition::Price {
+                op: opentern_engine::alerts::Op::GreaterThan,
+                value: 103.0,
+            },
+            ext,
+            ..Alert::default()
+        };
+        let mut w = crate::watcher::Watcher::new(std::env::temp_dir());
+        let list = [alert(1, Some(true)), alert(2, Some(false)), alert(3, None)];
+        let sent = std::cell::RefCell::new(Vec::new());
+        w.sync(list.iter(), &|r| sent.borrow_mut().push(r));
+        let feeds: Vec<(u64, bool)> = sent
+            .borrow()
+            .iter()
+            .filter_map(|r| match r {
+                Request::Open { chart, ext, .. } => Some((*chart, *ext)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(feeds.len(), 2, "one with extended hours, one without");
+        assert_eq!(feeds.iter().filter(|f| f.1).count(), 1);
+        for (chart, _) in feeds {
+            let bar = opentern_core::Bar {
+                time: close,
+                open: 100.0,
+                high: 100.0,
+                low: 100.0,
+                close: 100.0,
+                quote_volume: None,
+                volume: 1.0,
+            };
+            w.apply(Event::Bars {
+                chart,
+                bars: vec![bar],
+                complete: true,
+            });
+            w.apply(Event::Status {
+                chart,
+                status: Status::Live,
+            });
+        }
+        let mut sees = |k: usize| match w.probe(&list[k], now) {
+            crate::watcher::Probe::Values(price, _, bar) => (price, bar),
+            _ => panic!("nothing seen"),
+        };
+        assert_eq!(sees(0), (100.0, close), "not traded tonight");
+        w.apply(Event::Extended {
+            id: "NASDAQ:AAPL".into(),
+            ext: Some(Ext {
+                session: Extended::Night,
+                price: 104.0,
+                base: 100.0,
+                at: now,
+            }),
+        });
+        let mut sees = |k: usize| match w.probe(&list[k], now) {
+            crate::watcher::Probe::Values(price, _, bar) => (price, bar),
+            _ => panic!("nothing seen"),
+        };
+        assert_eq!(sees(0), (104.0, now));
+        assert_eq!(sees(1).0, 100.0);
+        assert_eq!(sees(2).0, 100.0);
+        assert_eq!(w.extended_symbols().len(), 1);
     }
 
     /// A study alert is answered by the chart only while the chart shows

@@ -506,8 +506,44 @@ a pair with fewer.
   `extended_now()`: the legend's sun/moon (price in the tooltip) and an
   amber/blue price label and dotted line (Chart settings → Scales and
   lines, `ext_price_label`/`ext_price_line`), included in auto-scale;
-  hidden with EXT on (the bars show it). After-hours prices from
-  `fulldayPrice` are assumed like pre-market's; not yet seen live.
+  hidden with EXT on (the bars show it), except where they leave it out
+  (`chart::leaves_out`: daily and longer bars, and nights without candles).
+
+## Overnight (issue #150, 0.4.0, Dec 2026)
+- **The session:** `calendar::Extended::Night`, 20:00 to 04:00 New York, only
+  before a trading day (`us_night`); it belongs to that next day
+  (`us_night_start`), so day anchors (VWAP, `study::sessions_from`) turn over
+  at 20:00. Blue Ocean trades from 20:00; the exchanges themselves from 21:00
+  since 6 Dec 2026. Pine's `session.ismarket` is false at night.
+- **The price is Yahoo's for everyone** (`night.rs`): `v7/finance/quote` with
+  `overnightPrice=true` gives it with the time it traded. Spark's
+  `fulldayPrice` has it too but not when, so a stock with no trade that night
+  would show its after-hours price as "Overnight": never use it at night.
+  Live test: `stocks_have_an_overnight_price`.
+- **Candles, EXT on:**
+  - Yahoo has none (checked 24 Dec 2026, every interval and option). It's
+    asked every 5 minutes at night, and as often as by day once one comes.
+  - Alpaca: SIP has them from 21:00 (`NIGHTS_FROM`). A free plan (IEX) may ask
+    for SIP bars 15 minutes old, so its nights come 16 minutes late
+    (`nights()`, merged by `with_nights`). Blue Ocean's own feed isn't used.
+  - IBKR: history with `outsideRth=true`; when that has no night bars, asked
+    once more with `exchange=OVERNIGHT` (a failure is remembered 30 minutes),
+    and live from `conid@OVERNIGHT` once it moves.
+  - **Neither has been run against a real account**, and IBKR's part is a
+    reading of its docs. Everything falls back quietly to no night bars.
+- The cache dropped Alpaca's and IBKR's EXT bars since 6 Dec 2026 once (meta
+  `us_nights`) so they're fetched again with the nights.
+- IBKR's live bars keep to the listing's own hours (`live_hours`): EXT drew
+  flat bars while shut, and EXT off cut non-US listings to US hours.
+
+## Days Yahoo sends empty (Dec 2026)
+- Yahoo lists some symbols' last session without numbers for a day or more
+  (INDIASHLTR and UNOMINDA, 23 Dec 2026; 2 of 38 NSE stocks), so the day's
+  change read from two sessions back (-3.7% for -1.2%).
+  `Yahoo::fill_empty_days` puts such a day together from its hourly bars:
+  the last week only, one request, kept for the run. Its close is the last
+  trade's, not NSE's official one, until Yahoo sends the day itself. Live
+  test: `no_day_is_missing_on_the_daily_chart`.
 
 ## Robustness pass (0.2.12, Nov 2026)
 - **Websockets go silent when a network dies without a close** (sleep,

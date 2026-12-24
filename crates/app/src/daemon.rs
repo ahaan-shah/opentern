@@ -196,6 +196,7 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
     ));
     let mut fired_away: u64 = store.value(FIRED_AWAY).and_then(|v| v.parse().ok()).unwrap_or(0);
     let mut last_app_check = Instant::now();
+    let mut quoted = Vec::new();
     loop {
         let _ = wake_rx.recv_timeout(Duration::from_millis(250));
         if last_app_check.elapsed() >= Duration::from_millis(200) {
@@ -227,10 +228,20 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
             break;
         }
         alerts.watcher.sync(active.iter(), &|r| hub.send(r));
+        // Extended-hours prices the bars may not have (the night's).
+        let symbols = alerts.watcher.extended_symbols();
+        if symbols != quoted {
+            quoted = symbols.clone();
+            hub.send(opentern_data::Request::Quotes { symbols });
+        }
         let fire = alerts.evaluate(&mut store, |a, w, now| w.probe(a, now));
         for h in fire {
             let symbol = h.symbol.clone().unwrap_or_else(|| alerts.list[h.i].0.symbol.clone());
-            let price = alerts.watcher.price(&symbol).unwrap_or(f64::NAN);
+            let w = &alerts.watcher;
+            let price = w
+                .price_beside(&alerts.list[h.i].0, &symbol)
+                .or_else(|| w.price(&symbol))
+                .unwrap_or(f64::NAN);
             alerts.fire(&mut store, h.i, price, None, h.message, h.symbol.as_deref());
             fired_away += 1;
             let _ = store.set_value(FIRED_AWAY, &fired_away.to_string());

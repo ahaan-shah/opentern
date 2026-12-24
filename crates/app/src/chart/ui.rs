@@ -677,12 +677,11 @@ fn show_as(
                 grow(lo);
                 grow(hi);
             }
-            // The pre-market or after-hours price, while the latest bar
-            // shows, so its label stays on the scale.
+            // The extended-hours price, while the latest bar shows, so its
+            // label stays on the scale.
             if last + 1 >= n
                 && chart.style.ext_price_label
-                && !chart.shows_ext()
-                && let Some(e) = chart.extended_now()
+                && let Some(e) = chart.extended_beside()
             {
                 grow(e.price);
             }
@@ -1929,8 +1928,8 @@ fn show_as(
                     }
                 }
             }
-            // The pre-market or after-hours price, unless those bars show.
-            if let Some(e) = chart.extended_now().filter(|_| !chart.shows_ext()) {
+            // The extended-hours price, unless those bars show.
+            if let Some(e) = chart.extended_beside() {
                 let col = crate::chart::extended_color(t, e.session);
                 let yy = g.y.y(e.price);
                 if chart.style.ext_price_line && yy >= g.rect.top() && yy <= g.rect.bottom() {
@@ -4203,6 +4202,7 @@ fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
     }
     const PRE: Color32 = Color32::from_rgba_premultiplied(0x14, 0x0C, 0x00, 0x14);
     const POST: Color32 = Color32::from_rgba_premultiplied(0x03, 0x08, 0x14, 0x14);
+    const NIGHT: Color32 = Color32::from_rgba_premultiplied(0x0C, 0x08, 0x14, 0x14);
     let tz = opentern_core::calendar::Market::Us.tz();
     let half = x.bar_w / 2.0;
     let mut run: Option<(usize, usize, Color32)> = None;
@@ -4224,7 +4224,9 @@ fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
         };
         let z = t.to_zoned(tz.clone());
         let mins = z.hour() as i32 * 60 + z.minute() as i32;
-        let c = if mins < 9 * 60 + 30 {
+        let c = if !(4 * 60..20 * 60).contains(&mins) {
+            Some(NIGHT)
+        } else if mins < 9 * 60 + 30 {
             Some(PRE)
         } else if mins >= 16 * 60 {
             Some(POST)
@@ -4840,30 +4842,31 @@ fn legend(
                     }
                 };
                 let c = pos2(xx + 3.0, pos.y + 9.0);
-                // Pre-market or after hours: TradingView's sun or moon, with
-                // the price in the tooltip.
-                let (tip, w) = match chart.extended_now() {
-                    Some(e) => {
-                        let icon = match e.session {
-                            opentern_core::calendar::Extended::Pre => ph::SUN,
-                            opentern_core::calendar::Extended::Post => ph::MOON,
-                        };
+                // Extended hours: TradingView's sun, moon, or moon and
+                // stars, with the price in the tooltip.
+                let (tip, w) = match chart.extended_session() {
+                    Some(session) => {
                         painter.text(
                             c + vec2(3.0, 0.0),
                             Align2::CENTER_CENTER,
-                            icon,
+                            crate::chart::extended_icon(session),
                             theme::regular(13.0),
-                            crate::chart::extended_color(t, e.session),
+                            crate::chart::extended_color(t, session),
                         );
-                        let ch = e.price - e.base;
-                        let tip = format!(
-                            "{} {} {}{} ({})\n{tip}",
-                            e.session.label(),
-                            format::price(e.price, prec),
-                            if ch >= 0.0 { "+" } else { "" },
-                            format::price(ch, prec),
-                            format::signed_pct(e.change()),
-                        );
+                        let name = tr(session.label());
+                        let tip = match chart.extended_now() {
+                            Some(e) => {
+                                let ch = e.price - e.base;
+                                format!(
+                                    "{name} {} {}{} ({})\n{tip}",
+                                    format::price(e.price, prec),
+                                    if ch >= 0.0 { "+" } else { "" },
+                                    format::price(ch, prec),
+                                    format::signed_pct(e.change()),
+                                )
+                            }
+                            None => format!("{name}\n{tip}"),
+                        };
                         (tip, 20.0)
                     }
                     None => {

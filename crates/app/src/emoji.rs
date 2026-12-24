@@ -92,6 +92,12 @@ fn maybe(text: &str) -> bool {
             .any(|c| c == KEYCAP || (!c.is_ascii() && INDEX.by_first.contains_key(&c)))
 }
 
+/// Whether `text` is one emoji and nothing else.
+pub fn is_one(text: &str) -> bool {
+    let c: Vec<char> = text.chars().collect();
+    !c.is_empty() && find(c.len(), |k| c[k], 0).is_some_and(|(_, n)| n == c.len())
+}
+
 /// The emoji that starts at `at`: its entry and how many characters it takes.
 fn find(len: usize, chr: impl Fn(usize) -> char, at: usize) -> Option<(usize, usize)> {
     let list = INDEX.by_first.get(&chr(at))?;

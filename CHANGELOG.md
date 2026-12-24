@@ -16,13 +16,17 @@
 - **Run a script on a desk without a chart** and the chart comes up over it. Have a look and close it, or add it to the desk.
 - **Run on:** the ⋯ menu beside Run lists every chart open on any desk, so you can edit a script on one desk and watch it on another. Run keeps to the chart you picked.
 - **Hidden files in the Editor's explorer:** `Ctrl H` there shows and hides them.
-- **Screen a whole index:** pick one of your indices in the Screener and it runs on the index itself, at the top, and on every member below, with your own scripts and indicators too.
+- **Screen a whole index:** pick one of your indices in the Screener and it runs on the index itself, in a card of its own at the top, and on every member below, with your own scripts and indicators too. Filters only sort through the members.
+- **Overnight prices for US stocks** (issue #150): from 8 PM to 4 AM New York time, the nights before a trading day, a moon with stars sits beside the symbol and a purple line shows the overnight price on the chart, like pre-market and after hours. The Overview shows it too, and price alerts on US stocks can watch the extended hours, night included. With EXT on, Alpaca and IBKR charts get the night's candles; Yahoo has none yet, and they'll appear by themselves if it adds them.
+- **An icon for each of your indices:** choose from over a hundred icons or any emoji, in any colour, when you make or edit one. Until you choose, it gets one that fits its name.
+- **Date ranges say what they show:** rest the pointer on 1D, 5D and the others for the candles each one uses (issue #151).
 - **A default timezone** in Settings → General. Charts use it unless you gave them their own from the clock below the chart.
 
 ### Changed
 - **A clearer Screener:** every row has the symbol's logo, its change in a green or red pill and a small chart of its last bars, and Add indicator sits beside Add filter and opens the list of indicators right away.
 - **The Screener and Strategy Lab run on your own lists:** your watchlists and your indices. The three ready-made lists are gone.
-- **The Indices tab is easier to read:** brighter numbers in the Screener's look, with the index's own row always in view.
+- **The Indices tab is easier to read:** brighter numbers in the Screener's look, and how far back the index goes is beside its price.
+- **Symbols without a logo** get a softly tinted disc with their first letter in the same colour.
 - **Nicer tooltips** everywhere: a small card that points at its button, with shortcuts drawn as keys.
 - **Markets go by their names:** NYSE · NASDAQ and NSE · BSE instead of US and Indian markets.
 - **Themes fade into each other** when you switch, instead of flickering.
@@ -43,6 +47,8 @@
 - **Indices load without stalling the app,** and an index of many stocks on a chart makes far fewer requests, so everything else stays quick.
 - **Prices no longer go stale** on desks in other windows, and Opentern only follows what's on screen (plus your alerts and paper trades).
 - **The agent's limits** never read over 100%, or show the last window's figure after it has reset.
+- **A day missing from Yahoo's daily candles** is put together from its hourly ones. It had left a gap on some charts and made that stock's change read from the day before.
+- **IBKR:** charts with EXT on no longer add flat candles while the market is shut, and with EXT off, stocks outside the US keep to their own market's hours.
 - The Screener showed cheap coins with only two decimals (TRX at 0.28).
 - **Files that aren't UTF-8 in the Editor** (Excel's plain CSV, UTF-16) opened blank, and typing and saving replaced what was in them. They open as they read and are saved the way they came; a file that isn't text doesn't open.
 - **CSV files** split at semicolons, tabs and bars too, whichever the file uses, and Excel's mark at the start or a quote nobody closed no longer upsets the columns. Large ones open about ten times faster and scroll smoothly.

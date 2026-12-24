@@ -695,7 +695,7 @@ fn core_defs() -> Vec<NatDef> {
         d("timenow", &[], |_, _, _| Ok(V::Int(Timestamp::now().as_millisecond()))).var(),
         d("time_tradingday", &[], |g, _, _| {
             // 00:00 UTC of the trading day.
-            let day = crate::run::day_of(g.tf, g.bar().time, &g.tz);
+            let day = crate::run::session_day(g.market, g.tf, g.bar().time, &g.tz);
             Ok(V::Int(day * 86_400_000))
         })
         .var(),

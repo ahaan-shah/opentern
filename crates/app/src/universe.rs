@@ -329,15 +329,17 @@ mod tests {
         assert_eq!((&whole.symbol.id, &whole.error), (&id, &None));
         assert!(whole.get(Field::Rsi).is_finite(), "measured like any other");
         assert!(d.app.screener.matches().is_empty());
-        // Worst first or best first, it's on top with a gap under it.
+        // Worst first or best first, its card is above them, their heading
+        // in between.
         d.app.screener.setup.filters.clear();
         assert_eq!(d.app.screener.matches().len(), 3);
         settle(&mut d);
         let lowest = |d: &mut Driver, s: &str| d.text_rects(s).iter().map(|r| r.top()).fold(0.0, f32::max);
-        let top = lowest(&mut d, id.split(':').next_back().unwrap());
+        let top = lowest(&mut d, "Trio");
+        let heading = lowest(&mut d, "Members");
         let mut tops: Vec<f32> = members.iter().map(|m| lowest(&mut d, m.ticker())).collect();
         tops.sort_by(f32::total_cmp);
-        assert!((tops[0] - top - 44.0).abs() < 1.0, "{top} {tops:?}");
+        assert!(top < heading && heading < tops[0], "{top} {heading} {tops:?}");
         assert!((tops[1] - tops[0] - 36.0).abs() < 1.0, "{tops:?}");
         // The agent's: apart from the members too.
         let v = d.app.screener_results(50);

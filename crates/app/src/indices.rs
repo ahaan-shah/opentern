@@ -30,6 +30,7 @@ use crate::claude::cursor;
 use crate::dialogs::{Done, Modal, frame};
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::icons::ph;
+use crate::marks::{self, Mark};
 use crate::motion::lerp_color;
 use crate::theme::{self, Theme};
 use crate::tip::Tip;
@@ -145,6 +146,13 @@ pub struct IndexDef {
     /// among them).
     #[serde(default)]
     pub exchanged: bool,
+    /// Its logo.
+    #[serde(skip_serializing_if = "is_default")]
+    pub mark: Mark,
+}
+
+fn is_default(m: &Mark) -> bool {
+    *m == Mark::default()
 }
 
 impl Default for IndexDef {
@@ -162,6 +170,7 @@ impl Default for IndexDef {
             start: Vec::new(),
             chain: CHAIN,
             exchanged: false,
+            mark: Mark::default(),
         }
     }
 }
@@ -1766,6 +1775,11 @@ impl Indices {
         );
     }
 
+    /// Every index's logo, by symbol id.
+    pub(crate) fn looks(&self) -> HashMap<String, marks::Look> {
+        self.defs.iter().map(|d| (d.id(), d.mark.look(&d.name))).collect()
+    }
+
     pub fn by_ticker(&self, t: &str) -> Option<&IndexDef> {
         self.defs.iter().find(|d| d.ticker == t)
     }
@@ -2167,6 +2181,7 @@ impl Indices {
 }
 
 struct IndexRow {
+    symbol: Symbol,
     ticker: String,
     name: String,
     members: usize,
@@ -2198,6 +2213,7 @@ impl App {
 
     pub(crate) fn save_indices(&mut self) {
         self.write_indices();
+        self.logos.marks = self.indices.looks();
         self.indices.register();
         self.indices.version += 1;
     }
@@ -2528,6 +2544,7 @@ impl App {
     /// every member and past weight: too much to copy each frame).
     fn index_rows(&self) -> Vec<IndexRow> {
         let row = |d: &IndexDef| IndexRow {
+            symbol: d.symbol(),
             ticker: d.ticker.clone(),
             name: d.name.clone(),
             members: d.members.len(),
@@ -2646,9 +2663,15 @@ impl App {
                     keys.row(ui, t, d.ticker.clone(), r, on);
                     let now = self.index_now(&d.ticker);
                     let p = ui.painter();
-                    let name = crate::format::elide_to(p, &d.name, &theme::semibold(13.0), r.width() - 24.0);
+                    // Its logo, unless the pane is too narrow for both.
+                    let lead = if r.width() >= 130.0 { 44.0 } else { 12.0 };
+                    if lead > 12.0 {
+                        let c = r.left_center() + vec2(24.0, 0.0);
+                        self.logos.paint(p, t, &d.symbol, c, 13.0);
+                    }
+                    let name = crate::format::elide_to(p, &d.name, &theme::semibold(13.0), r.width() - lead - 12.0);
                     p.text(
-                        r.left_top() + vec2(12.0, 10.0),
+                        r.left_top() + vec2(lead, 10.0),
                         Align2::LEFT_TOP,
                         name,
                         theme::semibold(13.0),
@@ -2658,7 +2681,7 @@ impl App {
                     match now {
                         Some((v, ch)) => {
                             let g = p.layout_no_wrap(crate::format::price(v, 2), theme::medium(12.5), t.text2);
-                            let x = r.left() + 12.0;
+                            let x = r.left() + lead;
                             let gw = g.size().x;
                             let pw = pill_w(p, ch);
                             // The change alone when both don't fit.
@@ -2671,7 +2694,7 @@ impl App {
                         }
                         None => {
                             p.text(
-                                pos2(r.left() + 12.0, y),
+                                pos2(r.left() + lead, y),
                                 Align2::LEFT_CENTER,
                                 trf!("{} symbols", d.members),
                                 theme::regular(12.0),
@@ -2769,6 +2792,8 @@ impl App {
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 ui.spacing_mut().item_spacing.x = 10.0;
+                let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
+                self.logos.paint(ui.painter(), t, &def.symbol(), r.center(), 13.0);
                 let name = ui.add(
                     egui::Label::new(egui::RichText::new(&def.name).font(theme::semibold(16.0)))
                         .truncate()
@@ -2792,6 +2817,10 @@ impl App {
                         ui.add(egui::Spinner::new().size(13.0).color(t.text3));
                     }
                     None => {}
+                }
+                if let Some((a, b, capped)) = board.history {
+                    let text = egui::RichText::new(span_label(a, b, capped)).font(theme::regular(13.0));
+                    ui.label(text.color(t.text2)).tip(trf!("Prices since {}", day_label(a)));
                 }
                 let (icon, color) = if def.equal_fallback {
                     (ph::WARNING_CIRCLE, t.warn)
@@ -2852,32 +2881,12 @@ impl App {
             }
             return;
         }
-        kpi_strip(ui, t, &board.index);
-        ui.add_space(10.0);
+        if !kpi_strip(ui, t, &board.index) {
+            ui.add_space(10.0);
+        }
         let rows: Vec<TRow> = board.rows.iter().map(TRow::of).collect();
-        let pinned = TRow {
-            label: tr("Index").into(),
-            included: None,
-            history: board.history,
-            symbol: None,
-            click: def.ready().then(|| Click::Index(def.ticker.clone())),
-            weight: f64::NAN,
-            price: now.map_or(board.value, |n| n.0),
-            change: now.map_or(board.change, |n| n.1),
-            values: board.index.clone(),
-            error: None,
-        };
         let click = match self.indices.view {
-            View::Table => metric_table(
-                ui,
-                t,
-                &self.logos,
-                "index",
-                &rows,
-                Some(&pinned),
-                &mut self.indices.sort,
-                true,
-            ),
+            View::Table => metric_table(ui, t, &self.logos, "index", &rows, &mut self.indices.sort, true),
             View::Map => treemap(
                 ui,
                 t,
@@ -2984,7 +2993,7 @@ impl App {
                 included: None,
                 history: None,
                 label: d.name.clone(),
-                symbol: None,
+                symbol: Some(d.symbol.clone()),
                 click: d.ready.then(|| Click::Index(d.ticker.clone())),
                 weight: f64::NAN,
                 price: now.map_or(f64::NAN, |n| n.0),
@@ -3040,16 +3049,7 @@ impl App {
             return;
         }
         let click = match self.compare_view() {
-            View::Table => metric_table(
-                ui,
-                t,
-                &self.logos,
-                "compare",
-                &rows,
-                None,
-                &mut self.indices.sort,
-                false,
-            ),
+            View::Table => metric_table(ui, t, &self.logos, "compare", &rows, &mut self.indices.sort, false),
             View::Map => {
                 // Tiles by the members' market cap together; equal when a
                 // cap is missing.
@@ -3353,7 +3353,8 @@ fn view_switch(ui: &mut Ui, t: &Theme, id: &str, view: &mut View, metric: &mut M
 
 /// The index's metrics as tiles: one row when they fit with their names
 /// whole, else two.
-fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) {
+/// (Says whether it's the low panel's single row.)
+fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) -> bool {
     let gap = 8.0;
     let label_font = theme::regular(11.5);
     let widest = w::widest(ui, label_font.clone(), Metric::ALL.iter().map(|m| tr(m.name())));
@@ -3362,12 +3363,18 @@ fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) {
     let per_row = [14.0, 7.0, 5.0].into_iter().find(|n| fits(*n)).unwrap_or(3.0);
     let tile_w = ((avail - gap * (per_row - 1.0)) / per_row).floor();
     let mut nth = 0;
-    // In a low panel the members come first: the index's own row has the
-    // numbers of the tiles that don't fit.
     const TILE: f32 = 58.0;
     const TABLE: f32 = 230.0;
+    let rows = Metric::ALL.len().div_ceil(per_row as usize);
     let fit = ((ui.available_height() - TABLE) / (TILE + gap)).max(0.0) as usize;
-    for row in Metric::ALL.chunks(per_row as usize).take(fit) {
+    // In a low panel the members come first: the tiles share one row that
+    // scrolls sideways.
+    let (per_row, tile_w, low) = if fit >= rows {
+        (per_row as usize, tile_w, false)
+    } else {
+        (Metric::ALL.len(), tile_w.min(widest + 40.0), true)
+    };
+    let mut strip = |ui: &mut Ui, row: &[Metric]| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
             for m in row {
@@ -3402,13 +3409,30 @@ fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) {
                 resp.tip(tr(m.tip()));
             }
         });
+    };
+    if low {
+        // No room kept for the scrollbar: it was a gap over the table.
+        let kept = std::mem::take(&mut ui.spacing_mut().scroll.floating_allocated_width);
+        egui::ScrollArea::horizontal()
+            .id_salt("index-numbers")
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                ui.spacing_mut().scroll.floating_allocated_width = kept;
+                strip(ui, &Metric::ALL);
+            });
+        ui.spacing_mut().scroll.floating_allocated_width = kept;
+        return true;
+    }
+    for row in Metric::ALL.chunks(per_row) {
+        strip(ui, row);
         ui.add_space(gap - ui.spacing().item_spacing.y);
     }
+    false
 }
 
 /// The metrics table: a lead column (logo and ticker, or an index's
 /// name), weight (members only), price and day change, then each metric
-/// under its group. The index's own row stays put above the rest.
+/// under its group.
 #[allow(clippy::too_many_arguments)]
 fn metric_table(
     ui: &mut Ui,
@@ -3416,7 +3440,6 @@ fn metric_table(
     logos: &crate::logos::Logos,
     salt: &str,
     rows: &[TRow],
-    pinned: Option<&TRow>,
     sort: &mut (Option<Metric>, bool),
     weights: bool,
 ) -> Option<Click> {
@@ -3431,7 +3454,7 @@ fn metric_table(
     };
     // Members get a tick box before the logo.
     let boxes = rows.iter().any(|r| r.included.is_some());
-    let lead_w = if boxes { 196.0 } else { 170.0 };
+    let lead_w = if boxes { 196.0 } else { 200.0 };
     let mut fixed: Vec<(&str, f32)> = Vec::new();
     if weights {
         fixed.push((nt!("Weight"), 116.0));
@@ -3593,11 +3616,11 @@ fn metric_table(
         let (mut keys, nav) =
             crate::listnav::List::<String>::begin(ui, Id::new((salt, "keys")), ui.available_rect_before_wrap(), claim);
         if let Some(label) = nav.enter.as_ref()
-            && let Some(row) = pinned.iter().chain(&order).find(|r| &r.label == label)
+            && let Some(row) = order.iter().find(|r| &r.label == label)
         {
             click = row.click.clone();
         }
-        let mut draw = |ui: &mut Ui, keys: &mut crate::listnav::List<String>, nth: usize, row: &TRow, pin: bool| {
+        let mut draw = |ui: &mut Ui, keys: &mut crate::listnav::List<String>, nth: usize, row: &TRow| {
             let before = ui.opacity();
             ui.set_opacity(before * cursor::part(ui, cursor::Scene::Index, nth));
             let sense = if row.click.is_some() {
@@ -3610,18 +3633,13 @@ fn metric_table(
                 keys.row(ui, t, row.label.clone(), r, false);
             }
             // Not `hovered()`: the tick box takes the hover.
-            let hovered = !pin && ui.rect_contains_pointer(r);
-            let hover = crate::motion::hover_if(&resp, hovered);
-            if pin {
-                ui.painter().rect_filled(r, 8, lerp_color(t.bg, t.text, 0.05));
-            } else {
-                ui.painter().hline(r.x_range(), r.top(), hair);
-                ui.painter().rect_filled(
-                    r.shrink2(vec2(0.0, 1.0)),
-                    6,
-                    crate::motion::with_alpha(t.hover_wash(), hover),
-                );
-            }
+            let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(r));
+            ui.painter().hline(r.x_range(), r.top(), hair);
+            ui.painter().rect_filled(
+                r.shrink2(vec2(0.0, 1.0)),
+                6,
+                crate::motion::with_alpha(t.hover_wash(), hover),
+            );
             if let Some(on) = row.included {
                 let b = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), vec2(17.0, 24.0));
                 let mut v = on;
@@ -3644,7 +3662,6 @@ fn metric_table(
                 painter.multiply_opacity(0.45);
             }
             let p = &painter;
-            let strong = pin;
             // Lead: logo and ticker, or the name.
             let lead = if row.included.is_some() { 30.0 } else { 0.0 };
             let mut tx = r.left() + 10.0 + lead;
@@ -3652,11 +3669,7 @@ fn metric_table(
                 logos.paint(p, t, s, pos2(r.left() + 19.0 + lead, r.center().y), 11.0);
                 tx = r.left() + 38.0 + lead;
             }
-            let lead_font = if strong || row.symbol.is_none() {
-                theme::semibold(13.0)
-            } else {
-                theme::medium(13.0)
-            };
+            let lead_font = theme::medium(13.0);
             // A member the source no longer has: flagged by its name.
             let gone = row.symbol.as_ref().is_some_and(|s| opentern_data::hub::is_gone(&s.id));
             let room = r.left() + lead_w - tx - 8.0 - if gone { 20.0 } else { 0.0 };
@@ -3741,16 +3754,11 @@ fn metric_table(
                 for (k, m) in Metric::ALL.iter().enumerate() {
                     let v = row.get(*m);
                     let cell = Rect::from_min_size(r.min + vec2(xs[k], 0.0), vec2(widths[k], row_h));
-                    let f = if strong {
-                        theme::semibold(12.5)
-                    } else {
-                        cell_font.clone()
-                    };
                     p.text(
                         cell.right_center() - vec2(10.0, 0.0),
                         Align2::RIGHT_CENTER,
                         m.format(v),
-                        f,
+                        cell_font.clone(),
                         ink(t, *m, v),
                     );
                 }
@@ -3762,6 +3770,7 @@ fn metric_table(
                              It counts at its last price. Replace it with Edit.",
                     s.id
                 )),
+                (None, Some(s)) if !weights => (s.id.len() > 24).then(|| row.label.clone()),
                 (None, Some(s)) => Some(s.id.clone()),
                 _ => None,
             };
@@ -3775,17 +3784,13 @@ fn metric_table(
             }
         };
         ui.spacing_mut().item_spacing.y = 0.0;
-        if let Some(row) = pinned {
-            draw(ui, &mut keys, 0, row, true);
-            ui.add_space(8.0);
-        }
         egui::ScrollArea::vertical()
             .id_salt((salt, "v"))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 for (k, row) in order.into_iter().enumerate() {
-                    draw(ui, &mut keys, k + usize::from(pinned.is_some()), row, false);
+                    draw(ui, &mut keys, k, row);
                 }
                 keys.end(ui);
             });
@@ -3883,6 +3888,7 @@ pub struct IndexEditor {
     /// The index being edited (its ticker), or a new one.
     editing: Option<String>,
     name: String,
+    mark: Mark,
     members: Vec<Symbol>,
     weighting: Weighting,
     query: String,
@@ -3901,6 +3907,7 @@ impl IndexEditor {
         IndexEditor {
             editing: def.map(|d| d.ticker.clone()),
             name: def.map(|d| d.name.clone()).unwrap_or_default(),
+            mark: def.map(|d| d.mark.clone()).unwrap_or_default(),
             members: def.map(|d| d.members.clone()).unwrap_or_default(),
             weighting: def.map(|d| d.weighting).unwrap_or_default(),
             query: String::new(),
@@ -3931,11 +3938,18 @@ impl IndexEditor {
                 ui.label(egui::RichText::new(s).font(theme::medium(12.0)).color(t.text2));
             };
             label(ui, tr("Name"));
-            let name = ui.add(
-                w::field(&mut self.name)
-                    .hint_text(tr("e.g. Nifty Auto"))
-                    .desired_width(f32::INFINITY),
-            );
+            let name = ui
+                .horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    let icon = marks::button(ui, t, &mut self.mark, &self.name, 34.0);
+                    app.still_open(ui, &icon, "index-icon");
+                    ui.add(
+                        w::field(&mut self.name)
+                            .hint_text(tr("e.g. Nifty Auto"))
+                            .desired_width(f32::INFINITY),
+                    )
+                })
+                .inner;
             if !self.focused {
                 self.focused = true;
                 if self.editing.is_none() {
@@ -4252,7 +4266,8 @@ fn treemap(
         if hot {
             let share = crate::tip::row(tr("Share of the map"), &format!("{:.1}%", wgt / total * 100.0));
             let value = crate::tip::row(tr(metric.name()), &metric.format(v));
-            let name = row.symbol.as_ref().map_or(&row.label, |s| &s.id);
+            let own = matches!(row.click, Some(Click::Symbol(_)));
+            let name = row.symbol.as_ref().filter(|_| own).map_or(&row.label, |s| &s.id);
             let tip = crate::tip::titled(name, &format!("{value}\n{share}"));
             if resp.clone().tip(tip).clicked() {
                 click = row.click.clone();
@@ -4264,7 +4279,18 @@ fn treemap(
 
 impl App {
     fn save_index(&mut self, e: &IndexEditor) {
-        self.upsert_index(e.editing.as_deref(), &e.name, e.members.clone(), e.weighting);
+        let ticker = self.upsert_index(e.editing.as_deref(), &e.name, e.members.clone(), e.weighting);
+        self.mark_index(&ticker, e.mark.clone());
+    }
+
+    /// Gives an index its logo.
+    pub(crate) fn mark_index(&mut self, ticker: &str, mark: Mark) {
+        if let Some(d) = self.indices.defs.iter_mut().find(|d| d.ticker == ticker)
+            && d.mark != mark
+        {
+            d.mark = mark;
+            self.save_indices();
+        }
     }
 
     /// Makes an index, or changes the one with ticker `editing`; opens it

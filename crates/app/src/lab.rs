@@ -24,7 +24,7 @@ use opentern_engine::quant::optimize::{self, Method, Outcome, Setup};
 use opentern_engine::quant::portfolio::{self, PortfolioResult};
 use opentern_engine::quant::walkforward::{self, WalkResult, WalkSetup};
 use opentern_engine::quant::{Objective, PValue, Param, Progress, Range, export};
-use opentern_series::study::{Factory, InputKind, Inputs, Instance, Meta, Source, Value, sessions, within};
+use opentern_series::study::{Factory, InputKind, Inputs, Instance, Meta, Source, Value, within};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -193,6 +193,8 @@ struct Lent {
     real: Option<Arc<Vec<Bar>>>,
     /// The chart's type, as a script reads it.
     kind: opentern_series::study::ChartKind,
+    /// How long before midnight the symbol's days begin (`calendar::evening`).
+    evening: i64,
 }
 
 impl Lent {
@@ -287,7 +289,7 @@ fn run_instance(
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut inst = Instance::with_factory(meta, inputs, factory.clone());
         lent.lend(&mut inst, bars);
-        let sess = sessions(bars, tf, tz);
+        let sess = opentern_series::study::sessions_from(bars, tf, tz, lent.evening);
         let forming = forming_at.is_some() && bars.last().map(|b| b.time) == forming_at;
         inst.recompute_with_last(bars, &sess, tf, forming || !crate::strategy::is_pine_strategy(&inst));
         let broker = closed_broker(&inst, bars, forming)?;
@@ -428,6 +430,7 @@ impl App {
                     links,
                     real,
                     kind: self.chart.style.kind.for_scripts(),
+                    evening: opentern_core::calendar::evening(opentern_core::calendar::Market::of(&self.chart.symbol)),
                 }
             },
             tf: self.chart.tf,

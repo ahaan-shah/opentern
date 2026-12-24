@@ -53,6 +53,7 @@ mod listimport;
 mod listnav;
 mod logos;
 mod logos_bundled;
+mod marks;
 mod motion;
 mod multi;
 mod nearby;

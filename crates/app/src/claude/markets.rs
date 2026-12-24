@@ -7,6 +7,7 @@ use super::control::{Batch, Wait, Waiting, norm};
 use super::tools::{Then, error, pretty, text};
 use crate::app::App;
 use crate::indices::{IndexDef, Metric, Weighting};
+use crate::marks::Mark;
 use opentern_core::Symbol;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -18,6 +19,37 @@ pub struct IndexJob {
     pub name: String,
     pub members: Vec<Symbol>,
     pub weighting: Weighting,
+    /// Its logo, if it's to change.
+    pub mark: Option<Mark>,
+}
+
+/// The logo asked for on top of the one there is: `icon` (a word, or an
+/// emoji) and `color`.
+fn mark_from(a: &Value, now: &Mark) -> Result<Option<Mark>, String> {
+    let (icon, color) = (st(a, "icon").trim(), st(a, "color").trim());
+    let mut mark = now.clone();
+    if crate::emoji::is_one(icon) {
+        (mark.icon, mark.emoji) = (None, Some(icon.to_string()));
+    } else if !icon.is_empty() {
+        let q = icon.to_lowercase();
+        let found = crate::marks::ICONS
+            .iter()
+            .find(|i| i.0 == q)
+            .or_else(|| crate::marks::ICONS.iter().find(|i| i.2.split(' ').any(|w| w == q)));
+        let Some(found) = found else {
+            let names: Vec<&str> = crate::marks::ICONS.iter().map(|i| i.0).collect();
+            return Err(format!("icon is an emoji or one of: {}.", names.join(", ")));
+        };
+        (mark.icon, mark.emoji) = (Some(found.0.to_string()), None);
+    }
+    if !color.is_empty() {
+        let hex = color.trim_start_matches('#');
+        match u32::from_str_radix(hex, 16) {
+            Ok(v) if hex.len() == 6 => mark.color = Some(opentern_series::Rgba::hex(v)),
+            _ => return Err("color is a hex colour like #2F86EB.".into()),
+        }
+    }
+    Ok((mark != *now).then_some(mark))
 }
 
 fn st<'a>(a: &'a Value, k: &str) -> &'a str {
@@ -309,6 +341,10 @@ impl App {
                     name: name.trim().to_string(),
                     members: Vec::new(),
                     weighting: w,
+                    mark: match mark_from(a, &Mark::default()) {
+                        Ok(m) => m,
+                        Err(e) => return Some(error(e)),
+                    },
                 };
                 return self.index_lookups(ctx, symbols, job);
             }
@@ -348,6 +384,10 @@ impl App {
                     },
                     members,
                     weighting: w,
+                    mark: match mark_from(a, &d.mark) {
+                        Ok(m) => m,
+                        Err(e) => return Some(error(e)),
+                    },
                 };
                 let lookups: Vec<String> = replace.into_iter().chain(add).collect();
                 if !lookups.is_empty() {
@@ -356,7 +396,10 @@ impl App {
                 if job.members.is_empty() {
                     return Some(error("An index needs at least one member."));
                 }
-                self.upsert_index(job.editing.as_deref(), &job.name, job.members, job.weighting);
+                let ticker = self.upsert_index(job.editing.as_deref(), &job.name, job.members, job.weighting);
+                if let Some(m) = job.mark {
+                    self.mark_index(&ticker, m);
+                }
                 let mut msg = format!("{} is saved; the weights update once the data is in.", job.name);
                 if !missing.is_empty() {
                     msg.push_str(&format!(" Not a member: {}.", missing.join(", ")));
@@ -494,6 +537,9 @@ impl App {
         }
         let made = job.editing.is_none();
         let ticker = self.upsert_index(job.editing.as_deref(), &job.name, job.members, job.weighting);
+        if let Some(m) = job.mark {
+            self.mark_index(&ticker, m);
+        }
         self.agent_shows_index(b.chat, made);
         // Answer with the board once prices and share counts are in.
         self.claude.waiting.push(Waiting {
@@ -567,7 +613,7 @@ impl App {
                 "price": round(m.price),
                 "change_pct": round(m.change(period)),
                 "market_cap": if m.cap.is_finite() { json!(m.cap.round()) } else { Value::Null },
-                // Pre-market or after hours (US): the price and change
+                // Pre-market, after hours or overnight (US): the price and change
                 // from the last regular close; price and change_pct stay
                 // on the regular session.
                 "extended_hours": m.ext.filter(|e| e.fresh(jiff::Timestamp::now().as_millisecond())).map_or(Value::Null, |e| json!({

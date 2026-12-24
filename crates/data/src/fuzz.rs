@@ -234,6 +234,15 @@ mod tests {
             },
         );
         json_target(
+            "yahoo nights",
+            json!({"quoteResponse":{"result":[{"symbol":"AAPL","regularMarketPrice":342.43,"overnightMarketPrice":343.12,"overnightMarketTime":1798086020i64}]}}),
+            |v| {
+                for n in crate::night::parse(v).values() {
+                    let _ = n.ext(1_798_086_200_000);
+                }
+            },
+        );
+        json_target(
             "yahoo quotes",
             json!({"finance":{"result":[{"quotes":[{"symbol":"NVDA","marketCap":4.5e12,"regularMarketPrice":186.6,"exchange":"NMS"}]}]}}),
             |v| {

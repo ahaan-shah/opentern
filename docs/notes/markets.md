@@ -192,7 +192,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Board: tiles for the index's own numbers (one row when names fit, else
   7 or 5 a row), then a table in the Screener's look (0.4.0: logos, weight
   with a mini bar, price in semibold, 1D as a pill, moves in green or red,
-  every other number plain and bright; the index's own row stays above) or
+  every other number plain and bright; the index itself is the header, its history beside the price: no row of its own) or
   a treemap (coloured by score: P/E and EV/EBITDA rank lower-better,
   loss-makers worst). **No boxes or washes behind the numbers** (the
   maintainer, 24 Dec 2026: "too cluttery and in my face"; "keep it minimal,
@@ -205,6 +205,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `Request::Fundamentals` (Yahoo `quoteSummary` + cookie/crumb, one at a
   time; demo makes numbers up). Settings key `custom_indices`. Stills:
   `index-map`, `index-edit`, `index-chart`, `index-compare`.
+- **An index's icon** (0.4.0, `marks.rs`): `IndexDef::mark`, an icon or an
+  emoji and a colour, picked in the editor (Icon / Emoji popup, search, the
+  colour row, a custom colour inline: only one egui popup can be open).
+  Without one, words in its name choose (`BY_NAME`; else a stack).
+  `Logos::marks` draws it wherever a symbol's logo is drawn. The agent:
+  `icon` and `color` on `custom_index`. Still: `menu:index-icon`.
 - A maximized bottom panel takes the chart's and range bar's place. Settings
   hides it while open (`covered` in `shell.rs`, as the overview does; the
   layout isn't touched, so closing Settings brings it back).

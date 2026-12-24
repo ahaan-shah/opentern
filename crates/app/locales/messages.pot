@@ -98,6 +98,9 @@ msgstr ""
 msgid "1 day"
 msgstr ""
 
+msgid "1 day in 1 minute intervals"
+msgstr ""
+
 msgid "1 file has unsaved changes. Save it to include them."
 msgstr ""
 
@@ -110,6 +113,9 @@ msgstr ""
 msgid "1 month"
 msgstr ""
 
+msgid "1 month in 30 minute intervals"
+msgstr ""
+
 msgid "1 more trade"
 msgstr ""
 
@@ -120,6 +126,9 @@ msgid "1 symbol"
 msgstr ""
 
 msgid "1 week"
+msgstr ""
+
+msgid "1 year in 1 day intervals"
 msgstr ""
 
 msgid "1M return"
@@ -143,13 +152,25 @@ msgstr ""
 msgid "24h volume"
 msgstr ""
 
+msgid "3 months in 1 hour intervals"
+msgstr ""
+
 msgid "3M return"
+msgstr ""
+
+msgid "5 days in 5 minute intervals"
+msgstr ""
+
+msgid "5 years in 1 week intervals"
 msgstr ""
 
 msgid "5-hour limit"
 msgstr ""
 
 msgid "50 SMA"
+msgstr ""
+
+msgid "6 months in 2 hour intervals"
 msgstr ""
 
 msgid "6M return"
@@ -521,6 +542,9 @@ msgstr ""
 msgid "All files"
 msgstr ""
 
+msgid "All history in 1 month intervals"
+msgstr ""
+
 msgid "All sectors (Esc)"
 msgstr ""
 
@@ -553,6 +577,9 @@ msgid "Also change the charts already open, in every workspace"
 msgstr ""
 
 msgid "Also used by {0}"
+msgstr ""
+
+msgid "Also watch pre-market, after hours and overnight"
 msgstr ""
 
 msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
@@ -2629,6 +2656,9 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
+msgid "Emoji"
+msgstr ""
+
 msgid "Emoji in full colour"
 msgstr ""
 
@@ -2827,6 +2857,12 @@ msgid "Extend to last bar"
 msgstr ""
 
 msgid "Extended hours"
+msgstr ""
+
+msgid "Extended hours price label"
+msgstr ""
+
+msgid "Extended hours price line"
 msgstr ""
 
 msgid "Extended line"
@@ -3405,6 +3441,9 @@ msgid "INPUTS TO VARY"
 msgstr ""
 
 msgid "Ichimoku Cloud"
+msgstr ""
+
+msgid "Icon"
 msgstr ""
 
 msgid "Icons"
@@ -4403,6 +4442,9 @@ msgid "Median max drawdown"
 msgstr ""
 
 msgid "Medium"
+msgstr ""
+
+msgid "Members"
 msgstr ""
 
 msgid "Memorial Day"
@@ -5422,6 +5464,9 @@ msgstr ""
 msgid "Overbought"
 msgstr ""
 
+msgid "Overnight"
+msgstr ""
+
 msgid "Oversold"
 msgstr ""
 
@@ -5744,13 +5789,7 @@ msgstr ""
 msgid "Pre-market"
 msgstr ""
 
-msgid "Pre-market and after hours for US stocks, on intraday charts"
-msgstr ""
-
-msgid "Pre/post market price label"
-msgstr ""
-
-msgid "Pre/post market price line"
+msgid "Pre-market, after hours and overnight for US stocks, on intraday charts"
 msgstr ""
 
 msgid "Precision"
@@ -8854,6 +8893,9 @@ msgstr ""
 msgid "Year"
 msgstr ""
 
+msgid "Year to date in 1 day intervals"
+msgstr ""
+
 msgid "Yearly"
 msgstr ""
 
@@ -9433,6 +9475,9 @@ msgstr ""
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr ""
 
+msgid "{shown} of {all}"
+msgstr ""
+
 msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
 msgstr ""
 
@@ -9469,6 +9514,9 @@ msgid "{title} {0} the price"
 msgstr ""
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
+msgstr ""
+
+msgid "{up} up, {down} down"
 msgstr ""
 
 msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."

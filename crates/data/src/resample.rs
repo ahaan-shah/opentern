@@ -102,6 +102,10 @@ pub enum Day {
     /// Forex's trading day (from 17:00 New York), counted from its first
     /// bar: a future's 4h bars open at its 18:00 reopen.
     Futures,
+    /// US stocks: from 20:00 New York when there are bars of the night (the
+    /// exchanges' own begin at 21:00, counted from 20:00 all the same, so
+    /// every night has one grid), else each day's first bar.
+    Us,
 }
 
 /// Forex's day ends at 17:00 New York: 7 hours before midnight.
@@ -117,6 +121,10 @@ impl Day {
 fn day_of(t: i64, tz: &TimeZone, day: Day, ny: &TimeZone) -> i64 {
     match day {
         Day::Forex | Day::Futures => local_day(t + FOREX_SHIFT, ny),
+        Day::Us => local_day(
+            t + opentern_core::calendar::evening(opentern_core::calendar::Market::Us),
+            tz,
+        ),
         _ => local_day(t, tz),
     }
 }
@@ -171,6 +179,7 @@ pub fn resample_on(base: &[Bar], tf: Timeframe, tz: &TimeZone, day_starts: Day) 
                 anchor = match day_starts {
                     Day::Midnight => local_midnight(b.time, tz),
                     Day::Forex => opentern_core::bartime::forex_day_open(d),
+                    Day::Us => opentern_core::calendar::us_night_start(b.time).unwrap_or(b.time),
                     Day::FirstBar | Day::Futures => b.time,
                 };
             }
@@ -1016,5 +1025,41 @@ mod tests {
         s.extend(session("2025-01-07T14:30:00Z"));
         let kept = whole_periods(&s, tf("2h"), &ny, Day::FirstBar);
         assert_eq!(kept[0].time, ms("2025-01-07T14:30:00Z"));
+    }
+
+    /// A US stock's night opens the next trading day's bars, counted from
+    /// 20:00 New York even when the first trade came at 21:00; without
+    /// nights every bar is where it was.
+    #[test]
+    fn a_us_night_is_the_next_days() {
+        let ny = TimeZone::get("America/New_York").unwrap();
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let hours = |from: &str, n: i64| -> Vec<Bar> {
+            (0..n)
+                .map(|i| bar(ms(from) + i * 3_600_000, 1.0, 1.0, 1.0, 1.0, 1.0))
+                .collect()
+        };
+        // Tue 8 Dec 2026, 04:00 to 20:00, then the night from 21:00 and Wed.
+        let mut b = hours("2026-12-08T09:00:00Z", 16);
+        let plain = b.clone();
+        b.extend(hours("2026-12-09T02:00:00Z", 23));
+        let two: Vec<i64> = resample_on(&b, tf("2h"), &ny, Day::Us).iter().map(|b| b.time).collect();
+        assert_eq!(two[7], ms("2026-12-08T23:00:00Z"));
+        assert_eq!(two[8], ms("2026-12-09T01:00:00Z"), "20:00, holding 21:00's");
+        assert_eq!(two[9], ms("2026-12-09T03:00:00Z"));
+        assert!(
+            two.contains(&ms("2026-12-09T09:00:00Z")),
+            "the pre-market still opens one"
+        );
+        assert_eq!(
+            resample_last_on(&b, tf("2h"), &ny, Day::Us),
+            resample_on(&b, tf("2h"), &ny, Day::Us).pop()
+        );
+        for t in ["2h", "3h", "4h", "45m"] {
+            assert_eq!(
+                resample_on(&plain, tf(t), &ny, Day::Us),
+                resample_on(&plain, tf(t), &ny, Day::FirstBar)
+            );
+        }
     }
 }

@@ -98,6 +98,9 @@ msgstr "1 Chart"
 msgid "1 day"
 msgstr "1 Tag"
 
+msgid "1 day in 1 minute intervals"
+msgstr "1 Tag in 1-Minuten-Intervallen"
+
 msgid "1 file has unsaved changes. Save it to include them."
 msgstr "1 Datei hat ungespeicherte Änderungen. Speichere sie, um sie einzuschließen."
 
@@ -110,6 +113,9 @@ msgstr "1 Minute"
 msgid "1 month"
 msgstr "1 Monat"
 
+msgid "1 month in 30 minute intervals"
+msgstr "1 Monat in 30-Minuten-Intervallen"
+
 msgid "1 more trade"
 msgstr "1 weiterer Trade"
 
@@ -121,6 +127,9 @@ msgstr "1 Symbol"
 
 msgid "1 week"
 msgstr "1 Woche"
+
+msgid "1 year in 1 day intervals"
+msgstr "1 Jahr in 1-Tages-Intervallen"
 
 msgid "1M return"
 msgstr "1M-Rendite"
@@ -143,14 +152,26 @@ msgstr "24h-Volumen"
 msgid "24h volume"
 msgstr "24h-Volumen"
 
+msgid "3 months in 1 hour intervals"
+msgstr "3 Monate in 1-Stunden-Intervallen"
+
 msgid "3M return"
 msgstr "3M-Rendite"
+
+msgid "5 days in 5 minute intervals"
+msgstr "5 Tage in 5-Minuten-Intervallen"
+
+msgid "5 years in 1 week intervals"
+msgstr "5 Jahre in 1-Wochen-Intervallen"
 
 msgid "5-hour limit"
 msgstr "5-Stunden-Limit"
 
 msgid "50 SMA"
 msgstr "SMA 50"
+
+msgid "6 months in 2 hour intervals"
+msgstr "6 Monate in 2-Stunden-Intervallen"
 
 msgid "6M return"
 msgstr "6M-Rendite"
@@ -521,6 +542,9 @@ msgstr "Alle Börsen"
 msgid "All files"
 msgstr "Alle Dateien"
 
+msgid "All history in 1 month intervals"
+msgstr "Gesamter Verlauf in 1-Monats-Intervallen"
+
 msgid "All sectors (Esc)"
 msgstr "Alle Sektoren (Esc)"
 
@@ -554,6 +578,9 @@ msgstr "Auch die schon geöffneten Charts ändern, in jedem Arbeitsbereich"
 
 msgid "Also used by {0}"
 msgstr "Auch belegt von {0}"
+
+msgid "Also watch pre-market, after hours and overnight"
+msgstr "Auch vorbörslich, nachbörslich und über Nacht beobachten"
 
 msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
 msgstr "Alt H, Alt V und die anderen Ein-Punkt-Werkzeuge zeichnen dort, wo der Mauszeiger ist. Mit eingeschaltetem Magneten springt das Fadenkreuz auf Eröffnung, Hoch, Tief oder Schluss."
@@ -2629,6 +2656,9 @@ msgstr "Ellipse"
 msgid "Email"
 msgstr "E-Mail"
 
+msgid "Emoji"
+msgstr "Emoji"
+
 msgid "Emoji in full colour"
 msgstr "Emojis in voller Farbe"
 
@@ -2828,6 +2858,12 @@ msgstr "Bis zum letzten Balken verlängern"
 
 msgid "Extended hours"
 msgstr "Erweiterte Handelszeiten"
+
+msgid "Extended hours price label"
+msgstr "Kurslabel der erweiterten Handelszeiten"
+
+msgid "Extended hours price line"
+msgstr "Kurslinie der erweiterten Handelszeiten"
 
 msgid "Extended line"
 msgstr "Verlängerte Linie"
@@ -3406,6 +3442,9 @@ msgstr "ZU VARIIERENDE EINGABEN"
 
 msgid "Ichimoku Cloud"
 msgstr "Ichimoku-Wolke"
+
+msgid "Icon"
+msgstr "Symbol"
 
 msgid "Icons"
 msgstr "Symbole"
@@ -4404,6 +4443,9 @@ msgstr "Median des max. Drawdowns"
 
 msgid "Medium"
 msgstr "Mittel"
+
+msgid "Members"
+msgstr "Werte"
 
 msgid "Memorial Day"
 msgstr "Memorial Day"
@@ -5422,6 +5464,9 @@ msgstr "Über dem Chart, mit eigener Skala"
 msgid "Overbought"
 msgstr "Überkauft"
 
+msgid "Overnight"
+msgstr "Über Nacht"
+
 msgid "Oversold"
 msgstr "Überverkauft"
 
@@ -5744,14 +5789,8 @@ msgstr ""
 msgid "Pre-market"
 msgstr "Vorbörslich"
 
-msgid "Pre-market and after hours for US stocks, on intraday charts"
-msgstr "Vorbörse und nachbörslicher Handel für US-Aktien, auf Intraday-Charts"
-
-msgid "Pre/post market price label"
-msgstr "Preislabel vor-/nachbörslich"
-
-msgid "Pre/post market price line"
-msgstr "Preislinie vor-/nachbörslich"
+msgid "Pre-market, after hours and overnight for US stocks, on intraday charts"
+msgstr "Vorbörslich, nachbörslich und über Nacht für US-Aktien, in Intraday-Charts"
 
 msgid "Precision"
 msgstr "Genauigkeit"
@@ -8854,6 +8893,9 @@ msgstr "Rangun"
 msgid "Year"
 msgstr "Jahr"
 
+msgid "Year to date in 1 day intervals"
+msgstr "Seit Jahresbeginn in 1-Tages-Intervallen"
+
 msgid "Yearly"
 msgstr "Jährlich"
 
@@ -9433,6 +9475,9 @@ msgstr "{peer} hat das Senden beendet"
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "{p} Läufe von {combos} Kombinationen auf den {n} Balken des Charts."
 
+msgid "{shown} of {all}"
+msgstr "{shown} von {all}"
+
 msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
 msgstr "{sign}{0} ({1})\n{bars} Balken, {2} · {3}°"
 
@@ -9470,6 +9515,9 @@ msgstr "{title} {0} den Preis"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved} Dateien haben ungespeicherte Änderungen. Speichere sie, um sie einzuschließen."
+
+msgid "{up} up, {down} down"
+msgstr "{up} gestiegen, {down} gefallen"
 
 msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
 msgstr "{venue} handelt dieses Paar nicht mehr. Der Chart endet dort, wo der Handel aufhörte."

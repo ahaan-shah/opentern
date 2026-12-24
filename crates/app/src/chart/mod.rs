@@ -23,7 +23,7 @@ pub mod ui;
 use jiff::tz::TimeZone;
 use opentern_core::{Bar, Symbol, Timeframe};
 use opentern_data::{Event, Status};
-use opentern_series::study::{Inputs, Instance, Meta, Placement, sessions};
+use opentern_series::study::{Inputs, Instance, Meta, Placement};
 use serde::{Deserialize, Serialize};
 pub use style::{ChartStyle, StudyLook};
 
@@ -64,12 +64,36 @@ pub fn fed_target(end: i64) -> Option<(f64, f64)> {
     days[..i].last()?.target
 }
 
-/// Pre-market amber, after-hours blue (as TradingView's sun and moon).
+/// Pre-market amber, after-hours blue, overnight purple (as TradingView's).
 pub fn extended_color(t: &crate::theme::Theme, e: opentern_core::calendar::Extended) -> egui::Color32 {
+    use opentern_core::calendar::Extended;
     match e {
-        opentern_core::calendar::Extended::Pre => t.warn,
-        opentern_core::calendar::Extended::Post => egui::Color32::from_rgb(0x4C, 0x8D, 0xF6),
+        Extended::Pre => t.warn,
+        Extended::Post => egui::Color32::from_rgb(0x4C, 0x8D, 0xF6),
+        Extended::Night => egui::Color32::from_rgb(0x9D, 0x74, 0xF0),
     }
+}
+
+/// Their sun, moon, and moon with stars.
+pub fn extended_icon(e: opentern_core::calendar::Extended) -> &'static str {
+    use opentern_core::calendar::Extended;
+    match e {
+        Extended::Pre => egui_phosphor::regular::SUN,
+        Extended::Post => egui_phosphor::regular::MOON,
+        Extended::Night => egui_phosphor::regular::MOON_STARS,
+    }
+}
+
+/// Whether the bars leave out a price of these extended hours: daily and
+/// longer ones have only the regular session, and overnight the newest may
+/// have ended a while ago (the source has no bars of the night, or late
+/// ones). `last`: the newest one's time.
+pub(crate) fn leaves_out(e: &opentern_data::yahoo::Ext, last: Option<i64>, tf: Timeframe, now: i64) -> bool {
+    const LATE: i64 = 5 * 60_000;
+    let Some(step) = tf.millis().filter(|_| tf.is_intraday()) else {
+        return true;
+    };
+    e.session.is_night() && last.is_none_or(|t| t + step + LATE < now)
 }
 
 /// A fresh id for a data session (charts and compared symbols), unique
@@ -656,7 +680,8 @@ type Shared = (std::sync::Arc<Vec<Bar>>, std::sync::Arc<Vec<bool>>);
 
 /// The trading day a bar at `t` belongs to, at 00:00 UTC (how daily bars are
 /// stamped). Forex's starts at 17:00 New York, and it has none on a weekend:
-/// a stray quote after Friday's close counts as Monday's.
+/// a stray quote after Friday's close counts as Monday's. US stocks' starts
+/// at 20:00, with their night.
 pub(crate) fn trading_day(m: opentern_core::calendar::Market, tz: &TimeZone, t: i64) -> i64 {
     use opentern_core::bartime;
     let day = if m == opentern_core::calendar::Market::Forex {
@@ -667,7 +692,7 @@ pub(crate) fn trading_day(m: opentern_core::calendar::Market, tz: &TimeZone, t: 
             _ => d,
         }
     } else {
-        bartime::local_day(t, tz)
+        bartime::local_day(t + opentern_core::calendar::evening(m), tz)
     };
     day * 86_400_000
 }
@@ -1341,7 +1366,12 @@ impl Chart {
     pub(crate) fn next_session(&self) -> Option<(i64, i64)> {
         use opentern_core::calendar::{self, Market, State};
         let now = jiff::Timestamp::now().as_millisecond();
-        if self.replaying() || (self.ext && calendar::us_extended(now).is_some()) {
+        let on = match calendar::us_extended(now) {
+            // Not every source has bars of the night.
+            Some(calendar::Extended::Night) => self.bars.last().is_some_and(|b| calendar::us_night(b.time)),
+            e => e.is_some(),
+        };
+        if self.replaying() || (self.ext && on) {
             return None;
         }
         let m = Market::of(&self.symbol);
@@ -2110,7 +2140,7 @@ impl Chart {
         };
         self.complete = complete;
         self.asked_more = false;
-        self.sessions = sessions(&self.bars, self.tf, &self.sym_tz);
+        self.sessions = self.day_starts(&self.bars);
         // Scripts rerun off the UI thread: what they showed stays in line
         // with the bars until then.
         let older = old.first().and_then(|o| {
@@ -2327,7 +2357,7 @@ impl Chart {
         let following = self.following();
         let shown = self.display();
         let old = std::mem::replace(&mut self.bars, shown);
-        self.sessions = sessions(&self.bars, self.tf, &self.sym_tz);
+        self.sessions = self.day_starts(&self.bars);
         if tick && !old.is_empty() && jobs::fits(&old, &self.bars) {
             self.studies_due = true;
         } else {
@@ -2357,6 +2387,12 @@ impl Chart {
         }
     }
 
+    /// Which of `bars` open a trading day (US stocks: with their night).
+    pub(crate) fn day_starts(&self, bars: &[Bar]) -> Vec<bool> {
+        use opentern_core::calendar::{Market, evening};
+        opentern_series::study::sessions_from(bars, self.tf, &self.sym_tz, evening(Market::of(&self.symbol)))
+    }
+
     /// Whether EXT applies here: a US stock or fund, intraday.
     pub fn can_ext(&self) -> bool {
         self.tf.is_intraday()
@@ -2368,11 +2404,33 @@ impl Chart {
         self.ext && self.can_ext()
     }
 
-    /// The pre-market or after-hours price while those hours are on (an
-    /// old one from earlier hours is dropped).
+    /// The extended-hours price while those hours are on (an old one from
+    /// earlier hours is dropped).
     pub fn extended_now(&self) -> Option<opentern_data::yahoo::Ext> {
         let e = self.extended?;
         (e.fresh(jiff::Timestamp::now().as_millisecond()) && !self.replaying()).then_some(e)
+    }
+
+    /// The extended-hours price the bars don't show: with EXT off, and with
+    /// it on overnight, where the source has no bars of the night (Yahoo) or
+    /// has them late (Alpaca's free plan).
+    pub fn extended_beside(&self) -> Option<opentern_data::yahoo::Ext> {
+        let e = self.extended_now()?;
+        let now = jiff::Timestamp::now().as_millisecond();
+        let shown = self.shows_ext() && !leaves_out(&e, self.raw_time(), self.tf, now);
+        (!shown).then_some(e)
+    }
+
+    /// Which extended hours are on for this stock now: at night even while
+    /// nobody has traded it.
+    pub fn extended_session(&self) -> Option<opentern_core::calendar::Extended> {
+        use opentern_core::calendar;
+        let now = jiff::Timestamp::now().as_millisecond();
+        let night = || {
+            (!self.replaying() && calendar::has_extended_hours(&self.symbol) && calendar::us_night(now))
+                .then_some(calendar::Extended::Night)
+        };
+        self.extended_now().map(|e| e.session).or_else(night)
     }
 
     /// Turns dividend adjustment on or off.
@@ -2996,6 +3054,8 @@ mod tests {
         assert_eq!(fx("2026-12-18T22:15:00Z"), monday);
         assert_eq!(fx("2026-12-20T22:00:00Z"), monday);
         assert_eq!(day(Market::Us, "America/New_York", "2026-12-19T00:30:00Z"), friday);
+        // Sunday's night is Monday's.
+        assert_eq!(day(Market::Us, "America/New_York", "2026-12-21T01:00:00Z"), monday);
         assert_eq!(day(Market::India, "Asia/Kolkata", "2026-12-18T03:45:00Z"), friday);
     }
 

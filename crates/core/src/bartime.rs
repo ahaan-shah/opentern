@@ -154,7 +154,10 @@ pub fn session_on(market: Market, day: i64) -> Option<(i64, i64)> {
     })
 }
 
+/// The local trading day `t` is in. US stocks' starts at 20:00 the evening
+/// before, with their night.
 pub fn local_day_in(market: Market, t: i64) -> i64 {
+    let t = t + calendar::evening(market);
     match market {
         Market::Us | Market::India | Market::Exchange(_) => local_day(t, &market.tz()),
         _ => t.div_euclid(DAY),

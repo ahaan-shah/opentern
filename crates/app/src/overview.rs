@@ -544,9 +544,12 @@ impl App {
         if left.is_zero() && !self.overview.loading(m) {
             self.overview_fetch(m);
         }
-        // Prices in between, while the market trades.
+        // Prices in between, while the market trades; overnight only the
+        // hover card's, at half the pace.
         let mut next = left;
-        if trading(m, now)
+        let night = m == Market::Us && opentern_core::calendar::us_night(now);
+        let every = if night { PRICES * 2 } else { PRICES };
+        if (trading(m, now) || night)
             && !self.overview.loading(m)
             && let Some(b) = self.overview.boards.get(&m)
         {
@@ -554,7 +557,7 @@ impl App {
                 .overview
                 .priced
                 .get(&m)
-                .map_or(Duration::ZERO, |at| PRICES.saturating_sub(at.elapsed()));
+                .map_or(Duration::ZERO, |at| every.saturating_sub(at.elapsed()));
             if wait.is_zero() && !self.overview.pricing.contains_key(&m) {
                 let keys: Vec<String> = b
                     .members
@@ -1414,14 +1417,11 @@ fn cal_market(m: Market) -> opentern_core::calendar::Market {
     }
 }
 
-/// ☀ Pre-market / ☾ After hours, while US stocks trade outside the
-/// regular session.
+/// ☀ Pre-market / ☾ After hours / Overnight, while US stocks trade outside
+/// the regular session.
 fn extended_chip(ui: &mut Ui, t: &Theme, e: opentern_core::calendar::Extended) {
     let col = crate::chart::extended_color(t, e);
-    let icon = match e {
-        opentern_core::calendar::Extended::Pre => ph::SUN,
-        opentern_core::calendar::Extended::Post => ph::MOON,
-    };
+    let icon = crate::chart::extended_icon(e);
     ui.label(
         egui::RichText::new(format!("{icon} {}", tr(e.label())))
             .font(theme::medium(12.0))

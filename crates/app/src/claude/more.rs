@@ -872,6 +872,7 @@ impl App {
             freq,
             condition,
             list,
+            ext: a.get("extended_hours").and_then(Value::as_bool),
             expires: expires.map(|d| crate::alerts::now_ms() + (d * 86_400_000.0) as i64),
             ..Alert::default()
         };

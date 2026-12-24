@@ -177,6 +177,11 @@ impl Condition {
         matches!(self, Condition::Plot { .. } | Condition::Script { .. })
     }
 
+    /// It goes by the price itself, against a level or a line.
+    pub fn on_price(&self) -> bool {
+        matches!(self, Condition::Price { .. } | Condition::Line { .. })
+    }
+
     /// The comparison [`Watch::feed`] makes (none for script alerts).
     pub fn op(&self) -> Option<Op> {
         match self {
@@ -294,6 +299,10 @@ pub struct Alert {
     /// The last time each way of telling the person failed, if it hasn't
     /// worked since (issue #44): shown on the alert's row.
     pub failures: Vec<Failure>,
+    /// US stocks: whether it watches pre-market, after hours and the night
+    /// too. `None` (alerts from before there was a choice): as the chart
+    /// showing it does.
+    pub ext: Option<bool>,
 }
 
 /// A way of telling the person that didn't work.
@@ -353,11 +362,17 @@ impl Default for Alert {
             study_spec: None,
             list: None,
             failures: Vec::new(),
+            ext: None,
         }
     }
 }
 
 impl Alert {
+    /// Whether it asks for `symbol`'s extended hours (US stocks have them).
+    pub fn extended(&self, symbol: &opentern_core::Symbol) -> bool {
+        self.ext == Some(true) && opentern_core::calendar::has_extended_hours(symbol)
+    }
+
     pub fn expired(&self, now: i64) -> bool {
         self.expires.is_some_and(|e| now >= e)
     }

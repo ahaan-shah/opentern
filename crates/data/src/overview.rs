@@ -177,7 +177,7 @@ impl Member {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Price {
     pub price: f64,
-    /// The 1D change, worked out as the board does.
+    /// The 1D change, worked out as the board does; NaN: as it was.
     pub day: f64,
     pub ext: Option<crate::yahoo::Ext>,
 }
@@ -610,8 +610,8 @@ fn tail(closes: &[f64]) -> Vec<f32> {
 /// latest daily bar is yesterday's, and `fulldayPrice` is a pre-market
 /// trade, so measuring that from the bar before (as this once did) gave a
 /// change of neither day. The pre-market or after-hours price goes in
-/// `ext` instead. Indian stocks take Yahoo's own day change (it counts
-/// sessions Yahoo's bars skip).
+/// `ext` instead (the overnight one comes from `night`). Indian stocks take
+/// Yahoo's own day change (it counts sessions Yahoo's bars skip).
 fn stock_price(market: Market, s: &Spark, now_s: i64) -> (Price, [f64; PERIODS]) {
     let (price, day, ext) = match market {
         Market::India => (s.price, s.day, None),
@@ -643,6 +643,18 @@ pub fn prices(market: Market, keys: &[String], demo: bool) -> Result<HashMap<Str
                     price: last,
                     day: (last / open - 1.0) * 100.0,
                     ext: None,
+                };
+                (k, q)
+            })
+            .collect(),
+        // Overnight only that price moves: three requests for the board.
+        Market::Us if opentern_core::calendar::us_night(now_s * 1000) => crate::night::prices(keys)
+            .into_iter()
+            .map(|(k, n)| {
+                let q = Price {
+                    price: n.base,
+                    day: f64::NAN,
+                    ext: n.ext(now_s * 1000),
                 };
                 (k, q)
             })
@@ -922,44 +934,10 @@ fn screener_caps(wanted: &[String]) -> Vec<(String, f64, f64, String)> {
 
 /// Caps from Yahoo's batch quotes (needs the session fundamentals use).
 fn quote_caps(tickers: &[String]) -> Result<Vec<(String, f64, f64, String)>> {
-    use crate::fundamentals::{new_session, session, text};
-    let agent = provider::agent();
     let mut out = Vec::new();
     for chunk in tickers.chunks(50) {
-        let list: Vec<String> = chunk.iter().map(|t| crate::yahoo::urlencode(t)).collect();
-        let mut done = false;
-        for attempt in 0..2 {
-            let held = session().lock().ok().and_then(|s| s.clone());
-            let (cookie, crumb) = match held {
-                Some(s) if attempt == 0 => s,
-                _ => {
-                    let s = new_session(&agent)?;
-                    if let Ok(mut g) = session().lock() {
-                        *g = Some(s.clone());
-                    }
-                    s
-                }
-            };
-            let url = format!(
-                "https://query2.finance.yahoo.com/v7/finance/quote?symbols={}&fields=marketCap,regularMarketPrice,exchange&crumb={}",
-                list.join(","),
-                crate::yahoo::urlencode(&crumb)
-            );
-            let (status, body, _) = text(&agent, &url, Some(&cookie))?;
-            match status {
-                401 | 403 if attempt == 0 => continue,
-                429 => return Err(Error::Bad("Yahoo is limiting requests; try again in a minute.".into())),
-                _ => {}
-            }
-            let v: serde_json::Value = serde_json::from_str(&body)
-                .map_err(|_| Error::Bad(format!("Yahoo answered with an error ({status}).")))?;
-            out.extend(parse_quotes(&v));
-            done = true;
-            break;
-        }
-        if !done {
-            return Err(Error::Bad("Yahoo didn't start a session.".into()));
-        }
+        let v = crate::fundamentals::quotes(chunk, "marketCap,regularMarketPrice,exchange")?;
+        out.extend(parse_quotes(&v));
     }
     Ok(out)
 }
@@ -1022,6 +1000,10 @@ fn stock_board(market: Market, listed: Vec<Listed>, dir: &Path) -> Result<Board>
         }),
     };
     let now_s = provider::now_ms() / 1000;
+    let nights = match market {
+        Market::Us => crate::night::prices(&yahoo),
+        _ => HashMap::new(),
+    };
     let mut members: Vec<Member> = listed
         .iter()
         .zip(&yahoo)
@@ -1043,7 +1025,7 @@ fn stock_board(market: Market, listed: Vec<Listed>, dir: &Path) -> Result<Board>
                 closes: tail(&s.closes),
                 history: history(&s.times, &s.closes),
                 key: y.clone(),
-                ext: q.ext,
+                ext: q.ext.or_else(|| nights.get(y)?.ext(now_s * 1000)),
             })
         })
         .collect();
@@ -1618,12 +1600,12 @@ fn made_up(market: Market) -> Board {
                 .map(|i| now_s - (n as i64 - 1 - i) * 86_400 * 7 / 5)
                 .collect();
             let day = mood + (unit(&x.ticker, 4) - 0.5) * 3.0;
-            // US stocks before the open or after the close: a made-up
-            // extended-hours move.
+            // US stocks before the open, after the close or overnight: a
+            // made-up extended-hours move.
             let ext = (market == Market::Us)
                 .then(|| {
                     let move_ = (unit(&x.ticker, 5) - 0.5) * 0.04 + mood * 0.004;
-                    crate::yahoo::Ext::at(now_s * 1000, price * (1.0 + move_), price)
+                    crate::yahoo::Ext::made_up(now_s * 1000, price * (1.0 + move_), price)
                 })
                 .flatten();
             Member {

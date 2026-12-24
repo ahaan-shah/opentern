@@ -229,6 +229,17 @@ impl Cache {
             )?;
             c.set_meta("ext_now_points", "1")?;
         }
+        // US stocks' nights (from 21:00 New York on 6 Dec 2026) weren't
+        // asked for: Alpaca's free plan's and IBKR's extended-hours bars
+        // since are fetched again with them.
+        if c.meta("us_nights")?.is_none() {
+            c.conn.execute(
+                "DELETE FROM bars WHERE t >= 1796608800000 AND
+                   (sym LIKE '%#alpaca-iex#ext' OR sym LIKE '%#ibkr#ext' OR sym LIKE 'IBKR:%#ext')",
+                [],
+            )?;
+            c.set_meta("us_nights", "1")?;
+        }
         // Coinbase answered some requests with bars from the future
         // (`Coinbase::window`, Dec 2026); ones saved before the fix go.
         if c.meta("coinbase_future")?.is_none() {

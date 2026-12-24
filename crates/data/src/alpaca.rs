@@ -5,6 +5,12 @@
 //! include pre-market and after hours: kept only when made `extended` (the
 //! chart's EXT); otherwise regular hours, with hours and 4 hours built
 //! from 30-minute bars so they start at 09:30 (Alpaca's start on the hour).
+//!
+//! The night (with EXT): since 6 Dec 2026 the SIP feed runs from 21:00 to
+//! 04:00 New York too, so accounts with SIP have it like any other hours.
+//! IEX has none; the free plan may ask for SIP's bars once they're 15
+//! minutes old, which is where its nights come from (`nights`). From
+//! Alpaca's documentation: not yet run against a real account.
 
 use crate::builder::BarBuilder;
 use crate::provider::{self, Error, Live, Provider, Result};
@@ -15,6 +21,13 @@ const REST: &str = "https://data.alpaca.markets";
 const WS_HOST: &str = "stream.data.alpaca.markets";
 /// History goes back to 2016 on Alpaca.
 const EPOCH: &str = "2016-01-01T00:00:00Z";
+/// The exchanges' first night: 21:00 New York on 6 Dec 2026.
+const NIGHTS_FROM: i64 = 1_796_608_800_000;
+/// How old SIP's bars must be for a free plan (15 minutes), and a minute
+/// for clocks that differ.
+const SIP_DELAY: i64 = 16 * 60_000;
+/// Pages of night bars per load, at most (their days come along).
+const NIGHT_PAGES: usize = 5;
 
 pub struct Alpaca {
     agent: provider::Shared,
@@ -62,12 +75,24 @@ impl Alpaca {
     }
 
     fn bars_url(&self, sym: &Symbol, tf: Timeframe, limit: usize, range: &str, token: Option<&str>) -> Result<String> {
+        self.feed_url(self.feed(), sym, tf, limit, range, token)
+    }
+
+    fn feed_url(
+        &self,
+        feed: &str,
+        sym: &Symbol,
+        tf: Timeframe,
+        limit: usize,
+        range: &str,
+        token: Option<&str>,
+    ) -> Result<String> {
         let iv = timeframe(tf).ok_or_else(|| Error::Bad(format!("Alpaca has no {} bars", tf.label())))?;
         // Alpaca rejects a repeated limit with HTTP 400, even on the first page.
         let mut url = format!(
             "{REST}/v2/stocks/{}/bars?timeframe={iv}&adjustment=split&feed={}&limit={limit}{range}",
             sym.ticker(),
-            self.feed()
+            feed
         );
         if let Some(t) = token {
             // Tokens are base64: a raw `+` would reach Alpaca as a space.
@@ -89,7 +114,56 @@ impl Alpaca {
     }
 }
 
+/// The free plan's night bars between `from` and `to`, as a request's range:
+/// none before there were nights, nor newer than it may ask for.
+fn nights_range(from: i64, to: Option<i64>, now: i64) -> Option<(i64, i64)> {
+    let start = from.max(NIGHTS_FROM);
+    let end = to.unwrap_or(now).min(now - SIP_DELAY);
+    // (No request over a day without a night in it.)
+    let hour = 3_600_000;
+    let any = || (0..=(end - start) / hour).any(|h| opentern_core::calendar::us_night(start + h * hour));
+    (start < end && (end - start > 4 * 24 * hour || any() || opentern_core::calendar::us_night(end)))
+        .then_some((start, end))
+}
+
 impl Alpaca {
+    /// The night's bars IEX lacks, from SIP 15 minutes late. Best effort:
+    /// a plan that may not ask, or a failure, leaves the chart as it was.
+    fn nights(&self, sym: &Symbol, tf: Timeframe, from: i64, to: Option<i64>) -> Vec<Bar> {
+        if self.sip || !self.extended || !tf.is_intraday() {
+            return Vec::new();
+        }
+        let Some((start, end)) = nights_range(from, to, provider::now_ms()) else {
+            return Vec::new();
+        };
+        // Newest first: when there's more than a load takes, the oldest
+        // nights are the ones left out.
+        let range = format!(
+            "&start={}&end={}&sort=desc",
+            provider::rfc3339(start),
+            provider::rfc3339(end)
+        );
+        let mut out = Vec::new();
+        let mut token: Option<String> = None;
+        for _ in 0..NIGHT_PAGES {
+            let page = self
+                .feed_url("sip", sym, tf, 10_000, &range, token.as_deref())
+                .and_then(|url| self.bars(sym, tf, &url));
+            let Ok((bars, next)) = page else { break };
+            out.extend(bars.into_iter().filter(|b| opentern_core::calendar::us_night(b.time)));
+            token = next;
+            if token.is_none() {
+                break;
+            }
+        }
+        out
+    }
+
+    /// `bars` (oldest first) with the nights between them.
+    fn with_nights(&self, sym: &Symbol, tf: Timeframe, bars: Vec<Bar>, from: i64, to: Option<i64>) -> Vec<Bar> {
+        with_nights(bars, self.nights(sym, tf, from, to))
+    }
+
     /// The newest `n` bars (before `end`, if given). Without EXT, intraday
     /// pages lose their pre-market and after-hours bars (`bars`), so pages
     /// are asked for until `n` regular-hours bars are in (issue #52: one
@@ -101,15 +175,34 @@ impl Alpaca {
         } else {
             n.clamp(1, 10_000)
         };
-        let end = end
+        let until = end
             .map(|e| format!("&end={}", provider::rfc3339(e - 1000)))
             .unwrap_or_default();
-        let range = format!("&start={EPOCH}{end}&sort=desc");
-        gather(n, |token| {
+        let range = format!("&start={EPOCH}{until}&sort=desc");
+        let bars = gather(n, |token| {
             let url = self.bars_url(sym, tf, limit, &range, token)?;
             self.bars(sym, tf, &url)
-        })
+        })?;
+        let Some(from) = bars.first().map(|b| b.time) else {
+            return Ok(bars);
+        };
+        let mut all = self.with_nights(sym, tf, bars, from, end);
+        let skip = all.len().saturating_sub(n);
+        Ok(all.split_off(skip))
     }
+}
+
+/// Bars of the day and of the night together, oldest first; at the same
+/// time, the day's.
+pub(crate) fn with_nights(mut bars: Vec<Bar>, nights: Vec<Bar>) -> Vec<Bar> {
+    if nights.is_empty() {
+        return bars;
+    }
+    bars.extend(nights);
+    // (Stable: the day's come first.)
+    bars.sort_by_key(|b| b.time);
+    bars.dedup_by_key(|b| b.time);
+    bars
 }
 
 /// At most this many pages for one `newest` (a symbol that hardly trades
@@ -226,7 +319,7 @@ impl Provider for Alpaca {
             out.extend(page);
             match next {
                 Some(t) if out.len() < 200_000 => token = Some(t),
-                _ => return Ok(out),
+                _ => return Ok(self.with_nights(sym, tf, out, start, None)),
             }
         }
     }
@@ -247,7 +340,22 @@ impl Provider for Alpaca {
         let sub = serde_json::json!({"action": "subscribe", "trades": [sym.ticker()]});
         provider::send_text(&mut ws, &sub.to_string())?;
         let mut alive = provider::Alive::default();
+        // The free plan's night, a minute at a time.
+        let mut night_at = std::time::Instant::now();
+        let mut night_from = last.map_or_else(provider::now_ms, |b| b.time);
         loop {
+            if !self.sip && self.extended && night_at.elapsed() >= std::time::Duration::from_secs(60) {
+                night_at = std::time::Instant::now();
+                if opentern_core::calendar::us_night(provider::now_ms() - SIP_DELAY) {
+                    for b in with_nights(Vec::new(), self.nights(sym, tf, night_from, None)) {
+                        night_from = b.time;
+                        if !sink(Live::Bar(b)) {
+                            let _ = ws.close(None);
+                            return Ok(());
+                        }
+                    }
+                }
+            }
             let msg = provider::read_text(&mut ws, &mut alive)?;
             let v = msg.and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
             if let Some(v) = &v
@@ -332,6 +440,50 @@ mod tests {
         assert!(gather(5, |_| Err(Error::Offline)).is_err());
         // No more pages: what came.
         assert_eq!(times(gather(5, |_| Ok((vec![bar(1)], None))).unwrap()), [1]);
+    }
+
+    /// The free plan's nights: SIP's bars, 15 minutes old, only since there
+    /// are any, and only for a span with a night in it.
+    #[test]
+    fn a_free_plans_nights_come_late_from_sip() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        assert_eq!(NIGHTS_FROM, ms("2026-12-07T02:00:00Z"));
+        let now = ms("2026-12-24T04:30:00Z");
+        let range = |from: &str, to: Option<&str>| nights_range(ms(from), to.map(ms), now);
+        assert_eq!(
+            range("2026-11-01T00:00:00Z", None),
+            Some((NIGHTS_FROM, now - SIP_DELAY))
+        );
+        assert_eq!(range("2026-11-01T00:00:00Z", Some("2026-11-20T00:00:00Z")), None);
+        assert_eq!(
+            range("2026-12-23T15:00:00Z", Some("2026-12-23T20:00:00Z")),
+            None,
+            "a day's hours"
+        );
+        assert_eq!(range("2026-12-24T04:20:00Z", None), None, "too new to ask for");
+        let bar = |t: i64, c: f64| Bar {
+            time: t,
+            open: c,
+            high: c,
+            low: c,
+            close: c,
+            quote_volume: None,
+            volume: 1.0,
+        };
+        let all = with_nights(vec![bar(1, 1.0), bar(5, 1.0)], vec![bar(5, 2.0), bar(3, 2.0)]);
+        assert_eq!(
+            all.iter().map(|b| (b.time, b.close)).collect::<Vec<_>>(),
+            [(1, 1.0), (3, 2.0), (5, 1.0)]
+        );
+        // Nothing is asked for with EXT off, nor where SIP is live.
+        let (sym, tf) = (Symbol::bare("NASDAQ:AAPL"), Timeframe::parse("5m").unwrap());
+        assert!(Alpaca::new("k", "s", false).nights(&sym, tf, 0, None).is_empty());
+        assert!(
+            Alpaca::new("k", "s", true)
+                .extended(true)
+                .nights(&sym, tf, 0, None)
+                .is_empty()
+        );
     }
 
     /// Regular hours (EXT off) build hours from 30 minutes, from 09:30;

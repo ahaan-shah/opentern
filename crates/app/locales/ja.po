@@ -98,6 +98,9 @@ msgstr "1チャート"
 msgid "1 day"
 msgstr "1日"
 
+msgid "1 day in 1 minute intervals"
+msgstr "1分足で1日"
+
 msgid "1 file has unsaved changes. Save it to include them."
 msgstr "1個のファイルに未保存の変更があります。含めるには保存してください。"
 
@@ -110,6 +113,9 @@ msgstr "1分"
 msgid "1 month"
 msgstr "1か月"
 
+msgid "1 month in 30 minute intervals"
+msgstr "30分足で1か月"
+
 msgid "1 more trade"
 msgstr "他 1 件のトレード"
 
@@ -121,6 +127,9 @@ msgstr "1銘柄"
 
 msgid "1 week"
 msgstr "1週間"
+
+msgid "1 year in 1 day intervals"
+msgstr "日足で1年"
 
 msgid "1M return"
 msgstr "1か月リターン"
@@ -143,14 +152,26 @@ msgstr "24時間出来高"
 msgid "24h volume"
 msgstr "24時間出来高"
 
+msgid "3 months in 1 hour intervals"
+msgstr "1時間足で3か月"
+
 msgid "3M return"
 msgstr "3か月リターン"
+
+msgid "5 days in 5 minute intervals"
+msgstr "5分足で5日"
+
+msgid "5 years in 1 week intervals"
+msgstr "週足で5年"
 
 msgid "5-hour limit"
 msgstr "5時間の上限"
 
 msgid "50 SMA"
 msgstr "50 SMA"
+
+msgid "6 months in 2 hour intervals"
+msgstr "2時間足で6か月"
 
 msgid "6M return"
 msgstr "6か月リターン"
@@ -521,6 +542,9 @@ msgstr "すべての取引所"
 msgid "All files"
 msgstr "すべてのファイル"
 
+msgid "All history in 1 month intervals"
+msgstr "月足で全期間"
+
 msgid "All sectors (Esc)"
 msgstr "全セクター (Esc)"
 
@@ -554,6 +578,9 @@ msgstr "開いているチャートも、すべてのワークスペースで変
 
 msgid "Also used by {0}"
 msgstr "{0}でも使用中"
+
+msgid "Also watch pre-market, after hours and overnight"
+msgstr "プレマーケット、時間外、夜間も監視する"
 
 msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
 msgstr "Alt H、Alt V などの 1 点ツールは、ポインターのある位置に描画します。マグネットがオンのときは、十字線が始値・高値・安値・終値に吸い付きます。"
@@ -2629,6 +2656,9 @@ msgstr "楕円"
 msgid "Email"
 msgstr "メール"
 
+msgid "Emoji"
+msgstr "Emoji"
+
 msgid "Emoji in full colour"
 msgstr "Emojiをフルカラーで表示"
 
@@ -2828,6 +2858,12 @@ msgstr "最後の足まで延長"
 
 msgid "Extended hours"
 msgstr "時間外取引"
+
+msgid "Extended hours price label"
+msgstr "時間外の価格ラベル"
+
+msgid "Extended hours price line"
+msgstr "時間外の価格ライン"
 
 msgid "Extended line"
 msgstr "延長線"
@@ -3406,6 +3442,9 @@ msgstr "変化させる入力"
 
 msgid "Ichimoku Cloud"
 msgstr "一目均衡表"
+
+msgid "Icon"
+msgstr "アイコン"
 
 msgid "Icons"
 msgstr "アイコン"
@@ -4404,6 +4443,9 @@ msgstr "最大ドローダウンの中央値"
 
 msgid "Medium"
 msgstr "中"
+
+msgid "Members"
+msgstr "構成銘柄"
 
 msgid "Memorial Day"
 msgstr "戦没将兵追悼記念日"
@@ -5422,6 +5464,9 @@ msgstr "チャートに重ね、独自スケール"
 msgid "Overbought"
 msgstr "買われすぎ"
 
+msgid "Overnight"
+msgstr "夜間"
+
 msgid "Oversold"
 msgstr "売られすぎ"
 
@@ -5744,14 +5789,8 @@ msgstr ""
 msgid "Pre-market"
 msgstr "プレマーケット"
 
-msgid "Pre-market and after hours for US stocks, on intraday charts"
-msgstr "米国株のプレマーケットと時間外取引（日中足チャート）"
-
-msgid "Pre/post market price label"
-msgstr "時間外価格ラベル"
-
-msgid "Pre/post market price line"
-msgstr "時間外価格ライン"
+msgid "Pre-market, after hours and overnight for US stocks, on intraday charts"
+msgstr "米国株のプレマーケット、時間外、夜間取引（日中足チャート）"
 
 msgid "Precision"
 msgstr "精度"
@@ -8854,6 +8893,9 @@ msgstr "ヤンゴン"
 msgid "Year"
 msgstr "年"
 
+msgid "Year to date in 1 day intervals"
+msgstr "日足で年初来"
+
 msgid "Yearly"
 msgstr "年次"
 
@@ -9433,6 +9475,9 @@ msgstr "{peer} が送信を中止しました"
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "チャートの{n}本で、{combos}通りのうち{p}回実行。"
 
+msgid "{shown} of {all}"
+msgstr "{all}件中{shown}件"
+
 msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
 msgstr "{sign}{0} ({1})\n{bars}本、{2} · {3}°"
 
@@ -9470,6 +9515,9 @@ msgstr "{title} {0} 価格"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved}個のファイルに未保存の変更があります。含めるには保存してください。"
+
+msgid "{up} up, {down} down"
+msgstr "上昇 {up}、下落 {down}"
 
 msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
 msgstr "{venue}はこのペアの取引を終了しました。チャートは取引が止まった時点で終わります。"

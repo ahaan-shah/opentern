@@ -154,11 +154,7 @@ impl App {
             ..crate::pine_host::env_of(&self.chart.symbol)
         };
         let bars = Arc::new(self.chart.bars.clone());
-        let sessions = Arc::new(opentern_series::study::sessions(
-            &bars,
-            self.chart.tf,
-            &self.chart.sym_tz,
-        ));
+        let sessions = Arc::new(self.chart.day_starts(&bars));
         let (tf, chart) = (self.chart.tf, (self.chart.symbol.id.clone(), self.chart.tf));
         let kind = self.chart.style.kind.for_scripts();
         let stop = Arc::new(AtomicBool::new(false));

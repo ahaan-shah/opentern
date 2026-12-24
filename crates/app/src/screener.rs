@@ -443,8 +443,8 @@ impl Default for ScreenSetup {
 #[derive(Clone, Debug)]
 pub struct Row {
     pub symbol: Symbol,
-    /// The custom index whose members are screened: it stays on top,
-    /// whatever the filters and the order.
+    /// The custom index whose members are screened: it has a card above
+    /// them, and the filters leave it alone.
     pub whole: bool,
     pub values: HashMap<Field, f64>,
     /// Each column's last values, oldest first, all the same length and
@@ -988,8 +988,6 @@ fn icon_combo(id: &str, slim: bool, icon: &str, label: &str) -> crate::widgets::
 
 /// A dropdown that's only its icon.
 const ICON_W: f32 = 46.0;
-/// Between a screened index's row and its members.
-const WHOLE_GAP: f32 = 8.0;
 /// The dropdown of what's screened.
 const UNIVERSE_W: f32 = 170.0;
 
@@ -1485,9 +1483,15 @@ impl App {
         }
         let table_w = sym_w + trend_w + col_w * cols.len() as f32;
         let row_h = 26.0;
+        let mut open = None;
+        if let Some(whole) = self.screener.whole() {
+            let names: Vec<(Field, String)> = cols.iter().map(|f| (*f, name_of(f))).collect();
+            if self.index_card(ui, t, whole, &names) {
+                open = Some(whole.symbol.clone());
+            }
+        }
         // Where column k ends.
         let ends = |k: usize| sym_w + col_w * (k + 1) as f32 + if k >= trend_at { trend_w } else { 0.0 } - 6.0;
-        let mut open = None;
         egui::ScrollArea::horizontal().id_salt("screener-h").show(ui, |ui| {
             ui.set_min_width(table_w);
             ui.horizontal(|ui| {
@@ -1562,15 +1566,13 @@ impl App {
                 ui.available_rect_before_wrap(),
                 claim,
             );
-            let whole = self.screener.whole();
-            let all = || whole.iter().chain(&rows).copied();
             if let Some(id) = nav.enter.as_ref()
-                && let Some(r) = all().find(|r| &r.symbol.id == id)
+                && let Some(r) = rows.iter().find(|r| &r.symbol.id == id)
                 && r.symbol.id != self.chart.symbol.id
             {
                 open = Some(r.symbol.clone());
             }
-            keys.order(all().map(|r| r.symbol.id.clone()).collect());
+            keys.order(rows.iter().map(|r| r.symbol.id.clone()).collect());
             let draw = |ui: &mut Ui, keys: &mut crate::listnav::List<String>, r: &Row, nth: usize| {
                 let (rect, resp) = ui.allocate_exact_size(vec2(table_w, row_h), Sense::click());
                 let alpha = cursor::part(ui, cursor::Scene::Screener, nth);
@@ -1652,14 +1654,6 @@ impl App {
                     None => resp,
                 }
             };
-            // The index itself stays put above its members.
-            if let Some(r) = whole {
-                if draw(ui, &mut keys, r, 0).clicked() {
-                    open = Some(r.symbol.clone());
-                }
-                ui.add_space(WHOLE_GAP);
-            }
-            let above = usize::from(whole.is_some());
             let stride = row_h + ui.spacing().item_spacing.y;
             // Only the rows in view are drawn (a scan can list hundreds).
             egui::ScrollArea::vertical()
@@ -1667,7 +1661,7 @@ impl App {
                 .auto_shrink([false, false])
                 .show_rows(ui, row_h, rows.len(), |ui, range| {
                     let start = range.start;
-                    let mut first = None;
+                    let mut first: Option<egui::Rect> = None;
                     for (k, r) in rows[range].iter().enumerate() {
                         let resp = draw(ui, &mut keys, r, start + k);
                         first.get_or_insert(resp.rect);
@@ -1676,7 +1670,7 @@ impl App {
                         }
                     }
                     if let Some(first) = first {
-                        keys.scroll_rows(ui, start + above, first, stride);
+                        keys.scroll_rows(ui, start, first, stride);
                     }
                     keys.end(ui);
                 });
@@ -1684,6 +1678,224 @@ impl App {
         if let Some(s) = open {
             self.open_symbol_synced(s);
         }
+    }
+
+    /// The screened index, apart from its members: its price, its day and
+    /// how it got here on a card, then the heading its members' table goes
+    /// under. True when it's clicked.
+    fn index_card(&self, ui: &mut Ui, t: &Theme, r: &Row, cols: &[(Field, String)]) -> bool {
+        // In a low panel it's one line, so the members keep the room.
+        let low = ui.available_height() < 360.0;
+        let size = vec2(ui.available_width(), if low { 48.0 } else { 100.0 });
+        let (card, resp) = ui.allocate_exact_size(size, Sense::click());
+        let before = ui.opacity();
+        ui.set_opacity(before * cursor::part(ui, cursor::Scene::Screener, 0));
+        let p = ui.painter().with_clip_rect(card.intersect(ui.clip_rect()));
+        let edge = crate::motion::lerp_color(t.border, t.text3, crate::motion::hover(&resp) * 0.6);
+        p.rect(card, 14, t.card, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+        let defs = &self.indices.defs;
+        let named = defs.iter().find(|d| d.id() == r.symbol.id).map(|d| d.name.clone());
+        let name = named.unwrap_or_else(|| r.symbol.ticker().to_string());
+        let pad = if low { 12.0 } else { 18.0 };
+        let left = card.left() + pad;
+        // ---- who it is, its price and its change
+        let side = if low { 26.0 } else { 30.0 };
+        let top = if low { card.center().y } else { card.top() + 32.0 };
+        self.logos
+            .paint(&p, t, &r.symbol, egui::pos2(left + side / 2.0, top), side / 2.0);
+        let tag = p.layout_no_wrap(tr("Index").to_string(), theme::medium(11.0), t.text2);
+        let tag_w = tag.size().x + 14.0;
+        let font = theme::semibold(if low { 14.0 } else { 16.0 });
+        let at = left + side + 10.0;
+        let room = (card.width() * if low { 0.3 } else { 0.42 }).clamp(120.0, 300.0) - side - tag_w - 18.0;
+        let name = crate::format::elide_to(&p, &name, &font, room.max(60.0));
+        let nr = p.text(egui::pos2(at, top), egui::Align2::LEFT_CENTER, name, font, t.text);
+        let tr_ = egui::Rect::from_min_size(egui::pos2(nr.right() + 8.0, top - 9.0), vec2(tag_w, 18.0));
+        p.rect_filled(tr_, 5, t.hover_wash());
+        p.galley(tr_.center() - tag.size() / 2.0, tag, t.text2);
+        let mut x = tr_.right();
+        let mid = card.center().y;
+        if let Some(e) = &r.error {
+            let e = trm(e.lines().next().unwrap_or(e));
+            let (at, align) = if low {
+                (egui::pos2(x + 16.0, mid), egui::Align2::LEFT_CENTER)
+            } else {
+                (egui::pos2(left, card.bottom() - 32.0), egui::Align2::LEFT_CENTER)
+            };
+            p.text(at, align, e, theme::regular(12.5), t.text3);
+        } else if !r.done {
+            let c = egui::pos2(
+                if low { x + 24.0 } else { left + 10.0 },
+                if low { mid } else { card.bottom() - 32.0 },
+            );
+            let spot = egui::Rect::from_center_size(c, vec2(16.0, 16.0));
+            egui::Spinner::new().size(14.0).color(t.text3).paint_at(ui, spot);
+        } else {
+            let (v, ch) = (r.get(Field::Last), r.get(Field::Change));
+            let at = if low {
+                egui::pos2(x + 18.0, mid)
+            } else {
+                egui::pos2(left, card.bottom() - 32.0)
+            };
+            let text = match v.is_finite() {
+                true => crate::format::price(v, r.symbol.precision_at(v).max(2)),
+                false => "—".into(),
+            };
+            let font = theme::semibold(if low { 16.0 } else { 25.0 });
+            let vr = p.text(at, egui::Align2::LEFT_CENTER, text, font, t.text);
+            let mut end = vr.right();
+            if ch.is_finite() {
+                let at = egui::pos2(vr.right() + if low { 10.0 } else { 12.0 }, at.y);
+                end = crate::widgets::change_pill_from(&p, t, at, ch).right();
+            }
+            x = x.max(end);
+            // ---- the columns that say something about it, from the right,
+            // as many as fit beside a chart worth having
+            let mut stats: Vec<&(Field, String)> = cols
+                .iter()
+                .filter(|(f, _)| !matches!(f, Field::Last | Field::Change))
+                .filter(|(f, _)| {
+                    let v = r.get(*f);
+                    v.is_finite() && !(matches!(f, Field::Volume | Field::RelVolume) && v == 0.0)
+                })
+                .collect();
+            let (small, big) = (theme::medium(12.0), theme::semibold(if low { 13.0 } else { 15.0 }));
+            let ink = |f: Field, v: f64| match f.pct() && f != Field::Atr {
+                true if v >= 0.0 => t.up(),
+                true => t.down(),
+                false => t.text,
+            };
+            let shown = |f: Field, v: f64| match f {
+                Field::Volume => crate::format::compact_for(v, &r.symbol),
+                f if f.pct() => crate::format::signed_pct(v),
+                _ => format!("{v:.2}"),
+            };
+            let head = |f: Field, name: &str| match f {
+                Field::Script(_) => crate::format::elide_to(&p, name, &small, 84.0),
+                f => f.head().to_string(),
+            };
+            let wide = |s: String, f: &egui::FontId| p.layout_no_wrap(s, f.clone(), t.text).size().x;
+            let widest = stats.iter().map(|(f, n)| {
+                let v = wide(shown(*f, r.get(*f)), &big);
+                v.max(wide(head(*f, n), &small))
+            });
+            let least = widest.fold(0.0, f32::max) + 22.0;
+            let free = card.right() - pad - x - 28.0;
+            const CHART: f32 = 120.0;
+            let fits = |room: f32| (room / least).max(0.0) as usize;
+            // (Too narrow for both: the numbers win.)
+            let beside = fits(free - CHART - 40.0);
+            let chart = beside >= stats.len().min(3);
+            stats.truncate(if chart { beside } else { fits(free) });
+            let step = least.max(((free * 0.5) / stats.len().max(1) as f32).min(104.0));
+            let from = card.right() - pad - step * stats.len() as f32 + 22.0;
+            for (k, (f, name)) in stats.iter().enumerate() {
+                let x = from + step * k as f32;
+                let v = r.get(*f);
+                let gap = if low { 9.0 } else { 12.0 };
+                p.text(
+                    egui::pos2(x, mid - gap),
+                    egui::Align2::LEFT_CENTER,
+                    head(*f, name),
+                    small.clone(),
+                    t.text2,
+                );
+                p.text(
+                    egui::pos2(x, mid + gap),
+                    egui::Align2::LEFT_CENTER,
+                    shown(*f, v),
+                    big.clone(),
+                    ink(*f, v),
+                );
+            }
+            if chart {
+                // ---- its chart, up to a hairline
+                let line = from - 26.0;
+                let tall = if low { 9.0 } else { 18.0 };
+                let mut at = egui::Rect::from_x_y_ranges(x + 32.0..=line - 26.0, card.y_range());
+                at = at.shrink2(vec2(0.0, tall));
+                if stats.is_empty() {
+                    at.max.x = card.right() - pad - 4.0;
+                } else {
+                    let edge = egui::Stroke::new(1.0, t.border);
+                    p.vline(line, card.shrink2(vec2(0.0, tall + 4.0)).y_range(), edge);
+                }
+                crate::widgets::trend(&p, t, at, &r.trend);
+            }
+        }
+        ui.set_opacity(before);
+        let clicked = resp
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .tip(tr("Open on the chart"))
+            .clicked();
+        self.members_head(ui, t, low);
+        clicked
+    }
+
+    /// Over a screened index's members: how many there are (that match),
+    /// and how many rose against how many fell.
+    fn members_head(&self, ui: &mut Ui, t: &Theme, low: bool) {
+        ui.add_space(if low { 4.0 } else { 12.0 });
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
+        let members = || self.screener.rows.iter().filter(|r| !r.whole);
+        let (all, shown) = (members().count(), self.screener.shown().len());
+        let p = ui.painter();
+        let at = r.left_center() + vec2(6.0, 0.0);
+        let name = p.text(
+            at,
+            egui::Align2::LEFT_CENTER,
+            tr("Members"),
+            theme::semibold(14.0),
+            t.text,
+        );
+        let n = match shown == all {
+            true => all.to_string(),
+            false => trf!("{shown} of {all}"),
+        };
+        let n = p.layout_no_wrap(n, theme::medium(11.5), t.text2);
+        let chip = egui::Rect::from_min_size(
+            egui::pos2(name.right() + 8.0, r.center().y - 9.0),
+            vec2(n.size().x + 14.0, 18.0),
+        );
+        p.rect_filled(chip, 5, t.hover_wash());
+        p.galley(chip.center() - n.size() / 2.0, n, t.text2);
+        // Up against down, as a bar between the two counts.
+        let changes = members().map(|r| r.get(Field::Change)).filter(|c| c.is_finite());
+        let (mut up, mut down) = (0, 0);
+        for c in changes {
+            up += usize::from(c > 0.0);
+            down += usize::from(c < 0.0);
+        }
+        const BAR: f32 = 96.0;
+        if up + down == 0 || r.right() - chip.right() < BAR + 90.0 {
+            return;
+        }
+        let font = theme::semibold(12.0);
+        let right = r.right_center() - vec2(6.0, 0.0);
+        let d = p.text(
+            right,
+            egui::Align2::RIGHT_CENTER,
+            down.to_string(),
+            font.clone(),
+            t.down(),
+        );
+        let end = d.left() - 8.0;
+        let bar = egui::Rect::from_center_size(egui::pos2(end - BAR / 2.0, r.center().y), vec2(BAR, 4.0));
+        let (rise, fall) = split_bar(bar, up, down, ui.pixels_per_point());
+        for (part, c) in [(rise, t.up()), (fall, t.down())] {
+            if let Some(part) = part {
+                p.rect_filled(part, 2, c);
+            }
+        }
+        let u = p.text(
+            egui::pos2(bar.left() - 8.0, r.center().y),
+            egui::Align2::RIGHT_CENTER,
+            up.to_string(),
+            font,
+            t.up(),
+        );
+        ui.interact(u.union(d), ui.id().with("breadth"), Sense::hover())
+            .tip(trf!("{up} up, {down} down"));
     }
 
     fn trend_head(&self, ui: &mut Ui, t: &Theme, size: egui::Vec2) {
@@ -2355,9 +2567,51 @@ impl App {
     }
 }
 
+/// `bar` cut in two by `up` against `down`, a gap between them. Both are cut
+/// from the same bar on whole pixels, so neither looks taller, and a side
+/// with one of many is still as wide as it's high.
+fn split_bar(bar: egui::Rect, up: usize, down: usize, ppp: f32) -> (Option<egui::Rect>, Option<egui::Rect>) {
+    let px = |v: f32| (v * ppp).round() / ppp;
+    let (h, gap) = (px(bar.height()).max(1.0 / ppp), px(2.0).max(1.0 / ppp));
+    let top = px(bar.center().y - h / 2.0);
+    let (left, right) = (px(bar.left()), px(bar.right()));
+    let part = |a: f32, b: f32| Some(egui::Rect::from_min_max(egui::pos2(a, top), egui::pos2(b, top + h)));
+    match (up, down) {
+        (0, 0) => (None, None),
+        (_, 0) => (part(left, right), None),
+        (0, _) => (None, part(left, right)),
+        _ => {
+            let room = right - left - gap;
+            let w = px(room * up as f32 / (up + down) as f32).clamp(h, room - h);
+            (part(left, left + w), part(left + w + gap, right))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rising_and_falling_are_equally_tall() {
+        for ppp in [1.0, 1.25, 1.5, 1.75, 2.0, 3.0] {
+            for y in 0..40 {
+                let bar = egui::Rect::from_min_size(egui::pos2(100.3, 50.0 + y as f32 * 0.13), vec2(96.0, 4.0));
+                for (up, down) in [(7, 3), (5, 5), (1, 499), (499, 1)] {
+                    let (a, b) = split_bar(bar, up, down, ppp);
+                    let (a, b) = (a.unwrap(), b.unwrap());
+                    assert_eq!((a.top(), a.bottom()), (b.top(), b.bottom()));
+                    for v in [a.top(), a.bottom(), a.left(), a.right(), b.left(), b.right()] {
+                        assert!((v * ppp - (v * ppp).round()).abs() < 1e-2, "{v} at {ppp}");
+                    }
+                    assert!(a.width() >= a.height() - 1e-3 && b.width() >= b.height() - 1e-3);
+                    assert!(a.right() < b.left() && b.right() <= bar.right() + 1.0);
+                }
+                let (a, b) = split_bar(bar, 4, 0, ppp);
+                assert!(b.is_none() && a.unwrap().width() > 95.0);
+            }
+        }
+    }
 
     fn bars(n: usize) -> Vec<Bar> {
         (0..n)

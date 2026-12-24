@@ -7,6 +7,11 @@
 //! IBKR's ticker is a dot (`IBKR:BRK.B` is "BRK B"). Search asks the
 //! gateway (`search`). Regular hours only, unless made with `outside_rth`
 //! (the chart's EXT: pre-market and after hours).
+//!
+//! The night (with EXT): IBKR's documentation doesn't say whether
+//! `outsideRth` covers it. If those bars have none, the same history is
+//! asked for on its `OVERNIGHT` venue, and live prices at night come from
+//! `<conid>@OVERNIGHT`. Not yet run against a real gateway.
 
 use crate::builder::BarBuilder;
 use crate::provider::{self, Error, Live, Provider, Result, num};
@@ -216,6 +221,32 @@ fn is_loopback(url: &str) -> bool {
     matches!(host.to_ascii_lowercase().as_str(), "localhost" | "127.0.0.1" | "::1")
 }
 
+/// Contracts whose `OVERNIGHT` history gave nothing, and when: not asked
+/// again for a while (it's a second request for every load, and the gateway
+/// takes 50 a minute).
+fn no_nights() -> &'static Mutex<HashMap<String, Instant>> {
+    static N: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
+    N.get_or_init(Default::default)
+}
+const NO_NIGHTS_FOR: Duration = Duration::from_secs(30 * 60);
+
+/// Whether a night fell between two times (ms).
+fn a_night_between(from: i64, to: i64) -> bool {
+    let hour = 3_600_000;
+    to - from > 4 * 24 * hour
+        || opentern_core::calendar::us_night(to)
+        || (0..=(to - from).max(0) / hour).any(|h| opentern_core::calendar::us_night(from + h * hour))
+}
+
+/// Whether a live price at `now` belongs on the chart: while the listing's
+/// own market is open, and with EXT in US pre-market and after hours. (The
+/// gateway repeats the last price all evening: it isn't trading.)
+fn live_hours(sym: &Symbol, outside_rth: bool, now: i64) -> bool {
+    use opentern_core::calendar::{Market, State, state, trading};
+    let m = Market::of(sym);
+    state(m, now) == State::Open || (outside_rth && trading(m, now))
+}
+
 impl Ibkr {
     pub fn new(base: &str) -> Ibkr {
         let base = base.trim_end_matches('/').to_string();
@@ -310,7 +341,51 @@ impl Ibkr {
         let conid = self.conid(sym)?;
         let q = self.history_path(&conid, &size, tf, n, end);
         let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-        parse_history(&self.get(&q)?, !tf.is_intraday(), &tz)
+        let bars = parse_history(&self.get(&q)?, !tf.is_intraday(), &tz)?;
+        Ok(self.with_nights(sym, tf, &conid, &q, bars, end, &tz))
+    }
+
+    /// `bars` with their nights, from the overnight venue if they came
+    /// without any (`q` is what they were asked with).
+    #[allow(clippy::too_many_arguments)]
+    fn with_nights(
+        &self,
+        sym: &Symbol,
+        tf: Timeframe,
+        conid: &str,
+        q: &str,
+        bars: Vec<Bar>,
+        end: Option<i64>,
+        tz: &jiff::tz::TimeZone,
+    ) -> Vec<Bar> {
+        use opentern_core::calendar::{has_extended_hours, us_night};
+        let Some(from) = bars.first().map(|b| b.time) else {
+            return bars;
+        };
+        let wanted = self.outside_rth
+            && tf.is_intraday()
+            && has_extended_hours(sym)
+            && !bars.iter().any(|b| us_night(b.time))
+            && a_night_between(from, end.unwrap_or_else(provider::now_ms));
+        let given_up = || {
+            let n = no_nights().lock().unwrap_or_else(|e| e.into_inner());
+            n.get(conid).is_some_and(|at| at.elapsed() < NO_NIGHTS_FOR)
+        };
+        if !wanted || given_up() {
+            return bars;
+        }
+        let nights: Vec<Bar> = self
+            .get(&format!("{q}&exchange=OVERNIGHT"))
+            .and_then(|v| parse_history(&v, false, tz))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|b| b.time >= from && us_night(b.time))
+            .collect();
+        if nights.is_empty() {
+            let mut n = no_nights().lock().unwrap_or_else(|e| e.into_inner());
+            n.insert(conid.to_string(), Instant::now());
+        }
+        crate::alpaca::with_nights(bars, nights)
     }
 
     /// The gateway's history request for `n` bars of `size`, ending at `end`.
@@ -382,11 +457,41 @@ impl Provider for Ibkr {
         let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
         let mut builder = BarBuilder::new(tf, tz, last);
         let path = format!("/iserver/marketdata/snapshot?conids={conid}&fields=31,87,7762");
+        let night_path = format!("/iserver/marketdata/snapshot?conids={conid}@OVERNIGHT&fields=31,87,7762");
+        let nights = self.outside_rth && opentern_core::calendar::has_extended_hours(sym);
+        // The night's price as first seen: it may be from before the night,
+        // so bars start once it moves.
+        let mut night_first: Option<(f64, Option<f64>)> = None;
         let mut prev_volume: Option<f64> = None;
         let mut next = Instant::now();
         loop {
             if Instant::now() >= next {
                 next = Instant::now() + Duration::from_secs(1);
+                let now = provider::now_ms();
+                if nights && opentern_core::calendar::us_night(now) {
+                    next += Duration::from_secs(1);
+                    // (A gateway that doesn't know the venue answers with an
+                    // error: the chart just has no night.)
+                    let Some(seen) = self.get(&night_path).ok().and_then(|v| parse_snapshot(&v)) else {
+                        next += Duration::from_secs(28);
+                        continue;
+                    };
+                    let first = *night_first.get_or_insert(seen);
+                    if seen != first {
+                        let dv = match (prev_volume, seen.1) {
+                            (Some(p), Some(v)) => (v - p).max(0.0),
+                            _ => 0.0,
+                        };
+                        if !sink(Live::Bar(builder.trade(now, seen.0, dv))) {
+                            return Ok(());
+                        }
+                    }
+                    prev_volume = seen.1.or(prev_volume);
+                    continue;
+                }
+                if night_first.take().is_some() {
+                    prev_volume = None;
+                }
                 // The first snapshots after subscribing can be empty.
                 if let Some((price, volume)) = parse_snapshot(&self.get(&path)?) {
                     // A new day starts the count again.
@@ -395,10 +500,9 @@ impl Provider for Ibkr {
                         _ => 0.0,
                     };
                     prev_volume = volume.or(prev_volume);
-                    let now = provider::now_ms();
                     // The snapshot moves in pre-market and after hours too:
                     // with EXT off those prices aren't the chart's.
-                    if !self.outside_rth && !opentern_core::calendar::us_regular(now) {
+                    if !live_hours(sym, self.outside_rth, now) {
                         continue;
                     }
                     if !sink(Live::Bar(builder.trade(now, price, dv))) {
@@ -479,6 +583,31 @@ mod tests {
         let q = ext.history_path("265598", "5mins", tf, 100, None);
         assert!(q.starts_with("/iserver/marketdata/history?conid=265598&"), "{q}");
         assert!(q.contains("&bar=5mins&outsideRth=true"), "{q}");
+    }
+
+    /// A listing abroad follows its own market's hours, and the last price
+    /// repeated after hours is no trade.
+    #[test]
+    fn live_prices_count_only_while_the_listing_trades() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let (us, london) = (Symbol::bare("IBKR:AAPL"), Symbol::bare("IBKR:VOD.LSE"));
+        let morning = ms("2026-12-23T10:00:00Z");
+        assert!(live_hours(&london, false, morning));
+        assert!(!live_hours(&us, false, morning) && live_hours(&us, true, morning));
+        let evening = ms("2026-12-26T18:00:00Z");
+        assert!(!live_hours(&us, true, evening) && !live_hours(&london, true, evening));
+        assert!(
+            !live_hours(&us, true, ms("2026-12-24T04:30:00Z")),
+            "the night has its own"
+        );
+    }
+
+    #[test]
+    fn a_span_knows_its_nights() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        assert!(!a_night_between(ms("2026-12-23T14:00:00Z"), ms("2026-12-23T21:00:00Z")));
+        assert!(a_night_between(ms("2026-12-23T14:00:00Z"), ms("2026-12-24T14:00:00Z")));
+        assert!(!a_night_between(ms("2026-12-25T14:00:00Z"), ms("2026-12-26T14:00:00Z")));
     }
 
     #[test]
