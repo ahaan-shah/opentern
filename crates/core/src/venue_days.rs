@@ -429,7 +429,7 @@ pub const HONGKONG: VenueDays = VenueDays {
     open: (9, 30),
     close: (16, 0),
     lunch: Some(((12, 0), (13, 0))),
-    until: (2027, 12, 17),
+    until: (2027, 12, 24),
     holidays: &[
         (2025, 1, 29, ""),
         (2025, 1, 30, ""),
@@ -480,6 +480,7 @@ pub const HONGKONG: VenueDays = VenueDays {
         (2026, 12, 24, (9, 30), (12, 0), None),
         (2026, 12, 31, (9, 30), (12, 0), None),
         (2027, 2, 5, (9, 30), (12, 0), None),
+        (2027, 12, 24, (9, 30), (12, 0), None),
     ],
 };
 
@@ -537,7 +538,7 @@ pub const SEOUL: VenueDays = VenueDays {
     open: (9, 0),
     close: (15, 30),
     lunch: None,
-    until: (2027, 12, 17),
+    until: (2027, 12, 24),
     holidays: &[
         (2025, 1, 27, ""),
         (2025, 1, 28, "Lunar New Year"),
@@ -602,7 +603,7 @@ pub const TAIPEI: VenueDays = VenueDays {
     open: (9, 0),
     close: (13, 30),
     lunch: None,
-    until: (2027, 12, 17),
+    until: (2027, 12, 24),
     holidays: &[
         (2025, 1, 23, ""),
         (2025, 1, 24, ""),

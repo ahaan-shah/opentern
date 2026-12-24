@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-25)
+
+Build your own Opentern: put the chart, the Editor, the agent and any other panel together on a desk of your own, and make as many desks as you like. Agents know their way around them, US stocks show overnight prices, the Screener runs on whole indices, watchlists can be pasted, and your own indices are live and correct everywhere.
 
 ### Added
 - **Desks:** build your own Opentern. **New desk** (click the desk's name at the top left) opens a blank one; drag in the charts, the Editor, the agent, a watchlist or anything else, and each piece snaps where you hold it. Drop one on the middle of another and they share tabs. Press Enter and it's your desk, with its own workspaces and layouts. Make as many as you like, or start from a ready-made one.
@@ -67,6 +69,7 @@
 - **Pine:** `ta.valuewhen` passes on the type of its source, so calls that depend on it pick the right function; the same for `math.max`, `math.min`, `math.abs`, `ta.change`, `array.from`, `str.split` and `ta.pivot_point_levels` (issue #147).
 - **The agent adds an indicator with a style in one step,** which always failed, and sets a script's inputs and style as it adds it (issue #147).
 - **The agent's CSV files and tables:** headings with a comma are quoted, trades with a line break in their comment stay whole, a script's column in the Screener has its name, and small amounts and prices keep their decimals (a profit in BTC no longer reads 0.00).
+- **JavaScript and TypeScript scripts** run on a newer engine, with memory bugs in the old one fixed (RUSTSEC-2026-0709).
 
 ## 0.3.30 (2026-12-22)
 

@@ -12,7 +12,7 @@ rust-version.workspace = true
 [dependencies]
 crossbeam-channel = "0.5.15"
 jiff = "0.2.37"
-rquickjs = { version = "0.14.0", features = ["parallel"] }
+rquickjs = { version = "0.15.0", features = ["parallel"] }
 swc_common = "26.0.0"
 swc_ts_fast_strip = "59.0.0"
 mlua = { version = "0.12.2", features = ["luau", "vendored", "send"] }
