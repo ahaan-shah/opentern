@@ -637,6 +637,16 @@ version (settings key `seen_version`, or the updater's
 new, demo, still and headless runs start as seen. Settings → About →
 What's new reopens it. Still: `whatsnew`.
 
+**The Christmas card** (0.4.0, `christmas.rs`): from 20 to 31 December that release's
+card has a festive scene across its top, with Merry Christmas in gold lettering, and its
+icons in red and green. Every other release has the normal card. It's kept so another
+Christmas release can have it (the maintainer, 24 Dec 2026): set `christmas::RELEASE` to
+that version. The scene and the lettering are SVG made by `scripts/christmas-card/`
+(`scene.py`, `greeting.py`; the script letters are Great Vibes, SIL OFL, outlines only, so
+no font ships); the bulbs, sparkles, snow and blinking are painted over it. A new language
+needs its greeting in `greeting.py` (a test says so). Stills: `whatsnew:christmas`,
+`whatsnew:plain`, whatever the date.
+
 ## Windows notes (0.2.0)
 - `crates/app/build.rs` embeds `assets/opentern.ico` and version info with
   `winresource` (Windows only); without it Start, search and Settings → Apps

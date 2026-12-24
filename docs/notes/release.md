@@ -153,6 +153,7 @@ must match `install.sh` / `install.ps1` and the README.
    Changed / Fixed / Removed, each item leading with a bold user-facing result.
    The release notes are cut from it (the publish job fails without one). Never
    placeholder notes.
+   Released around Christmas? The Christmas card can come back (`charts-ui.md`).
 3. **Exchange holidays (yearly, and when an exchange announces next
    year's):** `uv run --with exchange_calendars scripts/exchange-holidays.py`,
    add one-off announcements to its `EXTRA_*` lists, check the diff of

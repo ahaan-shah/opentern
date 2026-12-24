@@ -33,6 +33,81 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.4.0",
+        items: &[
+            Item {
+                icon: ph::SQUARES_FOUR,
+                title: nt!("Desks: build your own Opentern"),
+                body: nt!(
+                    "Put the chart, the Editor, the agent and any other panel together your way. Click the desk's name at the top left."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::APP_WINDOW,
+                title: nt!("Move anything, anywhere"),
+                body: nt!(
+                    "Drag a panel by its tab, resize the gaps, fold what you don't need, or open a whole desk on another monitor."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CURSOR_CLICK,
+                title: nt!("Agents that know your desks"),
+                body: nt!(
+                    "They can build and change desks for you, or finish a job in the background while you carry on."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::MOON,
+                title: nt!("Overnight prices for US stocks"),
+                body: nt!(
+                    "See what a stock does between 8 PM and 4 AM New York time: on its chart, in the Overview and in your alerts."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FUNNEL,
+                title: nt!("Screen a whole index"),
+                body: nt!(
+                    "Run the Screener on one of your indices and on every stock in it, with your own scripts too. Each row has a small chart now."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CHART_LINE_UP,
+                title: nt!("Charts come to you"),
+                body: nt!("Click a heatmap tile, an alert or a trade and its chart opens, even on a desk without one."),
+                image: None,
+            },
+            Item {
+                icon: ph::CLIPBOARD_TEXT,
+                title: nt!("Paste a watchlist"),
+                body: nt!(
+                    "Copy tickers from a spreadsheet, your broker or a chat, then pick Import and Paste in the list's menu."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PALETTE,
+                title: nt!("Nicer to look at"),
+                body: nt!(
+                    "Clearer heatmaps, softer tooltips, themes that fade into each other, and an icon for each of your indices."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::LIGHTNING,
+                title: nt!("Prices you can count on"),
+                body: nt!(
+                    "Indices show one live value everywhere, prices no longer go stale, and big CSV files open much faster."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.30",
         items: &[
             Item {
@@ -1735,16 +1810,24 @@ pub fn to_show(
 #[derive(Default)]
 pub struct Card {
     pub notes: Vec<&'static Notes>,
+    /// A Merry Christmas across its top.
+    pub christmas: bool,
+    scene: Option<crate::christmas::Scene>,
     images: HashMap<(usize, usize), egui::TextureHandle>,
 }
 
 impl Card {
+    fn of(notes: Vec<&'static Notes>) -> Card {
+        Card {
+            christmas: crate::christmas::wanted(notes.first().map(|n| n.version)),
+            notes,
+            ..Card::default()
+        }
+    }
+
     /// This version's notes (Settings → About).
     pub fn current() -> Card {
-        Card {
-            notes: RELEASES.iter().filter(|n| n.version == VERSION).collect(),
-            images: HashMap::new(),
-        }
+        Card::of(RELEASES.iter().filter(|n| n.version == VERSION).collect())
     }
 }
 
@@ -1764,10 +1847,7 @@ pub fn at_launch(store: &mut Store, demo: bool) -> Option<Card> {
             store.value(crate::onboarding::DONE_KEY).is_some(),
             updated_from.as_deref(),
         );
-        (!notes.is_empty()).then_some(Card {
-            notes,
-            images: HashMap::new(),
-        })
+        (!notes.is_empty()).then(|| Card::of(notes))
     };
     if store.value(SEEN_KEY).as_deref() != Some(VERSION) {
         let _ = store.set_value(SEEN_KEY, VERSION);
@@ -1780,20 +1860,29 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
     let ctx = ui.ctx().clone();
     let mut close = false;
     ui.set_width(460.0);
+    let mut list = 440.0_f32;
+    if c.christmas {
+        let margin = f32::from(crate::dialogs::MARGIN);
+        crate::christmas::banner(&mut c.scene, ui, t, margin, 15);
+        // Room for it in a small window.
+        list = list
+            .min(ctx.content_rect().height() - crate::christmas::SIZE.y - 190.0)
+            .max(120.0);
+    }
     // The newest release being described (normally the running one).
     let version = c.notes.first().map_or(VERSION, |n| n.version);
     // Header: a gift in a soft accent tile, then the title.
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(46.0, 46.0), Sense::hover());
         let p = ui.painter();
-        p.rect_filled(r, CornerRadius::same(14), t.accent_soft());
-        p.text(
-            r.center(),
-            Align2::CENTER_CENTER,
-            ph::GIFT,
-            theme::regular(23.0),
-            t.accent,
-        );
+        let (wash, ink) = if c.christmas {
+            let red = crate::christmas::colour(t, 0);
+            (t.tint(red, if t.dark { 0.2 } else { 0.12 }), red)
+        } else {
+            (t.accent_soft(), t.accent)
+        };
+        p.rect_filled(r, CornerRadius::same(14), wash);
+        p.text(r.center(), Align2::CENTER_CENTER, ph::GIFT, theme::regular(23.0), ink);
         ui.add_space(6.0);
         ui.vertical(|ui| {
             ui.add_space(1.0);
@@ -1813,12 +1902,13 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
 
     let notes = c.notes.clone();
     let several = notes.len() > 1;
-    let width = ui.available_width();
     egui::ScrollArea::vertical()
         .id_salt("whatsnew-scroll")
-        .max_height(440.0)
+        .max_height(list)
         .auto_shrink([false, true])
         .show(ui, |ui| {
+            // (What the scroll bar leaves: a full-width list pushed the card wider.)
+            let width = ui.available_width();
             ui.set_width(width);
             for (ni, n) in notes.iter().enumerate() {
                 if several {
@@ -1867,15 +1957,17 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
 /// One point: icon tile, a short title, a sentence, and maybe a picture.
 fn point(c: &mut Card, ui: &mut Ui, t: &Theme, key: (usize, usize), item: &Item, width: f32) {
     let text_x = 50.0;
+    // (Green follows the gift's red.)
+    let ink = if c.christmas {
+        crate::christmas::colour(t, key.1 + 1)
+    } else {
+        t.accent
+    };
     ui.horizontal_top(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
         let p = ui.painter();
-        p.rect_filled(
-            r,
-            CornerRadius::same(11),
-            t.tint(t.accent, if t.dark { 0.16 } else { 0.1 }),
-        );
-        crate::widgets::paint_icon(p, r.center(), item.icon, 17.0, t.accent);
+        p.rect_filled(r, CornerRadius::same(11), t.tint(ink, if t.dark { 0.16 } else { 0.1 }));
+        crate::widgets::paint_icon(p, r.center(), item.icon, 17.0, ink);
         ui.add_space(text_x - 36.0 - ui.spacing().item_spacing.x);
         ui.vertical(|ui| {
             ui.set_width(width - text_x);

@@ -483,6 +483,9 @@ msgstr "Agenten werden leichter gefunden"
 msgid "Agents can do more"
 msgstr "Agenten können mehr"
 
+msgid "Agents that know your desks"
+msgstr "Agenten, die deine Desks kennen"
+
 msgid "Alarm"
 msgstr "Wecker"
 
@@ -1448,6 +1451,9 @@ msgstr "Charttyp"
 msgid "Charts"
 msgstr "Diagramme"
 
+msgid "Charts come to you"
+msgstr "Charts kommen zu dir"
+
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "Charts laden ihre Kurse beim Öffnen neu. Ältere Minuten- und Stundenbalken kommen womöglich nicht zurück: Datenquellen behalten nur aktuelle (Yahoo: etwa eine Woche 1-Minuten-Balken, 60 Tage 15-Minuten-Balken). Live aufgezeichnete Muhurat- und andere Sondersitzungen kommen ebenfalls nicht zurück."
 
@@ -1615,11 +1621,17 @@ msgstr "Klarere Pine-Fehler"
 msgid "Clearer Telegram alerts"
 msgstr "Übersichtlichere Telegram-Alarme"
 
+msgid "Clearer heatmaps, softer tooltips, themes that fade into each other, and an icon for each of your indices."
+msgstr "Klarere Heatmaps, sanftere Tooltips, Themes, die ineinander übergehen, und ein Symbol für jeden deiner Indizes."
+
 msgid "Clearing…"
 msgstr "Wird geleert…"
 
 msgid "Click a bar to start from it"
 msgstr "Klicke auf einen Balken, um dort zu beginnen"
+
+msgid "Click a heatmap tile, an alert or a trade and its chart opens, even on a desk without one."
+msgstr "Klick auf eine Kachel der Heatmap, einen Alarm oder einen Trade, und der Chart öffnet sich, auch auf einem Desk ohne Chart."
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Klick auf den linken Rand einer Zeile markiert ein Symbol in einer von sieben Farben. Jede Farbe ist eine eigene Liste."
@@ -1854,6 +1866,9 @@ msgstr "Take-Profit kopieren"
 
 msgid "Copy this chart"
 msgstr "Diesen Chart kopieren"
+
+msgid "Copy tickers from a spreadsheet, your broker or a chat, then pick Import and Paste in the list's menu."
+msgstr "Kopiere Ticker aus einer Tabelle, von deinem Broker oder aus einem Chat und wähle im Menü der Liste Importieren und Einfügen."
 
 msgid "Corpus Christi"
 msgstr "Fronleichnam"
@@ -2369,6 +2384,9 @@ msgstr "Desk {n}"
 msgid "Desks"
 msgstr "Desks"
 
+msgid "Desks: build your own Opentern"
+msgstr "Desks: Bau dir dein eigenes Opentern"
+
 msgid "Detrended Price Oscillator"
 msgstr "Detrended Price Oscillator"
 
@@ -2465,6 +2483,9 @@ msgstr ""
 
 msgid "Drag a list's tab to a new place, or right-click it and pick Move left or Move right."
 msgstr "Zieh den Tab einer Liste an eine neue Stelle oder klicke ihn mit rechts an und wähle Nach links verschieben oder Nach rechts verschieben."
+
+msgid "Drag a panel by its tab, resize the gaps, fold what you don't need, or open a whole desk on another monitor."
+msgstr "Zieh ein Panel an seinem Tab, ändere die Abstände, klapp ein, was du nicht brauchst, oder öffne einen ganzen Desk auf einem anderen Monitor."
 
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Ziehe über den Kapitalchart im Strategiebericht, um Gewinn, Drawdown und Trades eines Bereichs zu sehen. Dazu Prozent, Log-Skala und eigene Farben."
@@ -3560,6 +3581,9 @@ msgstr "Indikatoren, Kennzahlen und Strategien (/)"
 msgid "Indices"
 msgstr "Indizes"
 
+msgid "Indices show one live value everywhere, prices no longer go stale, and big CSV files open much faster."
+msgstr "Indizes zeigen überall denselben Live-Wert, Kurse veralten nicht mehr, und große CSV-Dateien öffnen sich viel schneller."
+
 msgid "Initial capital"
 msgstr "Startkapital"
 
@@ -4574,6 +4598,9 @@ msgstr "Tag der Berge"
 msgid "Move an indicator to another pane"
 msgstr "Einen Indikator in einen anderen Bereich verschieben"
 
+msgid "Move anything, anywhere"
+msgstr "Alles lässt sich verschieben"
+
 msgid "Move down"
 msgstr "Nach unten verschieben"
 
@@ -4864,6 +4891,9 @@ msgstr "Nächste Neugewichtung {0} (1. April und 1. Oktober)."
 
 msgid "Next workspace"
 msgstr "Nächster Arbeitsbereich"
+
+msgid "Nicer to look at"
+msgstr "Schöner anzusehen"
 
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "Neun Sprachen neben Englisch. Es folgt der Systemsprache; eine andere wählst du unter Einstellungen → Allgemein → Sprache."
@@ -5476,6 +5506,9 @@ msgstr "Überkauft"
 msgid "Overnight"
 msgstr "Über Nacht"
 
+msgid "Overnight prices for US stocks"
+msgstr "Nachtkurse für US-Aktien"
+
 msgid "Oversold"
 msgstr "Überverkauft"
 
@@ -5573,6 +5606,9 @@ msgstr "Passwort im Schlüsselbund gespeichert"
 
 msgid "Paste"
 msgstr "Einfügen"
+
+msgid "Paste a watchlist"
+msgstr "Eine Watchlist einfügen"
 
 msgid "Paste an image"
 msgstr "Bild einfügen"
@@ -5896,6 +5932,9 @@ msgstr "Kurse empfangen."
 msgid "Prices since {0}"
 msgstr "Kurse seit {0}"
 
+msgid "Prices you can count on"
+msgstr "Kurse, auf die du dich verlassen kannst"
+
 msgid "Profit"
 msgstr "Gewinn"
 
@@ -5937,6 +5976,9 @@ msgstr "Lila Liste"
 
 msgid "Put the best inputs on the chart's strategy"
 msgstr "Die besten Eingaben auf die Strategie im Chart übernehmen"
+
+msgid "Put the chart, the Editor, the agent and any other panel together your way. Click the desk's name at the top left."
+msgstr "Stell Chart, Editor, Agent und jedes andere Panel so zusammen, wie du es magst. Klick oben links auf den Namen des Desks, um einen anzulegen."
 
 #, message
 msgid "Put {0} on the desk"
@@ -6529,6 +6571,9 @@ msgstr "Einen Befehl ausführen"
 msgid "Run on"
 msgstr "Ausführen auf"
 
+msgid "Run the Screener on one of your indices and on every stock in it, with your own scripts too. Each row has a small chart now."
+msgstr "Lass den Screener über einen deiner Indizes und jede Aktie darin laufen, auch mit deinen eigenen Skripten. Jede Zeile hat jetzt einen kleinen Chart."
+
 msgid "Run the Strategy Lab"
 msgstr "Strategielabor ausführen"
 
@@ -6747,6 +6792,9 @@ msgstr "Skalentext"
 msgid "Schiff"
 msgstr "Schiff"
 
+msgid "Screen a whole index"
+msgstr "Einen ganzen Index screenen"
+
 msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
 msgstr "Finde Werte, deren RSI gerade 60 überkreuzt hat, nicht solche, die schon darüber liegen. Klappt mit jeder Spalte, gegen eine Zahl oder eine andere Spalte, innerhalb der letzten paar Balken."
 
@@ -6836,6 +6884,9 @@ msgstr "Geheimer Schlüssel"
 
 msgid "Secure connection failed"
 msgstr "Sichere Verbindung fehlgeschlagen"
+
+msgid "See what a stock does between 8 PM and 4 AM New York time: on its chart, in the Overview and in your alerts."
+msgstr "Sieh, was eine Aktie zwischen 20 und 4 Uhr New Yorker Zeit macht: im Chart, im Überblick und in deinen Alarmen."
 
 msgid "See what was bought and sold at each price inside every crypto candle. Pick Footprint in the bars style menu."
 msgstr "Sieh, was zu jedem Preis innerhalb jeder Krypto-Kerze gekauft und verkauft wurde. Wähle Footprint im Menü für den Kerzenstil."
@@ -7894,6 +7945,9 @@ msgstr "Kein Bild und keine Datei in der Zwischenablage."
 
 msgid "There's nothing to paste."
 msgstr "Es gibt nichts zum Einfügen."
+
+msgid "They can build and change desks for you, or finish a job in the background while you carry on."
+msgstr "Sie bauen und ändern Desks für dich oder erledigen etwas im Hintergrund, während du weitermachst."
 
 msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
 msgstr "Sie können Einstellungen ändern, deine Charts synchronisieren, Zeichnungen sperren und Bilder speichern, und ein leuchtender Punkt zeigt, wo sie gerade arbeiten."

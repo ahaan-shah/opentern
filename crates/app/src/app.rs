@@ -1216,8 +1216,8 @@ impl App {
                 self.layout.tab = crate::shell::Tab::ALL
                     .into_iter()
                     .find(|t| t.title().to_lowercase().starts_with(&tab.to_lowercase()));
-            } else if part == "scroll-end" || part.starts_with("scroll:") {
-                // Read where they scroll (Settings, Strategy settings).
+            } else if part == "scroll-end" || part.starts_with("scroll:") || part.starts_with("theme:") {
+                // Read where they scroll (Settings, Strategy settings) and at launch.
             } else {
                 rest.push(part);
             }
@@ -1266,6 +1266,12 @@ impl App {
                 self.modal.take()
             }
             "whatsnew" => Some(Modal::WhatsNew(Box::new(crate::whatsnew::Card::current()))),
+            // In its Christmas look, or without it, whatever the day.
+            "whatsnew:christmas" | "whatsnew:plain" => {
+                let mut c = crate::whatsnew::Card::current();
+                c.christmas = what.ends_with("christmas");
+                Some(Modal::WhatsNew(Box::new(c)))
+            }
             "chart-settings" => Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self))),
             "providers" => {
                 self.open_settings(crate::settings::Cat::Providers);

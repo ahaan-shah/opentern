@@ -144,7 +144,7 @@ pub fn footer_rule(ui: &mut Ui, t: &Theme) {
 }
 
 /// A dialog's padding.
-const MARGIN: i8 = 22;
+pub(crate) const MARGIN: i8 = 22;
 
 /// The border of the big dialogs: firmer than menus', since they stand
 /// alone mid-screen.

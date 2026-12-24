@@ -24,6 +24,7 @@ mod analysis;
 mod app;
 mod backup;
 mod chart;
+mod christmas;
 mod claude;
 mod complete;
 mod crossfade;
