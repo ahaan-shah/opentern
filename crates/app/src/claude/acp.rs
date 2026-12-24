@@ -1916,6 +1916,7 @@ for line in sys.stdin:
 
     /// OpenCode in Ask first starts with the user's own rules made to ask;
     /// in Auto with nothing of ours. A server's tool asks by its name.
+    #[cfg(unix)]
     #[test]
     fn opencode_asks_first_by_the_users_own_rules() {
         let dir = std::env::temp_dir().join(format!("opentern-oc-{}", std::process::id()));
