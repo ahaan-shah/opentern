@@ -101,6 +101,7 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 | Pick a date | `ph::CALENDAR_BLANK` (via `w::date_picker`) |
 | Close | `ph::X` |
 | Delete | `ph::TRASH` |
+| Empty something and keep it (Clear list) | `ph::BROOM` |
 
 If you need a meaning that isn't here, look for where the app already shows it
 (`grep -rn "ph::" crates/app/src`) before picking a new icon.

@@ -178,6 +178,29 @@ enum Undo {
     Cleared(i64, Vec<Item>),
 }
 
+/// How many changes Ctrl+Z goes back through, over all lists.
+const UNDOS: usize = 50;
+
+/// Keeps `u` for Ctrl+Z.
+fn keep_undo(ui: &Ui, u: Undo) {
+    ui.data_mut(|d| {
+        let all = d.get_temp_mut_or_default::<Vec<Undo>>(state_id("undo"));
+        all.push(u);
+        if all.len() > UNDOS {
+            all.remove(0);
+        }
+    });
+}
+
+/// Takes the last change `mine` picks out: Ctrl+Z only touches the list
+/// that's open, so a cleared one waits for its own.
+fn take_undo(ui: &Ui, mine: impl Fn(&Undo) -> bool) -> Option<Undo> {
+    ui.data_mut(|d| {
+        let all = d.get_temp_mut_or_default::<Vec<Undo>>(state_id("undo"));
+        all.iter().rposition(mine).map(|k| all.remove(k))
+    })
+}
+
 /// Ids for the bits of edit state the widget keeps between frames.
 fn state_id(what: &str) -> egui::Id {
     egui::Id::new(("watchlist", what))
@@ -745,7 +768,7 @@ impl App {
             let l = &mut self.watchlists[self.active_list];
             let items = std::mem::take(&mut l.items);
             let id = l.id;
-            ui.data_mut(|d| d.insert_temp(state_id("undo"), Some(Undo::Cleared(id, items))));
+            keep_undo(ui, Undo::Cleared(id, items));
             // Its menu took the keys: back to the list, for Ctrl+Z.
             crate::listnav::give(ui.ctx(), state_id("keys"));
             self.save_watchlists();
@@ -1215,12 +1238,16 @@ impl App {
                 (Some(_), None) => None,
                 (None, _) => Some(Undo::Removed(list.id, k, Item::Symbol(s))),
             };
-            ui.data_mut(|d| d.insert_temp(state_id("undo"), undo));
+            if let Some(u) = undo {
+                keep_undo(ui, u);
+            }
         }
         if nav.undo
-            && let Some(u) = ui
-                .data_mut(|d| d.remove_temp::<Option<Undo>>(state_id("undo")))
-                .flatten()
+            && let Some(u) = take_undo(ui, |u| match u {
+                Undo::Removed(id, ..) | Undo::Cleared(id, _) => view.is_none() && *id == list.id,
+                // A colour's list closes with its last flag.
+                Undo::Unflagged(_, f) => view == Some(*f) || !self.flags.iter().any(|x| x.flag == *f),
+            })
         {
             acts.push(Act::Undo(u));
         }
@@ -1642,14 +1669,11 @@ impl App {
                 Act::SetFlag(s, f) => self.set_flag(&s, f),
                 Act::Undo(Undo::Unflagged(s, f)) => self.set_flag(&s, Some(f)),
                 Act::Undo(Undo::Cleared(id, items)) => {
-                    if let Some(l) = self.watchlists.iter_mut().find(|l| l.id == id) {
-                        // Anything added since stays, after them.
-                        let added = std::mem::replace(&mut l.items, items);
-                        for i in added {
-                            if !l.items.contains(&i) {
-                                l.items.push(i);
-                            }
-                        }
+                    // Something new went in since: that's the list now.
+                    if let Some(l) = self.watchlists.iter_mut().find(|l| l.id == id)
+                        && l.items.is_empty()
+                    {
+                        l.items = items;
                         changed = true;
                     }
                 }
@@ -2089,6 +2113,60 @@ mod flag_tests {
         d.frame(vec![]);
         open_menu(&mut d);
         assert!(d.text_rect(tr("Clear list")).is_none());
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Ctrl+Z only touches the open list: a cleared one comes back however
+    /// much changed in the others, but not once something new is in it.
+    #[test]
+    fn a_cleared_list_waits_for_its_own_undo() {
+        let mut d = Driver::new("watch-clear-undo");
+        d.frame(vec![]);
+        let k = d.app.active_list;
+        let before = d.app.watchlists[k].items.clone();
+        let other: Vec<Item> = before.iter().take(3).cloned().collect();
+        let ctx = d.ctx.clone();
+        d.app.new_watchlist(&ctx);
+        d.frame(vec![]);
+        // Its name is being typed: Enter keeps it.
+        d.key(egui::Key::Enter, egui::Modifiers::NONE);
+        d.frame(vec![]);
+        let o = d.app.active_list;
+        assert_ne!(o, k);
+        d.app.watchlists[o].items = other.clone();
+        let clear = |d: &mut Driver, k: usize| {
+            d.app.active_list = k;
+            (0..3).for_each(|_| d.frame(vec![]));
+            let name = d.app.watchlists[k].name.clone();
+            let title = d
+                .text_rects(&name)
+                .into_iter()
+                .min_by(|a, b| a.top().total_cmp(&b.top()));
+            d.click(title.expect("the list's name").center());
+            d.frame(vec![]);
+            let c = d.text_rect(tr("Clear list")).expect("Clear list in the menu");
+            d.click(c.center());
+            d.frame(vec![]);
+            assert!(d.app.watchlists[k].items.is_empty());
+        };
+        let undo = |d: &mut Driver, k: usize| {
+            d.app.active_list = k;
+            (0..3).for_each(|_| d.frame(vec![]));
+            d.key(egui::Key::Z, egui::Modifiers::COMMAND);
+            d.frame(vec![]);
+        };
+        clear(&mut d, k);
+        clear(&mut d, o);
+        undo(&mut d, k);
+        assert_eq!(d.app.watchlists[k].items, before, "its own, not the last one cleared");
+        assert!(d.app.watchlists[o].items.is_empty(), "the other waits");
+        undo(&mut d, o);
+        assert_eq!(d.app.watchlists[o].items, other);
+        // Refilled: Ctrl+Z leaves what's new alone.
+        clear(&mut d, o);
+        d.app.watchlists[o].items = before[..1].to_vec();
+        undo(&mut d, o);
+        assert_eq!(d.app.watchlists[o].items, before[..1].to_vec());
         assert_eq!(d.app.panics, 0);
     }
 
