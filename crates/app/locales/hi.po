@@ -2931,6 +2931,9 @@ msgstr "फ़िबोनाची"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "पंद्रह आधिकारिक लाइब्रेरी import से चलती हैं, पुराने वर्शन भी, और कहीं ज़्यादा प्रकाशित स्क्रिप्ट चलती हैं।"
 
+msgid "File"
+msgstr "फ़ाइल"
+
 msgid "Files"
 msgstr "फ़ाइलें"
 
@@ -5004,6 +5007,9 @@ msgstr "किसी सिंबल की जाँच नहीं हो स
 msgid "No symbols in that file."
 msgstr "इस फ़ाइल में कोई सिंबल नहीं है।"
 
+msgid "No symbols in what you copied."
+msgstr "कॉपी किए गए टेक्स्ट में कोई सिंबल नहीं है।"
+
 msgid "No symbols match."
 msgstr "कोई सिंबल मेल नहीं खाता।"
 
@@ -5564,6 +5570,9 @@ msgstr "पासवर्ड"
 
 msgid "Password saved in your keychain"
 msgstr "पासवर्ड आपकी कीचेन में सहेजा गया"
+
+msgid "Paste"
+msgstr "पेस्ट करें"
 
 msgid "Paste an image"
 msgstr "चित्र पेस्ट करें"
@@ -7690,6 +7699,9 @@ msgstr "यह भाव मान्य नहीं है।"
 msgid "That watchlist has no symbols."
 msgstr "उस वॉचलिस्ट में कोई सिंबल नहीं है।"
 
+msgid "That's too much text for a list."
+msgstr "एक सूची के लिए बहुत ज़्यादा टेक्स्ट।"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "प्रति विंडो {0} संयोजन हैं, ग्रिड की सीमा {1} से अधिक। रेंज घटाएँ या यादृच्छिक या बेज़ियन चुनें।"
@@ -7879,6 +7891,9 @@ msgstr "इस मार्केट की कोई मुफ़्त ऑर�
 
 msgid "There's no image or file on the clipboard."
 msgstr "क्लिपबोर्ड पर चित्र या फ़ाइल नहीं है।"
+
+msgid "There's nothing to paste."
+msgstr "पेस्ट करने के लिए कुछ नहीं है।"
 
 msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
 msgstr "वे सेटिंग्स बदल सकते हैं, आपके चार्ट सिंक कर सकते हैं, ड्रॉइंग लॉक कर सकते हैं और तस्वीरें सहेज सकते हैं, और एक चमकता बिंदु दिखाता है कि वे कहाँ काम कर रहे हैं।"

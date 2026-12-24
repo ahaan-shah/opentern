@@ -2931,6 +2931,9 @@ msgstr "斐波那契"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "十五个官方库可直接用 import，旧版本也行，能运行的已发布脚本也多了许多。"
 
+msgid "File"
+msgstr "文件"
+
 msgid "Files"
 msgstr "文件"
 
@@ -5004,6 +5007,9 @@ msgstr "没有可测试的品种。"
 msgid "No symbols in that file."
 msgstr "该文件中没有品种。"
 
+msgid "No symbols in what you copied."
+msgstr "复制的内容中没有品种。"
+
 msgid "No symbols match."
 msgstr "没有匹配的品种。"
 
@@ -5564,6 +5570,9 @@ msgstr "密码"
 
 msgid "Password saved in your keychain"
 msgstr "密码已保存在钥匙串中"
+
+msgid "Paste"
+msgstr "粘贴"
 
 msgid "Paste an image"
 msgstr "粘贴图片"
@@ -7690,6 +7699,9 @@ msgstr "价格无效。"
 msgid "That watchlist has no symbols."
 msgstr "该自选列表中没有品种。"
 
+msgid "That's too much text for a list."
+msgstr "文本太多，无法作为列表。"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "每个窗口有 {0} 种组合，超过网格上限 {1}。请缩小范围，或使用随机或贝叶斯。"
@@ -7879,6 +7891,9 @@ msgstr "此市场没有免费的订单簿。加密货币交易所有。"
 
 msgid "There's no image or file on the clipboard."
 msgstr "剪贴板中没有图片或文件。"
+
+msgid "There's nothing to paste."
+msgstr "没有可粘贴的内容。"
 
 msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
 msgstr "它们可以更改设置、同步图表、锁定绘图和保存图片，还有一个发光的圆点显示它们正在哪里操作。"

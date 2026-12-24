@@ -710,12 +710,18 @@ impl App {
                                 self.new_watchlist(ui.ctx());
                                 ui.close();
                             }
-                            if flagged.is_none()
-                                && !self.importing_list()
-                                && w(ui, t, Some(ph::FILE_ARROW_UP), tr("Import from file"), "", false).clicked()
-                            {
-                                self.pick_list_file();
-                                ui.close();
+                            // Import: a file, or the text on the clipboard.
+                            if flagged.is_none() && !self.importing_list() {
+                                crate::widgets::submenu(ui, t, Some(ph::FILE_ARROW_UP), tr("Import"), 200.0, |ui| {
+                                    if w(ui, t, Some(ph::FILE), tr("File"), "", false).clicked() {
+                                        self.pick_list_file();
+                                        ui.close();
+                                    }
+                                    if w(ui, t, Some(ph::CLIPBOARD_TEXT), tr("Paste"), "", false).clicked() {
+                                        self.import_list_clipboard();
+                                        ui.close();
+                                    }
+                                });
                             }
                             if let Some(f) = flagged {
                                 crate::widgets::menu_rule(ui, t);

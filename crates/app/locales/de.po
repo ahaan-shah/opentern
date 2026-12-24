@@ -2931,6 +2931,9 @@ msgstr "Fibonacci"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Fünfzehn offizielle Bibliotheken funktionieren mit import, auch ältere Versionen, und viel mehr veröffentlichte Skripte laufen."
 
+msgid "File"
+msgstr "Datei"
+
 msgid "Files"
 msgstr "Dateien"
 
@@ -5004,6 +5007,9 @@ msgstr "Kein Symbol konnte getestet werden."
 msgid "No symbols in that file."
 msgstr "Keine Symbole in dieser Datei."
 
+msgid "No symbols in what you copied."
+msgstr "Keine Symbole im kopierten Text."
+
 msgid "No symbols match."
 msgstr "Keine passenden Symbole."
 
@@ -5564,6 +5570,9 @@ msgstr "Passwort"
 
 msgid "Password saved in your keychain"
 msgstr "Passwort im Schlüsselbund gespeichert"
+
+msgid "Paste"
+msgstr "Einfügen"
 
 msgid "Paste an image"
 msgstr "Bild einfügen"
@@ -7690,6 +7699,9 @@ msgstr "Dieser Preis ist ungültig."
 msgid "That watchlist has no symbols."
 msgstr "Diese Watchlist hat keine Symbole."
 
+msgid "That's too much text for a list."
+msgstr "Zu viel Text für eine Liste."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Das sind {0} Kombinationen pro Fenster, mehr als die {1} des Rasters. Verenge die Bereiche oder nutze Zufällig oder Bayessch."
@@ -7879,6 +7891,9 @@ msgstr "Für diesen Markt gibt es kein freies Orderbuch. Kryptobörsen haben ein
 
 msgid "There's no image or file on the clipboard."
 msgstr "Kein Bild und keine Datei in der Zwischenablage."
+
+msgid "There's nothing to paste."
+msgstr "Es gibt nichts zum Einfügen."
 
 msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
 msgstr "Sie können Einstellungen ändern, deine Charts synchronisieren, Zeichnungen sperren und Bilder speichern, und ein leuchtender Punkt zeigt, wo sie gerade arbeiten."

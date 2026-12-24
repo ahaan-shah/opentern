@@ -2931,6 +2931,9 @@ msgstr "Fibonacci"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Quinze bibliotecas oficiais funcionam com import, versões antigas também, e muito mais scripts publicados rodam."
 
+msgid "File"
+msgstr "Arquivo"
+
 msgid "Files"
 msgstr "Arquivos"
 
@@ -5004,6 +5007,9 @@ msgstr "Nenhum símbolo pôde ser testado."
 msgid "No symbols in that file."
 msgstr "Nenhum símbolo nesse arquivo."
 
+msgid "No symbols in what you copied."
+msgstr "Nenhum símbolo no que você copiou."
+
 msgid "No symbols match."
 msgstr "Nenhum símbolo encontrado."
 
@@ -5564,6 +5570,9 @@ msgstr "Senha"
 
 msgid "Password saved in your keychain"
 msgstr "Senha salva no seu chaveiro"
+
+msgid "Paste"
+msgstr "Colar"
 
 msgid "Paste an image"
 msgstr "Colar uma imagem"
@@ -7690,6 +7699,9 @@ msgstr "Esse preço não é válido."
 msgid "That watchlist has no symbols."
 msgstr "Essa lista não tem símbolos."
 
+msgid "That's too much text for a list."
+msgstr "Texto demais para uma lista."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "São {0} combinações por janela, mais que as {1} da grade. Reduza as faixas ou use Aleatória ou Bayesiana."
@@ -7879,6 +7891,9 @@ msgstr "Não há livro de ofertas gratuito para este mercado. As corretoras de c
 
 msgid "There's no image or file on the clipboard."
 msgstr "Não há imagem nem arquivo na área de transferência."
+
+msgid "There's nothing to paste."
+msgstr "Não há nada para colar."
 
 msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
 msgstr "Eles podem mudar configurações, sincronizar seus gráficos, bloquear desenhos e salvar imagens, e um ponto luminoso mostra onde estão trabalhando."

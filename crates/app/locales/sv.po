@@ -2931,6 +2931,9 @@ msgstr "Fibonacci"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Femton officiella bibliotek fungerar med import, även äldre versioner, och många fler publicerade skript går att köra."
 
+msgid "File"
+msgstr "Fil"
+
 msgid "Files"
 msgstr "Filer"
 
@@ -5004,6 +5007,9 @@ msgstr "Ingen symbol kunde testas."
 msgid "No symbols in that file."
 msgstr "Inga symboler i den filen."
 
+msgid "No symbols in what you copied."
+msgstr "Inga symboler i det du kopierade."
+
 msgid "No symbols match."
 msgstr "Inga symboler matchar."
 
@@ -5564,6 +5570,9 @@ msgstr "Lösenord"
 
 msgid "Password saved in your keychain"
 msgstr "Lösenordet sparat i din nyckelring"
+
+msgid "Paste"
+msgstr "Klistra in"
 
 msgid "Paste an image"
 msgstr "Klistra in en bild"
@@ -7690,6 +7699,9 @@ msgstr "Priset är inte giltigt."
 msgid "That watchlist has no symbols."
 msgstr "Den bevakningslistan har inga symboler."
 
+msgid "That's too much text for a list."
+msgstr "För mycket text för en lista."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Det blir {0} kombinationer per fönster, fler än rutnätets {1}. Minska intervallen eller använd Slumpmässig eller Bayesiansk."
@@ -7879,6 +7891,9 @@ msgstr "Det finns ingen gratis orderbok för den här marknaden. Kryptobörser h
 
 msgid "There's no image or file on the clipboard."
 msgstr "Ingen bild eller fil i urklipp."
+
+msgid "There's nothing to paste."
+msgstr "Det finns inget att klistra in."
 
 msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
 msgstr "De kan ändra inställningar, synka dina diagram, låsa ritningar och spara bilder, och en lysande prick visar var de arbetar."

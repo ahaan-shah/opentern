@@ -266,6 +266,22 @@ pub fn best(query: &str, results: &[opentern_core::Symbol]) -> Option<opentern_c
         .cloned()
 }
 
+/// The clipboard's text, held to a file's size cap (it's untrusted input).
+fn clipboard_text() -> Result<String, String> {
+    if crate::app::headless() {
+        return Err(nt!("There's nothing to paste.").into());
+    }
+    let mut cb = arboard::Clipboard::new().map_err(|e| trf!("Couldn't open the clipboard: {e}"))?;
+    let text = cb.get_text().map_err(|_| tr("There's nothing to paste.").to_string())?;
+    if text.trim().is_empty() {
+        return Err(tr("There's nothing to paste.").into());
+    }
+    if text.len() as u64 > MAX_BYTES {
+        return Err(tr("That's too much text for a list.").into());
+    }
+    Ok(text)
+}
+
 impl App {
     /// Import from file: the system's picker, then `import_list_file`.
     pub(crate) fn pick_list_file(&mut self) {
@@ -302,20 +318,32 @@ impl App {
             let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
             Ok(String::from_utf8_lossy(&bytes).into_owned())
         };
-        let entries = match read() {
-            Ok(text) => parse(&text),
-            Err(e) => {
-                self.notify(ph::WARNING, nt!("Couldn't import"), &e, None);
-                return;
-            }
-        };
+        match read() {
+            Ok(text) => self.import_list_text(list, &text, tr("No symbols in that file.")),
+            Err(e) => self.notify(ph::WARNING, nt!("Couldn't import"), &e, None),
+        }
+    }
+
+    /// Import → Paste: the text copied (a TradingView export, a list of
+    /// tickers, or a CSV/TSV table, told apart as a file's are) goes into
+    /// the open list.
+    pub(crate) fn import_list_clipboard(&mut self) {
+        if self.list_import.is_some() || self.list_pick.is_some() {
+            return;
+        }
+        let list = self.watchlists[self.active_list].id;
+        match clipboard_text() {
+            Ok(text) => self.import_list_text(list, &text, tr("No symbols in what you copied.")),
+            Err(e) => self.notify(ph::WARNING, nt!("Couldn't import"), &e, None),
+        }
+    }
+
+    /// Starts adding `text`'s symbols to list `list`; `none` says so when
+    /// it has none.
+    pub(crate) fn import_list_text(&mut self, list: i64, text: &str, none: &str) {
+        let entries = parse(text);
         if !entries.iter().any(|e| matches!(e, Entry::Symbol(_))) {
-            self.notify(
-                ph::WARNING,
-                nt!("Couldn't import"),
-                tr("No symbols in that file."),
-                None,
-            );
+            self.notify(ph::WARNING, nt!("Couldn't import"), none, None);
             return;
         }
         crate::diag::crumb(format!("importing {} list entries", entries.len()));
@@ -624,6 +652,69 @@ mod tests {
         assert_eq!(
             d.app.notes.list.last().map(|n| n.body.as_str()),
             Some("No match for NOPE:ZZZ")
+        );
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The list's menu has Import → File and Paste; pasted text is
+    /// read as a file's would be: a CSV or TSV by its symbol column, or a
+    /// plain list, and an empty clipboard says so.
+    #[test]
+    fn the_clipboard_imports_tables_and_plain_lists() {
+        use crate::drive::Driver;
+        let mut d = Driver::new("list-import-clipboard");
+        d.frame(vec![]);
+        let name = d.app.watchlists[d.app.active_list].name.clone();
+        let title = d
+            .text_rects(&name)
+            .into_iter()
+            .min_by(|a, b| a.top().total_cmp(&b.top()))
+            .expect("the list's name");
+        d.click(title.center());
+        let import = d.text_rect(tr("Import")).expect("Import in the menu");
+        d.move_to(import.center());
+        d.frame(vec![]);
+        assert!(d.text_rect(tr("File")).is_some(), "Import → File");
+        assert!(d.text_rect(tr("Paste")).is_some(), "Import → Paste");
+        assert!(d.text_rect(tr("Import from file")).is_none(), "one Import, not two");
+        let id = d.app.watchlists[d.app.active_list].id;
+        let ids = |d: &Driver| -> Vec<String> {
+            d.app.watchlists[d.app.active_list]
+                .items
+                .iter()
+                .filter_map(|i| match i {
+                    Item::Symbol(s) => Some(s.id.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let pasted = [
+            (
+                "Ticker;Quantidade\nBINANCE:ETHUSDT;2\nNASDAQ:AAPL;10\n",
+                vec!["BINANCE:ETHUSDT", "NASDAQ:AAPL"],
+            ),
+            (
+                "Symbol\tLast\nAMEX:SPY\t500\nNSE:NIFTY\t24000\n",
+                vec!["AMEX:SPY", "NSE:NIFTY"],
+            ),
+            (
+                "BINANCE:BTCUSDT, NASDAQ:NVDA\nFX:EURUSD",
+                vec!["BINANCE:BTCUSDT", "NASDAQ:NVDA", "FX:EURUSD"],
+            ),
+        ];
+        for (text, want) in pasted {
+            d.app.watchlists[d.app.active_list].items.clear();
+            d.app.import_list_text(id, text, tr("No symbols in what you copied."));
+            d.wait(|a| !a.importing_list());
+            assert_eq!(ids(&d), want, "{text:?}");
+        }
+        // Nothing to import: it says so and changes nothing.
+        d.app.import_list_text(id, "  \n", tr("No symbols in what you copied."));
+        assert!(!d.app.importing_list());
+        // The newest note comes first.
+        assert_eq!(
+            d.app.notes.list.first().map(|n| n.body.as_str()),
+            Some(tr("No symbols in what you copied."))
         );
         assert_eq!(d.app.panics, 0);
     }

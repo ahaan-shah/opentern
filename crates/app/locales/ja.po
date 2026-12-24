@@ -2931,6 +2931,9 @@ msgstr "フィボナッチ"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "15の公式ライブラリが旧バージョンも含めてimportで使え、動く公開スクリプトも大幅に増えました。"
 
+msgid "File"
+msgstr "ファイル"
+
 msgid "Files"
 msgstr "ファイル"
 
@@ -5004,6 +5007,9 @@ msgstr "テストできた銘柄はありません。"
 msgid "No symbols in that file."
 msgstr "このファイルに銘柄がありません。"
 
+msgid "No symbols in what you copied."
+msgstr "コピーした内容に銘柄がありません。"
+
 msgid "No symbols match."
 msgstr "一致する銘柄はありません。"
 
@@ -5564,6 +5570,9 @@ msgstr "パスワード"
 
 msgid "Password saved in your keychain"
 msgstr "パスワードはキーチェーンに保存済み"
+
+msgid "Paste"
+msgstr "貼り付け"
 
 msgid "Paste an image"
 msgstr "画像を貼り付け"
@@ -7690,6 +7699,9 @@ msgstr "その価格は無効です。"
 msgid "That watchlist has no symbols."
 msgstr "そのウォッチリストには銘柄がありません。"
 
+msgid "That's too much text for a list."
+msgstr "リストにはテキストが多すぎます。"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "期間あたり{0}通りで、グリッドの上限{1}を超えています。範囲を狭めるか、ランダムまたはベイズを使ってください。"
@@ -7879,6 +7891,9 @@ msgstr "この市場には無料の板情報がありません。暗号資産の
 
 msgid "There's no image or file on the clipboard."
 msgstr "クリップボードに画像もファイルもありません。"
+
+msgid "There's nothing to paste."
+msgstr "貼り付けるものがありません。"
 
 msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
 msgstr "設定の変更、チャートの同期、描画のロック、画像の保存ができ、光る点がどこで作業しているかを示します。"
