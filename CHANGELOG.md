@@ -21,6 +21,7 @@
 - **Overnight prices for US stocks** (issue #150): from 8 PM to 4 AM New York time, the nights before a trading day, a moon with stars sits beside the symbol and a purple line shows the overnight price on the chart, like pre-market and after hours. The Overview shows it too, and price alerts on US stocks can watch the extended hours, night included. With EXT on, Alpaca and IBKR charts get the night's candles; Yahoo has none yet, and they'll appear by themselves if it adds them.
 - **An icon for each of your indices:** choose from over a hundred icons or any emoji, in any colour, when you make or edit one. Until you choose, it gets one that fits its name.
 - **Date ranges say what they show:** rest the pointer on 1D, 5D and the others for the candles each one uses (issue #151).
+- **Clear a watchlist without deleting it:** Clear list, beside Delete list in the list's menu, takes out every symbol and section and keeps the list's name, place and alerts. Handy before importing a file into it. `Ctrl Z` brings them back. Thanks to the author of pull request #152.
 - **A default timezone** in Settings → General. Charts use it unless you gave them their own from the clock below the chart.
 
 ### Changed
