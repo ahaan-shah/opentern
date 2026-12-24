@@ -139,37 +139,73 @@ pub fn scale(p: Period) -> f64 {
     }
 }
 
-/// A tile's colour: the neutral tile for no change, deepening towards the
-/// theme's up or down colour.
+/// A tile's colour: the neutral tile for no change, then the up or down
+/// colour, stronger the bigger the move. Small moves are a darker (light
+/// themes: paler) shade of it, never a blend with grey: that left them a
+/// dusty teal and maroon.
 pub fn fill(t: &Theme, change: f64, period: Period) -> Color32 {
-    // Light themes get a mid-grey neutral, so white text reads on every
-    // tile (as on TradingView's light heatmap).
-    let neutral = if t.dark {
-        lerp_color(t.card, t.border, 0.85)
-    } else {
-        lerp_color(t.border, t.text3, 0.6)
-    };
     if !change.is_finite() || change.abs() < 0.005 {
-        return neutral;
+        // Light themes get a mid-grey, so white text reads on every tile.
+        return if t.dark {
+            lerp_color(t.card, t.border, 0.85)
+        } else {
+            lerp_color(t.border, t.text3, 0.6)
+        };
     }
-    let k = (change.abs() / scale(period)).min(1.0).powf(0.8) as f32;
-    let end = if change > 0.0 { t.up() } else { t.down() };
-    if t.dark {
-        let end = lerp_color(end, Color32::BLACK, 0.12);
-        return lerp_color(neutral, end, 0.25 + 0.75 * k);
-    }
-    // Light: always the colour itself, from a soft (but still saturated
-    // enough for white text) shade to a deep one. Blending through the grey
-    // left small moves a dusty teal or pink.
-    let soft = lerp_color(end, neutral, 0.42);
-    let deep = lerp_color(end, Color32::BLACK, 0.10);
+    let k = (change.abs() / scale(period)).min(1.0).powf(0.75) as f32;
+    let full = vivid(if change > 0.0 { t.up() } else { t.down() });
+    let (soft, deep) = if t.dark {
+        (lerp_color(Color32::from_rgb(8, 10, 14), full, 0.46), full)
+    } else {
+        (
+            lerp_color(full, Color32::WHITE, 0.30),
+            lerp_color(full, Color32::BLACK, 0.10),
+        )
+    };
     lerp_color(soft, deep, k)
+}
+
+/// How bright a tile may get while white text still reads on it.
+const TILE_LUMA: f32 = 152.0;
+
+fn luma(c: Color32) -> f32 {
+    0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32
+}
+
+/// A theme's up or down colour at full strength, for a surface as big as a
+/// tile: candles are thin, so their teals and pastels look washed out there.
+fn vivid(c: Color32) -> Color32 {
+    // Hue, saturation and value of the colour as it's seen (egui's own
+    // conversion goes through linear light, where a teal is fully saturated).
+    let [r, g, b] = [c.r(), c.g(), c.b()].map(|x| x as f32 / 255.0);
+    let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
+    let d = (hi - lo).max(1e-6);
+    let sextant = if hi == r {
+        ((g - b) / d).rem_euclid(6.0)
+    } else if hi == g {
+        (b - r) / d + 2.0
+    } else {
+        (r - g) / d + 4.0
+    };
+    // Teals and limes lean to green: dark, they'd be petrol and olive.
+    let hue = match sextant * 60.0 {
+        h if (150.0..190.0).contains(&h) => 150.0 + (h - 150.0) * 0.28,
+        h if (70.0..150.0).contains(&h) => 150.0 + (h - 150.0) * 0.5,
+        h => h,
+    };
+    let sat = (d / hi.max(1e-6) * 1.08).clamp(0.70, 0.92);
+    let val = hi.clamp(0.70, 0.97);
+    let part = |n: f32| {
+        let k = (n + hue / 60.0) % 6.0;
+        ((val - val * sat * k.min(4.0 - k).clamp(0.0, 1.0)) * 255.0).round() as u8
+    };
+    let full = Color32::from_rgb(part(5.0), part(3.0), part(1.0));
+    lerp_color(Color32::BLACK, full, (TILE_LUMA / luma(full)).min(1.0))
 }
 
 /// White on dark fills, the theme's text on light ones.
 fn ink(t: &Theme, fill: Color32) -> Color32 {
-    let l = 0.2126 * fill.r() as f32 + 0.7152 * fill.g() as f32 + 0.0722 * fill.b() as f32;
-    if l > 200.0 { t.text } else { Color32::WHITE }
+    if luma(fill) > 200.0 { t.text } else { Color32::WHITE }
 }
 
 /// What a tile shows: the coin, not the pair.
@@ -1565,6 +1601,24 @@ mod tests {
     }
 
     use super::*;
+
+    /// Even a small move is clearly green or red in every theme, a bigger
+    /// one is stronger, and white reads on both.
+    #[test]
+    fn heatmap_tiles_are_never_dull() {
+        for t in crate::theme::THEMES {
+            for sign in [1.0, -1.0] {
+                let [small, big] = [0.3, 3.0].map(|v| fill(t, v * sign, Period::Day));
+                for c in [small, big] {
+                    let (hi, lo) = (c.r().max(c.g()).max(c.b()), c.r().min(c.g()).min(c.b()));
+                    assert!(hi - lo > 55, "{} {sign}: {c:?} is grey", t.name);
+                    assert!(luma(c) < 200.0, "{} {sign}: {c:?} is too bright", t.name);
+                }
+                let (a, b) = (luma(small), luma(big));
+                assert!(if t.dark { b > a + 20.0 } else { a > b + 20.0 }, "{} {sign}", t.name);
+            }
+        }
+    }
 
     #[test]
     fn a_closed_market_is_rebuilt_once_after_its_close() {

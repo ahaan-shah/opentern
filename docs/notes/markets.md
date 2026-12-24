@@ -46,6 +46,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Periods (`changes`): 1W = close at or before 7 days ago, 1M/3M/1Y by
   calendar months, YTD vs the last close of the previous year (UTC); too
   little history = NaN (grey tile). Colour scale per period (±3% 1D … ±30%).
+  Tile colours (`fill`): a small move is a deeper shade of the full colour,
+  never mixed with grey, and `vivid` keeps teals and olives reading as green
+  in every theme (`heatmap_tiles_are_never_dull`; the maintainer: dull ones
+  "look ugly").
 - UI (`app/src/overview.rs`): sectors squarified by total size, then members
   (reuses `indices::squarify`); `plan` keeps the map filling the view as
   before; sectors too small there for their name (the maintainer: don't

@@ -738,10 +738,11 @@ impl App {
                     .starts_with(&mode.to_lowercase().replace('-', ""))
             })
             .unwrap_or_default();
-        if mode == "heatmap" {
+        if matches!(mode, "heatmap" | "map") {
             self.lab.view = OptView::Heatmap;
         }
-        self.lab.autorun = true;
+        // `map` only opens it, for a run that's still to come.
+        self.lab.autorun = mode != "map";
     }
 
     /// Picks up finished runs.
@@ -1197,6 +1198,7 @@ impl App {
                     if run.clicked() {
                         self.lab_run();
                     }
+                    ui.multiply_opacity(cursor::part(ui, cursor::Scene::Lab, 0));
                     let has = match self.lab.setup.mode {
                         Mode::Optimize => self.lab.opt.is_some(),
                         Mode::WalkForward => self.lab.walk.is_some(),
@@ -1278,6 +1280,8 @@ impl App {
         });
         let mut ru = ui.new_child(egui::UiBuilder::new().max_rect(right));
         ru.set_clip_rect(right.intersect(ui.clip_rect()));
+        // Nothing of the agent's results before its cursor presses Run.
+        ru.multiply_opacity(cursor::part(ui, cursor::Scene::Lab, 0));
         self.lab.view_h = right.height();
         match self.lab.setup.mode {
             // The optimizer's list scrolls itself; the others scroll as a whole.

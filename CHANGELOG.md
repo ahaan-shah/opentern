@@ -32,6 +32,7 @@
 - **Markets go by their names:** NYSE · NASDAQ and NSE · BSE instead of US and Indian markets.
 - **Themes fade into each other** when you switch, instead of flickering.
 - **Everything that opens and folds glides** the way panels do: sections, filters, folders, the chart's legend.
+- **Clearer greens and reds on the heatmaps:** small moves are a deeper shade of the same colour, not a greyed one, in every theme.
 - **Bar change and Volume in the status line** show on their own too, without the open, high, low and close.
 - **Small panels fold their buttons** into icons and menus, so nothing overlaps or gets cut off.
 - **Updates say so in the title row:** "Update available" beside the buttons at the top right, filling up as it downloads, then "Restart Opentern". It was a small icon in the right-hand bar. Notification cards now start below the title row.
@@ -48,6 +49,7 @@
 - **An index moves with all its members:** currencies, commodities and world indices in it stood still until the next day. A stock split no longer makes it jump, and members in different currencies weigh what they're worth.
 - **Indices load without stalling the app,** and an index of many stocks on a chart makes far fewer requests, so everything else stays quick.
 - **Prices no longer go stale** on desks in other windows, and Opentern only follows what's on screen (plus your alerts and paper trades).
+- **When the agent runs the Strategy Lab,** the best run no longer shows before its cursor presses Run.
 - **The agent's limits** never read over 100%, or show the last window's figure after it has reset.
 - **A day missing from Yahoo's daily candles** is put together from its hourly ones. It had left a gap on some charts and made that stock's change read from the day before.
 - **IBKR:** charts with EXT on no longer add flat candles while the market is shut, and with EXT off, stocks outside the US keep to their own market's hours.

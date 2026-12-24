@@ -868,6 +868,8 @@ impl App {
                 self.still_select = Some(id.to_string());
             } else if part == "scale-menu" {
                 self.still_scale_menu = true;
+            } else if part == "legend-fold" {
+                self.chart.legend_collapsed = true;
             } else if part == "legend-interval" {
                 self.still_legend_interval = true;
             } else if part == "invert" {
