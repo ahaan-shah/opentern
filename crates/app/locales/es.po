@@ -1597,6 +1597,9 @@ msgstr "Pulsa el + junto a la escala de precios para añadir una alerta o una l�
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Haz clic en el + del encabezado de una sección para añadir un símbolo directamente en ella."
 
+msgid "Clipboard"
+msgstr "Portapapeles"
+
 msgid "Close"
 msgstr "Cerrar"
 
@@ -2849,6 +2852,9 @@ msgstr "Fibonacci"
 
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Quince bibliotecas oficiales funcionan con import, también versiones antiguas, y funcionan muchos más scripts publicados."
+
+msgid "File"
+msgstr "Archivo"
 
 msgid "Files"
 msgstr "Archivos"
@@ -4883,6 +4889,9 @@ msgstr "No se pudo probar ningún símbolo."
 
 msgid "No symbols in that file."
 msgstr "No hay símbolos en ese archivo."
+
+msgid "No symbols in the clipboard."
+msgstr "No hay símbolos en el portapapeles."
 
 msgid "No symbols match."
 msgstr "Ningún símbolo coincide."
@@ -7513,6 +7522,9 @@ msgstr "Ese precio no es válido."
 msgid "That watchlist has no symbols."
 msgstr "Esa lista no tiene símbolos."
 
+msgid "That's too much text for a list."
+msgstr "Demasiado texto para una lista."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Son {0} combinaciones por ventana, más que las {1} de la cuadrícula. Reduce los rangos o usa Aleatoria o Bayesiana."
@@ -7584,6 +7596,9 @@ msgstr "El gráfico cambió: depura de nuevo para seguirlo."
 
 msgid "The chart reloads when you save there"
 msgstr "El gráfico se recarga cuando guardas ahí"
+
+msgid "The clipboard has no text."
+msgstr "El portapapeles no tiene texto."
 
 msgid "The colour picker has a Custom tab: a spectrum, a hue bar, and hex and RGB."
 msgstr "El selector de color tiene una pestaña Personalizado: un espectro, una barra de tono, y hex y RGB."

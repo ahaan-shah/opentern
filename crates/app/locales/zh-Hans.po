@@ -1597,6 +1597,9 @@ msgstr "点价格刻度旁的 +，即可在该价格添加警报或水平线。"
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "点击分组标题上的 +，即可把品种直接添加到该分组。"
 
+msgid "Clipboard"
+msgstr "剪贴板"
+
 msgid "Close"
 msgstr "关闭"
 
@@ -2849,6 +2852,9 @@ msgstr "斐波那契"
 
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "十五个官方库可直接用 import，旧版本也行，能运行的已发布脚本也多了许多。"
+
+msgid "File"
+msgstr "文件"
 
 msgid "Files"
 msgstr "文件"
@@ -4883,6 +4889,9 @@ msgstr "没有可测试的品种。"
 
 msgid "No symbols in that file."
 msgstr "该文件中没有品种。"
+
+msgid "No symbols in the clipboard."
+msgstr "剪贴板中没有品种。"
 
 msgid "No symbols match."
 msgstr "没有匹配的品种。"
@@ -7513,6 +7522,9 @@ msgstr "价格无效。"
 msgid "That watchlist has no symbols."
 msgstr "该自选列表中没有品种。"
 
+msgid "That's too much text for a list."
+msgstr "文本太多，无法作为列表。"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "每个窗口有 {0} 种组合，超过网格上限 {1}。请缩小范围，或使用随机或贝叶斯。"
@@ -7584,6 +7596,9 @@ msgstr "图表已变化：请重新调试以跟上。"
 
 msgid "The chart reloads when you save there"
 msgstr "在那里保存后图表会重新加载"
+
+msgid "The clipboard has no text."
+msgstr "剪贴板中没有文本。"
 
 msgid "The colour picker has a Custom tab: a spectrum, a hue bar, and hex and RGB."
 msgstr "取色器新增“自定义”标签：色谱、色相条、hex 和 RGB。"

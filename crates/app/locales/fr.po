@@ -1597,6 +1597,9 @@ msgstr "Cliquez sur le + près de l'échelle de prix pour ajouter une alerte ou 
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Cliquez sur le + dans l'en-tête d'une section pour y ajouter directement un symbole."
 
+msgid "Clipboard"
+msgstr "Presse-papiers"
+
 msgid "Close"
 msgstr "Fermer"
 
@@ -2849,6 +2852,9 @@ msgstr "Fibonacci"
 
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Quinze bibliothèques officielles fonctionnent avec import, anciennes versions comprises, et bien plus de scripts publiés s'exécutent."
+
+msgid "File"
+msgstr "Fichier"
 
 msgid "Files"
 msgstr "Fichiers"
@@ -4883,6 +4889,9 @@ msgstr "Aucun symbole n'a pu être testé."
 
 msgid "No symbols in that file."
 msgstr "Aucun symbole dans ce fichier."
+
+msgid "No symbols in the clipboard."
+msgstr "Aucun symbole dans le presse-papiers."
 
 msgid "No symbols match."
 msgstr "Aucun symbole ne correspond."
@@ -7513,6 +7522,9 @@ msgstr "Ce prix n'est pas valide."
 msgid "That watchlist has no symbols."
 msgstr "Cette liste n'a aucun symbole."
 
+msgid "That's too much text for a list."
+msgstr "Trop de texte pour une liste."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Cela fait {0} combinaisons par fenêtre, plus que les {1} de la grille. Resserrez les plages ou utilisez Aléatoire ou Bayésienne."
@@ -7584,6 +7596,9 @@ msgstr "Le graphique a changé : déboguez à nouveau pour le suivre."
 
 msgid "The chart reloads when you save there"
 msgstr "Le graphique se recharge quand vous y enregistrez"
+
+msgid "The clipboard has no text."
+msgstr "Le presse-papiers ne contient pas de texte."
 
 msgid "The colour picker has a Custom tab: a spectrum, a hue bar, and hex and RGB."
 msgstr "Le sélecteur de couleurs a un onglet Personnalisé : un spectre, une barre de teinte, et hex et RGB."

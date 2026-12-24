@@ -1597,6 +1597,9 @@ msgstr "उस कीमत पर अलर्ट या क्षैतिज 
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "किसी सेक्शन के हेडर पर + क्लिक करें और सिंबल सीधे उसी में जोड़ें।"
 
+msgid "Clipboard"
+msgstr "क्लिपबोर्ड"
+
 msgid "Close"
 msgstr "बंद करें"
 
@@ -2849,6 +2852,9 @@ msgstr "फ़िबोनाची"
 
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "पंद्रह आधिकारिक लाइब्रेरी import से चलती हैं, पुराने वर्शन भी, और कहीं ज़्यादा प्रकाशित स्क्रिप्ट चलती हैं।"
+
+msgid "File"
+msgstr "फ़ाइल"
 
 msgid "Files"
 msgstr "फ़ाइलें"
@@ -4883,6 +4889,9 @@ msgstr "किसी सिंबल की जाँच नहीं हो स
 
 msgid "No symbols in that file."
 msgstr "इस फ़ाइल में कोई सिंबल नहीं है।"
+
+msgid "No symbols in the clipboard."
+msgstr "क्लिपबोर्ड में कोई सिंबल नहीं।"
 
 msgid "No symbols match."
 msgstr "कोई सिंबल मेल नहीं खाता।"
@@ -7513,6 +7522,9 @@ msgstr "यह भाव मान्य नहीं है।"
 msgid "That watchlist has no symbols."
 msgstr "उस वॉचलिस्ट में कोई सिंबल नहीं है।"
 
+msgid "That's too much text for a list."
+msgstr "एक सूची के लिए बहुत ज़्यादा टेक्स्ट।"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "प्रति विंडो {0} संयोजन हैं, ग्रिड की सीमा {1} से अधिक। रेंज घटाएँ या यादृच्छिक या बेज़ियन चुनें।"
@@ -7584,6 +7596,9 @@ msgstr "चार्ट बदल गया है: उसके साथ च�
 
 msgid "The chart reloads when you save there"
 msgstr "वहाँ सहेजने पर चार्ट फिर लोड होता है"
+
+msgid "The clipboard has no text."
+msgstr "क्लिपबोर्ड में कोई टेक्स्ट नहीं है।"
 
 msgid "The colour picker has a Custom tab: a spectrum, a hue bar, and hex and RGB."
 msgstr "रंग चयनकर्ता में कस्टम टैब है: स्पेक्ट्रम, ह्यू बार, hex और RGB।"

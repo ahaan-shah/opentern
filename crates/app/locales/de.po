@@ -1597,6 +1597,9 @@ msgstr "Klicke auf das + an der Preisskala, um bei diesem Preis einen Alarm oder
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Klicke auf das + im Kopf eines Abschnitts, um ein Symbol direkt dort hinzuzufügen."
 
+msgid "Clipboard"
+msgstr "Zwischenablage"
+
 msgid "Close"
 msgstr "Schließen"
 
@@ -2849,6 +2852,9 @@ msgstr "Fibonacci"
 
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Fünfzehn offizielle Bibliotheken funktionieren mit import, auch ältere Versionen, und viel mehr veröffentlichte Skripte laufen."
+
+msgid "File"
+msgstr "Datei"
 
 msgid "Files"
 msgstr "Dateien"
@@ -4883,6 +4889,9 @@ msgstr "Kein Symbol konnte getestet werden."
 
 msgid "No symbols in that file."
 msgstr "Keine Symbole in dieser Datei."
+
+msgid "No symbols in the clipboard."
+msgstr "Keine Symbole in der Zwischenablage."
 
 msgid "No symbols match."
 msgstr "Keine passenden Symbole."
@@ -7513,6 +7522,9 @@ msgstr "Dieser Preis ist ungültig."
 msgid "That watchlist has no symbols."
 msgstr "Diese Watchlist hat keine Symbole."
 
+msgid "That's too much text for a list."
+msgstr "Zu viel Text für eine Liste."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Das sind {0} Kombinationen pro Fenster, mehr als die {1} des Rasters. Verenge die Bereiche oder nutze Zufällig oder Bayessch."
@@ -7584,6 +7596,9 @@ msgstr "Der Chart hat sich geändert: erneut debuggen, um ihm zu folgen."
 
 msgid "The chart reloads when you save there"
 msgstr "Der Chart lädt neu, wenn du dort speicherst"
+
+msgid "The clipboard has no text."
+msgstr "Die Zwischenablage enthält keinen Text."
 
 msgid "The colour picker has a Custom tab: a spectrum, a hue bar, and hex and RGB."
 msgstr "Die Farbauswahl hat einen Tab Benutzerdefiniert: Spektrum, Farbtonleiste sowie Hex und RGB."

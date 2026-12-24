@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Import a watchlist from the clipboard.** The list's menu has Import, with File (as before) and Clipboard: copy a list of tickers, a TradingView export or a table from a spreadsheet or your broker, and it goes into the open list, read the same way as a file.
+
 ## 0.3.30 (2026-12-22)
 
 Agents can change far more of the app, with a glowing dot showing where they work, their own modes and `/` commands, and lighter, quicker messages; symbol search opens exactly what you type; hotlists cover every crypto exchange; indicator lines can be dashed or dotted; Telegram alerts are easier to read.

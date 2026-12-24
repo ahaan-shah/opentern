@@ -1597,6 +1597,9 @@ msgstr "Clique no + junto à escala de preços para adicionar um alerta ou uma l
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Clique no + do cabeçalho de uma seção para adicionar um ativo direto nela."
 
+msgid "Clipboard"
+msgstr "Área de transferência"
+
 msgid "Close"
 msgstr "Fechar"
 
@@ -2849,6 +2852,9 @@ msgstr "Fibonacci"
 
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Quinze bibliotecas oficiais funcionam com import, versões antigas também, e muito mais scripts publicados rodam."
+
+msgid "File"
+msgstr "Arquivo"
 
 msgid "Files"
 msgstr "Arquivos"
@@ -4883,6 +4889,9 @@ msgstr "Nenhum símbolo pôde ser testado."
 
 msgid "No symbols in that file."
 msgstr "Nenhum símbolo nesse arquivo."
+
+msgid "No symbols in the clipboard."
+msgstr "Nenhum ativo na área de transferência."
 
 msgid "No symbols match."
 msgstr "Nenhum símbolo encontrado."
@@ -7513,6 +7522,9 @@ msgstr "Esse preço não é válido."
 msgid "That watchlist has no symbols."
 msgstr "Essa lista não tem símbolos."
 
+msgid "That's too much text for a list."
+msgstr "Texto demais para uma lista."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "São {0} combinações por janela, mais que as {1} da grade. Reduza as faixas ou use Aleatória ou Bayesiana."
@@ -7584,6 +7596,9 @@ msgstr "O gráfico mudou: depure de novo para acompanhá-lo."
 
 msgid "The chart reloads when you save there"
 msgstr "O gráfico recarrega quando você salva lá"
+
+msgid "The clipboard has no text."
+msgstr "A área de transferência não tem texto."
 
 msgid "The colour picker has a Custom tab: a spectrum, a hue bar, and hex and RGB."
 msgstr "O seletor de cores tem uma aba Personalizado: um espectro, uma barra de matiz, e hex e RGB."

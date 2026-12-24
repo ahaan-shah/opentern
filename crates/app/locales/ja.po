@@ -1597,6 +1597,9 @@ msgstr "価格スケール横の + をクリックすると、その価格にア
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "セクションの見出しの + をクリックすると、そのセクションに直接シンボルを追加できます。"
 
+msgid "Clipboard"
+msgstr "クリップボード"
+
 msgid "Close"
 msgstr "閉じる"
 
@@ -2849,6 +2852,9 @@ msgstr "フィボナッチ"
 
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "15の公式ライブラリが旧バージョンも含めてimportで使え、動く公開スクリプトも大幅に増えました。"
+
+msgid "File"
+msgstr "ファイル"
 
 msgid "Files"
 msgstr "ファイル"
@@ -4883,6 +4889,9 @@ msgstr "テストできた銘柄はありません。"
 
 msgid "No symbols in that file."
 msgstr "このファイルに銘柄がありません。"
+
+msgid "No symbols in the clipboard."
+msgstr "クリップボードにシンボルがありません。"
 
 msgid "No symbols match."
 msgstr "一致する銘柄はありません。"
@@ -7513,6 +7522,9 @@ msgstr "その価格は無効です。"
 msgid "That watchlist has no symbols."
 msgstr "そのウォッチリストには銘柄がありません。"
 
+msgid "That's too much text for a list."
+msgstr "リストにはテキストが多すぎます。"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "期間あたり{0}通りで、グリッドの上限{1}を超えています。範囲を狭めるか、ランダムまたはベイズを使ってください。"
@@ -7584,6 +7596,9 @@ msgstr "チャートが変わりました。もう一度デバッグしてくだ
 
 msgid "The chart reloads when you save there"
 msgstr "そこで保存するとチャートが再読み込みされます"
+
+msgid "The clipboard has no text."
+msgstr "クリップボードにテキストがありません。"
 
 msgid "The colour picker has a Custom tab: a spectrum, a hue bar, and hex and RGB."
 msgstr "カラーピッカーに「カスタム」タブを追加。スペクトラム、色相バー、hexとRGB。"

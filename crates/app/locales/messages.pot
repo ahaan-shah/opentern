@@ -1597,6 +1597,9 @@ msgstr ""
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr ""
 
+msgid "Clipboard"
+msgstr ""
+
 msgid "Close"
 msgstr ""
 
@@ -2848,6 +2851,9 @@ msgid "Fibonacci"
 msgstr ""
 
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
+msgstr ""
+
+msgid "File"
 msgstr ""
 
 msgid "Files"
@@ -4882,6 +4888,9 @@ msgid "No symbol could be tested."
 msgstr ""
 
 msgid "No symbols in that file."
+msgstr ""
+
+msgid "No symbols in the clipboard."
 msgstr ""
 
 msgid "No symbols match."
@@ -7513,6 +7522,9 @@ msgstr ""
 msgid "That watchlist has no symbols."
 msgstr ""
 
+msgid "That's too much text for a list."
+msgstr ""
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr ""
@@ -7583,6 +7595,9 @@ msgid "The chart has changed: debug again to follow it."
 msgstr ""
 
 msgid "The chart reloads when you save there"
+msgstr ""
+
+msgid "The clipboard has no text."
 msgstr ""
 
 msgid "The colour picker has a Custom tab: a spectrum, a hue bar, and hex and RGB."
