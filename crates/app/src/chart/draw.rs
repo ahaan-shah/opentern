@@ -408,7 +408,7 @@ impl Tool {
             ParallelChannel | FlatTopBottom => k < 2,
             _ => false,
         };
-        joined.then(|| if k == 0 { 1 } else { k - 1 })
+        joined.then_some(if k == 0 { 1 } else { k - 1 })
     }
 
     /// Tools with a second colour on their bar: a fill, or (positions,

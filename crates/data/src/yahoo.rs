@@ -701,7 +701,7 @@ fn clean_ratio(gap: f64) -> Option<f64> {
     }
     let g = gap.abs().exp();
     let r = (g * 2.0).round() / 2.0;
-    (r >= 2.0 && (r.ln() - g.ln()).abs() < 0.03).then(|| if gap > 0.0 { r } else { 1.0 / r })
+    (r >= 2.0 && (r.ln() - g.ln()).abs() < 0.03).then_some(if gap > 0.0 { r } else { 1.0 / r })
 }
 
 impl Yahoo {
