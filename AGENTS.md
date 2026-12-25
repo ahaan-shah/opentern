@@ -95,6 +95,9 @@ refers to a section of `docs/design.md`.
   Bitfinex's terms ban using their data in an index. Built and shelved; the
   design and code are in the git-ignored `shelved/aggregate/`. Coinbase stays
   as a normal exchange (their call).
+- **No news or sentiment on charts** (the maintainer, 25 Dec 2026, issue #154): charts
+  stay clean and for analysis; headlines belong in the News panel. A sentiment
+  summary from an API is unplanned, maybe later.
 - **Every standard TradingView built-in ships by default**, plus licence-checked
   open-source community scripts. They're ported from Pine to Rust with exact numerical
   parity (§6a).
