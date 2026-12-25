@@ -7810,6 +7810,9 @@ msgstr "エージェントがもっと詳しく"
 msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr "エージェントのカーソルがチャートに描画し、パネルを操作し、エディターにコードを入力します。"
 
+msgid "The bars its script reads couldn't be loaded."
+msgstr "スクリプトが読み込むバーを読み込めませんでした。"
+
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "「実行」の隣の虫のボタンで、スクリプトをバーごとに進め、各バーでの全変数の値を表示します。"
 
@@ -7896,9 +7899,6 @@ msgstr "スクリプトがクラッシュしました。"
 
 msgid "The script failed on this symbol."
 msgstr "この銘柄でスクリプトが失敗しました。"
-
-msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
-msgstr "スクリプトが他の銘柄や短い時間足を読み込みますが、ポートフォリオの実行では読み込まれません。"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "レジェンドの下の小さなボタンでインジケーターの行を隠し、チャートを見やすくします。"

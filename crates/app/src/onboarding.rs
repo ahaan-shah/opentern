@@ -362,6 +362,7 @@ impl App {
                 symbol: s.clone(),
                 tf: day,
                 count: 60,
+                like: Default::default(),
             });
         }
         // In place of what the app follows; it asks for its own after.

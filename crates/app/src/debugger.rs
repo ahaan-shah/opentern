@@ -11,6 +11,7 @@ use crate::theme::{self, Theme};
 use crate::tip::Tip;
 use egui::{Align2, CornerRadius, FontId, Rect, Sense, Ui, pos2, vec2};
 use opentern_core::{Bar, Timeframe};
+use opentern_pine::Want;
 use opentern_series::study::Inputs;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
@@ -36,8 +37,8 @@ pub struct Trace {
     pub chart: (String, Timeframe),
     /// The series its requests read or asked for, and the longer ones of
     /// the chart's symbol (`PineStudy::older`).
-    pub feeds: Vec<(String, Timeframe)>,
-    pub older: Vec<(String, Timeframe)>,
+    pub feeds: Vec<Want>,
+    pub older: Vec<Want>,
 }
 
 impl Trace {
@@ -216,8 +217,7 @@ impl App {
 
     /// What the script in the Debug tab reads besides this chart's bars
     /// (other series, then longer ones of its own symbol).
-    #[allow(clippy::type_complexity)]
-    pub(crate) fn debug_feeds(&self) -> Option<(&[(String, Timeframe)], &[(String, Timeframe)])> {
+    pub(crate) fn debug_feeds(&self) -> Option<(&[Want], &[Want])> {
         let t = self.editor.debug.trace.as_ref()?;
         (self.debugging() && t.chart == (self.chart.symbol.id.clone(), self.chart.tf)).then_some((&t.feeds, &t.older))
     }
@@ -225,12 +225,9 @@ impl App {
     /// A feed's history came in: the script in the Debug tab runs again if
     /// it reads it.
     pub(crate) fn debug_feed_came(&mut self, key: &str) {
-        let reads = self.debug_feeds().is_some_and(|(feeds, older)| {
-            feeds
-                .iter()
-                .chain(older)
-                .any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == key)
-        });
+        let reads = self
+            .debug_feeds()
+            .is_some_and(|(feeds, older)| feeds.iter().chain(older).any(|w| w.key() == key));
         let dbg = &self.editor.debug;
         let Some(t) = dbg.trace.as_ref().filter(|_| reads && !dbg.running()) else {
             return;

@@ -7810,6 +7810,9 @@ msgstr "L'agent en sait plus"
 msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr "Le curseur de l'agent dessine sur le graphique, utilise les panneaux et écrit son code dans l'Éditeur."
 
+msgid "The bars its script reads couldn't be loaded."
+msgstr "Les barres que lit le script n'ont pas pu être chargées."
+
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Le bouton insecte à côté d’Exécuter parcourt votre script barre par barre et montre la valeur de chaque variable sur chacune."
 
@@ -7896,9 +7899,6 @@ msgstr "Le script a planté."
 
 msgid "The script failed on this symbol."
 msgstr "Le script a échoué sur ce symbole."
-
-msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
-msgstr "Le script lit d'autres symboles ou des intervalles plus courts, qu'un test de portefeuille ne charge pas."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Le petit bouton sous la légende masque les lignes des indicateurs pour voir le graphique."

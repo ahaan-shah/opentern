@@ -7810,6 +7810,9 @@ msgstr "Der Agent weiß mehr"
 msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr "Der Cursor des Agenten zeichnet auf dem Chart, bedient die Panels und tippt seinen Code in den Editor."
 
+msgid "The bars its script reads couldn't be loaded."
+msgstr "Die Balken, die das Skript liest, konnten nicht geladen werden."
+
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Der Käfer-Knopf neben Ausführen geht dein Skript Bar für Bar durch und zeigt auf jeder den Wert jeder Variablen."
 
@@ -7896,9 +7899,6 @@ msgstr "Das Skript ist abgestürzt."
 
 msgid "The script failed on this symbol."
 msgstr "Das Skript schlug bei diesem Symbol fehl."
-
-msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
-msgstr "Das Skript liest andere Symbole oder kürzere Intervalle, die ein Portfolio-Lauf nicht lädt."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Die kleine Schaltfläche unter der Legende blendet die Indikatorzeilen aus, damit du den Chart siehst."

@@ -8,12 +8,18 @@
 - **Several lines of text on drawings** (issue #160): Shift+Enter starts a new line. Drag the bar at the side of a text or a callout to set its width, and the text wraps to it; **Wrap text** in the drawing's bar turns that on and off. The agent can do both.
 
 ### Changed
+- **Longer intervals on Renko, Kagi, Line Break and Point & figure charts are the real candles** in Pine scripts, so a weekly average there is the symbol's own. They used to be put together from the bricks.
 - **The price scale stays as you set it when you change the interval** (issue #158): auto-scaling stays off if you turned it off. If the new candles would all be off the screen, the scale moves to them. Another symbol still starts on auto.
 
 ### Fixed
 - **After hours start at 1 PM on the US market's half days** (issue #155), such as Christmas Eve, and end at 5 PM: the shading used to start at 4 PM. Thanks to TheDifferentOne.
 - **No extra candle after the close on a half day** on US stocks from Yahoo with EXT off.
-- **Pine's `request.security` sees a longer interval's whole history** (issue #161): a 200-week average on a 4h chart was missing, because the weeks were built from the chart's own candles. They now go back to before the chart starts, and so do scripts with `indicator(timeframe = …)`. Thanks to JakeHPark.
+- **Pine's `request.security` sees a longer interval's whole history** (issue #161): a 200-week average on a 4h chart was missing, because the weeks were built from the chart's own candles. They now go back to before the chart starts, and so do scripts with `indicator(timeframe = …)`, also with ADJ or EXT on. Thanks to JakeHPark.
+- **The Strategy Lab's portfolio runs load what a strategy reads**: other symbols, other intervals and older weeks. Such strategies used to be refused.
+- **OpenCode's new models show up by themselves**: the list used to be read once per launch.
+- **ADJ on daily charts of US stocks** lowered the ex-dividend day's own candle as well.
+- **4h and other longer candles with EXT on** count from 4 AM on every day, also when a stock's first trade comes later.
+- **Charts on the same symbol and interval share one live feed**, so there's less to download and fewer requests count towards the exchanges' limits.
 - **`barstate.*` and `last_bar_index` inside `request.security`** and in scripts with their own timeframe go by that timeframe's bars, not the chart's, and their drawings land on the right candles.
 - **Longer intervals on a Heikin Ashi chart** were averaged twice. `ticker.standard` gives the real prices there now.
 - **Alerts from a script no longer fire for candles long past** when more history or another symbol's data comes in, and "Once per bar close" waits for the script's own bar, say a week.

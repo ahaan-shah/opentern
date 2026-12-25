@@ -16,6 +16,7 @@ use crate::universe::Universe;
 use egui::{Align, Layout, Sense, Ui, vec2};
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
 use opentern_data::Request;
+use opentern_pine::Want;
 use opentern_series::Instance;
 use opentern_series::study::{Inputs, Value, sessions};
 use serde::{Deserialize, Serialize};
@@ -544,7 +545,7 @@ struct Measured {
     trend: Vec<f64>,
     forming: bool,
     /// Series its Pine columns asked for and didn't have.
-    missing: Vec<(String, Timeframe)>,
+    missing: Vec<Want>,
 }
 
 pub struct Screener {
@@ -875,7 +876,7 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
     let now = jiff::Timestamp::now().as_millisecond();
     let market = opentern_core::calendar::Market::of(symbol);
     let forming = now < opentern_core::bartime::close_in(tf, last.time, &tz, market);
-    let mut missing: Vec<(String, Timeframe)> = Vec::new();
+    let mut missing: Vec<Want> = Vec::new();
     for (k, job) in jobs.iter().enumerate().take(MAX_SCRIPTS) {
         let field = Field::Script(k as u8);
         let plot = match job {
@@ -1077,6 +1078,7 @@ impl App {
                 symbol: s,
                 tf,
                 count: BARS,
+                like: Default::default(),
             });
         }
         self.save_screener();
@@ -1319,8 +1321,8 @@ impl App {
             return false;
         };
         let mut keys = Vec::new();
-        for (text, need) in &c.measured.missing {
-            let key = opentern_pine::feed_key(text, *need);
+        for want in &c.measured.missing {
+            let key = want.key();
             let n = self.screener.extra.asked.len() as u64;
             match self.screener.extra.asked.get(&key) {
                 Some((_, true)) => continue,
@@ -1331,9 +1333,10 @@ impl App {
                     self.screener.extra.asked.insert(key.clone(), (seq, false));
                     self.hub.send(Request::Fetch {
                         seq,
-                        symbol: self.feed_symbol(text),
-                        tf: *need,
-                        count: crate::feeds::bars_needed(&c.bars, tf, *need),
+                        symbol: self.feed_symbol(&want.symbol),
+                        tf: want.tf,
+                        count: crate::feeds::bars_needed(&c.bars, tf, want.tf),
+                        like: crate::feeds::like_of(want.cut),
                     });
                 }
             }

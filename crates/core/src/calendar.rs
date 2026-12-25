@@ -877,6 +877,33 @@ pub fn us_night_start(t: i64) -> Option<i64> {
     Some(at.to_zoned(Market::Us.tz()).ok()?.timestamp().as_millisecond())
 }
 
+/// Where a US day's longer intraday bars are counted from, `t` its first
+/// bar's time: 20:00 with a night, 4:00 with a pre-market (a thin stock's
+/// first trade may come at 4:05), else that bar. `cut`: the bars have
+/// extended hours and start inside a day, so there may have been a
+/// pre-market before them.
+pub fn us_counted_from(t: i64, cut: bool) -> i64 {
+    let four = || {
+        let z = jiff::Timestamp::from_millisecond(t).ok()?.to_zoned(Market::Us.tz());
+        local_ms(Market::Us, z.date(), Time::constant(NIGHT_TO, 0, 0, 0))
+    };
+    match us_extended(t) {
+        Some(Extended::Night) => us_night_start(t),
+        Some(Extended::Pre) => four(),
+        Some(Extended::Post) if cut => four(),
+        None if cut && us_open(t) => four(),
+        _ => None,
+    }
+    .unwrap_or(t)
+}
+
+/// Whether `t` is in US stocks' regular session.
+fn us_open(t: i64) -> bool {
+    let day = jiff::Timestamp::from_millisecond(t).map(|ts| ts.to_zoned(Market::Us.tz()).date());
+    let session = day.ok().and_then(|d| session(Market::Us, d));
+    session.is_some_and(|(open, close)| (open..close).contains(&t))
+}
+
 /// How long before local midnight a market's trading day begins: US stocks'
 /// at 20:00, when their night starts (nothing traded between then and
 /// midnight before there was one, so older bars are where they were).
@@ -1106,6 +1133,25 @@ mod tests {
         // Saturday and Thanksgiving itself.
         assert_eq!(us_extended(ms("2026-11-14T13:00:00Z")), None);
         assert_eq!(us_extended(ms("2026-11-26T13:00:00Z")), None);
+    }
+
+    #[test]
+    fn us_days_are_counted_from_their_start() {
+        // Thursday 12 Nov 2026 (New York is UTC-5).
+        let four = ms("2026-11-12T09:00:00Z");
+        for (at, from, cut) in [
+            ("2026-11-12T03:15:00Z", ms("2026-11-12T01:00:00Z"), None),
+            ("2026-11-12T09:00:00Z", four, None),
+            ("2026-11-12T09:05:00Z", four, None),
+            ("2026-11-12T14:30:00Z", ms("2026-11-12T14:30:00Z"), Some(four)),
+            ("2026-11-12T19:35:00Z", ms("2026-11-12T19:35:00Z"), Some(four)),
+            ("2026-11-12T22:00:00Z", ms("2026-11-12T22:00:00Z"), Some(four)),
+            // A Saturday has no day to be inside.
+            ("2026-11-14T15:00:00Z", ms("2026-11-14T15:00:00Z"), None),
+        ] {
+            assert_eq!(us_counted_from(ms(at), false), from, "{at}");
+            assert_eq!(us_counted_from(ms(at), true), cut.unwrap_or(from), "{at}");
+        }
     }
 
     /// The night is 20:00 to 04:00 New York, before a trading day only, and

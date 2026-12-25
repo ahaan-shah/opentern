@@ -290,7 +290,49 @@ pub type Prints = Arc<std::sync::RwLock<std::collections::HashMap<PrintKey, Prin
 /// and every script compiled with it.
 pub type Feeds = Arc<std::sync::RwLock<std::collections::HashMap<String, Arc<Vec<opentern_core::Bar>>>>>;
 
-/// The key of a feed: the symbol as the script wrote it, and the timeframe.
+/// A series a script reads or could use: a symbol as the script wrote it, a
+/// timeframe, and how its bars are made.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Want {
+    pub symbol: String,
+    pub tf: opentern_core::Timeframe,
+    pub cut: Cut,
+}
+
+/// How a feed's bars differ from the symbol's plain ones: like the bars of
+/// the chart they continue.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Cut {
+    /// Adjusted for the chart's dividends (`About::adjusted`).
+    pub adjusted: Option<u64>,
+    /// With pre- and after-hours bars.
+    pub extended: bool,
+}
+
+impl Want {
+    pub fn plain(symbol: &str, tf: opentern_core::Timeframe) -> Want {
+        Want {
+            symbol: symbol.into(),
+            tf,
+            cut: Cut::default(),
+        }
+    }
+
+    /// Where it is in [`Feeds`]. A symbol's plain bars, its adjusted ones
+    /// and those with extended hours are apart.
+    pub fn key(&self) -> String {
+        let mut k = feed_key(&self.symbol, self.tf);
+        if let Some(id) = self.cut.adjusted {
+            k.push_str(&format!("|adj:{id:x}"));
+        }
+        if self.cut.extended {
+            k.push_str("|ext");
+        }
+        k
+    }
+}
+
+/// The key of a plain feed: the symbol as the script wrote it, and the timeframe.
 pub fn feed_key(symbol: &str, tf: opentern_core::Timeframe) -> String {
     format!("{symbol}|{}", tf.label())
 }

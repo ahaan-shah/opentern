@@ -38,6 +38,7 @@ pub mod overview;
 mod pricefeed;
 pub mod provider;
 pub mod resample;
+mod shared;
 pub mod upstox;
 pub mod yahoo;
 

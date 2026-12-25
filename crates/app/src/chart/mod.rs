@@ -1427,7 +1427,9 @@ impl Chart {
     pub(crate) fn about(&self) -> opentern_series::study::About {
         opentern_series::study::About {
             kind: self.style.kind.for_scripts(),
-            adjusted: self.adj,
+            adjusted: self
+                .adjusts()
+                .map(|c| opentern_data::hub::Adjust::id_of(&c.dividends, &c.splits)),
             extended: self.shows_ext(),
             replay: self.replaying(),
             ..Default::default()
@@ -2460,14 +2462,39 @@ impl Chart {
         }
     }
 
+    /// The dividends its bars are adjusted for, when ADJ is on and there
+    /// are any.
+    fn adjusts(&self) -> Option<&opentern_data::yahoo::Corporate> {
+        self.corporate.as_ref().filter(|c| self.adj && !c.dividends.is_empty())
+    }
+
     /// The bars to show: raw, or adjusted for dividends.
     fn adjusted(&self) -> Vec<Bar> {
-        match (&self.corporate, self.adj) {
-            (Some(c), true) if !c.dividends.is_empty() => {
-                opentern_data::yahoo::dividend_adjust(&self.raw, &c.dividends, &self.sym_tz)
-            }
-            _ => self.raw.clone(),
+        match self.adjusts() {
+            Some(c) => opentern_data::yahoo::dividend_adjust(&self.raw, &c.dividends, &self.sym_tz),
+            None => self.raw.clone(),
         }
+    }
+
+    /// How to fetch bars that go with this chart's, as a script on it asks.
+    /// None when it asks for ones adjusted for other dividends than the
+    /// chart has now.
+    pub(crate) fn like(&self, cut: opentern_pine::Cut) -> Option<opentern_data::hub::Like> {
+        let adjust = match cut.adjusted {
+            None => None,
+            Some(id) => {
+                let c = self.adjusts()?;
+                let a = opentern_data::hub::Adjust {
+                    dividends: c.dividends.clone(),
+                    splits: c.splits.clone(),
+                };
+                Some(std::sync::Arc::new(a)).filter(|a| a.id() == id)
+            }
+        };
+        (adjust.is_some() == cut.adjusted.is_some()).then_some(opentern_data::hub::Like {
+            ext: cut.extended,
+            adjust,
+        })
     }
 
     /// Which of `bars` open a trading day (US stocks: with their night).

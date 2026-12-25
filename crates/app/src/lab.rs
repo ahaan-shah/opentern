@@ -24,13 +24,14 @@ use opentern_engine::quant::optimize::{self, Method, Outcome, Setup};
 use opentern_engine::quant::portfolio::{self, PortfolioResult};
 use opentern_engine::quant::walkforward::{self, WalkResult, WalkSetup};
 use opentern_engine::quant::{Objective, PValue, Param, Progress, Range, export};
+use opentern_pine::Want;
 use opentern_series::study::{Factory, InputKind, Inputs, Instance, Meta, Source, Value, within};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, channel};
-use std::time::Instant;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mode {
@@ -122,14 +123,23 @@ enum Done {
     Opt(Result<(Setup, Outcome), String>),
     Walk(Result<(Setup, WalkResult), String>),
     Mc(Result<McResult, String>),
-    Port(Result<(PortfolioResult, Vec<String>), String>),
+    Port(PortDone),
 }
+
+/// The result, and why any symbols are left out.
+type PortDone = Result<(PortfolioResult, Vec<String>), String>;
 
 struct Job {
     progress: Arc<Progress>,
     rx: Receiver<Done>,
     started: Instant,
+    /// Where a portfolio run gets the bars its scripts read: its fetches'
+    /// numbers start here.
+    series: Option<(u64, Sender<Answer>)>,
 }
+
+/// A fetch's number and what came of it.
+type Answer = (u64, Result<Vec<Bar>, String>);
 
 /// Bars being fetched for a portfolio run.
 struct PortFetch {
@@ -139,6 +149,246 @@ struct PortFetch {
     got: Vec<(Symbol, Result<Vec<Bar>, String>)>,
     target: Target,
     capital: f64,
+}
+
+/// A portfolio run's fetches: up to this many symbols, then the series
+/// their scripts read, 10,000 in all.
+const PORT_SERIES: u64 = 5_000;
+const PORT_FETCHES: u64 = 10_000;
+/// Symbols whose own series are held at a time: a script may read 200,000
+/// shorter bars of each.
+const PORT_BATCH: usize = 16;
+/// No answer for this long: what's still out counts as not loaded.
+const PORT_PATIENCE: Duration = Duration::from_secs(300);
+
+/// A symbol of a portfolio run whose script reads more than its bars.
+struct PortLeg {
+    symbol: Symbol,
+    bars: Vec<Bar>,
+    meta: &'static Meta,
+    factory: Factory,
+    /// What it reads or could use (`PineStudy::wanted`, `older`, …).
+    reads: Vec<Want>,
+}
+
+/// A symbol after a run on its own bars.
+type LegFirst = (PortLeg, Result<Broker, String>);
+
+/// The series a portfolio run's scripts read, fetched once each.
+struct PortSeries {
+    hub: crossbeam_channel::Sender<opentern_data::Request>,
+    answers: Receiver<Answer>,
+    /// The store the scripts read.
+    feeds: opentern_pine::Feeds,
+    /// Symbols a script may mean by a bare ticker.
+    known: Vec<Symbol>,
+    /// The bars asked for, by series.
+    asked: HashMap<String, usize>,
+    next: u64,
+    last: u64,
+    tf: Timeframe,
+}
+
+impl PortSeries {
+    /// The longest history any of `legs` needs of each series it reads.
+    fn needs(&self, legs: &[PortLeg]) -> HashMap<String, (Want, usize)> {
+        let mut out: HashMap<String, (Want, usize)> = HashMap::new();
+        for leg in legs {
+            for w in &leg.reads {
+                let n = crate::feeds::bars_needed(&leg.bars, self.tf, w.tf);
+                let e = out.entry(w.key()).or_insert_with(|| (w.clone(), 0));
+                e.1 = e.1.max(n);
+            }
+        }
+        out
+    }
+
+    /// Whether `leg` reads something that hasn't been asked for.
+    fn lacks(&self, leg: &PortLeg) -> bool {
+        leg.reads.iter().any(|w| !self.asked.contains_key(&w.key()))
+    }
+
+    /// Fetches what `legs` read and isn't in, as far back as `most` has it,
+    /// and waits for it. False when the run was stopped.
+    fn load(&mut self, legs: &[PortLeg], most: &HashMap<String, (Want, usize)>, p: &Progress) -> bool {
+        let mut due: HashMap<u64, String> = HashMap::new();
+        for (key, (w, n)) in self.needs(legs) {
+            let n = most.get(&key).map_or(n, |m| m.1.max(n));
+            if self.asked.get(&key).is_some_and(|had| had + crate::feeds::SHORT >= n) || self.next >= self.last {
+                continue;
+            }
+            let own = legs.iter().map(|l| l.symbol.clone());
+            let sent = self.hub.send(opentern_data::Request::Fetch {
+                seq: self.next,
+                symbol: crate::feeds::resolve(&w.symbol, self.known.iter().cloned().chain(own)),
+                tf: w.tf,
+                count: n,
+                like: crate::feeds::like_of(w.cut),
+            });
+            self.asked.insert(key.clone(), n);
+            if sent.is_ok() {
+                due.insert(self.next, key);
+            }
+            self.next += 1;
+        }
+        let mut heard = Instant::now();
+        while !due.is_empty() && heard.elapsed() < PORT_PATIENCE {
+            if p.cancelled() {
+                return false;
+            }
+            match self.answers.recv_timeout(Duration::from_millis(100)) {
+                Ok((seq, bars)) => {
+                    heard = Instant::now();
+                    if let (Some(key), Ok(bars)) = (due.remove(&seq), bars)
+                        && !bars.is_empty()
+                    {
+                        let mut feeds = self.feeds.write().unwrap_or_else(|e| e.into_inner());
+                        feeds.insert(key, Arc::new(bars));
+                    }
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                // (The app is closing.)
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return false,
+            }
+        }
+        true
+    }
+
+    /// Lets go of what only the `done` symbols read.
+    fn forget(&mut self, done: HashMap<String, (Want, usize)>, rest: &[PortLeg]) {
+        let kept = self.needs(rest);
+        let mut feeds = self.feeds.write().unwrap_or_else(|e| e.into_inner());
+        for key in done.into_keys().filter(|k| !kept.contains_key(k)) {
+            feeds.remove(&key);
+            self.asked.remove(&key);
+        }
+    }
+}
+
+/// A portfolio leg's run on its own: its broker, and what its script reads
+/// that isn't there (`Err`: it can't do without some of it).
+fn run_leg(leg: &mut PortLeg, inputs: &Inputs, tf: Timeframe) -> Result<Broker, String> {
+    let sym = &leg.symbol;
+    let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
+    let ins = inputs.normalized(leg.meta);
+    let forming_at = crate::strategy::last_bar_forming(sym, tf, &leg.bars, false)
+        .then(|| leg.bars.last().map(|b| b.time))
+        .flatten();
+    let lent = Lent::default();
+    let (inst, b) = run_instance(leg.meta, &ins, &leg.factory, &lent, &leg.bars, tf, &tz, forming_at)
+        .ok_or(nt!("The script failed on this symbol."))?;
+    let missed = missed_bars(inst.latest_state(), &sym.id, tf);
+    leg.reads = reads(inst.latest_state(), &sym.id, tf);
+    if missed {
+        return Err(nt!("The bars its script reads couldn't be loaded.").into());
+    }
+    Ok(b)
+}
+
+/// Runs every symbol of a portfolio, loading what the scripts read besides
+/// each symbol's own bars (another symbol's, another interval's): a first
+/// run says what that is.
+fn run_portfolio(f: PortFetch, mut series: PortSeries, p: &Progress) -> Done {
+    use rayon::prelude::*;
+    let n = f.got.len();
+    p.add_total(n);
+    let build = f.target.build.clone().expect("checked");
+    let extra = serde_json::json!({ "initial_capital": f.capital / n as f64 });
+    let inputs = &f.target.inputs;
+    let stopped = || LegRun::Err(nt!("Stopped.").into());
+    let mut runs: Vec<(Symbol, LegRun)> = Vec::new();
+    let mut waiting: Vec<PortLeg> = Vec::new();
+    let first: Vec<(Symbol, Result<LegFirst, String>)> = f
+        .got
+        .into_par_iter()
+        .map(|(sym, bars)| {
+            let r = bars.and_then(|bars| {
+                if p.cancelled() {
+                    return Err(nt!("Stopped.").into());
+                }
+                let (meta, factory) = build(&sym, &extra)?;
+                let mut leg = PortLeg {
+                    symbol: sym.clone(),
+                    bars,
+                    meta,
+                    factory,
+                    reads: Vec::new(),
+                };
+                let r = run_leg(&mut leg, inputs, f.tf);
+                Ok((leg, r))
+            });
+            (sym, r)
+        })
+        .collect();
+    for (sym, r) in first {
+        match r {
+            Ok((leg, _)) if !leg.reads.is_empty() => waiting.push(leg),
+            Ok((leg, r)) => {
+                p.tick();
+                runs.push((sym, r.map(|b| (leg.bars, b))));
+            }
+            Err(e) => {
+                p.tick();
+                runs.push((sym, Err(e)));
+            }
+        }
+    }
+    // A few symbols at a time, so what only they read can go again.
+    let most = series.needs(&waiting);
+    while !waiting.is_empty() {
+        let mut batch: Vec<PortLeg> = waiting.drain(..waiting.len().min(PORT_BATCH)).collect();
+        let mut done = HashMap::new();
+        while !batch.is_empty() {
+            if !series.load(&batch, &most, p) || p.cancelled() {
+                for leg in batch.drain(..).chain(waiting.drain(..)) {
+                    p.tick();
+                    runs.push((leg.symbol, stopped()));
+                }
+                break;
+            }
+            let ran: Vec<LegFirst> = std::mem::take(&mut batch)
+                .into_par_iter()
+                .map(|mut leg| {
+                    let r = run_leg(&mut leg, inputs, f.tf);
+                    (leg, r)
+                })
+                .collect();
+            for (leg, r) in ran {
+                // With the first series in, it may ask for more.
+                if series.lacks(&leg) && series.next < series.last {
+                    batch.push(leg);
+                    continue;
+                }
+                done.extend(series.needs(std::slice::from_ref(&leg)));
+                p.tick();
+                runs.push((leg.symbol, r.map(|b| (leg.bars, b))));
+            }
+        }
+        series.forget(done, &waiting);
+    }
+    let mut errors = Vec::new();
+    let ok: Vec<(String, Vec<Bar>, Broker)> = runs
+        .into_iter()
+        .filter_map(|(s, r)| match r {
+            Ok((bars, b)) => Some((s.ticker().to_string(), bars, b)),
+            Err(e) => {
+                errors.push(format!("{}: {e}", s.ticker()));
+                None
+            }
+        })
+        .collect();
+    if ok.is_empty() {
+        return Done::Port(Err(nt!("No symbol could be tested.").into()));
+    }
+    let legs: Vec<portfolio::Leg> = ok
+        .iter()
+        .map(|(s, bars, b)| portfolio::Leg {
+            symbol: s.clone(),
+            bars,
+            broker: b,
+        })
+        .collect();
+    Done::Port(Ok((portfolio::combine(&legs), errors)))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -228,6 +478,8 @@ struct Target {
     inputs: Inputs,
     factory: Factory,
     build: Option<Build>,
+    /// Where scripts compiled by `build` look for other series.
+    feeds: opentern_pine::Feeds,
     lent: Lent,
     tf: Timeframe,
     /// The exchange's time zone: its trading days.
@@ -296,17 +548,38 @@ fn run_instance(
     .flatten()
 }
 
-/// Whether a run read bars it didn't get: another symbol's, or shorter ones
-/// (the bar magnifier's only make fills finer).
-fn missed_bars(state: Option<&dyn std::any::Any>, own: &str, tf: Timeframe) -> bool {
-    let Some(p) = state.and_then(|s| s.downcast_ref::<opentern_pine::PineStudy>()) else {
-        return false;
-    };
-    let finer = p
-        .broker()
+fn pine(state: Option<&dyn std::any::Any>) -> Option<&opentern_pine::PineStudy> {
+    state.and_then(|s| s.downcast_ref())
+}
+
+/// The shorter bars of its own the bar magnifier reads: they only make
+/// fills finer, and a portfolio run doesn't load them.
+fn finer(p: &opentern_pine::PineStudy, tf: Timeframe) -> Option<Timeframe> {
+    p.broker()
         .filter(|b| b.props.magnifier)
-        .and_then(|_| opentern_engine::magnifier_tf(tf));
-    p.wanted().iter().any(|(s, t)| !(s == own && Some(*t) == finer))
+        .and_then(|_| opentern_engine::magnifier_tf(tf))
+}
+
+/// Whether a run read bars it didn't get: another symbol's, or shorter ones.
+fn missed_bars(state: Option<&dyn std::any::Any>, own: &str, tf: Timeframe) -> bool {
+    pine(state).is_some_and(|p| {
+        let finer = finer(p, tf);
+        p.wanted().iter().any(|w| !(w.symbol == own && Some(w.tf) == finer))
+    })
+}
+
+/// The series a run's script reads besides the bars it runs on, or could
+/// use, there or not.
+fn reads(state: Option<&dyn std::any::Any>, own: &str, tf: Timeframe) -> Vec<Want> {
+    let Some(p) = pine(state) else { return Vec::new() };
+    let finer = finer(p, tf);
+    let mut out: Vec<Want> = Vec::new();
+    for w in p.wanted().iter().chain(p.read_feeds()).chain(p.older()) {
+        if !(w.symbol == own && Some(w.tf) == finer) && !out.contains(w) {
+            out.push(w.clone());
+        }
+    }
+    out
 }
 
 /// A sensible starting range for an input.
@@ -413,13 +686,15 @@ impl App {
             );
         };
         let script = self.scripts.iter().find(|r| r.uid == Some(run.uid));
-        let build = script.and_then(|s| self.strategy_builder(s));
+        let feeds = opentern_pine::Feeds::default();
+        let build = script.and_then(|s| self.strategy_builder(s, &feeds));
         Ok(Target {
             uid: run.uid,
             meta: study.inst.meta,
             inputs: study.inst.inputs.clone(),
             factory,
             build,
+            feeds,
             lent: {
                 let (links, real) = self.chart.lent_to(run.uid);
                 Lent {
@@ -445,7 +720,8 @@ impl App {
 
     /// Compiles a script for another symbol with properties overridden
     /// (portfolio runs), whatever its language.
-    fn strategy_builder(&self, run: &crate::scripting::ScriptRun) -> Option<Build> {
+    /// Pine scripts read other series from `feeds`.
+    fn strategy_builder(&self, run: &crate::scripting::ScriptRun, feeds: &opentern_pine::Feeds) -> Option<Build> {
         let src = std::fs::read_to_string(self.scripts_dir().join(&run.file)).ok()?;
         let file = run.file.clone();
         let over = self.strategy_overrides(&file);
@@ -453,10 +729,11 @@ impl App {
             crate::scripting::Lang::Pine => {
                 let libraries = self.pine_env_for(&self.chart.symbol).libraries;
                 let envs: Arc<dyn Fn(&Symbol) -> opentern_pine::Env + Send + Sync> = {
-                    let libs = libraries.clone();
+                    let (libs, feeds) = (libraries.clone(), feeds.clone());
                     Arc::new(move |s: &Symbol| {
                         let mut e = crate::pine_host::env_of(s);
                         e.libraries = libs.clone();
+                        e.feeds = feeds.clone();
                         e
                     })
                 };
@@ -550,6 +827,7 @@ impl App {
             progress,
             rx,
             started: Instant::now(),
+            series: None,
         });
         self.lab.status = nt!("Running…").into();
     }
@@ -621,14 +899,16 @@ impl App {
             .map(|r| r.broker.props.initial_capital)
             .unwrap_or(1_000_000.0);
         self.lab.runs += 1;
-        let seq_base = (1 << 41) + self.lab.runs * 10_000;
+        let seq_base = (1 << 41) + self.lab.runs * PORT_FETCHES;
         let tf = target.tf;
+        let symbols: Vec<Symbol> = symbols.into_iter().take(PORT_SERIES as usize).collect();
         for (k, s) in symbols.iter().enumerate() {
             self.hub.send(opentern_data::Request::Fetch {
                 seq: seq_base + k as u64,
                 symbol: s.clone(),
                 tf,
                 count: self.lab.setup.port_bars.clamp(100, 20_000),
+                like: Default::default(),
             });
         }
         self.lab.status = msg!("Loading {} symbols…", symbols.len());
@@ -644,8 +924,15 @@ impl App {
 
     /// Bars for a portfolio run arrived.
     pub(crate) fn lab_fetched(&mut self, seq: u64, id: &str, result: Result<Vec<Bar>, String>) {
+        // One of the series the run's scripts read.
+        if let Some((base, tx)) = self.lab.job.as_ref().and_then(|j| j.series.as_ref())
+            && (*base..base + PORT_FETCHES - PORT_SERIES).contains(&seq)
+        {
+            let _ = tx.send((seq, result));
+            return;
+        }
         let Some(f) = &mut self.lab.fetch else { return };
-        if seq < f.seq_base || seq >= f.seq_base + 10_000 {
+        if seq < f.seq_base || seq >= f.seq_base + PORT_SERIES {
             return;
         }
         let Some(sym) = f.want.iter().find(|s| s.id == id).cloned() else {
@@ -660,66 +947,22 @@ impl App {
             return;
         }
         let Some(f) = self.lab.fetch.take() else { return };
-        let n = f.got.len();
-        self.lab_start(move |p| {
-            p.add_total(n);
-            let build = f.target.build.clone().expect("checked");
-            let each = f.capital / n as f64;
-            let extra = serde_json::json!({ "initial_capital": each });
-            use rayon::prelude::*;
-            let runs: Vec<(Symbol, LegRun)> = f
-                .got
-                .into_par_iter()
-                .map(|(sym, bars)| {
-                    let r = bars.and_then(|bars| {
-                        if p.cancelled() {
-                            return Err(nt!("Stopped.").into());
-                        }
-                        let (meta, factory) = build(&sym, &extra)?;
-                        let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-                        let ins = f.target.inputs.normalized(meta);
-                        let forming_at = crate::strategy::last_bar_forming(&sym, f.tf, &bars, false)
-                            .then(|| bars.last().map(|b| b.time))
-                            .flatten();
-                        let (inst, b) =
-                            run_instance(meta, &ins, &factory, &Lent::default(), &bars, f.tf, &tz, forming_at)
-                                .ok_or(nt!("The script failed on this symbol."))?;
-                        if missed_bars(inst.latest_state(), &sym.id, f.tf) {
-                            return Err(
-                                nt!("The script reads other symbols or shorter intervals, which a portfolio run doesn't load.")
-                                    .into(),
-                            );
-                        }
-                        Ok((bars, b))
-                    });
-                    p.tick();
-                    (sym, r)
-                })
-                .collect();
-            let mut errors = Vec::new();
-            let ok: Vec<(String, Vec<Bar>, Broker)> = runs
-                .into_iter()
-                .filter_map(|(s, r)| match r {
-                    Ok((bars, b)) => Some((s.ticker().to_string(), bars, b)),
-                    Err(e) => {
-                        errors.push(format!("{}: {e}", s.ticker()));
-                        None
-                    }
-                })
-                .collect();
-            if ok.is_empty() {
-                return Done::Port(Err(nt!("No symbol could be tested.").into()));
-            }
-            let legs: Vec<portfolio::Leg> = ok
-                .iter()
-                .map(|(s, bars, b)| portfolio::Leg {
-                    symbol: s.clone(),
-                    bars,
-                    broker: b,
-                })
-                .collect();
-            Done::Port(Ok((portfolio::combine(&legs), errors)))
-        });
+        let (tx, answers) = channel();
+        let base = f.seq_base + PORT_SERIES;
+        let series = PortSeries {
+            hub: self.hub.sender(),
+            answers,
+            feeds: f.target.feeds.clone(),
+            known: self.watchlists.iter().flat_map(|w| w.symbols()).collect(),
+            asked: HashMap::new(),
+            next: base,
+            last: f.seq_base + PORT_FETCHES,
+            tf: f.tf,
+        };
+        self.lab_start(move |p| run_portfolio(f, series, &p));
+        if let Some(j) = &mut self.lab.job {
+            j.series = Some((base, tx));
+        }
     }
 
     /// For stills (`OPENTERN_STILL=lab:<mode>`): picks the mode, varies the
@@ -2482,6 +2725,7 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
             inputs: meta.default_inputs(),
             factory: script.factory(),
             build: None,
+            feeds: Default::default(),
             lent: Lent::default(),
             tf: Timeframe::parse("1h").expect("tf"),
             tz: jiff::tz::TimeZone::UTC,
@@ -2705,6 +2949,200 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
         // Exports land in the workspace.
         d.app.lab_export(false);
         assert!(d.app.lab.status.starts_with("Saved to"), "{}", d.app.lab.status);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A portfolio run of `src` over three symbols whose series `answer`
+    /// makes, and what was fetched.
+    fn portfolio_of(
+        src: &'static str,
+        answer: impl Fn(&Symbol, Timeframe, usize) -> Option<Result<Vec<Bar>, String>>,
+        cancel: bool,
+    ) -> (PortDone, Vec<(String, String)>) {
+        let feeds = opentern_pine::Feeds::default();
+        let store = feeds.clone();
+        let build: Build = Arc::new(move |s: &Symbol, extra: &serde_json::Value| {
+            let mut e = crate::pine_host::env_of(s);
+            e.feeds = store.clone();
+            let script = opentern_pine::compile(src, "p.pine", e)
+                .map_err(|e| e.to_string())?
+                .with_props(extra);
+            Ok((script.meta(), script.factory()))
+        });
+        let symbols: Vec<Symbol> = ["BINANCE:BTCUSDT", "BINANCE:ETHUSDT", "BINANCE:SOLUSDT"]
+            .iter()
+            .map(|id| crate::feeds::resolve(id, []))
+            .collect();
+        let (meta, factory) = build(&symbols[0], &serde_json::json!({})).unwrap();
+        let tf = Timeframe::parse("1h").unwrap();
+        let f = PortFetch {
+            seq_base: 0,
+            tf,
+            want: symbols.clone(),
+            got: symbols.iter().map(|s| (s.clone(), Ok(hours(400, 600)))).collect(),
+            target: Target {
+                uid: 1,
+                meta,
+                inputs: meta.default_inputs(),
+                factory,
+                build: Some(build),
+                feeds: feeds.clone(),
+                lent: Lent::default(),
+                tf,
+                tz: jiff::tz::TimeZone::UTC,
+                forming_at: None,
+            },
+            capital: 30_000.0,
+        };
+        let (hub, requests) = crossbeam_channel::unbounded();
+        let (tx, answers) = channel();
+        let series = PortSeries {
+            hub,
+            answers,
+            feeds: feeds.clone(),
+            known: Vec::new(),
+            asked: HashMap::new(),
+            next: PORT_SERIES,
+            last: PORT_FETCHES,
+            tf,
+        };
+        let progress = Progress::default();
+        let mut asked = Vec::new();
+        let done = std::thread::scope(|s| {
+            let run = s.spawn(|| run_portfolio(f, series, &progress));
+            // (Ends when the run lets go of its sender.)
+            for r in requests {
+                let opentern_data::Request::Fetch {
+                    seq, symbol, tf, count, ..
+                } = r
+                else {
+                    panic!("only fetches")
+                };
+                asked.push((symbol.id.clone(), tf.label()));
+                if cancel {
+                    progress.cancel.store(true, Ordering::Relaxed);
+                } else if let Some(a) = answer(&symbol, tf, count) {
+                    tx.send((seq, a)).unwrap();
+                }
+            }
+            run.join().unwrap()
+        });
+        // Nothing is kept once every symbol has run.
+        assert!(cancel || feeds.read().unwrap().is_empty());
+        let Done::Port(r) = done else { panic!("a portfolio") };
+        asked.sort();
+        (r, asked)
+    }
+
+    /// Hourly bars `from..from + n` of a rising price.
+    fn hours(from: i64, n: i64) -> Vec<Bar> {
+        (from..from + n)
+            .map(|i| Bar {
+                time: 1_704_067_200_000 + i * 3_600_000,
+                open: 100.0 + i as f64,
+                high: 101.5 + i as f64,
+                low: 99.0 + i as f64,
+                close: 101.0 + i as f64,
+                volume: 1.0,
+                quote_volume: None,
+            })
+            .collect()
+    }
+
+    /// A portfolio run loads what its script reads: another symbol, and days
+    /// from before the run's first bar. Each series is fetched once.
+    #[test]
+    fn a_portfolio_loads_what_its_script_reads() {
+        const READS: &str = "//@version=6\nstrategy(\"P\")\n\
+            d = request.security(syminfo.tickerid, \"1D\", ta.sma(close, 15))\n\
+            o = request.security(\"BINANCE:XRPUSDT\", timeframe.period, close)\n\
+            if bar_index == 2 and not na(d) and not na(o)\n    strategy.entry(\"L\", strategy.long)\n\
+            if bar_index == 9\n    strategy.close(\"L\")\n";
+        let days = || -> Vec<Bar> {
+            hours(0, 1008)
+                .chunks(24)
+                .map(|c| Bar {
+                    close: c[23].close,
+                    high: c[23].high,
+                    ..c[0]
+                })
+                .collect()
+        };
+        let (r, asked) = portfolio_of(
+            READS,
+            |_, tf, _| Some(Ok(if tf.is_intraday() { hours(0, 1000) } else { days() })),
+            false,
+        );
+        let (port, errors) = r.unwrap();
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(port.legs.len(), 3);
+        // Every symbol had its 15-day average on the third bar, and traded.
+        assert_eq!(port.total_trades, 3);
+        let id = |s: &str| format!("BINANCE:{s}USDT");
+        let day = Timeframe::parse("1D").unwrap().label();
+        let hour = Timeframe::parse("1h").unwrap().label();
+        let mut want = vec![
+            (id("BTC"), day.clone()),
+            (id("ETH"), day.clone()),
+            (id("SOL"), day),
+            (id("XRP"), hour),
+        ];
+        want.sort();
+        assert_eq!(asked, want);
+
+        // One it can't do without didn't load: it says so. Older days that
+        // didn't are only missing.
+        let (r, _) = portfolio_of(
+            READS,
+            |s, _, _| (s.id != id("XRP")).then(|| Ok(days())).or(Some(Err("down".into()))),
+            false,
+        );
+        assert_eq!(r.err().as_deref(), Some("No symbol could be tested."));
+        let (r, _) = portfolio_of(
+            READS,
+            |_, tf, _| {
+                Some(if tf.is_intraday() {
+                    Ok(hours(0, 1000))
+                } else {
+                    Err("down".into())
+                })
+            },
+            false,
+        );
+        let (port, errors) = r.unwrap();
+        assert!(errors.is_empty() && port.legs.len() == 3 && port.total_trades == 0);
+
+        // Stop while they load: it stops.
+        let (r, _) = portfolio_of(READS, |_, _, _| None, true);
+        assert!(r.is_err());
+    }
+
+    /// The same in the app, on the demo's prices.
+    #[test]
+    fn a_portfolio_run_fetches_from_the_hub() {
+        let mut d = crate::drive::Driver::new("lab-reads");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("reads.pine"),
+            "//@version=6\nstrategy(\"Reads\")\n\
+             w = request.security(syminfo.tickerid, \"1W\", ta.sma(close, 30))\n\
+             e = request.security(\"BINANCE:ETHUSDT\", timeframe.period, close)\n\
+             if bar_index == 5 and not na(w) and not na(e)\n    strategy.entry(\"L\", strategy.long)\n\
+             if bar_index == 9\n    strategy.close(\"L\")\n",
+        )
+        .unwrap();
+        d.app.set_interval(Timeframe::parse("1h").unwrap());
+        d.app.add_script("reads.pine");
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+        d.app.lab.setup.mode = Mode::Portfolio;
+        d.app.lab.setup.port_bars = 500;
+        d.app.lab_run();
+        d.wait(|a| a.lab.job.is_none() && a.lab.fetch.is_none());
+        let port = d.app.lab.port.as_ref().expect("ran");
+        assert!(d.app.lab.port_errors.is_empty(), "{:?}", d.app.lab.port_errors);
+        assert!(port.legs.len() >= 2);
+        assert_eq!(port.total_trades, port.legs.len());
         assert_eq!(d.app.panics, 0);
     }
 }

@@ -114,6 +114,7 @@ impl App {
             symbol: sym,
             tf: Timeframe::parse("1M").expect("valid"),
             count: MONTHS,
+            like: Default::default(),
         });
     }
 
@@ -139,6 +140,7 @@ impl App {
             symbol: sym,
             tf: Timeframe::parse("1D").expect("valid"),
             count: DAYS,
+            like: Default::default(),
         });
     }
 

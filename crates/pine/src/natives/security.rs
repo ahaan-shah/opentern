@@ -10,14 +10,14 @@
 //!
 //! The chart's own symbol at the same or a longer interval is built from
 //! the chart's bars, after the history from before them (`seed`); anything
-//! else comes from `Env::feeds`.
+//! else comes from `Env::feeds`, and so do the longer bars on a chart of
+//! bricks (Renko and the like), which can't give them.
 
 use crate::compile::{Sec, SecBody};
-use crate::feed_key;
 use crate::run::{Frame, G, Phase, Place, Ring, Stop, X, close_in, day_key, market_of, open_in, session_day};
 use crate::value::V;
 use crate::{
-    Env,
+    Cut, Env, Want,
     natives::{HEIKIN_ASHI, STANDARD, parse_tf},
 };
 use opentern_core::calendar::Market;
@@ -239,15 +239,21 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
     let lookahead = !sec.lower && truthy(&x.eval(&sec.lookahead, f, root)?);
     let mut fed = all || sec.lower || symbol.is_some() || approx_ms(tf) < approx_ms(here);
     let mut real = false;
+    let mut cut = Cut::default();
     if symbol.is_none() && !fed {
         if x.g.kind == ChartKind::HeikinAshi && x.g.real.is_some() && x.g.sec_nest == 0 {
             // A Heikin Ashi chart: its longer bars are Heikin Ashi bars of
             // the real ones, and its own are the chart's.
             real = standard || tf != here;
             ha = real && !standard;
-        } else if standard && (x.g.kind != ChartKind::Standard || x.g.adjusted) {
+        } else if standard && (x.g.kind != ChartKind::Standard || x.g.adjusted.is_some()) {
             // Bricks and the like can't give the real bars back.
             fed = true;
+        } else if x.g.on_bricks() && tf != here && here == x.g.main_tf && x.g.env.tickerid == x.p.env.tickerid {
+            // Nor longer ones: a week of bricks isn't the week. (Inside
+            // another request, only when that runs on the bricks too.)
+            fed = true;
+            cut = x.g.own_cut(tf);
         }
     }
 
@@ -283,7 +289,7 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
         Some((k, v)) if *k == now && !sec.lower => Ok(v.clone()),
         _ => {
             let r = if fed {
-                from_feed(x, body, &mut st, symbol.as_deref(), (gaps, lookahead, sec.lower))
+                from_feed(x, body, &mut st, (symbol.as_deref(), cut), (gaps, lookahead, sec.lower))
             } else {
                 from_chart(x, body, &mut st, gaps, lookahead, real)
             };
@@ -631,18 +637,15 @@ fn from_feed(
     x: &mut X,
     sec: &SecBody,
     st: &mut SecState,
-    symbol: Option<&str>,
+    (symbol, cut): (Option<&str>, Cut),
     (gaps, lookahead, lower): (bool, bool, bool),
 ) -> Result<V, Stop> {
-    let symbol = symbol.unwrap_or(&x.g.env.tickerid).to_string();
-    let feed = {
-        let key = feed_key(&symbol, st.tf);
-        x.g.env.feeds.read().ok().and_then(|m| m.get(&key).cloned())
+    let want = Want {
+        symbol: symbol.unwrap_or(&x.g.env.tickerid).to_string(),
+        tf: st.tf,
+        cut,
     };
-    let Some(feed) = feed else {
-        if !x.g.wanted.iter().any(|(s, t)| *s == symbol && *t == st.tf) {
-            x.g.wanted.push((symbol, st.tf));
-        }
+    let Some(feed) = x.g.feed(want) else {
         return Ok(if lower {
             let shape = probe(x, sec, st)?;
             lower_arrays(x, Vec::new(), &shape)
@@ -650,9 +653,6 @@ fn from_feed(
             V::Na
         });
     };
-    if !x.g.feeds_read.iter().any(|(s, t)| *s == symbol && *t == st.tf) {
-        x.g.feeds_read.push((symbol.clone(), st.tf));
-    }
     let bar = x.g.bar();
     let (from, to) = (x.g.open_time(bar.time), x.g.close_time(bar.time));
     let opens = |st: &SecState, b: &Bar| open_in(st.tf, b.time, &st.tz, st.market);

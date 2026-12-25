@@ -1,7 +1,8 @@
 //! The data hub: the UI sends requests, and background threads answer with
-//! events. One session thread per open chart (cache first, then network,
-//! then the live stream, reconnecting as needed), one thread for watchlist
-//! quotes, one for symbol search. Nothing here blocks the UI.
+//! events. One session thread per symbol and interval on show, whatever
+//! shows it (cache first, then network, then the live stream, reconnecting
+//! as needed; `shared.rs`), one thread for watchlist quotes, one for symbol
+//! search. Nothing here blocks the UI.
 
 use crate::binance::Binance;
 use crate::cache::Cache;
@@ -10,6 +11,7 @@ use crate::creds::{Market, Source};
 use crate::demo::{self, Demo};
 use crate::provider::{Error, Live, Provider};
 use crate::resample;
+use crate::shared::{Shape, Shared, State};
 use crate::yahoo::Yahoo;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use jiff::tz::TimeZone;
@@ -75,6 +77,7 @@ pub enum Request {
         symbol: Symbol,
         tf: Timeframe,
         count: usize,
+        like: Like,
     },
     /// A company's fundamentals (custom indices).
     Fundamentals {
@@ -107,6 +110,51 @@ pub enum Request {
     Funding {
         symbol: Symbol,
     },
+}
+
+/// How a one-off fetch's bars are made, to go with a chart's: plain by
+/// default.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Like {
+    /// With pre- and after-hours bars, on intervals that have them (EXT).
+    pub ext: bool,
+    /// Adjusted for these dividends (ADJ), and for the splits the prices
+    /// don't reflect yet. Weeks and months are built from adjusted days: a
+    /// dividend inside one moves only the days before it.
+    pub adjust: Option<Arc<Adjust>>,
+}
+
+/// Dividends and splits: (day, amount or ratio).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Adjust {
+    pub dividends: Vec<(i64, f64)>,
+    pub splits: Vec<(i64, f64)>,
+}
+
+impl Adjust {
+    /// Tells one list from another: bars adjusted for different ones don't
+    /// go together.
+    pub fn id(&self) -> u64 {
+        Adjust::id_of(&self.dividends, &self.splits)
+    }
+
+    pub fn id_of(dividends: &[(i64, f64)], splits: &[(i64, f64)]) -> u64 {
+        // FNV-1a over the dates' and amounts' bits.
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        let mut eat = |v: u64| {
+            for b in v.to_le_bytes() {
+                h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+            }
+        };
+        for list in [dividends, splits] {
+            eat(list.len() as u64);
+            for (day, v) in list {
+                eat(*day as u64);
+                eat(v.to_bits());
+            }
+        }
+        h
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -259,13 +307,13 @@ impl Hub {
 }
 
 #[derive(Clone)]
-struct Out {
+pub(crate) struct Out {
     tx: Sender<Event>,
     wake: Waker,
 }
 
 impl Out {
-    fn send(&self, e: Event) {
+    pub(crate) fn send(&self, e: Event) {
         if self.tx.send(e).is_ok() {
             (self.wake)();
         }
@@ -273,44 +321,172 @@ impl Out {
 }
 
 enum Cmd {
-    More,
+    /// Older bars for this viewer.
+    More(u64),
     Stop,
 }
 
-/// A chart's session, as the manager holds it.
-struct SessionHandle {
-    cmds: Sender<Cmd>,
-    /// Set when the chart closes (another symbol picked): its downloads
-    /// stop at their next request (`limits::set_cancel`) instead of
-    /// fetching history nobody will see.
-    cancel: Arc<AtomicBool>,
+/// What a session serves. Two charts with the same key get the same bars,
+/// so they share it. Everything a session settles when it starts is in
+/// here: what reopens a chart on the same symbol to change any of it gets
+/// a new session, not the old one back.
+#[derive(Clone, PartialEq)]
+struct FeedKey {
+    id: String,
+    kind: opentern_core::AssetKind,
+    timezone: String,
+    /// Demo prices are rounded to it (0 otherwise: it can differ between
+    /// two charts of one symbol).
+    tick_size: f64,
+    tf: Timeframe,
+    ext: bool,
+    /// A delisted pair opened as it is (`keep`).
+    kept: bool,
+    /// The custom indices' weights it was made with (`customs_changed`; 0
+    /// without one).
+    customs: u64,
+    /// The proxy it connects through.
+    route: opentern_core::net::Route,
 }
 
-impl SessionHandle {
-    fn stop(self) {
+impl FeedKey {
+    fn new(symbol: &Symbol, tf: Timeframe, ext: bool, demo: bool) -> FeedKey {
+        FeedKey {
+            id: symbol.id.clone(),
+            kind: symbol.kind,
+            timezone: symbol.timezone.clone(),
+            tick_size: if demo { symbol.tick_size } else { 0.0 },
+            tf,
+            ext: ext && has_ext(symbol, tf, demo),
+            kept: kept(&symbol.id),
+            customs: if symbol.id.contains(crate::expr::CUSTOM) {
+                crate::expr::customs_changed()
+            } else {
+                0
+            },
+            route: opentern_core::net::route(),
+        }
+    }
+}
+
+/// After a cache name: the series with pre- and after-hours bars.
+const EXT_CACHE: &str = "#ext";
+
+/// Whether EXT changes a chart's bars: US stocks and funds on intraday
+/// intervals have pre- and after-hours ones.
+fn has_ext(symbol: &Symbol, tf: Timeframe, demo: bool) -> bool {
+    !demo && tf.is_intraday() && opentern_core::calendar::Market::of(symbol) == opentern_core::calendar::Market::Us
+}
+
+/// A session, as the manager holds it.
+struct Feed {
+    key: FeedKey,
+    symbol: Symbol,
+    shared: Arc<Shared>,
+    cmds: Sender<Cmd>,
+    /// Set when the last chart closes (another symbol picked): its
+    /// downloads stop at their next request (`limits::set_cancel`) instead
+    /// of fetching history nobody will see.
+    cancel: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Feed {
+    /// Stops it; who was looking.
+    fn stop(self) -> Vec<u64> {
+        let charts = self.shared.empty();
         self.cancel.store(true, Ordering::Relaxed);
         let _ = self.cmds.send(Cmd::Stop);
+        charts
+    }
+
+    fn ended(&self) -> bool {
+        self.thread.as_ref().is_none_or(|t| t.is_finished())
+    }
+}
+
+/// The open sessions. Only the manager adds and removes viewers.
+struct Feeds {
+    list: Vec<Feed>,
+    dir: PathBuf,
+    demo: bool,
+    out: Out,
+}
+
+impl Feeds {
+    fn start(&mut self, symbol: Symbol, tf: Timeframe, ext: bool, charts: &[u64]) {
+        let key = FeedKey::new(&symbol, tf, ext, self.demo);
+        let shared = Arc::new(Shared::new(charts, self.out.clone()));
+        let (cmds, cmd_rx) = unbounded();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (flag, dir, demo, out) = (cancel.clone(), self.dir.clone(), self.demo, self.out.clone());
+        let (asked, sh, ext) = (symbol.clone(), shared.clone(), key.ext);
+        let thread = std::thread::Builder::new()
+            .name(format!("data-{}", symbol.ticker()))
+            .spawn(move || {
+                crate::limits::set_cancel(flag);
+                let symbol = carry_on(&dir, demo, vec![asked.clone()], &out).remove(0);
+                if symbol.id != asked.id {
+                    sh.replaced(asked, symbol.clone());
+                }
+                Session::run(sh, symbol, tf, ext, dir, demo, cmd_rx)
+            })
+            .ok();
+        self.list.push(Feed {
+            key,
+            symbol,
+            shared,
+            cmds,
+            cancel,
+            thread,
+        });
+    }
+
+    fn open(&mut self, chart: u64, symbol: Symbol, tf: Timeframe, ext: bool) {
+        self.close(chart);
+        let key = FeedKey::new(&symbol, tf, ext, self.demo);
+        let Some(i) = self.list.iter().position(|f| f.key == key) else {
+            return self.start(symbol, tf, ext, &[chart]);
+        };
+        // One that gave up (no such bars) or crashed starts over for all.
+        if self.list[i].ended() {
+            let mut charts = self.list.swap_remove(i).stop();
+            charts.push(chart);
+            return self.start(symbol, tf, ext, &charts);
+        }
+        self.list[i].shared.join(chart);
+    }
+
+    fn close(&mut self, chart: u64) {
+        if let Some(i) = self.list.iter().position(|f| f.shared.has(chart))
+            && self.list[i].shared.leave(chart)
+        {
+            self.list.swap_remove(i).stop();
+        }
+    }
+
+    fn more(&self, chart: u64) {
+        if let Some(f) = self.list.iter().find(|f| f.shared.has(chart)) {
+            let _ = f.cmds.send(Cmd::More(chart));
+        }
+    }
+
+    /// Every session again (they may come from another source now).
+    fn restart(&mut self) {
+        for f in std::mem::take(&mut self.list) {
+            let (symbol, tf, ext) = (f.symbol.clone(), f.key.tf, f.key.ext);
+            let charts = f.stop();
+            self.start(symbol, tf, ext, &charts);
+        }
     }
 }
 
 fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
-    let mut sessions: HashMap<u64, SessionHandle> = HashMap::new();
-    // What each chart shows, to restart it when keys change.
-    let mut opened: HashMap<u64, (Symbol, Timeframe, bool)> = HashMap::new();
-    let spawn = |chart: u64, symbol: Symbol, tf: Timeframe, ext: bool| -> Option<SessionHandle> {
-        let (tx, cmd_rx) = unbounded();
-        let (dir, out) = (dir.clone(), out.clone());
-        let cancel = Arc::new(AtomicBool::new(false));
-        let flag = cancel.clone();
-        std::thread::Builder::new()
-            .name(format!("data-{}", symbol.ticker()))
-            .spawn(move || {
-                crate::limits::set_cancel(flag);
-                let symbol = carry_on(&dir, demo, vec![symbol], &out).remove(0);
-                Session::run(chart, symbol, tf, ext, dir, demo, cmd_rx, out)
-            })
-            .ok()
-            .map(|_| SessionHandle { cmds: tx, cancel })
+    let mut feeds = Feeds {
+        list: Vec::new(),
+        dir: dir.clone(),
+        demo,
+        out: out.clone(),
     };
     let mut quotes: Option<Sender<QuoteCmd>> = None;
     let (search_tx, search_rx) = unbounded::<(u64, String, SearchFilter)>();
@@ -323,14 +499,14 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
     }
     // A few threads answer one-off fetches, so a screener over a hundred
     // symbols doesn't start a hundred threads.
-    let (fetch_tx, fetch_rx) = unbounded::<(u64, Symbol, Timeframe, usize)>();
+    let (fetch_tx, fetch_rx) = unbounded::<(u64, Symbol, Timeframe, usize, Like)>();
     for k in 0..4 {
         let (dir, out, rx) = (dir.clone(), out.clone(), fetch_rx.clone());
         let _ = std::thread::Builder::new()
             .name(format!("data-fetch-{k}"))
             .spawn(move || {
-                for (seq, symbol, tf, count) in rx {
-                    let result = fetch_once(&dir, demo, &symbol, tf, count);
+                for (seq, symbol, tf, count, like) in rx {
+                    let result = fetch_like(&dir, demo, &symbol, tf, count, &like).map_err(|e| e.to_string());
                     out.send(Event::Fetched {
                         seq,
                         symbol: symbol.id.clone(),
@@ -359,8 +535,14 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
     }
     for req in rx {
         match req {
-            Request::Fetch { seq, symbol, tf, count } => {
-                let _ = fetch_tx.send((seq, symbol, tf, count));
+            Request::Fetch {
+                seq,
+                symbol,
+                tf,
+                count,
+                like,
+            } => {
+                let _ = fetch_tx.send((seq, symbol, tf, count, like));
             }
             Request::Fundamentals { seq, symbol } => {
                 let _ = fund_tx.send((seq, symbol));
@@ -412,10 +594,6 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                 });
             }
             Request::Open { chart, symbol, tf, ext } => {
-                if let Some(old) = sessions.remove(&chart) {
-                    old.stop();
-                }
-                opened.insert(chart, (symbol.clone(), tf, ext));
                 if symbol.min_qty == 0.0
                     && !demo
                     && !crate::binance::is_perp(&symbol)
@@ -429,21 +607,10 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                         }
                     });
                 }
-                if let Some(tx) = spawn(chart, symbol, tf, ext) {
-                    sessions.insert(chart, tx);
-                }
+                feeds.open(chart, symbol, tf, ext);
             }
-            Request::More { chart } => {
-                if let Some(s) = sessions.get(&chart) {
-                    let _ = s.cmds.send(Cmd::More);
-                }
-            }
-            Request::Close { chart } => {
-                if let Some(s) = sessions.remove(&chart) {
-                    s.stop();
-                }
-                opened.remove(&chart);
-            }
+            Request::More { chart } => feeds.more(chart),
+            Request::Close { chart } => feeds.close(chart),
             Request::Quotes { symbols } => {
                 // One worker for good: a new list changes what it follows
                 // (issue #76), it doesn't start over.
@@ -474,17 +641,14 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                     // Fetch the new key's symbol list now, so it's in by
                     // the time search opens.
                     let _ = search_tx.send((KEYS_CHANGED, String::new(), SearchFilter::default()));
-                    for (chart, (symbol, tf, ext)) in &opened {
-                        if let Some(old) = sessions.remove(chart) {
-                            old.stop();
-                        }
-                        if let Some(tx) = spawn(*chart, symbol.clone(), *tf, *ext) {
-                            sessions.insert(*chart, tx);
-                        }
-                    }
+                    feeds.restart();
                 }
             }
         }
+    }
+    // The app closed its hub.
+    for f in feeds.list {
+        f.stop();
     }
 }
 
@@ -546,7 +710,8 @@ pub(crate) fn fetch_cached(
     }
 }
 
-pub(crate) fn fetch_once(
+#[cfg(test)]
+fn fetch_once(
     dir: &std::path::Path,
     demo: bool,
     symbol: &Symbol,
@@ -565,10 +730,69 @@ fn fetch_bars(
     tf: Timeframe,
     count: usize,
 ) -> crate::provider::Result<Vec<Bar>> {
-    fetch_bars_from(&*provider_for(symbol, demo), dir, demo, symbol, tf, count)
+    fetch_bars_from(&*provider_for(symbol, demo), dir, demo, symbol, tf, count, false)
 }
 
-/// `fetch_bars` from a given source.
+/// The newest `count` bars of `tf`, made `like` a chart's.
+fn fetch_like(
+    dir: &std::path::Path,
+    demo: bool,
+    symbol: &Symbol,
+    tf: Timeframe,
+    count: usize,
+    like: &Like,
+) -> crate::provider::Result<Vec<Bar>> {
+    let extended = (like.ext && has_ext(symbol, tf, demo))
+        .then(|| extended_provider(symbol))
+        .flatten();
+    let ext = extended.is_some();
+    let provider = extended.unwrap_or_else(|| provider_for(symbol, demo));
+    fetch_like_from(&*provider, dir, demo, symbol, tf, count, (ext, like.adjust.as_deref()))
+}
+
+/// `fetch_like` from a given source (`ext`: its extended-hours bars).
+fn fetch_like_from(
+    provider: &dyn Provider,
+    dir: &std::path::Path,
+    demo: bool,
+    symbol: &Symbol,
+    tf: Timeframe,
+    count: usize,
+    (ext, adjust): (bool, Option<&Adjust>),
+) -> crate::provider::Result<Vec<Bar>> {
+    let fetch = |tf, count| fetch_bars_from(provider, dir, demo, symbol, tf, count, ext);
+    let Some(adjust) = adjust else {
+        return fetch(tf, count);
+    };
+    let tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
+    let adjusted = |bars: Vec<Bar>| {
+        let bars = crate::yahoo::split_adjust(&bars, &adjust.splits, &tz).unwrap_or(bars);
+        crate::yahoo::dividend_adjust(&bars, &adjust.dividends, &tz)
+    };
+    let day = Timeframe::new(1, opentern_core::Unit::Day);
+    if tf.is_intraday() || tf == day {
+        return Ok(adjusted(fetch(tf, count)?));
+    }
+    let ratio = resample::base_per_bar(tf, day);
+    let wanted = (count.max(1) * ratio + ratio).min(FETCH_MAX_BASE);
+    let days = adjusted(fetch(day, wanted)?);
+    let starts = day_starts(symbol);
+    // Fewer than asked for: the listing's first days, whose week or month
+    // is rightly short. Else the oldest one may lack its first days.
+    let whole = days.len() < wanted && provider.whole_history(day);
+    let days = if whole {
+        &days[..]
+    } else {
+        resample::whole_periods(&days, tf, &tz, starts)
+    };
+    let mut bars = resample::resample_on(days, tf, &tz, starts);
+    let skip = bars.len().saturating_sub(count);
+    bars.drain(..skip);
+    Ok(bars)
+}
+
+/// `fetch_bars` from a given source; `ext`: it's asked for extended hours,
+/// whose bars are cached apart (as a chart's, `Session::run`).
 fn fetch_bars_from(
     provider: &dyn Provider,
     dir: &std::path::Path,
@@ -576,6 +800,7 @@ fn fetch_bars_from(
     symbol: &Symbol,
     tf: Timeframe,
     count: usize,
+    ext: bool,
 ) -> crate::provider::Result<Vec<Bar>> {
     let base = resample::choose_base(tf, &provider.natives()).ok_or_else(|| {
         crate::provider::Error::Bad(format!("{} bars aren't available for {}.", tf.label(), symbol.ticker()))
@@ -587,7 +812,10 @@ fn fetch_bars_from(
     } else {
         Cache::open(dir).ok()
     };
-    let cache_id = provider.cache_id(symbol);
+    let mut cache_id = provider.cache_id(symbol);
+    if ext {
+        cache_id.push_str(EXT_CACHE);
+    }
     let mut bars = cache
         .as_ref()
         .and_then(|c| c.last(&cache_id, base, wanted).ok())
@@ -1039,7 +1267,7 @@ fn extended_provider(sym: &Symbol) -> Option<Arc<dyn Provider>> {
 /// trades round the clock, so at midnight; currency pairs at 17:00 New
 /// York sharp; the futures filed with forex at their first bar from then
 /// (an 18:00 reopen); everything else at its session open.
-fn day_starts(sym: &Symbol) -> resample::Day {
+pub(crate) fn day_starts(sym: &Symbol) -> resample::Day {
     use opentern_core::calendar::Market;
     match Market::of(sym) {
         Market::Crypto => resample::Day::Midnight,
@@ -1188,29 +1416,23 @@ fn exchange_rank(ex: &str) -> u32 {
 /// starts again from the shortest wait.
 const STEADY: Duration = Duration::from_secs(10);
 
-/// One chart's data: cache, fetch, stream, reconnect.
+/// One symbol and interval's data, for everyone looking at it (`shared`):
+/// cache, fetch, stream, reconnect.
 struct Session {
-    chart: u64,
+    shared: Arc<Shared>,
     /// The cache's name for the series (pre/post-hours bars apart).
     cache_id: String,
     symbol: Symbol,
     tf: Timeframe,
     base: Timeframe,
-    tz: TimeZone,
     provider: Arc<dyn Provider>,
     cache: Option<Cache>,
-    bars: Vec<Bar>,
-    complete: bool,
     /// The newest cached bar, when the chart went unopened too long and
     /// only the newest bars were downloaded: older history comes from the
     /// source until it reaches this bar, then from the cache, so the days
     /// between aren't skipped.
     gap: Option<i64>,
-    /// Splits and bonus issues (date, ratio), for prices that don't
-    /// reflect them yet (`yahoo::split_adjust`).
-    splits: Vec<(i64, f64)>,
     cmds: Receiver<Cmd>,
-    out: Out,
 }
 
 /// How long a symbol's dividends, splits and earnings serve its other
@@ -1262,39 +1484,30 @@ fn shared_corporate(
 }
 
 impl Session {
-    #[allow(clippy::too_many_arguments)]
     fn run(
-        chart: u64,
+        shared: Arc<Shared>,
         symbol: Symbol,
         tf: Timeframe,
         ext: bool,
         dir: PathBuf,
         demo: bool,
         cmds: Receiver<Cmd>,
-        out: Out,
     ) {
         // Pre- and after-hours bars, for US stocks and funds on intraday
         // intervals, from whichever source serves the symbol (Yahoo,
         // Alpaca or IBKR). Cached apart from the regular-hours ones.
-        let ext = ext
-            && !demo
-            && tf.is_intraday()
-            && opentern_core::calendar::Market::of(&symbol) == opentern_core::calendar::Market::Us;
+        let ext = ext && has_ext(&symbol, tf, demo);
         let extended = ext.then(|| extended_provider(&symbol)).flatten();
         let ext = extended.is_some();
         let provider: Arc<dyn Provider> = extended.unwrap_or_else(|| provider_for(&symbol, demo));
         let mut cache_id = provider.cache_id(&symbol);
         if ext {
-            cache_id.push_str("#ext");
+            cache_id.push_str(EXT_CACHE);
         }
         let Some(base) = resample::choose_base(tf, &provider.natives()) else {
-            out.send(Event::Status {
-                chart,
-                status: Status::Error(no_bars(&symbol, tf)),
-            });
+            shared.status(Status::Error(no_bars(&symbol, tf)));
             return;
         };
-        let tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
         // Demo data is made up on the spot; never cache it. Nor a custom
         // index: its members and weights can change under the same name.
         let cache = if demo || crate::expr::is_custom(&symbol.id) {
@@ -1302,36 +1515,48 @@ impl Session {
         } else {
             Cache::open(&dir).ok()
         };
-        let mut s = Session {
-            chart,
+        Session::new(shared, cache_id, symbol, tf, base, provider, cache, cmds).main();
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        shared: Arc<Shared>,
+        cache_id: String,
+        symbol: Symbol,
+        tf: Timeframe,
+        base: Timeframe,
+        provider: Arc<dyn Provider>,
+        cache: Option<Cache>,
+        cmds: Receiver<Cmd>,
+    ) -> Session {
+        let s = Session {
+            shared,
             cache_id,
             symbol,
             tf,
             base,
-            tz,
             provider,
             cache,
-            bars: Vec::new(),
-            complete: false,
             gap: None,
-            splits: Vec::new(),
             cmds,
-            out,
         };
-        s.status(Status::Loading);
-        s.main();
+        s.shared.shape(Shape {
+            symbol: s.symbol.clone(),
+            tf,
+            base,
+            tz: TimeZone::get(&s.symbol.timezone).unwrap_or(TimeZone::UTC),
+            whole: s.provider.whole_history(base),
+            first: s.wanted(),
+        });
+        s
     }
 
     fn status(&self, status: Status) {
-        // A closed chart's last words would land on the same chart's new
-        // session when keys changed (it keeps its number).
-        if crate::limits::cancelled() {
-            return;
-        }
-        self.out.send(Event::Status {
-            chart: self.chart,
-            status,
-        });
+        self.shared.status(status);
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.shared.lock()
     }
 
     /// Base bars wanted for the first view.
@@ -1340,33 +1565,6 @@ impl Session {
             return INITIAL;
         }
         (INITIAL / 2 * resample::base_per_bar(self.tf, self.base)).min(MAX_BASE)
-    }
-
-    fn series(&self) -> Vec<Bar> {
-        let adjusted = crate::yahoo::split_adjust(&self.bars, &self.splits, &self.tz);
-        let bars = adjusted.as_deref().unwrap_or(&self.bars);
-        if self.base == self.tf {
-            bars.to_vec()
-        } else {
-            let day = day_starts(&self.symbol);
-            // Until the source's history ends, the oldest period may lack
-            // its first days: leave it out rather than show it wrong. A
-            // source that only serves its newest bars ends mid-history.
-            let bars = if self.complete && self.provider.whole_history(self.base) {
-                bars
-            } else {
-                resample::whole_periods(bars, self.tf, &self.tz, day)
-            };
-            resample::resample_on(bars, self.tf, &self.tz, day)
-        }
-    }
-
-    fn publish(&self) {
-        self.out.send(Event::Bars {
-            chart: self.chart,
-            bars: self.series(),
-            complete: self.complete,
-        });
     }
 
     fn save(&self, bars: &[Bar]) {
@@ -1379,106 +1577,106 @@ impl Session {
     /// missing tail from the network.
     fn load(&mut self) -> Result<(), Error> {
         let wanted = self.wanted();
-        if self.bars.is_empty() {
-            if let Some(c) = &self.cache {
-                self.bars = c.last(&self.cache_id, self.base, wanted).unwrap_or_default();
-            }
-            if !self.bars.is_empty() {
-                self.publish();
+        let blank = self.state().bars.is_empty();
+        if let Some(c) = self.cache.as_ref().filter(|_| blank) {
+            let cached = c.last(&self.cache_id, self.base, wanted).unwrap_or_default();
+            if !cached.is_empty() {
+                let mut st = self.state();
+                st.bars = cached;
+                self.shared.publish(&mut st);
             }
         }
-        let recorded = self.provider.recorded();
-        let fresh = match self.bars.last() {
+        // (Never held during a request: see `shared.rs`.)
+        let (last, start) = {
+            let st = self.state();
+            let last = st.bars.last().map(|b| b.time);
+            (last, last.map_or(0, |_| overlap_start(&st.bars)))
+        };
+        // Whether the answer takes the place of the bars there are.
+        let mut anew = false;
+        let fresh = match last {
             // History the source can't give again is kept, whatever the
             // gap (the source tops up only so far back).
-            Some(_) if recorded => {
-                let fresh = self
-                    .provider
-                    .since(&self.symbol, self.base, overlap_start(&self.bars))?;
-                crate::oi::observe_all(&self.bars, fresh)
+            Some(_) if self.provider.recorded() => {
+                let fresh = self.provider.since(&self.symbol, self.base, start)?;
+                crate::oi::observe_all(&self.state().bars, fresh)
             }
-            Some(last) => {
-                let behind = bars_behind(last.time, self.base);
-                if behind > wanted {
-                    // Too far behind to patch: the newest bars first. The
-                    // cached ones stay (the source may no longer have
-                    // them); scrolling back fills the days between first.
-                    let cached = last.time;
+            Some(cached) if bars_behind(cached, self.base) > wanted => {
+                // Too far behind to patch: the newest bars first. The
+                // cached ones stay (the source may no longer have
+                // them); scrolling back fills the days between first.
+                let fresh = self.provider.latest(&self.symbol, self.base, wanted)?;
+                // An empty answer doesn't take the place of what's there.
+                if let Some(f) = fresh.first() {
+                    anew = true;
+                    self.gap = (f.time > cached).then_some(cached);
+                }
+                fresh
+            }
+            Some(_) => {
+                let fresh = self.provider.since(&self.symbol, self.base, start)?;
+                let changed = history_changed(&self.state().bars, &fresh);
+                if changed {
+                    // A split or bonus was adjusted into the provider's
+                    // history: the cached bars are in old units.
                     let fresh = self.provider.latest(&self.symbol, self.base, wanted)?;
-                    // An empty answer doesn't take the place of what's there.
                     if !fresh.is_empty() {
-                        self.bars.clear();
-                        self.gap = fresh.first().filter(|f| f.time > cached).map(|_| cached);
+                        if let Some(c) = &self.cache {
+                            let _ = c.clear(&self.cache_id, self.base);
+                        }
+                        anew = true;
                     }
                     fresh
                 } else {
-                    let fresh = self
-                        .provider
-                        .since(&self.symbol, self.base, overlap_start(&self.bars))?;
-                    if history_changed(&self.bars, &fresh) {
-                        // A split or bonus was adjusted into the provider's
-                        // history: the cached bars are in old units.
-                        let fresh = self.provider.latest(&self.symbol, self.base, wanted)?;
-                        if !fresh.is_empty() {
-                            if let Some(c) = &self.cache {
-                                let _ = c.clear(&self.cache_id, self.base);
-                            }
-                            self.bars.clear();
-                            self.complete = false;
-                        }
-                        fresh
-                    } else {
-                        fresh
-                    }
+                    fresh
                 }
             }
             None => self.provider.latest(&self.symbol, self.base, wanted)?,
         };
         self.save(&fresh);
-        for b in fresh {
-            self.upsert(b);
+        {
+            let mut st = self.state();
+            if anew {
+                st.bars.clear();
+                st.complete = false;
+            }
+            for b in fresh {
+                st.upsert(b);
+            }
+            self.shared.publish(&mut st);
         }
-        self.publish();
         // A new listing's few days don't fill one week, so nothing shows
         // until the source says there's nothing older.
-        if self.base != self.tf && !self.bars.is_empty() && self.series().is_empty() {
-            self.more();
+        for chart in self.shared.blank() {
+            self.more(chart);
         }
         Ok(())
     }
 
-    /// Adds or replaces a bar, keeping the series sorted.
-    fn upsert(&mut self, b: Bar) -> bool {
-        match self.bars.last() {
-            Some(last) if last.time == b.time => {
-                *self.bars.last_mut().expect("non-empty") = b;
-                false
-            }
-            Some(last) if last.time > b.time => {
-                // An older bar the series lacked (a special session's bar
-                // built from the quote) goes in its place.
-                match self.bars.binary_search_by_key(&b.time, |x| x.time) {
-                    Ok(i) => self.bars[i] = b,
-                    Err(i) => self.bars.insert(i, b),
-                }
-                false
-            }
-            _ => {
-                self.bars.push(b);
-                true
-            }
+    /// Older history for one viewer: what another has already loaded, else
+    /// from the cache if it has some, else the network.
+    fn more(&mut self, chart: u64) {
+        let n = if self.base == self.tf { MORE } else { self.wanted() / 2 };
+        let Some(loaded) = self.shared.before(chart) else {
+            return;
+        };
+        let failed = (loaded < n).then(|| self.older(n)).flatten();
+        self.shared.reach_back(chart, n);
+        if let Some(e) = failed {
+            self.shared.status_of(chart, Status::Offline(e.to_string()));
         }
     }
 
-    /// Older history: from the cache if it has some, else the network.
-    fn more(&mut self) {
-        if self.complete {
-            return;
-        }
-        let Some(first) = self.bars.first().map(|b| b.time) else {
-            return;
+    /// Loads up to `n` bars from before the first one; the error when the
+    /// source couldn't be asked (bars the cache had are in all the same).
+    fn older(&mut self, n: usize) -> Option<Error> {
+        let first = {
+            let st = self.state();
+            if st.complete {
+                return None;
+            }
+            st.bars.first()?.time
         };
-        let n = if self.base == self.tf { MORE } else { self.wanted() / 2 };
         // The days between the cached bars and the newest download: from
         // the source, only bars inside the hole (nothing twice).
         if let Some(gap) = self.gap {
@@ -1491,16 +1689,12 @@ impl Session {
                     let net: Vec<Bar> = net.into_iter().filter(|b| b.time > gap && b.time < first).collect();
                     if !net.is_empty() {
                         self.save(&net);
-                        self.bars.splice(0..0, net);
-                        self.publish();
-                        return;
+                        self.state().bars.splice(0..0, net);
+                        return None;
                     }
                 }
                 // The cache's older bars would skip the hole: ask again.
-                Err(e) => {
-                    self.status(Status::Offline(e.to_string()));
-                    return;
-                }
+                Err(e) => return Some(e),
             }
         }
         let mut older = self
@@ -1508,53 +1702,47 @@ impl Session {
             .as_ref()
             .and_then(|c| c.before(&self.cache_id, self.base, first, n).ok())
             .unwrap_or_default();
-        let mut offline = None;
+        let mut failed = None;
         if older.len() < n {
             let end = older.first().map(|b| b.time).unwrap_or(first);
             match self.provider.before(&self.symbol, self.base, end, n - older.len()) {
                 Ok(net) => {
                     if net.is_empty() {
-                        self.complete = true;
+                        self.state().complete = true;
                     }
                     self.save(&net);
                     older.splice(0..0, net);
                 }
                 // The cache's bars still show (issue #70); the chart asks
                 // again once they're in, and stops when there are none.
-                Err(e) if !older.is_empty() => offline = Some(e),
-                Err(e) => {
-                    self.status(Status::Offline(e.to_string()));
-                    return;
-                }
+                Err(e) => failed = Some(e),
             }
         }
-        if !older.is_empty() {
-            self.bars.splice(0..0, older);
-        }
-        self.publish();
-        if let Some(e) = offline {
-            self.status(Status::Offline(e.to_string()));
-        }
+        self.state().bars.splice(0..0, older);
+        failed
     }
 
-    /// Waits `d` before the next attempt, still answering More and Stop.
-    /// False once the chart has closed.
+    /// Waits `d` before the next attempt, still answering More and Stop; a
+    /// chart that joins meanwhile ends the wait. False once all have closed.
     fn wait(&mut self, d: Duration) -> bool {
         let until = Instant::now() + d;
         while Instant::now() < until {
             if !self.handle_cmds() {
                 return false;
             }
+            if self.shared.retry() {
+                break;
+            }
             std::thread::sleep(Duration::from_millis(200));
         }
         true
     }
 
-    /// Drains pending commands. Returns false when the chart closed.
+    /// Drains pending commands. Returns false when every chart closed.
     fn handle_cmds(&mut self) -> bool {
         while let Ok(cmd) = self.cmds.try_recv() {
             match cmd {
-                Cmd::More => self.more(),
+                Cmd::More(chart) => self.more(chart),
                 Cmd::Stop => return false,
             }
         }
@@ -1597,16 +1785,15 @@ impl Session {
             })
         };
         if !c.splits.is_empty() {
-            self.splits = c.splits.clone();
-            if crate::yahoo::split_adjust(&self.bars, &self.splits, &self.tz).is_some() {
-                self.publish();
+            let mut st = self.state();
+            st.splits = c.splits.clone();
+            let tz = TimeZone::get(&self.symbol.timezone).unwrap_or(TimeZone::UTC);
+            if crate::yahoo::split_adjust(&st.bars, &st.splits, &tz).is_some() {
+                self.shared.publish(&mut st);
             }
         }
         if !c.dividends.is_empty() || !c.splits.is_empty() || !c.earnings.is_empty() {
-            self.out.send(Event::Corporate {
-                chart: self.chart,
-                corporate: c,
-            });
+            self.shared.corporate(c);
         }
     }
 
@@ -1615,6 +1802,8 @@ impl Session {
         let mut asked_corporate = false;
         loop {
             let mut blocked = false;
+            // Whoever joined before this attempt is served by it.
+            self.shared.retry();
             match self.load() {
                 Ok(()) => {
                     // The answer came: any earlier error goes away now,
@@ -1634,13 +1823,13 @@ impl Session {
                 Err(e) if e.permanent() => {
                     blocked = true;
                     let msg = e.to_string();
-                    if self.bars.is_empty() {
+                    if self.state().bars.is_empty() {
                         self.status(Status::Error(msg));
                     } else {
                         self.status(Status::Offline(msg));
                     }
                 }
-                Err(e) if self.bars.is_empty() => self.status(Status::Error(e.to_string())),
+                Err(e) if self.state().bars.is_empty() => self.status(Status::Error(e.to_string())),
                 Err(e) => self.status(Status::Offline(e.to_string())),
             }
             if !self.handle_cmds() {
@@ -1676,7 +1865,8 @@ impl Session {
                 true
             });
             if closed {
-                if let Some(last) = self.bars.last().copied() {
+                let last = self.state().bars.last().copied();
+                if let Some(last) = last {
                     self.save(&[last]);
                 }
                 return;
@@ -1713,24 +1903,18 @@ impl Session {
     }
 
     fn tick(&mut self, b: Bar) {
-        let prev = self.bars.last().copied();
+        let mut st = self.state();
+        let prev = st.bars.last().copied();
         let b = match prev {
             Some(p) if self.provider.recorded() => crate::oi::observe(&p, &b),
             _ => b,
         };
-        if self.upsert(b) {
-            // A new bar started, so the previous one is final: keep it.
-            if let Some(p) = prev {
-                self.save(&[p]);
-            }
-        }
-        let bar = if self.base == self.tf {
-            Some(b)
-        } else {
-            resample::resample_last_on(&self.bars, self.tf, &self.tz, day_starts(&self.symbol))
-        };
-        if let Some(bar) = bar {
-            self.out.send(Event::Tick { chart: self.chart, bar });
+        let started = st.upsert(b);
+        self.shared.tick(&mut st, b);
+        drop(st);
+        // A new bar started, so the previous one is final: keep it.
+        if let Some(p) = prev.filter(|_| started) {
+            self.save(&[p]);
         }
     }
 }
@@ -3609,6 +3793,279 @@ mod tests {
         assert!(rank(&tsla, "AAPL").is_none());
     }
 
+    /// Chart 1's session, before it has loaded anything.
+    fn session(
+        sym: &Symbol,
+        (tf, base): (Timeframe, Timeframe),
+        provider: Arc<dyn Provider>,
+        cache: Option<Cache>,
+        bars: Vec<Bar>,
+        cmds: Receiver<Cmd>,
+        tx: Sender<Event>,
+    ) -> Session {
+        let out = Out {
+            tx,
+            wake: Arc::new(|| {}),
+        };
+        let shared = Arc::new(Shared::new(&[1], out));
+        shared.lock().bars = bars;
+        Session::new(shared, sym.id.clone(), sym.clone(), tf, base, provider, cache, cmds)
+    }
+
+    /// Held by tests that set the custom indices: they're one list for the
+    /// whole process, and setting it replaces every one.
+    static CUSTOMS: Mutex<()> = Mutex::new(());
+
+    fn feeds() -> (Feeds, Receiver<Event>) {
+        let (tx, rx) = unbounded();
+        let out = Out {
+            tx,
+            wake: Arc::new(|| {}),
+        };
+        let f = Feeds {
+            list: Vec::new(),
+            dir: std::env::temp_dir(),
+            demo: true,
+            out,
+        };
+        (f, rx)
+    }
+
+    /// Reads events until `done` says so, for up to 10 s.
+    fn until(rx: &Receiver<Event>, mut done: impl FnMut(Event) -> bool) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while let Ok(e) = rx.recv_deadline(end) {
+            if done(e) {
+                return;
+            }
+        }
+        panic!("it never came");
+    }
+
+    /// Charts on the same symbol and interval share one session, however
+    /// they come and go, and each hears only while it's open.
+    #[test]
+    fn the_same_chart_twice_is_one_session() {
+        let (mut f, rx) = feeds();
+        let sym = opentern_core::starter_watchlist().remove(0);
+        let (h1, h4) = (Timeframe::parse("1h").unwrap(), Timeframe::parse("4h").unwrap());
+        f.open(1, sym.clone(), h1, false);
+        f.open(2, sym.clone(), h1, true);
+        f.open(3, sym.clone(), h4, false);
+        assert_eq!(f.list.len(), 2, "EXT changes nothing here; the interval does");
+        // The two see the same prices, tick for tick.
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        until(&rx, |e| {
+            match e {
+                Event::Tick { chart: 1, bar } => a.push(bar.close),
+                Event::Tick { chart: 2, bar } => b.push(bar.close),
+                _ => {}
+            }
+            b.len() == 3
+        });
+        assert_eq!(a, b);
+        // One closes: the other goes on, and nothing more comes for it.
+        f.close(1);
+        rx.try_iter().count();
+        let mut n = 0;
+        until(&rx, |e| {
+            assert!(!matches!(
+                e,
+                Event::Tick { chart: 1, .. } | Event::Bars { chart: 1, .. } | Event::Status { chart: 1, .. }
+            ));
+            n += usize::from(matches!(e, Event::Tick { chart: 2, .. }));
+            n == 2
+        });
+        // It comes back, and moves to the other interval.
+        f.open(1, sym.clone(), h1, false);
+        assert_eq!(f.list.len(), 2);
+        until(
+            &rx,
+            |e| matches!(e, Event::Bars { chart: 1, bars, .. } if bars.len() > 100),
+        );
+        f.open(1, sym.clone(), h4, false);
+        f.close(2);
+        assert_eq!(f.list.len(), 1, "nobody looks at 1h any more");
+        // New keys: the session starts over for both.
+        let old = f.list[0].shared.clone();
+        f.restart();
+        assert_eq!(f.list.len(), 1);
+        assert!(!Arc::ptr_eq(&old, &f.list[0].shared));
+        assert!(old.empty().is_empty());
+        let mut got = std::collections::HashSet::new();
+        rx.try_iter().count();
+        until(&rx, |e| {
+            if let Event::Tick { chart, .. } = e {
+                got.insert(chart);
+            }
+            got.len() == 2
+        });
+        f.close(1);
+        f.close(3);
+        f.close(99);
+        assert!(f.list.is_empty());
+    }
+
+    /// What reopens a chart on the same symbol for something new gets it:
+    /// an index's new weights, a delisted pair kept as it is.
+    #[test]
+    fn a_change_to_the_symbol_is_a_new_session() {
+        let _alone = CUSTOMS.lock().unwrap_or_else(|e| e.into_inner());
+        let id = "CUSTOM:SHARED";
+        let weights =
+            |u: f64| crate::expr::set_customs([(id.to_string(), vec![(i64::MIN, format!("{u}*NASDAQ:AAPL"))])]);
+        let tf = Timeframe::parse("1D").unwrap();
+        let key = |id: &str| FeedKey::new(&Symbol::bare(id), tf, false, false);
+        weights(1.0);
+        let (index, sum) = (key(id), key("CUSTOM:SHARED/NASDAQ:MSFT"));
+        weights(2.0);
+        assert!(index != key(id) && sum != key("CUSTOM:SHARED/NASDAQ:MSFT"));
+        let pair = key("BINANCE:SHAREDUSDT");
+        assert!(pair == key("BINANCE:SHAREDUSDT"));
+        keep("BINANCE:SHAREDUSDT");
+        assert!(pair != key("BINANCE:SHAREDUSDT"));
+        // EXT is another series on US stocks' intraday intervals only.
+        let us = |tf: &str, ext| FeedKey::new(&Symbol::bare("NASDAQ:AAPL"), Timeframe::parse(tf).unwrap(), ext, false);
+        assert!(us("5m", true) != us("5m", false));
+        assert!(us("1D", true) == us("1D", false));
+        // A price step that follows the price (Hyperliquid) doesn't matter.
+        let mut fine = Symbol::bare("HYPERLIQUID:BTCUSDC.P");
+        let coarse = FeedKey::new(&fine, tf, false, false);
+        fine.tick_size = 0.5;
+        assert!(coarse == FeedKey::new(&fine, tf, false, false));
+    }
+
+    /// A source with minute bars up to now that counts what it's asked,
+    /// and can be made to hang.
+    struct Counts {
+        bars: Vec<Bar>,
+        latest: AtomicU64,
+        before: AtomicU64,
+        streams: AtomicU64,
+        hang: AtomicBool,
+    }
+
+    impl Counts {
+        fn new(n: i64) -> Arc<Counts> {
+            let now = crate::provider::now_ms() / 60_000 * 60_000;
+            Arc::new(Counts {
+                bars: (0..n)
+                    .map(|i| Bar {
+                        time: now - (n - 1 - i) * 60_000,
+                        open: 1.0,
+                        high: 2.0,
+                        low: 0.5,
+                        close: 1.0,
+                        volume: 1.0,
+                        quote_volume: None,
+                    })
+                    .collect(),
+                latest: AtomicU64::new(0),
+                before: AtomicU64::new(0),
+                streams: AtomicU64::new(0),
+                hang: AtomicBool::new(false),
+            })
+        }
+    }
+
+    impl Provider for Arc<Counts> {
+        fn natives(&self) -> Vec<Timeframe> {
+            vec![Timeframe::new(1, opentern_core::Unit::Minute)]
+        }
+        fn latest(&self, _: &Symbol, _: Timeframe, n: usize) -> crate::provider::Result<Vec<Bar>> {
+            self.latest.fetch_add(1, Ordering::Relaxed);
+            Ok(self.bars[self.bars.len().saturating_sub(n)..].to_vec())
+        }
+        fn since(&self, _: &Symbol, _: Timeframe, t: i64) -> crate::provider::Result<Vec<Bar>> {
+            Ok(self.bars.iter().filter(|b| b.time >= t).copied().collect())
+        }
+        fn before(&self, _: &Symbol, _: Timeframe, end: i64, n: usize) -> crate::provider::Result<Vec<Bar>> {
+            self.before.fetch_add(1, Ordering::Relaxed);
+            while self.hang.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            let z = self.bars.partition_point(|b| b.time < end);
+            Ok(self.bars[z.saturating_sub(n)..z].to_vec())
+        }
+        fn stream(&self, _: &Symbol, _: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+            self.streams.fetch_add(1, Ordering::Relaxed);
+            while sink(Live::Idle) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Ok(())
+        }
+    }
+
+    fn bars_of(rx: &Receiver<Event>, chart: u64) -> (usize, bool) {
+        let mut got = (0, false);
+        until(rx, |e| match e {
+            Event::Bars {
+                chart: c,
+                bars,
+                complete,
+            } if c == chart => {
+                assert!(bars.windows(2).all(|w| w[0].time < w[1].time));
+                got = (bars.len(), complete);
+                true
+            }
+            _ => false,
+        });
+        got
+    }
+
+    /// Older history goes to the chart that asked. Another that joins gets
+    /// the newest bars, as if it were alone, at once even while the session
+    /// waits for its source; what one has loaded serves the other's own
+    /// scrolling back without asking the source again.
+    #[test]
+    fn each_chart_has_its_own_history() {
+        let source = Counts::new(INITIAL as i64 + 2 * MORE as i64);
+        let tf = Timeframe::new(1, opentern_core::Unit::Minute);
+        let (tx, rx) = unbounded();
+        let (cmd, cmds) = unbounded();
+        let sym = pair("BINANCE:BTCUSDT");
+        let mut s = session(&sym, (tf, tf), Arc::new(source.clone()), None, Vec::new(), cmds, tx);
+        let shared = s.shared.clone();
+        let run = std::thread::spawn(move || s.main());
+        assert_eq!(bars_of(&rx, 1), (INITIAL, false));
+        cmd.send(Cmd::More(1)).unwrap();
+        assert_eq!(bars_of(&rx, 1), (INITIAL + MORE, false));
+        // The next step hangs on the network; a second chart isn't held up.
+        source.hang.store(true, Ordering::Relaxed);
+        cmd.send(Cmd::More(1)).unwrap();
+        while source.before.load(Ordering::Relaxed) < 2 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let t = Instant::now();
+        shared.join(2);
+        assert_eq!(bars_of(&rx, 2), (INITIAL, false));
+        assert!(t.elapsed() < Duration::from_secs(1));
+        source.hang.store(false, Ordering::Relaxed);
+        assert_eq!(bars_of(&rx, 1), (INITIAL + 2 * MORE, false));
+        // The second one's own steps: nothing goes out for them.
+        cmd.send(Cmd::More(2)).unwrap();
+        assert_eq!(bars_of(&rx, 2), (INITIAL + MORE, false));
+        cmd.send(Cmd::More(2)).unwrap();
+        assert_eq!(bars_of(&rx, 2), (INITIAL + 2 * MORE, false));
+        assert_eq!(source.before.load(Ordering::Relaxed), 2);
+        // The source has no more: each learns it when it asks.
+        cmd.send(Cmd::More(1)).unwrap();
+        assert_eq!(bars_of(&rx, 1), (INITIAL + 2 * MORE, true));
+        cmd.send(Cmd::More(2)).unwrap();
+        assert_eq!(bars_of(&rx, 2), (INITIAL + 2 * MORE, true));
+        assert_eq!(source.before.load(Ordering::Relaxed), 3);
+        shared.join(3);
+        assert_eq!(bars_of(&rx, 3), (INITIAL, false));
+        assert_eq!(source.latest.load(Ordering::Relaxed), 1);
+        assert_eq!(source.streams.load(Ordering::Relaxed), 1);
+        // One that left asks for nothing.
+        assert!(!shared.leave(2));
+        cmd.send(Cmd::More(2)).unwrap();
+        cmd.send(Cmd::Stop).unwrap();
+        run.join().unwrap();
+        assert!(!rx.try_iter().any(|e| matches!(e, Event::Bars { .. })));
+    }
+
     #[test]
     fn demo_session_loads_and_ticks() {
         let dir = tempfile::tempdir().unwrap();
@@ -3674,25 +4131,16 @@ mod tests {
         let sym = pair("BINANCE:BTCUSDT");
         let (etx, erx) = unbounded();
         let (ctx, crx) = unbounded();
-        let mut s = Session {
-            chart: 1,
-            cache_id: sym.id.clone(),
-            symbol: sym,
-            tf,
-            base: tf,
-            tz: TimeZone::UTC,
-            provider: Arc::new(Refuses(asked.clone())),
-            cache: None,
-            bars: Vec::new(),
-            complete: false,
-            gap: None,
-            splits: Vec::new(),
-            cmds: crx,
-            out: Out {
-                tx: etx,
-                wake: Arc::new(|| {}),
-            },
-        };
+        let mut s = session(
+            &sym,
+            (tf, tf),
+            Arc::new(Refuses(asked.clone())),
+            None,
+            Vec::new(),
+            crx,
+            etx,
+        );
+        let shared = s.shared.clone();
         let run = std::thread::spawn(move || s.main());
         // A few seconds: the old loop had asked again by then.
         std::thread::sleep(Duration::from_millis(2500));
@@ -3701,6 +4149,22 @@ mod tests {
             |e| matches!(e, Event::Status { status: Status::Error(m), .. } if m == crate::provider::REGION_BLOCKED),
         );
         assert!(said, "the status says why");
+        // Another chart opens on it: the source is asked again now, as a
+        // session of its own would have, and both hear.
+        shared.join(2);
+        std::thread::sleep(Duration::from_millis(1000));
+        assert_eq!(asked.load(Ordering::Relaxed), 2, "asked again, once");
+        let told: Vec<u64> = erx
+            .try_iter()
+            .filter_map(|e| match e {
+                Event::Status {
+                    chart,
+                    status: Status::Error(_),
+                } => Some(chart),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(told, [2, 1, 2]);
         ctx.send(Cmd::Stop).unwrap();
         let t = Instant::now();
         run.join().unwrap();
@@ -3756,7 +4220,7 @@ mod tests {
         let sym = pair("KRAKEN:BTCUSD");
         let week = Timeframe::new(1, opentern_core::Unit::Week);
         let first_open = |whole: bool| {
-            let bars = fetch_bars_from(&Days { whole }, &dir, true, &sym, week, INITIAL).unwrap();
+            let bars = fetch_bars_from(&Days { whole }, &dir, true, &sym, week, INITIAL, false).unwrap();
             assert!((bars[0].time / DAY + 3).rem_euclid(7) == 0, "weeks start on Monday");
             bars[0].open
         };
@@ -3855,25 +4319,15 @@ mod tests {
         cache.save(&sym.id, tf, &(0..100).map(bar).collect::<Vec<_>>()).unwrap();
         let (etx, erx) = unbounded();
         let (_ctx, crx) = unbounded();
-        let mut s = Session {
-            chart: 1,
-            cache_id: sym.id.clone(),
-            symbol: sym,
-            tf,
-            base: tf,
-            tz: TimeZone::UTC,
-            provider: Arc::new(Down),
-            cache: Some(cache),
-            bars: (100..110).map(bar).collect(),
-            complete: false,
-            gap: None,
-            splits: Vec::new(),
-            cmds: crx,
-            out: Out {
-                tx: etx,
-                wake: Arc::new(|| {}),
-            },
-        };
+        let mut s = session(
+            &sym,
+            (tf, tf),
+            Arc::new(Down),
+            Some(cache),
+            (100..110).map(bar).collect(),
+            crx,
+            etx,
+        );
         let events = |erx: &Receiver<Event>| {
             let (mut bars, mut offline) = (None, false);
             for e in erx.try_iter() {
@@ -3891,9 +4345,9 @@ mod tests {
             }
             (bars, offline)
         };
-        s.more();
+        s.more(1);
         assert_eq!(events(&erx), (Some(110), true), "the cached bars show");
-        s.more();
+        s.more(1);
         assert_eq!(events(&erx), (None, true), "nothing more to show");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -3937,25 +4391,7 @@ mod tests {
             let sym = pair("BINANCE:BTCUSDT");
             let (etx, erx) = unbounded();
             let (_ctx, crx) = unbounded();
-            let mut s = Session {
-                chart: 1,
-                cache_id: sym.id.clone(),
-                symbol: sym,
-                tf,
-                base: tf,
-                tz: TimeZone::UTC,
-                provider: Arc::new(Empty),
-                cache: None,
-                bars,
-                complete: false,
-                gap: None,
-                splits: Vec::new(),
-                cmds: crx,
-                out: Out {
-                    tx: etx,
-                    wake: Arc::new(|| {}),
-                },
-            };
+            let mut s = session(&sym, (tf, tf), Arc::new(Empty), None, bars, crx, etx);
             s.load().unwrap();
             assert!(
                 erx.try_iter()
@@ -4001,25 +4437,18 @@ mod tests {
         let sym = pair("BINANCE:BTCUSDT");
         let (etx, erx) = unbounded();
         let (_ctx, crx) = unbounded();
-        let mut s = Session {
-            chart: 1,
-            cache_id: sym.id.clone(),
-            symbol: sym,
-            tf: Timeframe::new(1, opentern_core::Unit::Week),
-            base: Timeframe::new(1, opentern_core::Unit::Day),
-            tz: TimeZone::UTC,
-            provider: Arc::new(TwoDays(bars.to_vec())),
-            cache: None,
-            bars: Vec::new(),
-            complete: false,
-            gap: None,
-            splits: Vec::new(),
-            cmds: crx,
-            out: Out {
-                tx: etx,
-                wake: Arc::new(|| {}),
-            },
-        };
+        let mut s = session(
+            &sym,
+            (
+                Timeframe::new(1, opentern_core::Unit::Week),
+                Timeframe::new(1, opentern_core::Unit::Day),
+            ),
+            Arc::new(TwoDays(bars.to_vec())),
+            None,
+            Vec::new(),
+            crx,
+            etx,
+        );
         s.load().unwrap();
         let shown = erx
             .try_iter()
@@ -4081,42 +4510,110 @@ mod tests {
         cache.save(&sym.id, tf, &all[..1440]).unwrap();
         let (etx, _erx) = unbounded();
         let (_ctx, crx) = unbounded();
-        let mut s = Session {
-            chart: 1,
-            cache_id: sym.id.clone(),
-            symbol: sym.clone(),
-            tf,
-            base: tf,
-            tz: TimeZone::UTC,
-            provider: Arc::new(Source(all.clone())),
-            cache: Some(Cache::open(&dir).unwrap()),
-            bars: Vec::new(),
-            complete: false,
-            gap: None,
-            splits: Vec::new(),
-            cmds: crx,
-            out: Out {
-                tx: etx,
-                wake: Arc::new(|| {}),
-            },
-        };
+        let mut s = session(
+            &sym,
+            (tf, tf),
+            Arc::new(Source(all.clone())),
+            Some(Cache::open(&dir).unwrap()),
+            Vec::new(),
+            crx,
+            etx,
+        );
         s.load().unwrap();
-        assert_eq!(s.bars.len(), INITIAL, "the newest bars first");
+        assert_eq!(s.state().bars.len(), INITIAL, "the newest bars first");
         assert!(s.gap.is_some());
         for _ in 0..20 {
-            s.more();
+            s.more(1);
         }
         let want: Vec<i64> = older.iter().chain(&all).map(|b| b.time).collect();
-        let got: Vec<i64> = s.bars.iter().map(|b| b.time).collect();
+        let got: Vec<i64> = s.state().bars.iter().map(|b| b.time).collect();
         assert_eq!(got, want, "every minute once, in order");
         let kept = cache.last(&sym.id, tf, 1_000_000).unwrap();
         assert_eq!(kept.len(), want.len(), "the cache kept its old bars, none twice");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// ADJ's weeks are made of adjusted days: a dividend on a Wednesday
+    /// moves that week's Monday and Tuesday and not the rest, which scaling
+    /// the week as a whole gets wrong. EXT's bars are cached apart.
+    #[test]
+    fn a_fetch_is_made_like_the_chart() {
+        const DAY: i64 = 86_400_000;
+        struct Days;
+        impl Provider for Days {
+            fn natives(&self) -> Vec<Timeframe> {
+                vec![Timeframe::new(1, opentern_core::Unit::Day)]
+            }
+            fn latest(&self, _: &Symbol, _: Timeframe, n: usize) -> crate::provider::Result<Vec<Bar>> {
+                // Weekdays from Monday 5 January 1970, at 100 and flat; the
+                // high grows a little through the week.
+                let all: Vec<Bar> = (4..200)
+                    .filter(|d| (d + 3) % 7 < 5)
+                    .map(|d| Bar {
+                        time: d * DAY,
+                        open: 100.0,
+                        high: if (d + 3) % 7 == 2 { 120.0 } else { 110.0 },
+                        low: 90.0,
+                        close: 100.0,
+                        volume: 1.0,
+                        quote_volume: None,
+                    })
+                    .collect();
+                Ok(all[all.len().saturating_sub(n)..].to_vec())
+            }
+            fn since(&self, s: &Symbol, tf: Timeframe, t: i64) -> crate::provider::Result<Vec<Bar>> {
+                Ok(self.latest(s, tf, 1000)?.into_iter().filter(|b| b.time >= t).collect())
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+                Ok(())
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let mut sym = Symbol::bare("NASDAQ:KO");
+        sym.timezone = "America/New_York".into();
+        let week = Timeframe::new(1, opentern_core::Unit::Week);
+        // Monday 6 July 1970 is day 186; a dividend of 10 the Wednesday
+        // after, and a later split the prices have already.
+        let adjust = Adjust {
+            dividends: vec![(188 * DAY, 10.0)],
+            splits: vec![(150 * DAY, 2.0)],
+        };
+        let get = |n, adjust| fetch_like_from(&Days, dir.path(), true, &sym, week, n, (false, adjust)).unwrap();
+        let plain = get(1000, None);
+        let adj = get(1000, Some(&adjust));
+        assert_eq!(plain.len(), adj.len());
+        assert!(plain.iter().zip(&adj).all(|(a, b)| a.time == b.time));
+        let k = adj.iter().position(|b| b.time == 186 * DAY).unwrap();
+        // Up to Tuesday at 90%, then as it was: the high is Wednesday's.
+        assert_eq!((adj[k].open, adj[k].high, adj[k].close), (90.0, 120.0, 100.0));
+        assert!((adj[k].low - 81.0).abs() < 1e-9);
+        assert!((adj[k - 1].close - 90.0).abs() < 1e-9 && adj[k + 1] == plain[k + 1]);
+        assert_eq!(get(5, Some(&adjust)), adj[adj.len() - 5..]);
+        // The lists' fingerprints tell them apart.
+        let other = Adjust {
+            dividends: vec![(188 * DAY, 10.5)],
+            ..adjust.clone()
+        };
+        assert!(adjust.id() == adjust.clone().id() && adjust.id() != other.id());
+        assert_ne!(adjust.id(), Adjust::default().id());
+
+        let day = Timeframe::new(1, opentern_core::Unit::Day);
+        for ext in [false, true] {
+            fetch_bars_from(&Days, dir.path(), false, &sym, day, 50, ext).unwrap();
+        }
+        let cache = Cache::open(dir.path()).unwrap();
+        for id in ["NASDAQ:KO", "NASDAQ:KO#ext"] {
+            assert!(!cache.last(id, day, 10).unwrap().is_empty(), "{id}");
+        }
+    }
+
     /// An index's price follows its new weights at once, on the same list.
     #[test]
     fn an_index_is_quoted_on_its_weights_now() {
+        let _alone = CUSTOMS.lock().unwrap_or_else(|e| e.into_inner());
         let id = "CUSTOM:REWEIGHED";
         let formula =
             |u: f64| crate::expr::set_customs([(id.to_string(), vec![(i64::MIN, format!("{u}*NASDAQ:AAPL"))])]);

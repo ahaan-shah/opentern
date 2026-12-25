@@ -6,6 +6,7 @@
 //! here touches the UI.
 
 use opentern_core::{Bar, Symbol, Timeframe};
+use opentern_data::hub::Like;
 use opentern_data::yahoo::Ext;
 use opentern_data::{Event, Request};
 use opentern_engine::alerts::{Alert, Condition};
@@ -48,6 +49,7 @@ struct Series {
     /// As the script wrote it.
     symbol: String,
     tf: Timeframe,
+    like: Like,
     asked: std::time::Instant,
     pending: bool,
     /// Bars that came in, and were asked for (as `feeds::FeedReq`).
@@ -64,6 +66,7 @@ struct Series {
 struct Needed {
     symbol: String,
     tf: Timeframe,
+    like: Like,
     count: usize,
     /// It's kept up to date.
     fresh: bool,
@@ -260,11 +263,12 @@ impl Watcher {
                 continue;
             };
             let read = p.wanted().iter().chain(p.read_feeds()).map(|x| (x, true));
-            for ((sym, tf), fresh) in read.chain(p.older().iter().map(|x| (x, false))) {
-                let count = crate::feeds::bars_needed(&f.bars, f.tf, *tf);
-                let e = need.entry(opentern_pine::feed_key(sym, *tf)).or_insert_with(|| Needed {
-                    symbol: sym.clone(),
-                    tf: *tf,
+            for (want, fresh) in read.chain(p.older().iter().map(|x| (x, false))) {
+                let count = crate::feeds::bars_needed(&f.bars, f.tf, want.tf);
+                let e = need.entry(want.key()).or_insert_with(|| Needed {
+                    symbol: want.symbol.clone(),
+                    tf: want.tf,
+                    like: crate::feeds::like_of(want.cut),
                     count: 0,
                     fresh: false,
                     first: i64::MIN,
@@ -290,6 +294,7 @@ impl Watcher {
                     seq: self.next_seq,
                     symbol: n.symbol,
                     tf: n.tf,
+                    like: n.like,
                     asked: now,
                     pending: false,
                     count: 0,
@@ -318,6 +323,7 @@ impl Watcher {
                 symbol: resolve(&s.symbol),
                 tf: s.tf,
                 count: n.count,
+                like: s.like.clone(),
             });
         }
     }
@@ -350,7 +356,7 @@ impl Watcher {
                 continue;
             };
             let mut read = p.wanted().iter().chain(p.read_feeds()).chain(p.older());
-            if !read.any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == *key) {
+            if !read.any(|w| w.key() == *key) {
                 continue;
             }
             match how {

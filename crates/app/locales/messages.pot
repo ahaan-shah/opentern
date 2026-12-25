@@ -7810,6 +7810,9 @@ msgstr ""
 msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr ""
 
+msgid "The bars its script reads couldn't be loaded."
+msgstr ""
+
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr ""
 
@@ -7895,9 +7898,6 @@ msgid "The script crashed."
 msgstr ""
 
 msgid "The script failed on this symbol."
-msgstr ""
-
-msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
 msgstr ""
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."

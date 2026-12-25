@@ -2332,6 +2332,7 @@ impl App {
                     symbol: m.clone(),
                     tf: Timeframe::parse("1D").expect("valid"),
                     count: BARS,
+                    like: Default::default(),
                 });
             }
             if fund {

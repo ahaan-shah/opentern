@@ -2215,7 +2215,7 @@ fn the_bar_magnifier_fills_along_lower_timeframe_bars() {
         unit: Unit::Minute,
         count: 10,
     };
-    assert_eq!(st.wanted(), [("TEST:MAG".to_string(), ten)]);
+    assert_eq!(st.wanted(), [crate::Want::plain("TEST:MAG", ten)]);
     assert_eq!(st.broker().unwrap().trades[0].exit_price, 105.0);
     // With them: the low first, so the stop.
     feeds
@@ -2718,4 +2718,165 @@ fn requests_on_a_heikin_ashi_chart() {
         .unwrap();
     assert_eq!(st.wanted().len(), 1);
     assert!(r.out.plots[0].iter().all(|v| v.is_nan()));
+}
+
+/// A script on `bars` of a chart that's `about`, and what it asked for.
+fn on_chart(
+    src: &str,
+    env: &Env,
+    bars: &[Bar],
+    about: opentern_series::study::About,
+    forming: bool,
+) -> (Vec<Vec<f64>>, crate::PineStudy) {
+    let s = compile(&format!("//@version=6\n{src}"), "t", env.clone()).unwrap_or_else(|e| panic!("{e}\n{src}"));
+    let mut inst = opentern_series::study::Instance::with_factory(s.meta(), &s.meta().default_inputs(), s.factory());
+    inst.set_about(about);
+    inst.recompute_with_last(bars, &vec![false; bars.len()], H1, forming);
+    let st = inst
+        .latest_state()
+        .and_then(|a| a.downcast_ref::<crate::PineStudy>())
+        .expect("pine")
+        .clone();
+    assert!(st.error().is_none(), "{:?}\n{src}", st.error());
+    (inst.out.plots.clone(), st)
+}
+
+/// On Renko, Kagi and the like, a longer interval is the symbol's real
+/// candles, in a request and in a script with its own timeframe: a week of
+/// bricks has neither the week's open nor its average.
+#[test]
+fn longer_intervals_on_a_chart_of_bricks() {
+    use opentern_series::study::{About, ChartKind};
+    const H4: Timeframe = Timeframe {
+        count: 4,
+        unit: opentern_core::Unit::Hour,
+    };
+    let real = hourly(400);
+    let feed = fours(&real);
+    // Bricks of 5 from bar 200 on; some hours make two at the same time.
+    let bricks: Vec<Bar> = real[200..]
+        .iter()
+        .filter(|b| b.close as i64 % 5 == 0)
+        .flat_map(|b| {
+            let brick = |o: f64| Bar {
+                open: o,
+                high: o + 2.5,
+                low: o,
+                close: o + 2.5,
+                ..*b
+            };
+            let two = b.close as i64 % 10 == 0;
+            [Some(brick(b.close - 5.0)), two.then(|| brick(b.close - 2.5))]
+                .into_iter()
+                .flatten()
+        })
+        .collect();
+    let kinds = [
+        ChartKind::Renko,
+        ChartKind::Kagi,
+        ChartKind::LineBreak,
+        ChartKind::PointFigure,
+    ];
+    let own = "indicator(\"T\", timeframe = \"240\", timeframe_gaps = false)\nplot(ta.sma(close, 20))\nplot(open)\nplot(bar_index)";
+    let req = "indicator(\"T\")\n[a, o, i] = request.security(syminfo.tickerid, \"240\", [ta.sma(close, 20), open, bar_index])\nplot(a)\nplot(o)\nplot(i)";
+    for kind in kinds {
+        let about = About {
+            kind,
+            ..Default::default()
+        };
+        let env = Env::default();
+        for src in [own, req] {
+            // Without them it waits: nothing made of bricks shows.
+            let (p, st) = on_chart(src, &env, &bricks, about, false);
+            assert!(p.iter().flatten().all(|v| v.is_nan()), "{kind:?}");
+            assert_eq!(st.wanted(), [crate::Want::plain(&env.tickerid, H4)]);
+        }
+        let key = crate::feed_key(&env.tickerid, H4);
+        env.feeds
+            .write()
+            .unwrap()
+            .insert(key, std::sync::Arc::new(feed.clone()));
+        for (src, forming) in [(own, false), (req, false), (own, true), (req, true)] {
+            let (p, st) = on_chart(src, &env, &bricks, about, forming);
+            assert!(st.wanted().is_empty() && st.older().is_empty());
+            for (i, b) in bricks.iter().enumerate() {
+                let by = b.time + 3_600_000;
+                // The last 4h candle over by the brick's close; on the
+                // forming brick the one under way.
+                let n = match forming && i + 1 == bricks.len() {
+                    true => feed.partition_point(|f| f.time < by),
+                    false => feed.partition_point(|f| f.time + 4 * 3_600_000 <= by),
+                };
+                let sma = feed[n - 20..n].iter().map(|f| f.close).sum::<f64>() / 20.0;
+                assert!((p[0][i] - sma).abs() < 1e-9, "{kind:?} {forming} brick {i}");
+                assert_eq!(p[1][i], feed[n - 1].open);
+                assert_eq!(p[2][i], (n - 1) as f64);
+            }
+        }
+        // The chart's own interval is still its bricks, and a longer one
+        // asked for from inside that isn't.
+        let (p, _) = on_chart(
+            "indicator(\"T\")\nf() =>\n    request.security(syminfo.tickerid, \"240\", open)\nplot(request.security(syminfo.tickerid, timeframe.period, close))\nplot(request.security(syminfo.tickerid, timeframe.period, f()))\nplot(f())",
+            &env,
+            &bricks,
+            about,
+            false,
+        );
+        same(&p[0], &bricks.iter().map(|b| b.close).collect::<Vec<_>>());
+        same(&p[1], &p[2]);
+    }
+}
+
+/// With ADJ or EXT on, the bars from before the chart have to be made the
+/// same way: they're asked for as such, and the plain ones aren't used.
+#[test]
+fn older_bars_are_made_like_the_charts() {
+    use opentern_series::study::About;
+    let (h4, d1) = (
+        Timeframe::new(4, opentern_core::Unit::Hour),
+        Timeframe::new(1, opentern_core::Unit::Day),
+    );
+    let all = hourly(400);
+    let chart = &all[200..];
+    let plain = fours(&all);
+    let sma =
+        |tf: &str| format!("indicator(\"T\")\nplot(request.security(syminfo.tickerid, \"{tf}\", ta.sma(close, 40)))");
+    let adj = About {
+        adjusted: Some(7),
+        ..Default::default()
+    };
+    let ext = About {
+        extended: true,
+        ..Default::default()
+    };
+    let both = About { extended: true, ..adj };
+    let mut keys = std::collections::HashSet::new();
+    for about in [adj, ext, both] {
+        let env = Env::default();
+        let put = |key: String, k: f64| {
+            let bars = plain.iter().map(|b| Bar {
+                close: b.close * k,
+                ..*b
+            });
+            env.feeds
+                .write()
+                .unwrap()
+                .insert(key, std::sync::Arc::new(bars.collect()));
+        };
+        put(crate::feed_key(&env.tickerid, h4), 100.0);
+        let (p, st) = on_chart(&sma("240"), &env, chart, about, false);
+        assert!(p[0][0].is_nan(), "not the plain ones");
+        let want = st.older()[0].clone();
+        assert_eq!((want.cut.adjusted, want.cut.extended), (about.adjusted, about.extended));
+        assert!(st.wanted().is_empty());
+        assert!(keys.insert(want.key()));
+        put(want.key(), 1.0);
+        let (p, _) = on_chart(&sma("240"), &env, chart, about, false);
+        let first = plain[10..50].iter().map(|b| b.close).sum::<f64>() / 40.0;
+        assert!((p[0][0] - first).abs() < 1e-9);
+        // A day is its regular hours, whatever the chart shows.
+        let (_, st) = on_chart(&sma("1D"), &env, chart, about, false);
+        assert_eq!((st.older()[0].tf, st.older()[0].cut.extended), (d1, false));
+        assert_eq!(st.older()[0].cut.adjusted, about.adjusted);
+    }
 }

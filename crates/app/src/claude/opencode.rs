@@ -18,6 +18,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+/// How old the list may get while OpenCode's panel or card shows…
+pub const WHILE_SHOWN: Duration = Duration::from_secs(60 * 60);
+/// …and when its model menu opens (asking takes half a second).
+pub const ON_OPENING: Duration = Duration::from_secs(60);
+/// An ask with no answer is tried again after this.
+pub const AFTER_FAILING: Duration = Duration::from_secs(5 * 60);
+
 /// Where a model runs and whether it costs anything; menus list them in
 /// this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -59,7 +66,12 @@ pub fn fetch(
         .name("opencode-models".into())
         .spawn(move || {
             let _ = std::fs::create_dir_all(&cwd);
-            let models = api(&exe, &cwd, "model.list");
+            let list = || api(&exe, &cwd, "model.list").filter(|m| m["data"].as_array().is_some_and(|a| !a.is_empty()));
+            // (Now and then its service misses a call: once more, then.)
+            let models = list().or_else(|| {
+                std::thread::sleep(Duration::from_secs(2));
+                list()
+            });
             let providers = api(&exe, &cwd, "provider.list");
             let default = api(&exe, &cwd, "model.default");
             let found = models.map(|m| parse(&m, providers.as_ref(), default.as_ref()));

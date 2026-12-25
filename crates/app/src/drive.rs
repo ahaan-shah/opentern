@@ -2470,7 +2470,7 @@ mod tests {
                     .and_then(|st| st.downcast_ref::<opentern_pine::PineStudy>())
                     .is_some_and(|p| {
                         p.wanted().is_empty()
-                            && p.read_feeds().iter().any(|(_, tf)| tf.label() == "10m")
+                            && p.read_feeds().iter().any(|w| w.tf.label() == "10m")
                             && p.broker().is_some_and(|b| !b.trades.is_empty())
                     })
             })

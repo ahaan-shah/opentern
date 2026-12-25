@@ -10,7 +10,8 @@ use crate::app::App;
 use crate::chart::profile::{Inner, Need};
 use opentern_core::calendar::Market;
 use opentern_core::{Bar, Symbol, Timeframe, Unit};
-use opentern_pine::PineStudy;
+use opentern_data::hub::Like;
+use opentern_pine::{Cut, PineStudy, Want};
 use opentern_series::study::Daily;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -28,6 +29,8 @@ pub(crate) const REFRESH: Duration = Duration::from_secs(60);
 pub struct FeedReq {
     pub symbol: String,
     pub tf: Timeframe,
+    /// How its bars are made (as the chart's own, for some).
+    like: Like,
     seq: u64,
     /// A first, short fetch of just what's on screen, while the whole
     /// history comes in.
@@ -192,13 +195,22 @@ pub(crate) fn resolve(text: &str, more: impl IntoIterator<Item = Symbol>) -> Sym
     })
 }
 
+/// How to fetch what a script off the charts reads: it never runs on bars
+/// adjusted for dividends.
+pub(crate) fn like_of(cut: Cut) -> Like {
+    Like {
+        ext: cut.extended,
+        adjust: None,
+    }
+}
+
 /// The feeds a script asked for and doesn't have, and the longer bars of its
 /// own symbol it starts with (there or not).
 pub(crate) fn missing_feeds(inst: &opentern_series::study::Instance) -> impl Iterator<Item = String> {
     let p = inst.latest_state().and_then(|s| s.downcast_ref::<PineStudy>());
     p.into_iter()
         .flat_map(|p| p.wanted().iter().chain(p.older()))
-        .map(|(sym, tf)| opentern_pine::feed_key(sym, *tf))
+        .map(Want::key)
 }
 
 impl App {
@@ -222,13 +234,13 @@ impl App {
 
     /// Asks for what this chart's scripts want; refreshes feeds in use.
     pub(crate) fn request_feeds(&mut self) {
-        let mut wanted: Vec<(String, Timeframe)> = Vec::new();
+        let mut wanted: Vec<Want> = Vec::new();
         let mut read: HashSet<String> = HashSet::new();
         // A strategy waits for all of it: trades on half its history would
         // be wrong ones.
         let mut whole: HashSet<String> = HashSet::new();
         // Longer bars of this symbol, from before the chart's first.
-        let mut older: Vec<(String, Timeframe)> = Vec::new();
+        let mut older: Vec<Want> = Vec::new();
         for s in &self.chart.studies {
             if let Some(p) = s.inst.latest_state().and_then(|a| a.downcast_ref::<PineStudy>()) {
                 wanted.extend(p.wanted().iter().cloned());
@@ -236,18 +248,13 @@ impl App {
                 wanted.extend(p.read_feeds().iter().cloned());
                 older.extend(p.older().iter().cloned());
                 if p.broker().is_some() {
-                    whole.extend(p.wanted().iter().map(|(sym, tf)| opentern_pine::feed_key(sym, *tf)));
+                    whole.extend(p.wanted().iter().map(Want::key));
                 }
-                read.extend(
-                    p.wanted()
-                        .iter()
-                        .chain(p.read_feeds())
-                        .map(|(sym, tf)| opentern_pine::feed_key(sym, *tf)),
-                );
+                read.extend(p.wanted().iter().chain(p.read_feeds()).map(Want::key));
             }
         }
         if let Some((feeds, more)) = self.debug_feeds() {
-            read.extend(feeds.iter().map(|(sym, tf)| opentern_pine::feed_key(sym, *tf)));
+            read.extend(feeds.iter().map(Want::key));
             wanted.extend(feeds.iter().cloned());
             older.extend(more.iter().cloned());
         }
@@ -261,8 +268,14 @@ impl App {
         let left = (self.chart.view.right - self.visible_bars()).max(0.0) as usize;
         let first_bar = self.chart.bars.first().map(|b| b.time);
         let mut sends = Vec::new();
-        for (k, (sym, tf)) in wanted.iter().chain(&older).cloned().enumerate() {
-            let key = opentern_pine::feed_key(&sym, tf);
+        for (k, want) in wanted.iter().chain(&older).cloned().enumerate() {
+            let key = want.key();
+            // (Asked for before the chart's dividends changed: it runs again
+            // with the new ones, and asks for those.)
+            let Some(like) = self.chart.like(want.cut) else {
+                continue;
+            };
+            let Want { symbol: sym, tf, .. } = want;
             let count = count_for(tf);
             let st = &mut self.feeds_state;
             if let Some(r) = st.reqs.get_mut(&key) {
@@ -276,7 +289,7 @@ impl App {
                 r.asked = now;
                 r.pending = true;
                 r.want = count;
-                sends.push((r.seq, r.symbol.clone(), r.tf, count));
+                sends.push((r.seq, r.symbol.clone(), r.tf, count, r.like.clone()));
                 continue;
             }
             st.next_seq += 1;
@@ -286,7 +299,7 @@ impl App {
             let first = look.map(|n| {
                 st.next_seq += 1;
                 let seq = SEQ_BASE + st.next_seq;
-                sends.push((seq, sym.clone(), tf, n));
+                sends.push((seq, sym.clone(), tf, n, like.clone()));
                 seq
             });
             st.reqs.insert(
@@ -294,6 +307,7 @@ impl App {
                 FeedReq {
                     symbol: sym.clone(),
                     tf,
+                    like: like.clone(),
                     seq,
                     first,
                     asked: now,
@@ -305,7 +319,7 @@ impl App {
                     again: false,
                 },
             );
-            sends.push((seq, sym, tf, count));
+            sends.push((seq, sym, tf, count, like));
         }
         // The symbol's daily bars, for the built-ins that read them, as far
         // back as they need (more than a script asked for, perhaps).
@@ -319,18 +333,19 @@ impl App {
                     r.asked = now;
                     r.pending = true;
                     r.want = count;
-                    sends.push((r.seq, r.symbol.clone(), r.tf, count));
+                    sends.push((r.seq, r.symbol.clone(), r.tf, count, Like::default()));
                 }
                 None => {
                     st.next_seq += 1;
                     let seq = SEQ_BASE + st.next_seq;
                     let symbol = self.chart.symbol.id.clone();
-                    sends.push((seq, symbol.clone(), DAILY, count));
+                    sends.push((seq, symbol.clone(), DAILY, count, Like::default()));
                     st.reqs.insert(
                         key,
                         FeedReq {
                             symbol,
                             tf: DAILY,
+                            like: Like::default(),
                             seq,
                             first: None,
                             asked: now,
@@ -364,7 +379,7 @@ impl App {
                             let ago = jiff::Timestamp::now().as_millisecond() - t;
                             (ago.max(0) / ms) as usize + 50
                         });
-                        sends.push((r.seq, r.symbol.clone(), r.tf, tail.min(r.count)));
+                        sends.push((r.seq, r.symbol.clone(), r.tf, tail.min(r.count), Like::default()));
                     }
                 }
                 Some(r) if r.failed && now - r.asked <= REFRESH => {}
@@ -372,18 +387,19 @@ impl App {
                     r.asked = now;
                     r.pending = true;
                     r.want = count;
-                    sends.push((r.seq, r.symbol.clone(), r.tf, count));
+                    sends.push((r.seq, r.symbol.clone(), r.tf, count, Like::default()));
                 }
                 None => {
                     st.next_seq += 1;
                     let seq = SEQ_BASE + st.next_seq;
                     let symbol = self.chart.symbol.id.clone();
-                    sends.push((seq, symbol.clone(), need.tf, count));
+                    sends.push((seq, symbol.clone(), need.tf, count, Like::default()));
                     st.reqs.insert(
                         key.clone(),
                         FeedReq {
                             symbol,
                             tf: need.tf,
+                            like: Like::default(),
                             seq,
                             first: None,
                             asked: now,
@@ -405,12 +421,18 @@ impl App {
                 r.asked = now;
                 r.pending = true;
                 r.want = count_for(r.tf);
-                sends.push((r.seq, r.symbol.clone(), r.tf, r.want));
+                sends.push((r.seq, r.symbol.clone(), r.tf, r.want, r.like.clone()));
             }
         }
-        for (seq, sym, tf, count) in sends {
+        for (seq, sym, tf, count, like) in sends {
             let symbol = self.feed_symbol(&sym);
-            self.hub.send(opentern_data::Request::Fetch { seq, symbol, tf, count });
+            self.hub.send(opentern_data::Request::Fetch {
+                seq,
+                symbol,
+                tf,
+                count,
+                like,
+            });
         }
     }
 
@@ -598,7 +620,7 @@ impl App {
                 .iter()
                 .chain(p.read_feeds())
                 .chain(p.older())
-                .any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == key)
+                .any(|w| w.key() == key)
         };
         let daily = opentern_pine::feed_key(&self.chart.symbol.id, DAILY) == key;
         self.chart
@@ -691,6 +713,7 @@ mod tests {
             FeedReq {
                 symbol: "SOLUSDT".into(),
                 tf: d.app.chart.tf,
+                like: Like::default(),
                 seq: 1,
                 first: None,
                 asked: old,
@@ -855,6 +878,7 @@ mod tests {
             FeedReq {
                 symbol,
                 tf,
+                like: Like::default(),
                 seq,
                 first: None,
                 asked: now,
@@ -910,6 +934,7 @@ mod tests {
             FeedReq {
                 symbol: "SOLUSDT".to_string(),
                 tf,
+                like: Like::default(),
                 seq,
                 first: None,
                 asked: now,
@@ -958,6 +983,7 @@ mod tests {
             FeedReq {
                 symbol: "SOLUSDT".to_string(),
                 tf,
+                like: Like::default(),
                 seq,
                 first: None,
                 asked: now,
@@ -990,6 +1016,7 @@ mod tests {
             FeedReq {
                 symbol,
                 tf,
+                like: Like::default(),
                 seq,
                 first: None,
                 asked: now,
@@ -1011,9 +1038,12 @@ mod tests {
 
     /// The plot `k` of the study made from `file`.
     fn plot_of(d: &crate::drive::Driver, file: &str, k: usize) -> Vec<f64> {
+        plot_of_app(&d.app, file, k)
+    }
+
+    fn plot_of_app(a: &crate::app::App, file: &str, k: usize) -> Vec<f64> {
         let id = format!("pine:{file}");
-        let s = d
-            .app
+        let s = a
             .chart
             .studies
             .iter()
@@ -1114,6 +1144,196 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// With ADJ on, weeks from before the chart are built from days adjusted
+    /// for the chart's own dividends, and follow them; on Renko a longer
+    /// interval is the real candles.
+    #[test]
+    fn longer_bars_are_made_like_the_charts() {
+        let mut d = crate::drive::Driver::new("feeds-like");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("weeks.pine"),
+            "//@version=6\nindicator(\"Weeks\", overlay = true)\nplot(request.security(syminfo.tickerid, \"1W\", ta.sma(close, 200), lookahead = barmerge.lookahead_on))\n",
+        )
+        .unwrap();
+        d.app.add_script("weeks.pine");
+        let whole = |a: &crate::app::App| {
+            let s = a.chart.studies.iter().find(|s| s.meta().id == "pine:weeks.pine");
+            s.is_some_and(|s| {
+                let p = &s.inst.out.plots[0];
+                p.len() > 10 && p.len() == a.chart.bars.len() && p.iter().all(|v| v.is_finite())
+            })
+        };
+        d.wait(|a| whole(a) && idle(a));
+        let plain = plot_of(&d, "weeks.pine", 0)[0];
+        let (first, price) = (d.app.chart.bars[0].time, d.app.chart.bars[0].close);
+        let pays = |d: &mut crate::drive::Driver, each: f64| {
+            let chart = d.app.chart.id;
+            let corporate = opentern_data::yahoo::Corporate {
+                dividends: vec![(first - 40 * 86_400_000, price * each)],
+                ..Default::default()
+            };
+            d.app.chart.apply(opentern_data::Event::Corporate { chart, corporate });
+        };
+        let adjusted = |a: &crate::app::App| a.feeds.read().unwrap().keys().filter(|k| k.contains("|adj:")).count();
+        // ADJ without dividends in yet: the bars are as they were.
+        d.app.chart.set_adj(true);
+        d.wait(|a| whole(a) && idle(a));
+        assert_eq!(adjusted(&d.app), 0);
+        // With one, the weeks are made of days (the demo's have a path of
+        // their own, so a tiny dividend is what to compare with).
+        pays(&mut d, 1e-9);
+        d.wait(|a| adjusted(a) == 1 && whole(a) && idle(a));
+        let days = plot_of(&d, "weeks.pine", 0)[0];
+        // Those before a dividend are lower, and so is the average.
+        pays(&mut d, 0.2);
+        d.wait(|a| whole(a) && idle(a) && plot_of_app(a, "weeks.pine", 0)[0] < days * 0.95);
+        let lower = plot_of(&d, "weeks.pine", 0)[0];
+        // Another list of dividends: other weeks.
+        pays(&mut d, 0.4);
+        d.wait(|a| whole(a) && idle(a) && plot_of_app(a, "weeks.pine", 0)[0] < lower * 0.95);
+        d.app.chart.set_adj(false);
+        d.wait(|a| whole(a) && idle(a) && (plot_of_app(a, "weeks.pine", 0)[0] / plain - 1.0).abs() < 1e-6);
+
+        let mut style = d.app.chart.style.clone();
+        style.kind = crate::chart::style::SeriesKind::Renko;
+        d.app.set_chart_style(style);
+        d.wait(|a| whole(a) && idle(a));
+        let c = &d.app.chart;
+        let key = opentern_pine::feed_key(&c.symbol.id, Timeframe::parse("1W").unwrap());
+        let feeds = d.app.feeds.read().unwrap();
+        let weeks = &feeds[&key];
+        // The week under way at the last brick (lookahead on).
+        let n = weeks.partition_point(|b| b.time <= c.bars.last().unwrap().time);
+        let sma = weeks[n - 200..n].iter().map(|b| b.close).sum::<f64>() / 200.0;
+        let shown = *plot_of(&d, "weeks.pine", 0).last().unwrap();
+        assert!((shown / sma - 1.0).abs() < 1e-3, "{shown}, {sma}");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Yahoo's own bars: with EXT on, a 5-minute chart's hours go on from
+    /// the fetched ones; with ADJ on, an hourly chart's weeks do (run by
+    /// hand).
+    #[test]
+    #[ignore = "talks to Yahoo"]
+    fn live_older_bars_line_up() {
+        use opentern_data::{Event, Hub, Request, hub::Adjust};
+        let dir = std::env::temp_dir().join(format!("opentern-live-older-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let hub = Hub::start(dir, false, Arc::new(|| {}));
+        for (id, chart_tf, tf, len, ext) in [
+            ("NASDAQ:AAPL", "5m", "60", 200, true),
+            ("NASDAQ:AAPL", "5m", "240", 60, true),
+            ("NYSE:KO", "1h", "1W", 150, false),
+        ] {
+            let symbol = resolve(id, []);
+            let chart_tf = Timeframe::parse(chart_tf).unwrap();
+            let (mut bars, mut corporate) = (Vec::new(), None);
+            hub.send(Request::Open {
+                chart: 1,
+                symbol: symbol.clone(),
+                tf: chart_tf,
+                ext,
+            });
+            let until = Instant::now() + std::time::Duration::from_secs(60);
+            while (bars.is_empty() || corporate.is_none()) && Instant::now() < until {
+                for e in hub.poll() {
+                    match e {
+                        Event::Bars { bars: b, .. } => bars = b,
+                        Event::Corporate { corporate: c, .. } => corporate = Some(c),
+                        _ => {}
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            hub.send(Request::Close { chart: 1 });
+            let c = corporate.expect("dividends");
+            let adjust = Adjust {
+                dividends: c.dividends,
+                splits: c.splits,
+            };
+            let tz = jiff::tz::TimeZone::get(&symbol.timezone).unwrap();
+            if !ext {
+                bars = opentern_data::yahoo::dividend_adjust(&bars, &adjust.dividends, &tz);
+            }
+            let env = crate::pine_host::env_of(&symbol);
+            let src = format!(
+                "//@version=6\nindicator(\"T\")\nplot(request.security(syminfo.tickerid, \"{tf}\", ta.sma(close, {len})))\nplot(request.security(syminfo.tickerid, \"{tf}\", close))"
+            );
+            let run = |env: &opentern_pine::Env| {
+                let s = opentern_pine::compile(&src, "t", env.clone()).unwrap();
+                let mut i = opentern_series::Instance::with_factory(s.meta(), &s.meta().default_inputs(), s.factory());
+                i.set_about(opentern_series::study::About {
+                    adjusted: (!ext).then(|| adjust.id()),
+                    extended: ext,
+                    ..Default::default()
+                });
+                let sess = opentern_series::study::sessions(&bars, chart_tf, &tz);
+                i.recompute(&bars, &sess, chart_tf);
+                i
+            };
+            let of = |i: &opentern_series::Instance| {
+                i.latest_state()
+                    .and_then(|s| s.downcast_ref::<PineStudy>())
+                    .unwrap()
+                    .older()
+                    .to_vec()
+            };
+            let alone = run(&env);
+            let want = of(&alone).remove(0);
+            hub.send(Request::Fetch {
+                seq: 9,
+                symbol: symbol.clone(),
+                tf: want.tf,
+                count: bars_needed(&bars, chart_tf, want.tf),
+                like: Like {
+                    ext: want.cut.extended,
+                    adjust: want.cut.adjusted.map(|_| Arc::new(adjust.clone())),
+                },
+            });
+            let mut feed = None;
+            while feed.is_none() && Instant::now() < until + std::time::Duration::from_secs(60) {
+                feed = hub.poll().into_iter().find_map(|e| match e {
+                    Event::Fetched { seq: 9, result, .. } => Some(result.unwrap()),
+                    _ => None,
+                });
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            let feed = feed.expect("fetched");
+            // The bars it has of the chart's stretch are the chart's (a thin
+            // hour before the open now and then ends on another print, and
+            // Yahoo's hours with EXT start at 9:30 again, so the 4h bar to
+            // noon has its 12:00 to 12:30 in it, as on a 4h chart).
+            let first = bars[0].time;
+            let (mut same, mut off) = (0, Vec::new());
+            for w in feed.windows(2).filter(|w| w[0].time > first) {
+                let inside: Vec<&Bar> = bars
+                    .iter()
+                    .filter(|b| (w[0].time..w[1].time).contains(&b.time))
+                    .collect();
+                match inside.last() {
+                    Some(b) if (b.close / w[0].close - 1.0).abs() < 2e-3 => same += 1,
+                    b => off.push((w[0].time, w[0].close, b.map(|b| b.close))),
+                }
+            }
+            env.feeds.write().unwrap().insert(want.key(), Arc::new(feed.clone()));
+            let with = run(&env);
+            let blank = |i: &opentern_series::Instance| i.out.plots[0].iter().filter(|v| v.is_nan()).count();
+            println!(
+                "{id} {tf} on {}: {} chart bars, {} fetched, {same} same, {} off {:?}; blank {} -> {}",
+                chart_tf.label(),
+                bars.len(),
+                feed.len(),
+                off.len(),
+                &off[..off.len().min(5)],
+                blank(&alone),
+                blank(&with)
+            );
+            assert!(blank(&with) == 0 && off.len() * 5 < same);
+        }
+    }
+
     #[test]
     fn a_failed_refresh_keeps_the_feed_and_the_values() {
         let mut d = crate::drive::Driver::new("feeds-failed-refresh");
@@ -1145,6 +1365,7 @@ mod tests {
         let req = |count, want| FeedReq {
             symbol: "BINANCE:ETHUSDT".into(),
             tf: Timeframe::parse("60").unwrap(),
+            like: Like::default(),
             seq,
             first: None,
             asked: Instant::now(),

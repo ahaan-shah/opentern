@@ -861,7 +861,11 @@ fn core_defs() -> Vec<NatDef> {
         ),
         d("ticker.standard", &["symbol"], |g, a, _| {
             let sym = str_or(a, 0, g.env.tickerid.as_str());
-            Ok(as_traded(g, plain(sym), g.kind != ChartKind::Standard || g.adjusted))
+            Ok(as_traded(
+                g,
+                plain(sym),
+                g.kind != ChartKind::Standard || g.adjusted.is_some(),
+            ))
         }),
         d(
             "ticker.modify",

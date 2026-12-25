@@ -420,7 +420,7 @@ impl App {
     /// True when Remove was clicked.
     fn agent_card(&mut self, ui: &mut Ui, t: &Theme, a: Agent) -> bool {
         if a == Agent::OpenCode {
-            self.opencode_catalog();
+            self.opencode_catalog(super::opencode::WHILE_SHOWN);
         }
         let exe = self.claude.cli_for(a);
         let status = match &exe {
@@ -688,6 +688,7 @@ impl App {
         };
         let mut set_model = None;
         let mut set_effort = None;
+        let mut opened = false;
         let mut model_col = |ui: &mut Ui| {
             ui.allocate_ui_with_layout(vec2(col, 60.0), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(col);
@@ -701,6 +702,7 @@ impl App {
                 );
                 let resp = model_button(ui, t, &name, hint.as_deref(), col);
                 egui::Popup::menu(&resp).gap(4.0).width(col.max(240.0)).show(|ui| {
+                    opened = true;
                     ui.spacing_mut().item_spacing.y = 2.0;
                     egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                         if let Some(k) = super::model_rows(ui, t, &self.claude, a, &models, &ticked) {
@@ -729,6 +731,9 @@ impl App {
                 ui.add_space(12.0);
                 effort_col(ui);
             }
+        }
+        if opened && a == Agent::OpenCode {
+            self.opencode_catalog(super::opencode::ON_OPENING);
         }
         if let Some(k) = set_model {
             *self.claude.model_mut(a) = k;

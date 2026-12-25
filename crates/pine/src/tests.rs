@@ -490,9 +490,14 @@ fn scripts_know_the_chart_type() {
         src += &format!("plot(chart.is_{n} ? 1 : 0)\n");
     }
     src += "plot(request.security(syminfo.tickerid, \"240\", chart.is_renko ? 1 : 0))\n";
-    let s = compile(&src, "k.pine", Env::default()).unwrap();
-    let meta = s.meta();
     let b = bars(12);
+    let env = Env::default();
+    // (Longer bars of a chart of bricks are the symbol's own.)
+    let four: Vec<Bar> = b.chunks(4).map(|c| c[0]).collect();
+    let key = crate::feed_key(&env.tickerid, Timeframe::new(4, Unit::Hour));
+    env.feeds.write().unwrap().insert(key, std::sync::Arc::new(four));
+    let s = compile(&src, "k.pine", env).unwrap();
+    let meta = s.meta();
     let kinds = [
         ChartKind::Standard,
         ChartKind::HeikinAshi,
@@ -1067,7 +1072,10 @@ fn run_fed(body: &str, b: &[Bar], env: Env) -> (Vec<f64>, Vec<(String, Timeframe
     if let Some(e) = st.error() {
         panic!("runtime: {e}");
     }
-    (out.plots[0].clone(), st.wanted().to_vec())
+    (
+        out.plots[0].clone(),
+        st.wanted().iter().map(|w| (w.symbol.clone(), w.tf)).collect(),
+    )
 }
 
 #[test]
@@ -2693,7 +2701,7 @@ fn a_longer_interval_reaches_back_before_the_chart() {
     // bars would help. The script doesn't wait for them.
     let (p, (older, wanted)) = run("ta.sma(close, 20)", standard);
     assert!(p.iter().all(|v| v.is_nan()));
-    assert_eq!(older, [("BINANCE:BTCUSDT".to_string(), w1)]);
+    assert_eq!(older, [crate::Want::plain("BINANCE:BTCUSDT", w1)]);
     assert!(wanted.is_empty());
 
     env.feeds.write().unwrap().insert(

@@ -53,6 +53,63 @@ fn binance_history_and_stream() {
     open(btc, "45m", true);
 }
 
+/// Two charts' ticks: time and price.
+type Ticks = [Vec<(i64, f64)>; 2];
+
+/// Two charts on one pair share a session: the second has its bars at once,
+/// both get every tick, and it goes on when the first closes.
+#[test]
+#[ignore]
+fn two_charts_share_a_live_feed() {
+    let btc = opentern_core::starter_watchlist().remove(0);
+    let dir = tempfile::tempdir().unwrap();
+    let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+    let open = |chart| {
+        hub.send(Request::Open {
+            chart,
+            symbol: btc.clone(),
+            tf: Timeframe::parse("1m").unwrap(),
+            ext: false,
+        });
+    };
+    let mut ticks = Ticks::default();
+    let mut bars = [0; 2];
+    let mut watch = |secs: u64, until: &dyn Fn(&[usize; 2], &Ticks) -> bool| {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(secs) && !until(&bars, &ticks) {
+            for e in hub.poll() {
+                match e {
+                    Event::Bars { chart, bars: b, .. } => bars[chart as usize - 1] = b.len(),
+                    Event::Tick { chart, bar, .. } => ticks[chart as usize - 1].push((bar.time, bar.close)),
+                    _ => {}
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        (start.elapsed(), bars, ticks.clone())
+    };
+    open(1);
+    let (_, had, t) = watch(40, &|_, t| t[0].len() > 5);
+    assert!(had[0] > 0 && t[0].len() > 5, "the first is live");
+    open(2);
+    let (took, had, _) = watch(5, &|b, _| b[1] > 0);
+    println!("the second has {} bars after {took:?}", had[1]);
+    assert!(had[1] > 0 && took < Duration::from_secs(1));
+    let (_, _, t) = watch(40, &|_, t| t[1].len() > 5);
+    // (A look may come between the two charts' copies of the newest.)
+    let n = t[1].len();
+    let same = (0..2).any(|k| t[0][..t[0].len() - k].ends_with(&t[1]));
+    println!(
+        "{n} ticks; {:?} | {:?}",
+        &t[0][t[0].len().saturating_sub(4)..],
+        &t[1][n.saturating_sub(3)..]
+    );
+    assert!(n > 5 && same, "the same ticks");
+    hub.send(Request::Close { chart: 1 });
+    let (_, _, t) = watch(40, &|_, t| t[1].len() > n + 5);
+    assert!(t[1].len() > n + 5, "it goes on alone");
+}
+
 /// EXT on Yahoo (the source with no keys): AAPL's 5-minute bars include
 /// pre-market and after hours with EXT on, and none with it off; NVDA's
 /// with EXT have no stray prints left (148 wild wicks before trimming).

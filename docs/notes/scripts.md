@@ -259,10 +259,20 @@ keep their original pane.
   its open, high, low and volume from the feed too (`SecState::cut`). A script lists
   what it would start with in `PineStudy::older()` and runs without it until it's there.
   `indicator(timeframe = …)` does the same (`Higher`, `run.rs`), and so do the Strategy
-  Lab, the debugger, alerts off the chart and the Screener.
-  - Not seeded, so they start with the chart as before: ADJ charts, intraday periods with
-    EXT on, bricks (Renko and the like), a request inside another, a chart that has the
-    whole history, a feed whose periods don't line up with ours, and the Lab's portfolio runs.
+  Lab (portfolio runs too), the debugger, alerts off the chart and the Screener.
+  - **They're made like the chart's** (`Want`, `Cut`, `G::own_cut`): with ADJ on they're
+    adjusted for the same dividends, with EXT on intraday ones have extended hours. Each
+    kind has its own key in `Env::feeds` (`Want::key`), so charts with and without don't
+    mix. An ADJ want for dividends the chart no longer has is skipped (`Chart::like`).
+  - With EXT on, the chart's first day counts from 4:00 even when its first bar is later
+    (`G::enter_day`), or its periods wouldn't line up with the feed's.
+  - Not seeded, so they start with the chart as before: a request inside another, a chart
+    that has the whole history, and a feed whose periods don't line up with ours.
+- **On Renko, Kagi, Line Break and Point & figure a longer interval is the real candles**
+  (Dec 2026, the maintainer's go), all of it from the feed, in requests and in
+  `indicator(timeframe = …)` (`higher_fed`): a week made of bricks has neither the week's
+  open nor its average. The script waits for them, and the candle under way is refreshed
+  once a minute, not on every tick. The chart's own interval is still its bricks.
   - Each seeded bar has a loop budget of its own: 2,000 weeks aren't an endless loop.
 - **Bar states inside a request are its own series'** (`run::Place`, `Phase`, Dec 2026):
   `barstate.islast`, `isconfirmed`, `isrealtime`, `last_bar_index` and

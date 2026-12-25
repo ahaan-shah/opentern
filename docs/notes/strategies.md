@@ -243,8 +243,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Reruns use the chart study's own factory (`Instance::with_factory` +
   `strategy::broker_of`), so Python strategies (out of process) can't be rerun:
   the tab says so. Portfolio recompiles per symbol (`syminfo.*`) via `lab::Build`,
-  and refuses a strategy that reads another indicator; one that reads other symbols or
-  shorter intervals fails with a line saying so. Runs get what the chart lends the study
+  and refuses a strategy that reads another indicator. What a script reads besides its
+  symbol's bars (other symbols, other intervals, longer bars from before the first) is
+  loaded (`run_portfolio`, `PortSeries`, Dec 2026): a first run says what that is, each
+  series is fetched once, and 16 symbols at a time run again with theirs, which are let go
+  after. A symbol fails only when something its script can't do without didn't load; the
+  bar magnifier's smaller bars aren't loaded. Runs get what the chart lends the study
   (`Lent`: linked lines, a Heikin Ashi chart's real bars), so they match the report (0.3.30).
   Walk-forward OOS runs start at the IS window's first bar (warm-up); a position
   carried over counts on OOS bars. Settings saved under the `lab` key.

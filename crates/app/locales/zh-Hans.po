@@ -7810,6 +7810,9 @@ msgstr "智能体知道得更多"
 msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr "代理的光标在图表上绘图、操作面板，并在编辑器中输入代码。"
 
+msgid "The bars its script reads couldn't be loaded."
+msgstr "无法加载脚本读取的K线。"
+
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "“运行”旁边的虫子按钮让脚本逐根 K 线执行，并显示每根 K 线上每个变量的值。"
 
@@ -7896,9 +7899,6 @@ msgstr "脚本崩溃了。"
 
 msgid "The script failed on this symbol."
 msgstr "脚本在此品种上失败。"
-
-msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
-msgstr "脚本读取了其他品种或更短的周期，而投资组合运行不会加载这些数据。"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "图例下方的小按钮可隐藏指标行，让你看清图表。"

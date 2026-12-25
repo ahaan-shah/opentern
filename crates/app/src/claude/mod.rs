@@ -280,6 +280,9 @@ struct Saved {
     /// OpenCode's models as it last listed them, with their price.
     #[serde(default)]
     opencode_catalog: Vec<opencode::OcModel>,
+    /// The providers seen running on this computer.
+    #[serde(default)]
+    opencode_local: Vec<String>,
 }
 
 /// The move from the picker (or the other agent) into an agent's panel.
@@ -347,11 +350,18 @@ pub struct Claude {
     pub opencode_model: String,
     pub opencode_models: Vec<(String, String)>,
     opencode_cli: Option<Option<PathBuf>>,
-    /// OpenCode's models from its own list (`opencode::fetch`, once a run,
-    /// when its panel or card shows): names, providers, prices, efforts.
+    /// OpenCode's models from its own list (`opencode::fetch`, when its
+    /// panel or card shows): names, providers, prices, efforts.
     pub opencode_catalog: Vec<opencode::OcModel>,
     opencode_catalog_rx: Option<crossbeam_channel::Receiver<Option<opencode::Catalog>>>,
-    opencode_catalog_asked: bool,
+    /// When it was last asked for, and whether an answer came.
+    opencode_catalog_asked: Option<std::time::Instant>,
+    opencode_catalog_failed: bool,
+    /// Models a session offered that the list lacked: it was asked for
+    /// again for these.
+    opencode_strangers: Vec<String>,
+    /// The providers seen running on this computer (Ollama).
+    opencode_local: Vec<String>,
     /// Antigravity's model menu has opened a session this run.
     agy_session_asked: bool,
     /// The agent just added, and when: its card glows for a moment.
@@ -790,6 +800,31 @@ impl Claude {
             .map(|m| (m.provider.clone(), m.tier))
     }
 
+    /// Whether OpenCode's list is to be asked for (again): never yet, older
+    /// than `most`, or the last time it didn't answer.
+    fn opencode_catalog_due(&self, most: std::time::Duration) -> bool {
+        let most = if self.opencode_catalog_failed {
+            most.min(opencode::AFTER_FAILING)
+        } else {
+            most
+        };
+        self.opencode_catalog_rx.is_none() && self.opencode_catalog_asked.is_none_or(|t| t.elapsed() >= most)
+    }
+
+    /// A session offered these models. Any the list lacks are new since it
+    /// was asked for, so it's asked for again: once for the same ones, as
+    /// the list may leave some out on purpose.
+    fn opencode_offered(&mut self, ids: impl Iterator<Item = String>) {
+        let mut new: Vec<String> = ids
+            .filter(|id| !self.opencode_catalog.iter().any(|m| m.id == *id))
+            .collect();
+        new.sort();
+        if !new.is_empty() && new != self.opencode_strangers {
+            self.opencode_strangers = new;
+            self.opencode_catalog_asked = None;
+        }
+    }
+
     /// OpenCode's own list of its models came: it names them and gives
     /// their efforts from now on (the session's list is only a fallback).
     fn set_opencode_catalog(&mut self, c: opencode::Catalog) {
@@ -805,7 +840,21 @@ impl Claude {
             self.defaults.insert(Agent::OpenCode, d);
         }
         let list: Vec<(String, String)> = c.models.iter().map(|m| (m.id.clone(), m.name.clone())).collect();
-        let gone = |m: &str| !m.is_empty() && !list.iter().any(|(k, _)| k == m);
+        let provider = |id: &str| id.split_once('/').map_or(id, |(p, _)| p).to_string();
+        for m in c.models.iter().filter(|m| m.tier == opencode::Tier::Local) {
+            let p = provider(&m.id);
+            if !self.opencode_local.contains(&p) {
+                self.opencode_local.push(p);
+            }
+        }
+        // A model on this computer whose server isn't running now (none of
+        // its provider's are listed) stays picked: what's meant to stay
+        // here mustn't go to a hosted model without a word.
+        let resting = |m: &str| {
+            let p = provider(m);
+            self.opencode_local.contains(&p) && !list.iter().any(|(k, _)| provider(k) == p)
+        };
+        let gone = |m: &str| !m.is_empty() && !list.iter().any(|(k, _)| k == m) && !resting(m);
         if gone(&self.opencode_model) {
             self.opencode_model.clear();
         }
@@ -830,8 +879,11 @@ impl Claude {
     /// The models an ACP agent's latest session offered. A pick that's
     /// gone goes back to the agent's own default.
     fn set_acp_models(&mut self, a: Agent, list: Vec<effort::Model>) {
-        if list.is_empty() || (a == Agent::OpenCode && !self.opencode_catalog.is_empty()) {
+        if list.is_empty() {
             return;
+        }
+        if a == Agent::OpenCode && !self.opencode_catalog.is_empty() {
+            return self.opencode_offered(list.into_iter().map(|m| m.id));
         }
         let list = self.learn(list);
         let gone = |m: &str| !m.is_empty() && !list.iter().any(|(k, _)| k == m);
@@ -998,7 +1050,7 @@ impl Claude {
             Agent::Codex => !self.codex_models_fresh && self.models_rx.is_none() && !self.models_asked,
             // They come with a session: the menu opens the chat's.
             Agent::Antigravity => !self.agy_session_asked,
-            Agent::OpenCode => !self.opencode_catalog_asked,
+            Agent::OpenCode => self.opencode_catalog_due(opencode::ON_OPENING),
         }
     }
 
@@ -1168,6 +1220,7 @@ impl App {
         c.efforts = s.efforts.into_iter().collect();
         accounts::set_aliases(s.account_names);
         c.opencode_catalog = s.opencode_catalog;
+        c.opencode_local = s.opencode_local;
         // The open chat belongs to the agent on show.
         if let Some(a) = c.agent
             && c.chat().is_some_and(|x| x.agent != a)
@@ -1214,6 +1267,7 @@ impl App {
                 .collect(),
             account_names: accounts::aliases_saved(),
             opencode_catalog: c.opencode_catalog.clone(),
+            opencode_local: c.opencode_local.clone(),
         };
         let path = self.claude_file();
         if let Some(d) = path.parent() {
@@ -3505,7 +3559,7 @@ impl App {
         let busy = self.claude.chat().is_some_and(|c| c.busy);
         let agent = self.claude.current();
         if agent == Agent::OpenCode {
-            self.opencode_catalog();
+            self.opencode_catalog(opencode::WHILE_SHOWN);
         }
         let accent = t.accent;
         let mode = self
@@ -3800,7 +3854,7 @@ impl App {
                                     self.claude.models_asked = true;
                                     self.claude.models_rx = Some(codex::models(exe, dir));
                                 }
-                                Agent::OpenCode => self.opencode_catalog(),
+                                Agent::OpenCode => self.opencode_catalog(opencode::ON_OPENING),
                                 Agent::Antigravity => self.claude_open_session(),
                             }
                         }
@@ -3937,24 +3991,29 @@ impl App {
         }
     }
 
-    /// Asks OpenCode for its models once a run (its panel or card is
-    /// showing), and takes the answer when it comes.
-    pub(crate) fn opencode_catalog(&mut self) {
+    /// Asks OpenCode for its models when the list is older than `most` (its
+    /// panel or card is showing), and takes the answer when it comes. New
+    /// ones come out while the app runs, and asking once a run missed them.
+    pub(crate) fn opencode_catalog(&mut self, most: std::time::Duration) {
         if let Some(rx) = &self.claude.opencode_catalog_rx {
             match rx.try_recv() {
                 Ok(found) => {
                     self.claude.opencode_catalog_rx = None;
+                    self.claude.opencode_catalog_failed = found.is_none();
                     if let Some(c) = found {
                         self.claude.set_opencode_catalog(c);
                         self.claude_save();
                     }
                 }
-                Err(crossbeam_channel::TryRecvError::Disconnected) => self.claude.opencode_catalog_rx = None,
+                Err(crossbeam_channel::TryRecvError::Disconnected) => {
+                    self.claude.opencode_catalog_rx = None;
+                    self.claude.opencode_catalog_failed = true;
+                }
                 Err(crossbeam_channel::TryRecvError::Empty) => {}
             }
             return;
         }
-        if self.claude.opencode_catalog_asked
+        if !self.claude.opencode_catalog_due(most)
             || (crate::app::headless() && std::env::var_os(Agent::OpenCode.env()).is_none())
         {
             return;
@@ -3962,7 +4021,7 @@ impl App {
         let Some(exe) = self.claude.cli_for(Agent::OpenCode) else {
             return;
         };
-        self.claude.opencode_catalog_asked = true;
+        self.claude.opencode_catalog_asked = Some(std::time::Instant::now());
         let ctx = self.egui_ctx.clone();
         self.claude.opencode_catalog_rx = Some(opencode::fetch(exe, self.scripts_dir(), move || ctx.request_repaint()));
     }
@@ -6820,6 +6879,78 @@ mod tests {
         assert_eq!(script_link("ema.pine", &scripts).as_deref(), Some("ideas/ema.pine"));
         assert_eq!(script_link("other.pine", &scripts), None);
         assert_eq!(script_link("rsi_bands", &scripts), None);
+    }
+
+    fn catalog(models: &[(&str, opencode::Tier)]) -> opencode::Catalog {
+        opencode::Catalog {
+            models: (models.iter())
+                .map(|(id, tier)| opencode::OcModel {
+                    id: (*id).into(),
+                    name: (*id).into(),
+                    provider: "P".into(),
+                    tier: *tier,
+                    levels: Vec::new(),
+                })
+                .collect(),
+            default: None,
+        }
+    }
+
+    /// A model that comes out while the app runs shows up: a session that
+    /// names it has the list asked for again, once.
+    #[test]
+    fn opencodes_new_models_are_asked_for() {
+        use opencode::Tier::Free;
+        let offer = |ids: &[&str]| {
+            (ids.iter())
+                .map(|id| effort::Model {
+                    id: (*id).into(),
+                    ..Default::default()
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut c = Claude::default();
+        assert!(c.opencode_catalog_due(opencode::WHILE_SHOWN), "never asked yet");
+        let asked = |c: &mut Claude| c.opencode_catalog_asked = Some(std::time::Instant::now());
+        asked(&mut c);
+        c.set_opencode_catalog(catalog(&[("opencode/a", Free)]));
+        c.set_acp_models(Agent::OpenCode, offer(&["opencode/a"]));
+        assert!(!c.opencode_catalog_due(opencode::ON_OPENING), "nothing new");
+        c.set_acp_models(Agent::OpenCode, offer(&["opencode/a", "opencode/hy"]));
+        assert!(c.opencode_catalog_due(opencode::WHILE_SHOWN), "a new one");
+        // The list still leaves it out: not asked for on every message.
+        asked(&mut c);
+        c.set_acp_models(Agent::OpenCode, offer(&["opencode/a", "opencode/hy"]));
+        assert!(!c.opencode_catalog_due(opencode::ON_OPENING));
+        // An old list is asked for again.
+        c.opencode_catalog_asked = std::time::Instant::now().checked_sub(opencode::ON_OPENING);
+        assert!(c.opencode_catalog_due(opencode::ON_OPENING) && !c.opencode_catalog_due(opencode::WHILE_SHOWN));
+        c.set_opencode_catalog(catalog(&[("opencode/a", Free), ("opencode/hy", Free)]));
+        assert!(c.models_for(Agent::OpenCode).iter().any(|(k, _)| k == "opencode/hy"));
+    }
+
+    /// Ollama closed for a while doesn't move a chat from the model on this
+    /// computer to a hosted one; a model that's really gone goes back to
+    /// the default.
+    #[test]
+    fn a_local_model_stays_picked_while_its_server_rests() {
+        use opencode::Tier::{Free, Local};
+        let mut c = Claude::default();
+        c.set_opencode_catalog(catalog(&[
+            ("ollama/q", Local),
+            ("ollama/r", Local),
+            ("opencode/a", Free),
+        ]));
+        c.opencode_model = "ollama/q".into();
+        for _ in 0..2 {
+            c.set_opencode_catalog(catalog(&[("opencode/a", Free)]));
+            assert_eq!(c.opencode_model, "ollama/q");
+        }
+        c.set_opencode_catalog(catalog(&[("ollama/r", Local), ("opencode/a", Free)]));
+        assert_eq!(c.opencode_model, "", "removed from Ollama");
+        c.opencode_model = "opencode/a".into();
+        c.set_opencode_catalog(catalog(&[("ollama/r", Local), ("opencode/b", Free)]));
+        assert_eq!(c.opencode_model, "");
     }
 
     /// A slash command queued between messages goes as its own message: the

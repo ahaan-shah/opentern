@@ -7810,6 +7810,9 @@ msgstr "Agenten vet mer"
 msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr "Agentens markör ritar på diagrammet, använder panelerna och skriver sin kod i Redigeraren."
 
+msgid "The bars its script reads couldn't be loaded."
+msgstr "Staplarna som skriptet läser kunde inte laddas."
+
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Insektsknappen bredvid Kör stegar ditt skript genom staplarna och visar varje variabels värde på var och en."
 
@@ -7896,9 +7899,6 @@ msgstr "Skriptet kraschade."
 
 msgid "The script failed on this symbol."
 msgstr "Skriptet misslyckades för symbolen."
-
-msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
-msgstr "Skriptet läser andra symboler eller kortare intervall, som en portföljkörning inte laddar."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Den lilla knappen under förklaringen döljer indikatorraderna så att du ser diagrammet."

@@ -231,6 +231,7 @@ impl App {
             symbol: sym.clone(),
             tf,
             count,
+            like: Default::default(),
         });
         self.claude.waiting.push(Waiting {
             chat,

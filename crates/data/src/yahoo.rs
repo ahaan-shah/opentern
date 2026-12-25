@@ -564,11 +564,19 @@ pub(crate) fn parse_events(v: &serde_json::Value) -> Corporate {
     c
 }
 
+/// Dates `bars` as dividends and splits are (00:00 UTC of the local date).
+/// Daily and longer ones have that stamp already: read as a moment, it's
+/// still the evening before in New York.
+fn dater<'a>(bars: &[Bar], tz: &'a jiff::tz::TimeZone) -> impl Fn(i64) -> i64 + use<'a> {
+    let dated = bars.iter().all(|b| b.time.rem_euclid(86_400_000) == 0);
+    move |t| if dated { t } else { to_utc_midnight(t, tz) }
+}
+
 /// Back-adjusts prices for dividends, as TradingView's ADJ: each bar
 /// before an ex-date is scaled by (1 − dividend / previous close). Yahoo's
 /// prices are already split-adjusted. `tz` dates intraday bars.
 pub fn dividend_adjust(bars: &[Bar], dividends: &[(i64, f64)], tz: &jiff::tz::TimeZone) -> Vec<Bar> {
-    let day = |t: i64| to_utc_midnight(t, tz);
+    let day = dater(bars, tz);
     let days: Vec<i64> = bars.iter().map(|b| day(b.time)).collect();
     let mut factor = vec![1.0f64; bars.len()];
     for &(ex, amount) in dividends {
@@ -611,7 +619,7 @@ pub fn dividend_adjust(bars: &[Bar], dividends: &[(i64, f64)], tz: &jiff::tz::Ti
 /// Finance, June 2025: "2:1" for ×10 the shares), and its intraday bars
 /// are adjusted by the listed part only. `tz` dates intraday bars.
 pub fn split_adjust(bars: &[Bar], splits: &[(i64, f64)], tz: &jiff::tz::TimeZone) -> Option<Vec<Bar>> {
-    let day = |t: i64| to_utc_midnight(t, tz);
+    let day = dater(bars, tz);
     let mut factor = vec![1.0f64; bars.len()];
     let mut any = false;
     for &(date, ratio) in splits {
@@ -1595,6 +1603,19 @@ mod tests {
         let adj = dividend_adjust(&bars, &c.dividends, &jiff::tz::TimeZone::UTC);
         assert_eq!((adj[0].close, adj[1].close, adj[2].close), (9.75, 9.75, 10.0));
         assert_eq!(adj[0].volume, 1.0);
+        // A daily bar's stamp is its date, not a moment, west of Greenwich
+        // too: the ex-date's own bar isn't scaled.
+        let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        assert_eq!(dividend_adjust(&bars, &c.dividends, &ny), adj);
+        // An hourly one is a moment: 19:00 the evening before.
+        let hours: Vec<Bar> = (0..60)
+            .map(|i| Bar {
+                time: 1_704_067_200_000 + i * 3_600_000,
+                ..bars[0]
+            })
+            .collect();
+        let adj = dividend_adjust(&hours, &c.dividends, &ny);
+        assert_eq!((adj[48].close, adj[52].close, adj[53].close), (9.75, 9.75, 10.0));
     }
 
     #[test]

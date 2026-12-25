@@ -525,14 +525,17 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - **Its models come from its own API** (`claude/opencode.rs`): the session's
   list arrives only once a chat starts (the menu said "Default" until then)
   and its names are "Provider / Name". `opencode api model.list`,
-  `provider.list` and `model.default` (once a run, when OpenCode's panel or
-  card shows; through the background service, the relay's proxy applied)
+  `provider.list` and `model.default` (through the background service, the
+  relay's proxy applied; asked again hourly while OpenCode's panel or card
+  shows, when its model menu opens, and when a chat's session names a model
+  the list lacks: once a run left Hy4.1 flash out for days, Dec 2026)
   give names, providers, prices and each model's efforts (its variants).
   The menu groups them: on this computer (the provider's address is
   loopback: Ollama, LM Studio), paid (a price), free (price 0; "Free" taken
   off the name). A free user is only offered free models, so the paid group
   doesn't show for them; a remote model with no price counts as paid.
-  Rows read "Name · Provider". Checked live: 12 models (qwen3:4b on
+  A picked local model stays picked while its server is off, never swapped for a hosted
+  one. Rows read "Name · Provider". Checked live: 12 models (qwen3:4b on
   Ollama, 11 free), the default `opencode/deepseek-v4.1-flash-free`
   (`opencode::tests::live_catalog`, ignored). HTTP MCP servers
   (`mcpCapabilities.http`). Updates as agy's, plus `usage_update` with

@@ -7810,6 +7810,9 @@ msgstr "एजेंट अब ज़्यादा जानता है"
 msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr "एजेंट का कर्सर चार्ट पर ड्रॉ करता है, पैनल चलाता है और एडिटर में अपना कोड टाइप करता है।"
 
+msgid "The bars its script reads couldn't be loaded."
+msgstr "स्क्रिप्ट जो बार पढ़ती है, वे लोड नहीं हो सके।"
+
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "चलाएँ के पास वाला कीड़े का बटन आपकी स्क्रिप्ट को हर बार से गुज़ारता है और हर बार पर हर वेरिएबल का मान दिखाता है।"
 
@@ -7896,9 +7899,6 @@ msgstr "स्क्रिप्ट क्रैश हुई।"
 
 msgid "The script failed on this symbol."
 msgstr "इस सिंबल पर स्क्रिप्ट विफल हुई।"
-
-msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
-msgstr "स्क्रिप्ट दूसरे सिंबल या छोटे अंतराल पढ़ती है, जिन्हें पोर्टफ़ोलियो रन लोड नहीं करता।"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "लेजेंड के नीचे का छोटा बटन इंडिकेटर की पंक्तियाँ छिपा देता है, ताकि चार्ट दिखे।"

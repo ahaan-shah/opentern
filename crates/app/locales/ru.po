@@ -7810,6 +7810,9 @@ msgstr "Агент знает больше"
 msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr "Курсор агента рисует на графике, работает с панелями и набирает код в редакторе."
 
+msgid "The bars its script reads couldn't be loaded."
+msgstr "Не удалось загрузить бары, которые читает скрипт."
+
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Кнопка с жуком рядом с «Запустить» проводит скрипт по барам и показывает значение каждой переменной на каждом из них."
 
@@ -7896,9 +7899,6 @@ msgstr "Скрипт аварийно завершился."
 
 msgid "The script failed on this symbol."
 msgstr "Скрипт завершился ошибкой на этом символе."
-
-msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
-msgstr "Скрипт читает другие символы или более короткие интервалы, а прогон по портфелю их не загружает."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Маленькая кнопка под легендой скрывает строки индикаторов, чтобы был виден график."

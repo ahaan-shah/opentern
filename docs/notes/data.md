@@ -3,7 +3,8 @@
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## How data flows
-`App` sends `Request::Open { chart, symbol, tf }` → the hub starts a session thread: cache →
+`App` sends `Request::Open { chart, symbol, tf }` → the hub starts a session thread, or joins
+the one that's already there (below): cache →
 publish → network tail → publish → stream (Binance WS / Yahoo poll / demo / formula legs),
 reconnecting with backoff; `More` loads older history (cache first). Events come back over
 a channel and wake the UI (at most ~30 times a second, `app::STREAM_FRAME`); they're
@@ -15,6 +16,24 @@ closed bars once and recomputes the forming bar on a clone. `Chart::data_version
 every data change (scripts re-run on it). A chart's last close is copied into the
 watchlist's quotes (`App::poll_data`) **only once the chart is `Status::Live`**: before
 that it shows the cache, whose last close is old (it flashed in the watchlist on open).
+**One session for charts that show the same thing** (`shared.rs`, Dec 2026): charts,
+comparisons and alerts on the same symbol, interval, EXT, time zone and source
+(`hub::FeedKey`) share one thread, one stream and one download. `Shared` keeps the bars and
+its viewers; each viewer has its own stretch of history (`Viewer::from`), so scrolling back
+on one chart doesn't lengthen the other, and what one loaded the other gets without a
+request. Someone who joins gets what's in at once, and wakes a session that waits to retry.
+It ends with its last viewer. A changed index or symbol setting is another key. Events go
+out under `Shared`'s lock (so in order); no request is made while it's held.
+
+**One-off fetches are made like a chart** (`hub::Like`, Dec 2026): `Request::Fetch { like }`
+can ask for extended hours (cached apart, `#ext`) and for bars adjusted for a list of
+dividends and splits. Weeks and months are then built from adjusted days: a dividend on a
+Wednesday moves that week's Monday and Tuesday only. `Adjust::id` is the list's fingerprint.
+**A daily bar's stamp is its date** (`yahoo::dater`): read as a moment, 00:00 UTC is the
+evening before in New York, so ADJ scaled the ex-date's own bar on US daily charts, and a
+split was looked for a day late (fixed Dec 2026). A weekly or monthly chart's own bars are
+still scaled whole.
+
 **Currency pairs quote to a tenth of a pip:** `opentern_core::forex_tick` (5 decimals,
 3 for yen pairs) for pairs from Yahoo search, `Symbol::bare("FX:…")` and OANDA; the
 symbol cache lowers a saved pair's cent step on load, and `precision()` never shows
@@ -43,7 +62,8 @@ a pair with fewer.
   source lacks are built from the longest native one that divides them,
   a whole-hour base first for whole hours (Yahoo's 90m keeps 60 days, its
   1h 2 years: 12h from 90m stopped in September). Intraday days start at
-  their first bar (a stock's session open; 04:00 with EXT), for crypto
+  their first bar (a stock's session open; 04:00 with EXT, also when the
+  first trade comes later: `calendar::us_counted_from`), for crypto
   at midnight (`resample_on`, `hub::day_starts`: a fetch from 12:01
   put the first day's 3m bars off Binance's grid), and for `Market::Forex`
   (pairs, OANDA, the futures) from 17:00 New York

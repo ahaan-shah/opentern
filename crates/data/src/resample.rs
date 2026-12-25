@@ -179,7 +179,7 @@ pub fn resample_on(base: &[Bar], tf: Timeframe, tz: &TimeZone, day_starts: Day) 
                 anchor = match day_starts {
                     Day::Midnight => local_midnight(b.time, tz),
                     Day::Forex => opentern_core::bartime::forex_day_open(d),
-                    Day::Us => opentern_core::calendar::us_night_start(b.time).unwrap_or(b.time),
+                    Day::Us => opentern_core::calendar::us_counted_from(b.time, false),
                     Day::FirstBar | Day::Futures => b.time,
                 };
             }

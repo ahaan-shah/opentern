@@ -819,10 +819,11 @@ pub struct About {
     /// at 00:00 UTC. Only for studies that ask ([`Study::reads_next`]).
     pub next: Option<(i64, i64)>,
     pub kind: ChartKind,
-    /// The bars are adjusted for dividends (ADJ), have extended hours (EXT),
-    /// or are a replay's: what the symbol's own longer bars, fetched apart,
-    /// may add to them (`request.security`).
-    pub adjusted: bool,
+    /// The bars are adjusted for dividends (ADJ; for which ones, as a
+    /// fingerprint of the list), have extended hours (EXT), or are a
+    /// replay's: the symbol's own longer bars, fetched apart, have to be
+    /// made the same way (`request.security`).
+    pub adjusted: Option<u64>,
     pub extended: bool,
     pub replay: bool,
 }
