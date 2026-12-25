@@ -39,6 +39,14 @@ CREATE TABLE IF NOT EXISTS symbols (
     tick        REAL NOT NULL,
     tz          TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS earnings (
+    sym      TEXT NOT NULL,
+    t        INTEGER NOT NULL,
+    eps      REAL NOT NULL,
+    estimate REAL,
+    surprise REAL,
+    PRIMARY KEY (sym, t)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -116,7 +124,8 @@ pub fn size(dir: &Path) -> u64 {
 
 /// Empties the bar cache and gives the room back (Settings → General).
 /// Open charts keep what they show; prices download again when needed.
-/// Symbol lists stay, so search keeps working offline.
+/// Symbol lists stay, so search keeps working offline, and so do earnings
+/// reports: Yahoo lists some for a year only.
 pub fn clear(dir: &Path) -> Result<()> {
     let c = Cache::open(dir)?;
     c.conn.execute_batch("DELETE FROM bars; DELETE FROM prints;")?;
@@ -127,6 +136,34 @@ pub fn clear(dir: &Path) -> Result<()> {
 }
 
 impl Cache {
+    /// The earnings reports kept for a symbol, oldest first.
+    pub fn earnings(&self, sym: &str) -> Result<Vec<crate::earnings::Earning>> {
+        self.conn
+            .prepare("SELECT t, eps, estimate, surprise FROM earnings WHERE sym = ?1 ORDER BY t")?
+            .query_map([sym], |r| {
+                Ok(crate::earnings::Earning {
+                    time: r.get(0)?,
+                    eps: r.get(1)?,
+                    estimate: r.get(2)?,
+                    surprise: r.get(3)?,
+                })
+            })?
+            .collect()
+    }
+
+    /// Keeps these reports for a symbol, in place of what it had.
+    pub fn save_earnings(&self, sym: &str, all: &[crate::earnings::Earning]) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM earnings WHERE sym = ?1", [sym])?;
+        for e in all.iter().filter(|e| e.eps.is_some()) {
+            tx.execute(
+                "INSERT OR REPLACE INTO earnings (sym, t, eps, estimate, surprise) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![sym, e.time, e.eps, e.estimate, e.surprise],
+            )?;
+        }
+        tx.commit()
+    }
+
     pub fn open(dir: &Path) -> Result<Cache> {
         // One open at a time in this process: threads open the cache at
         // the same moment at launch, and its one-time upgrades (a column,

@@ -267,7 +267,7 @@ mod tests {
                 let tz = ny();
                 let _ = crate::earnings::parse_history(v, &tz);
                 let _ = crate::earnings::parse_next(v, &tz, 0);
-                let _ = crate::earnings::parse_nasdaq(v, &tz);
+                let _ = crate::earnings::parse_recent(v, &tz);
             },
         );
     }

@@ -177,9 +177,13 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   watcher runs the study on the alert's own bars (Python studies, which
   the watcher can't run, wait until the chart is back on that interval).
 - **Earnings** (`data/src/earnings.rs`): Yahoo's visualization API
-  (history, but stale after mid-2025), Nasdaq's earnings-surprise (last 4
-  quarters, US), Yahoo `calendarEvents` (next date), merged within 5
-  days; carried in `Corporate::earnings`, drawn as E markers (upcoming
+  (history, but stale after mid-2025) and one summary request
+  (`earnings`: the last 4 reports, India too; `calendarEvents`: the next
+  date), merged within 5 days. Reports are kept in the cache (`earnings`
+  table, left alone by Clear cache), as those between the calendar's end
+  and the last 4 can't be had again: AAPL's of July and October 2025 are
+  missing for that reason. Nasdaq's site is no longer asked (Dec 2026: it
+  drops our requests, and held up dividends and ADJ for 20 s); carried in `Corporate::earnings`, drawn as E markers (upcoming
   ones placed past the last bar by time). Demo stocks get made-up ones.
 - **EXT**: `Request::Open { ext }`; the source that serves the symbol
   gives the extended bars (`hub::extended_provider`, issue #15, Nov 2026):

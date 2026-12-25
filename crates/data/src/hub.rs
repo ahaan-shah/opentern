@@ -1752,8 +1752,8 @@ impl Session {
         true
     }
 
-    /// Dividends, splits and earnings, for stocks and funds (from Yahoo
-    /// and Nasdaq, whichever source serves the prices). Demo stocks get
+    /// Dividends, splits and earnings, for stocks and funds (from Yahoo,
+    /// whichever source serves the prices). Demo stocks get
     /// made-up earnings.
     fn corporate(&mut self, demo: bool) {
         use opentern_core::AssetKind;
@@ -1777,12 +1777,13 @@ impl Session {
             }
         } else {
             let symbol = self.symbol.clone();
+            let cache = self.cache.as_ref();
             shared_corporate(&self.symbol.id, crate::provider::now_ms(), move || {
                 let events = Yahoo::default().corporate(&symbol);
                 let answered = events.is_ok();
                 let mut c = events.unwrap_or_default();
                 if earns {
-                    c.earnings = crate::earnings::fetch(&symbol).unwrap_or_default();
+                    c.earnings = crate::earnings::fetch(&symbol, cache).unwrap_or_default();
                 }
                 (c, answered)
             })

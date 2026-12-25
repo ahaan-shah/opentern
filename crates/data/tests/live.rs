@@ -927,22 +927,32 @@ fn nse_fundamentals() {
 
 #[test]
 #[ignore]
-fn earnings_for_a_us_stock() {
-    let s = opentern_core::starter_watchlist()
-        .into_iter()
-        .find(|s| s.id == "NASDAQ:AAPL")
-        .expect("AAPL");
-    let e = opentern_data::earnings::fetch(&s).expect("earnings");
-    let reported = e.iter().filter(|x| x.eps.is_some()).count();
-    eprintln!(
-        "{} reports, {reported} with EPS; latest: {:?}",
-        e.len(),
-        e.iter().rev().take(3).collect::<Vec<_>>()
-    );
-    assert!(reported >= 4);
-    // Nasdaq's figures cover the last year, past the calendar's gap.
-    let year_ago = jiff::Timestamp::now().as_millisecond() - 400 * 86_400_000;
-    assert!(e.iter().any(|x| x.eps.is_some() && x.time > year_ago));
+fn earnings_for_stocks() {
+    for id in ["NASDAQ:AAPL", "NYSE:KO", "NSE:RELIANCE"] {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = opentern_data::cache::Cache::open(dir.path()).unwrap();
+        let mut s = Symbol::bare(id);
+        s.timezone = if id.starts_with("NSE") {
+            "Asia/Kolkata"
+        } else {
+            "America/New_York"
+        }
+        .into();
+        let at = Instant::now();
+        let e = opentern_data::earnings::fetch(&s, Some(&cache)).expect("earnings");
+        let reported = e.iter().filter(|x| x.eps.is_some()).count();
+        println!(
+            "{id}: {} reports, {reported} with EPS, in {:?}; latest: {:?}",
+            e.len(),
+            at.elapsed(),
+            e.iter().rev().take(5).collect::<Vec<_>>()
+        );
+        // The last year's four, past the calendar's gap, and kept.
+        let year_ago = jiff::Timestamp::now().as_millisecond() - 400 * 86_400_000;
+        let recent = e.iter().filter(|x| x.eps.is_some() && x.time > year_ago).count();
+        assert!((4..=5).contains(&recent), "{recent}");
+        assert_eq!(cache.earnings(id).unwrap().len(), reported);
+    }
 }
 
 #[test]
