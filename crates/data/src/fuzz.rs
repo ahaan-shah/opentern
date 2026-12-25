@@ -302,7 +302,7 @@ mod tests {
             |v| {
                 let _ = crate::upstox::parse_candles(v, true);
                 let _ = crate::upstox::parse_candles(v, false);
-                let _ = crate::upstox::parse_quote(v);
+                let _ = crate::upstox::parse_quotes(v, 0);
                 let mut out = std::collections::HashMap::new();
                 crate::upstox::parse_master(v, &mut out);
             },

@@ -1302,10 +1302,13 @@ pub fn spare(sym: &Symbol) -> std::result::Result<(), Duration> {
     let (_, legs) = quote_legs(vec![sym.clone()]);
     let mut needs: Vec<(&'static crate::limits::Service, i64)> = Vec::new();
     for l in &legs {
-        let s = crate::limits::of_source(&source_of(l));
+        let source = source_of(l);
+        let s = crate::limits::of_source(&source);
+        // (Upstox has today's bars apart from the days before.)
+        let cost = if source == "upstox" { 2 } else { 1 };
         match needs.iter_mut().find(|(x, _)| std::ptr::eq(*x, s)) {
-            Some((_, n)) => *n += 1,
-            None => needs.push((s, 1)),
+            Some((_, n)) => *n += cost,
+            None => needs.push((s, cost)),
         }
     }
     crate::limits::spare(&needs, crate::provider::now_ms()).map_err(|ms| Duration::from_millis(ms as u64))
@@ -1360,6 +1363,13 @@ fn daily_quote(sym: &Symbol) -> Option<(f64, f64)> {
         last.open
     };
     Some((last.close, prev))
+}
+
+/// Last price and previous close of symbols Upstox serves, in one request.
+/// None when it didn't answer.
+fn upstox_prices(syms: &[&Symbol], age: i64) -> Option<HashMap<String, (f64, f64)>> {
+    let c = creds().read().unwrap_or_else(|e| e.into_inner()).clone();
+    crate::upstox::Upstox::new(c.upstox.as_ref()?).prices(syms, age).ok()
 }
 
 /// Prices for symbol search's rows, by the cheapest route per source:
@@ -1424,7 +1434,16 @@ fn peek(seq: u64, symbols: Vec<Symbol>, demo: bool, out: &Out) {
                 .collect();
             out.send(Event::Peek { seq, quotes });
         });
-        for s in &rest {
+        let (upstox, rest): (Vec<&Symbol>, Vec<&Symbol>) = rest.iter().partition(|s| source_of(s) == "upstox");
+        sc.spawn(move || {
+            if upstox.is_empty() {
+                return;
+            }
+            let prices = upstox_prices(&upstox, QUOTE_EVERY).unwrap_or_default();
+            let quotes = prices.into_iter().map(|(id, (last, prev))| (id, last, prev)).collect();
+            out.send(Event::Peek { seq, quotes });
+        });
+        for s in rest {
             sc.spawn(move || {
                 if let Some((last, prev)) = daily_quote(s) {
                     out.send(Event::Peek {
@@ -2039,10 +2058,16 @@ const QUOTE_SHUT: i64 = 300_000;
 /// minute; Upstox 250 a minute and 1,000 per 30 minutes; IBKR's history
 /// 50 a minute. Those three also carry the charts' own polls, so they
 /// stay at 30 s.
-fn keyed_every(sym: &Symbol) -> i64 {
-    match sym.exchange() {
-        "OANDA" => 10_000,
-        "FX" if creds().read().unwrap_or_else(|e| e.into_inner()).source(Market::Forex) == Source::Oanda => 10_000,
+///
+/// With `n` symbols from `source`: these cost a request each, so a long
+/// list slows down rather than use up what the charts need (Alpaca: 60 of
+/// its 200 a minute, IBKR: 20 of 50). Upstox takes 500 in one.
+fn keyed_every(source: &str, n: usize) -> i64 {
+    let n = n as i64;
+    match source {
+        "oanda" => 10_000.max(n * 100),
+        "alpaca" => QUOTE_EVERY.max(n * 1_000),
+        "ibkr" => QUOTE_EVERY.max(n * 3_000),
         _ => QUOTE_EVERY,
     }
 }
@@ -2050,12 +2075,12 @@ fn keyed_every(sym: &Symbol) -> i64 {
 /// Whether a keyed symbol last asked for at `at` is due at `now`: at its
 /// provider's pace while its market trades (5 minutes either side
 /// included), one more look after the close, else every 5 minutes.
-fn keyed_due(sym: &Symbol, at: Option<i64>, now: i64) -> bool {
+fn keyed_due(sym: &Symbol, every: i64, at: Option<i64>, now: i64) -> bool {
     let Some(at) = at else { return true };
     let m = opentern_core::calendar::Market::of(sym);
     let age = now - at;
-    age >= QUOTE_SHUT
-        || (age >= keyed_every(sym)
+    age >= QUOTE_SHUT.max(every)
+        || (age >= every
             && (opentern_core::calendar::near_trading(m, now) || opentern_core::calendar::closed_between(m, at, now)))
 }
 
@@ -2329,8 +2354,10 @@ fn quote_worker(demo: bool, dir: PathBuf, cmds: Receiver<QuoteCmd>, out: Out) {
             polling = true;
             let (yl, yq, ys) = (polled.clone(), q.clone(), stopped.clone());
             spawn_named("quote-yahoo", move || yahoo_quotes(&yl, &yq, &ys));
-            let (kl, kq, ks) = (polled.clone(), q.clone(), stopped.clone());
-            spawn_named("quote-keyed", move || keyed_quotes(&kl, &kq, &ks));
+            for part in KEYED {
+                let (kl, kq, ks) = (polled.clone(), q.clone(), stopped.clone());
+                spawn_named("quote-keyed", move || keyed_quotes(part, &kl, &kq, &ks));
+            }
         }
     };
     // The list as last given, and the weights its indices were read with.
@@ -2459,26 +2486,80 @@ fn yahoo_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
     }
 }
 
+/// The keyed services with a thread each, since a long list is asked for
+/// slowly and would hold up the others' prices; "" has the rest.
+const KEYED: [&str; 4] = ["alpaca", "ibkr", "oanda", ""];
+
+fn keyed_part(source: &str) -> &str {
+    if KEYED.contains(&source) { source } else { "" }
+}
+
 /// The keyed providers' symbols among `syms` (Alpaca, Upstox, OANDA, …):
 /// two daily bars each, as often as the provider's limits allow while the
 /// market trades (`keyed_due`), until `stopped`.
-fn keyed_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
+fn keyed_quotes(part: &str, list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
     // When each symbol's quote was last asked for (ms), kept across lists.
     let mut tried: HashMap<String, i64> = HashMap::new();
+    // Those Upstox answered without a price for: from their daily bars.
+    let mut alone: HashMap<String, i64> = HashMap::new();
     let mut generation = QUOTE_GENERATION.load(Ordering::Acquire);
     while !stopped.load(Ordering::Relaxed) {
         let current = QUOTE_GENERATION.load(Ordering::Acquire);
         if current != generation {
             generation = current;
             tried.clear();
+            alone.clear();
         }
         let syms = list.read().unwrap_or_else(|e| e.into_inner()).clone();
         let now = crate::provider::now_ms();
-        for s in syms.iter().filter(|s| !yahoo_routed(s)) {
+        let mine: Vec<(&Symbol, String)> = syms
+            .iter()
+            .filter(|s| !yahoo_routed(s))
+            .map(|s| (s, source_of(s)))
+            .filter(|(_, source)| keyed_part(source) == part)
+            .collect();
+        let mut many: HashMap<&str, usize> = HashMap::new();
+        for (_, source) in &mine {
+            *many.entry(source).or_default() += 1;
+        }
+        let due = |s: &Symbol, source: &str, tried: &HashMap<String, i64>| {
+            keyed_due(s, keyed_every(source, many[source]), tried.get(&s.id).copied(), now)
+        };
+        // Upstox's together.
+        let upstox: Vec<&Symbol> = mine
+            .iter()
+            .filter(|(s, source)| source == "upstox" && due(s, source, &tried))
+            .map(|(s, _)| *s)
+            .collect();
+        if !upstox.is_empty() {
+            tried.extend(upstox.iter().map(|s| (s.id.clone(), now)));
+            if let Some(prices) = upstox_prices(&upstox, QUOTE_EVERY / 2)
+                && generation == QUOTE_GENERATION.load(Ordering::Acquire)
+            {
+                let without: Vec<&Symbol> = upstox.into_iter().filter(|s| !prices.contains_key(&s.id)).collect();
+                for (id, (last, prev)) in prices {
+                    lock(q).send(id, last, prev);
+                }
+                let every = 60_000.max(without.len() as i64 * 10_000);
+                for s in without {
+                    if stopped.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    if alone.get(&s.id).is_some_and(|at| now - at < every) {
+                        continue;
+                    }
+                    alone.insert(s.id.clone(), now);
+                    if let Some((last, prev)) = daily_quote(s) {
+                        lock(q).send(s.id.clone(), last, prev);
+                    }
+                }
+            }
+        }
+        for (s, source) in &mine {
             if stopped.load(Ordering::Relaxed) {
                 return;
             }
-            if !keyed_due(s, tried.get(&s.id).copied(), now) {
+            if source == "upstox" || !due(s, source, &tried) {
                 continue;
             }
             tried.insert(s.id.clone(), now);
@@ -3447,15 +3528,24 @@ mod tests {
         let (ibkr, fx) = (Symbol::bare("IBKR:AAPL"), Symbol::bare("OANDA:EUR_USD"));
         // Wed 2 Dec 2026, 15:00 UTC: New York and forex both trade.
         let open = ms("2026-12-02T15:00:00Z");
-        assert!(keyed_due(&ibkr, None, open));
-        assert!(!keyed_due(&ibkr, Some(open - 20_000), open));
-        assert!(keyed_due(&ibkr, Some(open - QUOTE_EVERY), open));
-        assert!(keyed_due(&fx, Some(open - 10_000), open));
+        let (every, fx_every) = (keyed_every("ibkr", 5), keyed_every("oanda", 5));
+        assert!(keyed_due(&ibkr, every, None, open));
+        assert!(!keyed_due(&ibkr, every, Some(open - 20_000), open));
+        assert!(keyed_due(&ibkr, every, Some(open - QUOTE_EVERY), open));
+        assert!(keyed_due(&fx, fx_every, Some(open - 10_000), open));
         // Saturday: both shut, so 5 minutes apart.
         let sat = ms("2026-12-05T15:00:00Z");
-        assert!(!keyed_due(&ibkr, Some(sat - QUOTE_EVERY), sat));
-        assert!(!keyed_due(&fx, Some(sat - QUOTE_EVERY), sat));
-        assert!(keyed_due(&fx, Some(sat - QUOTE_SHUT), sat));
+        assert!(!keyed_due(&ibkr, every, Some(sat - QUOTE_EVERY), sat));
+        assert!(!keyed_due(&fx, fx_every, Some(sat - QUOTE_EVERY), sat));
+        assert!(keyed_due(&fx, fx_every, Some(sat - QUOTE_SHUT), sat));
+        // A long list never asks for more than its part, open or shut.
+        for (source, most) in [("alpaca", 60.0), ("ibkr", 20.0), ("oanda", 600.0)] {
+            for n in [1, 10, 50, 500, 2_000] {
+                let every = keyed_every(source, n);
+                assert!(n as f64 * 60_000.0 / every as f64 <= most, "{source} {n}");
+                assert!(!keyed_due(&ibkr, every, Some(sat - every + 1), sat) || every < QUOTE_SHUT);
+            }
+        }
     }
 
     /// EXT comes from the source that serves the symbol: IBKR asks its

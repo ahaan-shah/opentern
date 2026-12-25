@@ -3,7 +3,7 @@
 //!
 //! - **Prices** (`tend_quotes`, one `Request::Quotes` for the whole app):
 //!   what's on screen in any window (the watchlist or flag list showing,
-//!   the charts, the Indices tab, the Screener's rows), plus what works off it (paper trades,
+//!   the charts, the Indices tab, a live Screener's rows), plus what works off it (paper trades,
 //!   alerts, what the agent asked for). A symbol that leaves the screen is
 //!   followed for `LINGER` more, so going back and forth between desks asks
 //!   for nothing again.
@@ -158,7 +158,7 @@ impl App {
         self.hub.send(Request::Quotes { symbols });
     }
 
-    fn each_watched(&mut self, tell: &mut Tell) {
+    pub(crate) fn each_watched(&mut self, tell: &mut Tell) {
         for id in self.paper.followed() {
             tell(id, &|| Symbol::bare(id));
         }
@@ -188,7 +188,7 @@ impl App {
                 }
             }
         }
-        if self.tab_shows(Tab::Screener) {
+        if self.tab_shows(Tab::Screener) && self.screener.setup.live {
             for r in &self.screener.rows {
                 tell(&r.symbol.id, &|| r.symbol.clone());
             }

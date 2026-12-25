@@ -33,6 +33,51 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.4.1",
+        items: &[
+            Item {
+                icon: ph::FUNNEL,
+                title: nt!("A live Screener"),
+                body: nt!(
+                    "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::LAYOUT,
+                title: nt!("One layout, many workspaces"),
+                body: nt!(
+                    "Open the same layout in as many workspaces as you like, each on its own symbols. Indicators and drawings stay the same in all of them."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CALENDAR_BLANK,
+                title: nt!("Jump to any date"),
+                body: nt!(
+                    "Click the calendar after the date ranges, or press Alt+G. Replay can start from a date too, and step back a candle."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::MOON,
+                title: nt!("Quiet and Snooze for alerts"),
+                body: nt!(
+                    "Quiet turns off the sound but still tells you everywhere else. Snooze pauses one alert, or all of them."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CLOCK,
+                title: nt!("Your own intervals stay"),
+                body: nt!(
+                    "Type 6h or 3M on the chart and it keeps a place in the intervals menu, with a star for the top bar."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.4.0",
         items: &[
             Item {

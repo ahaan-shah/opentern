@@ -209,6 +209,9 @@ msgstr "見出しで何が起きたかがわかり、その下に価格と今日
 msgid "A layout for each workspace"
 msgstr "ワークスペースごとのレイアウト"
 
+msgid "A live Screener"
+msgstr "ライブ更新のスクリーナー"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "ライブの板を3つのタブで：Book、Delta、DOM。Tradeをオンにすると、価格をクリックして仮想注文を出せます。"
 
@@ -1633,6 +1636,9 @@ msgstr "見やすいヒートマップ、やわらかいツールチップ、な
 msgid "Clearing…"
 msgstr "消去中…"
 
+msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
+msgstr "「実行」の横の「ライブオフ」をクリックすると、価格に合わせて自動で更新されます。今日の値上がり上位などのホットリストでも使えます。"
+
 msgid "Click a bar to start from it"
 msgstr "開始する足をクリック"
 
@@ -1650,6 +1656,9 @@ msgstr "価格スケール横の + をクリックすると、その価格にア
 
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "セクションの見出しの + をクリックすると、そのセクションに直接シンボルを追加できます。"
+
+msgid "Click the calendar after the date ranges, or press Alt+G. Replay can start from a date too, and step back a candle."
+msgstr "期間の後にあるカレンダーをクリックするか、Alt+Gを押します。リプレイも日付から始められ、ローソク足を1本戻せます。"
 
 msgid "Click to put the best of these on the chart"
 msgstr "クリックで最良の値をチャートに適用"
@@ -3699,6 +3708,9 @@ msgstr "7月"
 msgid "July"
 msgstr "7月"
 
+msgid "Jump to any date"
+msgstr "好きな日付へ移動"
+
 msgid "Jump to real time"
 msgstr "リアルタイムへ移動"
 
@@ -3731,6 +3743,9 @@ msgstr "アラートの監視を続ける"
 
 msgid "Keep checking, even after your computer restarts"
 msgstr "コンピューターを再起動した後もチェックを続ける"
+
+msgid "Keep prices and volumes up to date"
+msgstr "価格と出来高を最新に保つ"
 
 msgid "Keep text"
 msgstr "テキストを保持"
@@ -5097,6 +5112,9 @@ msgstr "まだ十分な週数の履歴がありません"
 msgid "Not installed"
 msgstr "未インストール"
 
+msgid "Not live"
+msgstr "ライブオフ"
+
 msgid "Not run"
 msgstr "未実行"
 
@@ -5265,6 +5283,9 @@ msgstr "足ごとに1回"
 msgid "Once per bar close"
 msgstr "足の確定時に1回"
 
+msgid "One layout, many workspaces"
+msgstr "1つのレイアウトを複数のワークスペースで"
+
 msgid "Only once"
 msgstr "1回のみ"
 
@@ -5337,6 +5358,9 @@ msgstr "レイアウト{0}を開く"
 
 msgid "Open the market overview"
 msgstr "マーケット概要を開く"
+
+msgid "Open the same layout in as many workspaces as you like, each on its own symbols. Indicators and drawings stay the same in all of them."
+msgstr "同じレイアウトをいくつものワークスペースで開け、銘柄はそれぞれ別にできます。インジケーターと描画はすべてで同じです。"
 
 msgid "Open this formula"
 msgstr "この式を開く"
@@ -6042,6 +6066,12 @@ msgstr "四半期"
 
 msgid "Quicker chart controls"
 msgstr "チャート操作がもっと手軽に"
+
+msgid "Quiet and Snooze for alerts"
+msgstr "アラートの消音と一時停止"
+
+msgid "Quiet turns off the sound but still tells you everywhere else. Snooze pauses one alert, or all of them."
+msgstr "消音は音だけを止め、ほかの通知はそのまま届きます。一時停止は1つのアラートにも、すべてにも使えます。"
 
 msgid "Quiet: alerts fire without a sound"
 msgstr "消音: アラートは音なしで発動します"
@@ -8326,6 +8356,9 @@ msgstr "種類"
 msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
 msgstr "エージェントパネルで / を入力するとエージェント独自のコマンドが表示されます。確認なしでどこまで任せるかもエージェントごとに選べます。"
 
+msgid "Type 6h or 3M on the chart and it keeps a place in the intervals menu, with a star for the top bar."
+msgstr "チャートで6hや3Mと入力すると、時間足メニューに残ります。星を付けると上のバーに表示されます。"
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "水平線の価格はツールバーで、どの描画のポイントも座標で入力できます。日付にはカレンダーがあります。"
 
@@ -9062,6 +9095,9 @@ msgstr "エージェントとの会話がここに表示されます。"
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "いつものチャートスタイル。アプリ内のすべてのチャートに適用されます"
+
+msgid "Your own intervals stay"
+msgstr "自分の時間足が残る"
 
 msgid "Your own shortcuts"
 msgstr "自分のショートカット"

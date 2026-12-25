@@ -340,6 +340,9 @@ pub struct ScreenSetup {
     pub scripts: Vec<ScriptCol>,
     /// Columns kept out of the table (Hidden, top right).
     pub hidden: Vec<Field>,
+    /// Kept up to date while it shows (`live.rs`). Off until asked for:
+    /// it uses the data services' limits.
+    pub live: bool,
     /// The one script column of saves before Dec 2026 (moved into
     /// `scripts` on load).
     #[serde(skip_serializing)]
@@ -440,6 +443,7 @@ impl Default for ScreenSetup {
             filters: Vec::new(),
             scripts: Vec::new(),
             hidden: Vec::new(),
+            live: false,
             script: ScreenScript::None,
         }
     }
@@ -2511,29 +2515,67 @@ impl App {
 
     /// How the run is going, in the `room` beside it.
     fn screener_status(&mut self, ui: &mut Ui, t: &Theme, room: f32) {
-        // Not before the agent has pressed Run.
-        if self.screener.status.is_empty() || room < 40.0 || cursor::pending(ui, cursor::Spot::ScreenRun) {
+        if room < 16.0 {
             return;
         }
-        let live = self.screener.is_live();
+        let left = room - self.screener_switch(ui, t, room) - ui.spacing().item_spacing.x;
+        // Not before the agent has pressed Run.
         let failed = self.screener.rows.iter().any(|r| r.error.is_some());
-        let text = match live && !failed {
-            true => tr("Live").into(),
-            false => trm(&self.screener.status),
-        };
-        let text = egui::RichText::new(text).color(t.text3);
-        let size = vec2(room, ui.available_height());
-        let r = ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
-            if live {
-                let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
-                ui.painter().circle_filled(dot.center(), 3.0, t.up());
-            }
+        let news = self.screener.busy() || failed;
+        if !news || left < 40.0 || cursor::pending(ui, cursor::Spot::ScreenRun) {
+            return;
+        }
+        let text = egui::RichText::new(trm(&self.screener.status)).color(t.text3);
+        let size = vec2(left, ui.available_height());
+        ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
             ui.add(egui::Label::new(text).truncate());
         });
-        if live {
-            let min = self.screener.oldest_minutes();
-            r.response
-                .tip(trf!("Prices are live, volumes from the last {} min", min));
+    }
+
+    /// Live or not, a click to change it; its width.
+    fn screener_switch(&mut self, ui: &mut Ui, t: &Theme, room: f32) -> f32 {
+        let on = self.screener.setup.live;
+        let name = if on { tr("Live") } else { tr("Not live") };
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let text = ui
+            .painter()
+            .layout_no_wrap(name.to_string(), font, egui::Color32::PLACEHOLDER);
+        let whole = 14.0 + text.size().x;
+        // (No room for its name: the dot alone.)
+        let named = whole <= room;
+        let size = vec2(if named { whole } else { 16.0 }, 24.0);
+        let (rect, r) = ui.allocate_exact_size(size, Sense::click());
+        r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, name));
+        let hover = crate::motion::toggle(ui.ctx(), r.id, r.hovered(), crate::motion::MICRO);
+        let lit = crate::motion::toggle(ui.ctx(), r.id.with("on"), on, crate::motion::MICRO);
+        let dot = egui::pos2(rect.left() + 4.0, rect.center().y);
+        let ink = t.text3.lerp_to_gamma(t.text2, lit.max(hover));
+        ui.painter().circle_filled(dot, 3.0, t.text3.lerp_to_gamma(t.up(), lit));
+        if named {
+            let at = egui::pos2(rect.left() + 14.0, rect.center().y - text.size().y / 2.0);
+            ui.painter().galley(at, text, ink);
+        }
+        let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
+        let r = match self.screener.is_live() {
+            true => {
+                let min = self.screener.oldest_minutes();
+                r.tip(trf!("Prices are live, volumes from the last {} min", min))
+            }
+            false => r.tip(tr("Keep prices and volumes up to date")),
+        };
+        if r.clicked() {
+            self.screener_go_live(!on);
+        }
+        size.x
+    }
+
+    /// Starts or stops keeping the table up to date; what wasn't run yet
+    /// is run.
+    pub(crate) fn screener_go_live(&mut self, on: bool) {
+        self.screener.setup.live = on;
+        self.save_screener();
+        if on && self.screener.needs_run() && !self.screener.busy() {
+            self.run_screener();
         }
     }
 

@@ -1068,6 +1068,9 @@ impl App {
                     self.screener.setup.universe = crate::universe::Universe::Index(ticker.to_string());
                 }
                 self.run_screener();
+            } else if part == "screener-live" {
+                // (Before `screener-run`; not saved.)
+                self.screener.setup.live = true;
             } else if part == "tools-away" || part == "tools-away:open" {
                 // The drawing tools hidden: their button, or it opened.
                 self.show_tools(false);
@@ -3283,8 +3286,9 @@ impl App {
             self.save_rows(force);
             return;
         }
-        // An Untitled workspace's charts are kept with the row.
-        self.save_rows(force || self.untitled());
+        // What it's looking at is kept with the row, and an Untitled
+        // workspace's charts whole.
+        self.save_rows(true);
         if !self.layout_autosave || self.untitled() {
             self.saved = version;
             self.last_save = Instant::now();

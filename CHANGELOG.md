@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 (2026-12-26)
+
+The Screener can keep itself up to date, one layout can be open in several workspaces, charts and replays go straight to a date, and alerts can be quiet or snoozed. Your own intervals stay in the menu, and Pine scripts see a longer interval's whole history.
 
 ### Added
-- **The Screener keeps itself up to date** (issue #156): it runs when you open it and then follows live prices, indicators and filters included, while volumes, highs and lows refresh in the background. Symbols you add to the list join by themselves. Press Run only when you change the list, the interval or an indicator.
+- **A live Screener** (issue #156): click **Not live** beside Run and it follows live prices, indicators and filters included, while volumes, highs and lows refresh in the background. Symbols you add to the list join by themselves, and it starts by itself the next time you open it. Click **Live** to stop. It's off to begin with, so it only uses your data provider's limits when you want it to.
+- **The same layout in several workspaces:** a layout is now your setup (the grid, indicators, chart look and drawings), and each workspace keeps its own symbols, intervals, compared symbols, scroll and zoom. So one workspace can be on BTC and the next on AAPL with the same indicators. A change in one shows in the others, and your drawings on a symbol are there wherever that symbol is open. **Make a copy** in the layout menu is for changing one without the rest. Thanks to JakeHPark for asking (issue #161).
 - **Hotlists in the Screener:** run it on the crypto, US or Indian gainers, losers or volume leaders. The symbols change as the market does.
 - **Go to date:** the calendar after the date ranges (`Alt G`) takes the chart to a day, a range or the oldest candle, loading history on the way.
 - **Start a replay from a date** or from the oldest candle, and step back a candle. While it runs, `Shift ↓` plays and pauses, and `Shift ←` and `Shift →` step.
@@ -13,11 +16,13 @@
 - **Several lines of text on drawings** (issue #160): Shift+Enter starts a new line. Drag the bar at the side of a text or a callout to set its width, and the text wraps to it; **Wrap text** in the drawing's bar turns that on and off. The agent can do both.
 
 ### Changed
+- **Picking a layout opens it where you are**, also when another workspace has it open. It used to take you to that workspace. **Duplicate** on a workspace gives you another one on the same layout, not a separate copy.
 - **One timezone for every chart.** The clock below the chart, Chart settings and Settings → Chart now show and set the same one. It's gone from Settings → General.
 - **Longer intervals on Renko, Kagi, Line Break and Point & figure charts are the real candles** in Pine scripts, so a weekly average there is the symbol's own. They used to be put together from the bricks.
 - **The price scale stays as you set it when you change the interval** (issue #158): auto-scaling stays off if you turned it off. If the new candles would all be off the screen, the scale moves to them. Another symbol still starts on auto.
 
 ### Fixed
+- **Long lists stay within Upstox's, Alpaca's and IBKR's limits**, in watchlists, custom indices and the Screener. Upstox prices for a whole list and for every open chart now come in one request (charts update every 2 seconds, not every second), and its limit per half hour is kept to. Alpaca's and IBKR's prices refresh more slowly the longer the list, so charts keep loading.
 - **Ctrl+Enter in the agent's box sends the message** on a desk with the Editor beside it. It used to run the open script and bring up the chart.
 - **Renaming a chat in the agent's list** no longer pulls the next chat up over it.
 - **After hours start at 1 PM on the US market's half days** (issue #155), such as Christmas Eve, and end at 5 PM: the shading used to start at 4 PM. Thanks to TheDifferentOne.

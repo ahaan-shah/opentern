@@ -209,6 +209,9 @@ msgstr "标题说明发生了什么，下方显示价格和今日涨跌。新提
 msgid "A layout for each workspace"
 msgstr "每个工作区一个布局"
 
+msgid "A live Screener"
+msgstr "实时筛选器"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "三个标签页中的实时订单簿：Book、Delta 和 DOM。打开 Trade 后，点击价格即可下模拟单。"
 
@@ -1633,6 +1636,9 @@ msgstr "更清晰的热力图，更美观的提示，主题平滑切换，每个
 msgid "Clearing…"
 msgstr "正在清除…"
 
+msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
+msgstr "点击“运行”旁的“未实时”，它就会自动跟随价格。也可以在热门榜上运行，例如今天的涨幅榜。"
+
 msgid "Click a bar to start from it"
 msgstr "点击一根 K 线从那里开始"
 
@@ -1650,6 +1656,9 @@ msgstr "点价格刻度旁的 +，即可在该价格添加警报或水平线。"
 
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "点击分组标题上的 +，即可把品种直接添加到该分组。"
+
+msgid "Click the calendar after the date ranges, or press Alt+G. Replay can start from a date too, and step back a candle."
+msgstr "点击日期范围后面的日历，或按 Alt+G。回放也可以从某个日期开始，并后退一根K线。"
 
 msgid "Click to put the best of these on the chart"
 msgstr "点击将其中最佳应用到图表"
@@ -3699,6 +3708,9 @@ msgstr "7月"
 msgid "July"
 msgstr "七月"
 
+msgid "Jump to any date"
+msgstr "跳转到任意日期"
+
 msgid "Jump to real time"
 msgstr "跳到实时"
 
@@ -3731,6 +3743,9 @@ msgstr "继续检查警报"
 
 msgid "Keep checking, even after your computer restarts"
 msgstr "即使电脑重启后也继续检查"
+
+msgid "Keep prices and volumes up to date"
+msgstr "保持价格和成交量最新"
 
 msgid "Keep text"
 msgstr "保留文字"
@@ -5097,6 +5112,9 @@ msgstr "历史周数尚不足"
 msgid "Not installed"
 msgstr "未安装"
 
+msgid "Not live"
+msgstr "未实时"
+
 msgid "Not run"
 msgstr "未运行"
 
@@ -5265,6 +5283,9 @@ msgstr "每根 K 线一次"
 msgid "Once per bar close"
 msgstr "每根 K 线收盘一次"
 
+msgid "One layout, many workspaces"
+msgstr "一个布局，多个工作区"
+
 msgid "Only once"
 msgstr "仅一次"
 
@@ -5337,6 +5358,9 @@ msgstr "打开布局 {0}"
 
 msgid "Open the market overview"
 msgstr "打开市场概览"
+
+msgid "Open the same layout in as many workspaces as you like, each on its own symbols. Indicators and drawings stay the same in all of them."
+msgstr "同一个布局可以在任意多个工作区中打开，每个工作区使用各自的品种。指标和绘图在所有工作区中保持一致。"
 
 msgid "Open this formula"
 msgstr "打开此公式"
@@ -6042,6 +6066,12 @@ msgstr "每季"
 
 msgid "Quicker chart controls"
 msgstr "更快捷的图表控件"
+
+msgid "Quiet and Snooze for alerts"
+msgstr "警报的静音和暂停"
+
+msgid "Quiet turns off the sound but still tells you everywhere else. Snooze pauses one alert, or all of them."
+msgstr "静音只关闭声音，其他方式仍会通知您。暂停可以用于一个警报，也可以用于全部。"
 
 msgid "Quiet: alerts fire without a sound"
 msgstr "静音：警报触发时不发出声音"
@@ -8326,6 +8356,9 @@ msgstr "类型"
 msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
 msgstr "在代理面板中输入 / 即可查看该代理自己的命令，并选择每个代理无需询问就能做多少事。"
 
+msgid "Type 6h or 3M on the chart and it keeps a place in the intervals menu, with a star for the top bar."
+msgstr "在图表上输入 6h 或 3M，它就会留在周期菜单里，点星标可放到顶部栏。"
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "在工具栏中输入水平线的价格，或在坐标中输入任何绘图的点，日期可用日历选择。"
 
@@ -9062,6 +9095,9 @@ msgstr "你与代理的对话会显示在这里。"
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "你的常用图表样式。它适用于整个应用中的所有图表"
+
+msgid "Your own intervals stay"
+msgstr "自定义周期会保留"
 
 msgid "Your own shortcuts"
 msgstr "自定义快捷键"

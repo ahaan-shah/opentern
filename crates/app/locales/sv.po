@@ -209,6 +209,9 @@ msgstr "En rubrik säger vad som hände, med priset och dagens förändring unde
 msgid "A layout for each workspace"
 msgstr "En layout för varje arbetsyta"
 
+msgid "A live Screener"
+msgstr "Ett aktiefilter som är live"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "En orderbok i realtid i tre flikar: Book, Delta och DOM. Slå på Trade för att klicka på ett pris och lägga en pappersorder."
 
@@ -1633,6 +1636,9 @@ msgstr "Tydligare värmekartor, mjukare tips, teman som tonar över i varandra o
 msgid "Clearing…"
 msgstr "Rensar…"
 
+msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
+msgstr "Klicka på ”Inte live” bredvid Kör så följer det priserna av sig självt. Kör det på topplistor också, till exempel dagens största vinnare."
+
 msgid "Click a bar to start from it"
 msgstr "Klicka på en stapel för att börja där"
 
@@ -1650,6 +1656,9 @@ msgstr "Klicka på + vid prisskalan för att lägga till ett larm eller en horis
 
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Klicka på + i ett avsnitts rubrik för att lägga till en symbol direkt där."
+
+msgid "Click the calendar after the date ranges, or press Alt+G. Replay can start from a date too, and step back a candle."
+msgstr "Klicka på kalendern efter datumintervallen eller tryck Alt+G. En repris kan också börja på ett datum och backa ett ljus."
 
 msgid "Click to put the best of these on the chart"
 msgstr "Klicka för att använda de bästa i diagrammet"
@@ -3699,6 +3708,9 @@ msgstr "jul"
 msgid "July"
 msgstr "juli"
 
+msgid "Jump to any date"
+msgstr "Hoppa till vilket datum som helst"
+
 msgid "Jump to real time"
 msgstr "Hoppa till realtid"
 
@@ -3731,6 +3743,9 @@ msgstr "Fortsätt bevaka larm"
 
 msgid "Keep checking, even after your computer restarts"
 msgstr "Fortsätt kontrollera, även efter att datorn startats om"
+
+msgid "Keep prices and volumes up to date"
+msgstr "Håll priser och volymer uppdaterade"
 
 msgid "Keep text"
 msgstr "Behåll text"
@@ -5097,6 +5112,9 @@ msgstr "Inte tillräckligt många veckors historik än"
 msgid "Not installed"
 msgstr "Inte installerat"
 
+msgid "Not live"
+msgstr "Inte live"
+
 msgid "Not run"
 msgstr "Inte körd"
 
@@ -5265,6 +5283,9 @@ msgstr "En gång per stapel"
 msgid "Once per bar close"
 msgstr "En gång vid stapelns stängning"
 
+msgid "One layout, many workspaces"
+msgstr "En layout, många arbetsytor"
+
 msgid "Only once"
 msgstr "Bara en gång"
 
@@ -5337,6 +5358,9 @@ msgstr "Öppna layouten {0}"
 
 msgid "Open the market overview"
 msgstr "Öppna marknadsöversikten"
+
+msgid "Open the same layout in as many workspaces as you like, each on its own symbols. Indicators and drawings stay the same in all of them."
+msgstr "Öppna samma layout i så många arbetsytor du vill, var och en med egna symboler. Indikatorer och ritningar är desamma i alla."
 
 msgid "Open this formula"
 msgstr "Öppna den här formeln"
@@ -6042,6 +6066,12 @@ msgstr "Kvartalsvis"
 
 msgid "Quicker chart controls"
 msgstr "Snabbare diagramkontroller"
+
+msgid "Quiet and Snooze for alerts"
+msgstr "Tyst och paus för larm"
+
+msgid "Quiet turns off the sound but still tells you everywhere else. Snooze pauses one alert, or all of them."
+msgstr "Tyst stänger av ljudet men meddelar dig fortfarande på alla andra sätt. Paus stoppar ett larm, eller alla."
 
 msgid "Quiet: alerts fire without a sound"
 msgstr "Tyst: larm utlöses utan ljud"
@@ -8326,6 +8356,9 @@ msgstr "Typ"
 msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
 msgstr "Skriv / i agentpanelen för att se agentens egna kommandon, och välj hur mycket varje agent får göra utan att fråga."
 
+msgid "Type 6h or 3M on the chart and it keeps a place in the intervals menu, with a star for the top bar."
+msgstr "Skriv 6h eller 3M i diagrammet så får det en plats i intervallmenyn, med en stjärna för den övre raden."
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "Skriv en horisontell linjes pris i dess verktygsfält, eller punkterna för vilken ritning som helst under Koordinater, med en kalender för datumet."
 
@@ -9062,6 +9095,9 @@ msgstr "Dina samtal med agenterna visas här."
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "Din självklara diagramstil. Den gäller alla diagram i appen"
+
+msgid "Your own intervals stay"
+msgstr "Dina egna intervall stannar kvar"
 
 msgid "Your own shortcuts"
 msgstr "Egna kortkommandon"

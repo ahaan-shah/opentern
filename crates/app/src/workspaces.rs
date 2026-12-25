@@ -1,6 +1,7 @@
 //! Workspaces: the row of numbered pills above the top bar, like a
-//! browser's tabs. Each has one named layout open (its charts, grid,
-//! indicators and drawings), and the layout menu works on the shown one.
+//! browser's tabs. Each has one named layout open (its grid, indicators and
+//! drawings; several may have the same one, each on its own symbols:
+//! `looking.rs`), and the layout menu works on the shown one.
 //! Only the shown one is live; the others are kept as their state
 //! (`LayoutState`) until they're shown again, so ten or more stay cheap.
 //! The row itself (each workspace's name and layout) is saved apart, under
@@ -11,6 +12,7 @@ use crate::app::App;
 use crate::i18n::tr;
 use crate::icons::ph;
 use crate::keys::Action;
+use crate::looking::Looking;
 use crate::multi::{Grid, LayoutState};
 use crate::saving::Unsaved;
 use crate::theme::{self, Theme};
@@ -64,6 +66,14 @@ pub struct Row {
     /// them).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<LayoutState>,
+    /// What it's looking at on its layout. None, as saved before 0.4.1: what
+    /// the layout was last saved with.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::saving::if_it_reads"
+    )]
+    pub view: Option<Looking>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -113,6 +123,7 @@ pub fn migrate(store: &mut opentern_core::Store, open: i64) -> Option<Rows> {
                 name: w.name,
                 layout,
                 state: None,
+                view: None,
                 work: None,
             });
         }
@@ -178,6 +189,11 @@ impl Workspaces {
         row.list[0].layout_name = tr("Untitled").to_string();
         row
     }
+
+    /// Every workspace, the closed ones too.
+    pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Ws> {
+        self.list.iter_mut().chain(self.closed.iter_mut().map(|(_, w)| w))
+    }
 }
 
 /// A named layout as saved: its workspaces and the one that was shown.
@@ -220,6 +236,7 @@ impl LayoutSet {
 impl App {
     /// The row as it should be saved.
     pub(crate) fn rows(&self) -> Rows {
+        let mut now = Some(self.layout_state());
         let list = self
             .ws
             .list
@@ -228,15 +245,16 @@ impl App {
             .map(|(i, w)| {
                 let shown = i == self.ws.current;
                 let layout = if shown { self.layout_id } else { w.layout_id };
-                let state = match (layout == UNTITLED, shown) {
-                    (true, true) => Some(self.layout_state()),
-                    (true, false) => w.saved.clone(),
-                    _ => None,
+                let charts = if shown { now.take() } else { w.saved.clone() };
+                let (state, view) = match layout {
+                    UNTITLED => (charts, None),
+                    _ => (None, charts.as_ref().map(Looking::of)),
                 };
                 Row {
                     name: w.name.clone(),
                     layout,
                     state,
+                    view,
                     work: if shown { Some(self.work_now()) } else { w.work.clone() },
                 }
             })
@@ -247,8 +265,8 @@ impl App {
         }
     }
 
-    /// Saves the row when it changed, or `force` (an Untitled workspace's
-    /// charts changed: they're kept with it). Whatever Autosave says.
+    /// Saves the row when it changed, or `force` (its charts changed: what
+    /// it's looking at is kept with it). Whatever Autosave says.
     pub(crate) fn save_rows(&mut self, force: bool) {
         // One that failed is tried again by `retry_saves`, not every frame.
         let work = self.work_now();
@@ -299,10 +317,13 @@ impl App {
                 name: None,
                 layout,
                 state: None,
+                view: None,
                 work: None,
             });
             rows.list.len() - 1
         });
+        // On the file's symbols.
+        rows.list[rows.current].view = None;
         rows
     }
 
@@ -341,14 +362,19 @@ impl App {
                 .flatten()
                 .and_then(|j| parse_layout(&j));
             match (info, state) {
-                (Some(info), Some(state)) => list.push(Ws {
-                    name: r.name,
-                    saved: Some(state),
-                    layout_id: info.id,
-                    layout_name: info.name,
-                    clean: None,
-                    work: r.work,
-                }),
+                (Some(info), Some(mut state)) => {
+                    if let Some(view) = r.view {
+                        view.put_on(&mut state);
+                    }
+                    list.push(Ws {
+                        name: r.name,
+                        saved: Some(state),
+                        layout_id: info.id,
+                        layout_name: info.name,
+                        clean: None,
+                        work: r.work,
+                    });
+                }
                 (info, _) => {
                     unreadable.extend(info.map(|l| l.name).filter(|n| !unreadable.contains(n)));
                     if k < rows.current {
@@ -373,6 +399,7 @@ impl App {
     /// Takes the whole row off the screen, the shown workspace as its state
     /// like the rest (another desk's row comes next).
     pub(crate) fn park_row(&mut self) -> Workspaces {
+        self.share_layout(false);
         let state = self.layout_state();
         let clean = self.layout_clean.take();
         let work = self.work_now();
@@ -444,18 +471,15 @@ impl App {
         }
     }
 
-    /// The workspace showing layout `id`, if one does (never an Untitled).
-    pub(crate) fn ws_with_layout(&self, id: i64) -> Option<usize> {
-        if id == UNTITLED {
-            return None;
-        }
-        (0..self.ws.list.len()).find(|&i| {
-            if i == self.ws.current {
-                self.layout_id == id
-            } else {
-                self.ws.list[i].layout_id == id
-            }
-        })
+    /// The workspaces that have layout `id` open, counted from 1 (never an
+    /// Untitled one's).
+    pub(crate) fn workspaces_with(&self, id: i64) -> Vec<usize> {
+        let layout = |i: usize| match i == self.ws.current {
+            true => self.layout_id,
+            false => self.ws.list[i].layout_id,
+        };
+        let all = (0..self.ws.list.len()).filter(|i| id != UNTITLED && layout(*i) == id);
+        all.map(|i| i + 1).collect()
     }
 
     /// Shows workspace `i`: the shown one is kept as its saved state and
@@ -465,9 +489,9 @@ impl App {
         if i == cur || i >= self.ws.list.len() {
             return;
         }
-        let Some(next) = self.ws.list[i].saved.take() else {
+        if self.ws.list[i].saved.is_none() {
             return;
-        };
+        }
         self.chart_ui.draw.cancel();
         self.study_menu = None;
         self.compare_menu = None;
@@ -480,6 +504,10 @@ impl App {
             self.later(Unsaved::OtherLayouts);
         }
         self.nothing_unsaved(Unsaved::Layout);
+        self.share_layout(false);
+        let Some(next) = self.ws.list[i].saved.take() else {
+            return;
+        };
         let state = self.layout_state();
         let clean = self.layout_clean.take();
         let work = self.work_now();
@@ -581,13 +609,21 @@ impl App {
         }
     }
 
-    /// A copy of workspace `i` (all its charts and drawings), right after
-    /// it, as an Untitled layout: saved only if asked.
+    /// Another workspace like `i`, right after it, on the same layout (an
+    /// Untitled one's charts are copied: it's only ever one workspace's).
     pub fn duplicate_workspace(&mut self, i: usize) {
         let layout = match self.ws.list.get(i) {
             Some(w) if i != self.ws.current => w.saved.clone(),
             Some(_) => Some(self.layout_state()),
             None => None,
+        };
+        let (layout_id, layout_name) = match self.ws.list.get(i) {
+            Some(w) if i != self.ws.current => (w.layout_id, w.layout_name.clone()),
+            _ => (self.layout_id, self.layout_name.clone()),
+        };
+        let clean = match self.ws.list.get(i) {
+            Some(w) if i != self.ws.current => w.clean.clone(),
+            _ => self.layout_clean.clone(),
         };
         let name = self.ws.list.get(i).and_then(|w| w.name.clone());
         let work = match self.ws.list.get(i) {
@@ -602,9 +638,9 @@ impl App {
                 Ws {
                     name,
                     saved: Some(layout),
-                    layout_id: UNTITLED,
-                    layout_name: tr("Untitled").to_string(),
-                    clean: None,
+                    layout_id,
+                    layout_name,
+                    clean,
                     work,
                 },
             );

@@ -661,7 +661,7 @@ impl App {
                             "name": l.name,
                             "saved": iso(l.updated),
                             "open_here": l.id == self.layout_id,
-                            "open_in_workspace": self.ws_with_layout(l.id).map(|k| k + 1),
+                            "open_in_workspaces": self.workspaces_with(l.id),
                         })
                     })
                     .collect();
@@ -709,7 +709,7 @@ impl App {
                     text(ASKING)
                 } else if self.layout_id == id {
                     text(format!(
-                        "{n} is open in workspace {}; the tools act on its charts.",
+                        "{n} is open here, in workspace {}; the tools act on its charts.",
                         self.ws.current + 1
                     ))
                 } else {
@@ -749,8 +749,6 @@ impl App {
                 if id == self.layout_id {
                     self.rename_layout(new);
                     self.ws.changed += 1;
-                } else if let Some(k) = self.ws_with_layout(id) {
-                    return error(format!("{n} is open in workspace {}: switch to it first.", k + 1));
                 } else {
                     // Unread, it would be saved empty: its charts gone.
                     let json = match self.store.layout_json(id) {
@@ -765,6 +763,7 @@ impl App {
                         self.couldnt_save(e);
                         return error("The layout couldn't be renamed.");
                     }
+                    self.layout_renamed(id, new);
                 }
                 text(format!("{n} is called {new} now."))
             }
@@ -772,8 +771,8 @@ impl App {
                 let Some((id, n)) = named(self, name) else {
                     return error(format!("No saved layout called \"{name}\" (see list)."));
                 };
-                if let Some(k) = self.ws_with_layout(id) {
-                    return error(format!("{n} is open in workspace {}, so it can't be deleted.", k + 1));
+                if let Some(k) = self.workspaces_with(id).first() {
+                    return error(format!("{n} is open in workspace {k}, so it can't be deleted."));
                 }
                 if flag(a, "confirm") != Some(true) {
                     return error(format!(

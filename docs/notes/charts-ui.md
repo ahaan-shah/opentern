@@ -807,7 +807,10 @@ Replay: `replay_at` (a date), `replay_back`; the `Shift` arrows act only while o
 
 ## The Screener stays live (issue #156, Dec 2026)
 
-`screener/live.rs`. Rows keep their bars (`Row::bars`) while the tab shows:
+`screener/live.rs`. Only while its switch is on (`ScreenSetup::live`, "Not live"/"Live" beside
+Run; off by default, the maintainer, 25 Dec 2026: it saves the services' limits): with it off
+the tab asks for nothing but what Run does, and `follow.rs` leaves its rows out. Turning it on
+runs a screen that wasn't run. Then rows keep their bars (`Row::bars`) while the tab shows:
 - **Live prices** (`follow.rs` follows the rows) move the newest bar, at most every 2 s and at
   most a tenth of the time; every column is then worked out again, scripts included.
   A price counts only when it's newer than the bars, the market is in its regular
@@ -993,6 +996,32 @@ as the pointer entered it.
 - **Tree**: Shift+click picks the range from the anchor (`DrawUi::selected`)
   in the tree's order (`range`); renaming keeps the caret and folder.
 
+## One layout in several workspaces (0.4.1, 25 Dec 2026)
+The maintainer: "i want the same layout on two different workspaces cuz i
+wanna use the same indicators but on another chart". So **the layout is the
+setup, the workspace is what you're looking at** (`looking.rs`):
+- Layout: grid, cells, sync, studies, panes, looks, log/percent/invert/ADJ/EXT,
+  drawings by symbol. Workspace (`Looking`, saved as `Row::view`): symbols,
+  intervals, compared symbols (with their own panes), pane scales (`auto`,
+  `lo`, `hi`), scroll and zoom, the active chart, charts in their own windows.
+- The layout's JSON still holds whole charts: the symbols it was last saved
+  with are what it opens on when picked. A row from before (no `view`) opens on
+  them too, and so does an import's layout (`with_layout`).
+- Only the shown workspace is live. `share_layout` gives its setup to every
+  other `Ws` with the same `layout_id` (this row's, the closed ones, other
+  desks'), through `LayoutState::take_setup`: as it's left (`switch_workspace`,
+  `park_row`, opening another layout) and on every save. Anything new that
+  leaves a layout must call it first.
+- A chart only one side has: a new cell is on the taker's own symbol where the
+  giver's was on its main one; a cell the giver no longer shows waits, hidden
+  (`Multi::dormant`), so nobody's symbol is lost. A compared symbol's pane gets
+  another id when an indicator took that one meanwhile.
+- `save_other_workspaces` writes each layout once and never the shown one's.
+- Autosave off: the unsaved setup is shared as well; leaving asks only when no
+  other workspace of the row has the layout (`layout_elsewhere`).
+- Duplicate shares the layout (an Untitled one is copied); Make a copy
+  separates. Layouts still belong to a desk (`layouts_here`).
+
 ## Workspaces own layouts; drawings in layouts (Dec 2026)
 The maintainer's call: workspaces are like browser tabs, each with one
 named layout open; layouts are one set of charts (`LayoutState`), and
@@ -1011,10 +1040,10 @@ TradingView.
   from it. A layout saved before (`drawings: None`) shows the old
   workspace-wide `drawings` table (`legacy_drawings`) until saved. That
   table stays as it was (Export and import still lists it).
-- Layout menu: picking a layout another workspace has open switches to it;
-  layouts open anywhere can't be deleted from the menu.
+- Layout menu: picking a layout opens it here (see above); layouts open
+  anywhere can't be deleted from the menu.
 - **Untitled** (the maintainer, 12 Dec 2026: a new layout per workspace was
-  annoying): new and duplicated workspaces, and New layout, get layout id
+  annoying): new workspaces and New layout get layout id
   `workspaces::UNTITLED` (0) and `blank_state()` (the app's chart look from
   Settings → Chart, no studies, no drawings). Its charts are kept in the row
   (`Row::state`, rewritten by `autosave` when they change), never as a

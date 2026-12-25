@@ -247,6 +247,28 @@ fn live_hours(sym: &Symbol, outside_rth: bool, now: i64) -> bool {
     state(m, now) == State::Open || (outside_rth && trading(m, now))
 }
 
+/// A turn to ask for history: IBKR answers five at once.
+struct Turn;
+
+const TURNS: usize = 4;
+static OUT: (Mutex<usize>, std::sync::Condvar) = (Mutex::new(0), std::sync::Condvar::new());
+
+impl Turn {
+    fn take() -> Turn {
+        let n = OUT.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut n = OUT.1.wait_while(n, |n| *n >= TURNS).unwrap_or_else(|e| e.into_inner());
+        *n += 1;
+        Turn
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        *OUT.0.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
+        OUT.1.notify_one();
+    }
+}
+
 impl Ibkr {
     pub fn new(base: &str) -> Ibkr {
         let base = base.trim_end_matches('/').to_string();
@@ -287,6 +309,11 @@ impl Ibkr {
             ),
             e => e,
         })
+    }
+
+    fn get_history(&self, path: &str) -> Result<serde_json::Value> {
+        let _turn = Turn::take();
+        self.get(path)
     }
 
     fn conid(&self, sym: &Symbol) -> Result<String> {
@@ -341,7 +368,7 @@ impl Ibkr {
         let conid = self.conid(sym)?;
         let q = self.history_path(&conid, &size, tf, n, end);
         let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-        let bars = parse_history(&self.get(&q)?, !tf.is_intraday(), &tz)?;
+        let bars = parse_history(&self.get_history(&q)?, !tf.is_intraday(), &tz)?;
         Ok(self.with_nights(sym, tf, &conid, &q, bars, end, &tz))
     }
 
@@ -375,7 +402,7 @@ impl Ibkr {
             return bars;
         }
         let nights: Vec<Bar> = self
-            .get(&format!("{q}&exchange=OVERNIGHT"))
+            .get_history(&format!("{q}&exchange=OVERNIGHT"))
             .and_then(|v| parse_history(&v, false, tz))
             .unwrap_or_default()
             .into_iter()

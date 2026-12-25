@@ -231,7 +231,58 @@ fn screener(name: &str) -> Driver {
     let mut d = Driver::new(name);
     d.app.layout.tab = Some(Tab::Screener);
     d.app.layout.widget = None;
+    d.app.poll_screener();
+    d.app.screener.setup.live = true;
     d
+}
+
+/// Off until it's clicked: nothing runs, is followed or asked for again.
+/// On, it runs; off again, the rows stay and stand still.
+#[test]
+fn live_is_a_switch() {
+    let mut d = Driver::new("screen-switch");
+    d.app.layout.tab = Some(Tab::Screener);
+    d.app.layout.widget = None;
+    let still = |d: &mut Driver| {
+        for r in &mut d.app.screener.rows {
+            (r.fetched_at, r.asked_at, r.out) = (1, 1, false);
+        }
+        d.app.screener.live.ask = None;
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        !d.app.screener.rows.iter().any(|r| r.asked_at != 1)
+    };
+    assert!(still(&mut d));
+    assert_eq!((d.app.screener.run, d.app.screener.rows.len()), (0, 0));
+    let at = d.text_rect("Not live").expect("the switch").center();
+    d.click(at);
+    d.wait(|a| a.screener.run == 1 && !a.screener.busy());
+    d.frame(vec![]);
+    assert!(d.text_rect("Not live").is_none());
+    assert!(!still(&mut d));
+    let id = d.app.screener.rows.last().unwrap().symbol.id.clone();
+    let follows = |d: &mut Driver| {
+        d.app.follow.forget_left();
+        d.app.tend_quotes();
+        let mut told = false;
+        d.app.each_watched(&mut |i, _| told |= i == id);
+        told
+    };
+    // (Only the Screener shows that one.)
+    d.app.chart.symbol = d.app.screener.rows[0].symbol.clone();
+    assert!(follows(&mut d));
+    let at = d.text_rect("Live").expect("the switch").center();
+    d.click(at);
+    assert!(!d.app.screener.setup.live && still(&mut d) && !follows(&mut d));
+    assert!(d.text_rect("Not live").is_some() && !d.app.screener.rows.is_empty());
+    // Run still works, once.
+    d.app.run_screener();
+    d.wait(|a| a.screener.run == 2 && !a.screener.busy());
+    assert!(still(&mut d));
+    // It's kept.
+    let saved = d.app.store.value("screener").unwrap();
+    assert!(saved.contains(r#""live":false"#), "{saved}");
 }
 
 /// Opened, it runs by itself, once; then the numbers move without Run.
@@ -391,6 +442,7 @@ fn a_real_screen_stays_right() {
         d.app.screener.live.tried = true;
         d.app.screener.setup.universe = u.clone();
         d.app.screener.setup.tf = "15m".into();
+        d.app.screener.setup.live = true;
         d.app.screener.setup.scripts = vec![ScriptCol::new(ScreenScript::Builtin("macd".into(), 0))];
         d.app.run_screener();
         d.wait(|a| !a.screener.busy());

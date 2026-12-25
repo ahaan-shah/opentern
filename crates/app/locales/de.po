@@ -209,6 +209,9 @@ msgstr "Eine Überschrift sagt, was passiert ist, darunter stehen der Preis und 
 msgid "A layout for each workspace"
 msgstr "Ein Layout pro Arbeitsbereich"
 
+msgid "A live Screener"
+msgstr "Ein Live-Screener"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Ein Live-Orderbuch in drei Tabs: Book, Delta und DOM. Schalte Trade ein, um auf einen Preis zu klicken und eine Papierorder zu platzieren."
 
@@ -1633,6 +1636,9 @@ msgstr "Klarere Heatmaps, sanftere Tooltips, Themes, die ineinander übergehen, 
 msgid "Clearing…"
 msgstr "Wird geleert…"
 
+msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
+msgstr "Klicke neben „Ausführen“ auf „Nicht live“, und er folgt den Kursen von selbst. Er läuft auch auf Hotlists, etwa den größten Gewinnern des Tages."
+
 msgid "Click a bar to start from it"
 msgstr "Klicke auf einen Balken, um dort zu beginnen"
 
@@ -1650,6 +1656,9 @@ msgstr "Klicke auf das + an der Preisskala, um bei diesem Preis einen Alarm oder
 
 msgid "Click the + on a section's header to add a symbol straight into it."
 msgstr "Klicke auf das + im Kopf eines Abschnitts, um ein Symbol direkt dort hinzuzufügen."
+
+msgid "Click the calendar after the date ranges, or press Alt+G. Replay can start from a date too, and step back a candle."
+msgstr "Klick auf den Kalender nach den Zeiträumen oder drück Alt+G. Auch ein Replay kann an einem Datum starten und eine Kerze zurückgehen."
 
 msgid "Click to put the best of these on the chart"
 msgstr "Klicken, um die besten davon auf den Chart zu übernehmen"
@@ -3699,6 +3708,9 @@ msgstr "Jul"
 msgid "July"
 msgstr "Juli"
 
+msgid "Jump to any date"
+msgstr "Zu jedem Datum springen"
+
 msgid "Jump to real time"
 msgstr "Zur Echtzeit springen"
 
@@ -3731,6 +3743,9 @@ msgstr "Alarme weiter prüfen"
 
 msgid "Keep checking, even after your computer restarts"
 msgstr "Weiter prüfen, auch nach einem Neustart des Computers"
+
+msgid "Keep prices and volumes up to date"
+msgstr "Kurse und Volumen aktuell halten"
 
 msgid "Keep text"
 msgstr "Text behalten"
@@ -5097,6 +5112,9 @@ msgstr "Noch nicht genug Wochen an Verlauf"
 msgid "Not installed"
 msgstr "Nicht installiert"
 
+msgid "Not live"
+msgstr "Nicht live"
+
 msgid "Not run"
 msgstr "Nicht ausgeführt"
 
@@ -5265,6 +5283,9 @@ msgstr "Einmal pro Balken"
 msgid "Once per bar close"
 msgstr "Einmal pro Balkenschluss"
 
+msgid "One layout, many workspaces"
+msgstr "Ein Layout, viele Arbeitsbereiche"
+
 msgid "Only once"
 msgstr "Nur einmal"
 
@@ -5337,6 +5358,9 @@ msgstr "Layout {0} öffnen"
 
 msgid "Open the market overview"
 msgstr "Marktübersicht öffnen"
+
+msgid "Open the same layout in as many workspaces as you like, each on its own symbols. Indicators and drawings stay the same in all of them."
+msgstr "Öffne dasselbe Layout in beliebig vielen Arbeitsbereichen, jeder mit eigenen Symbolen. Indikatoren und Zeichnungen bleiben in allen gleich."
 
 msgid "Open this formula"
 msgstr "Diese Formel öffnen"
@@ -6042,6 +6066,12 @@ msgstr "Vierteljährlich"
 
 msgid "Quicker chart controls"
 msgstr "Schnellere Chart-Steuerung"
+
+msgid "Quiet and Snooze for alerts"
+msgstr "Leise und Pausieren für Alarme"
+
+msgid "Quiet turns off the sound but still tells you everywhere else. Snooze pauses one alert, or all of them."
+msgstr "Leise schaltet den Ton aus, alle anderen Meldungen kommen weiter. Pausieren hält einen Alarm an oder alle."
 
 msgid "Quiet: alerts fire without a sound"
 msgstr "Leise: Alarme lösen ohne Ton aus"
@@ -8326,6 +8356,9 @@ msgstr "Typ"
 msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
 msgstr "Tippe / im Agentenbereich, um die eigenen Befehle des Agenten zu sehen, und wähle, wie viel jeder Agent ohne Nachfrage tun darf."
 
+msgid "Type 6h or 3M on the chart and it keeps a place in the intervals menu, with a star for the top bar."
+msgstr "Tippe 6h oder 3M im Chart ein, und es behält einen Platz im Intervallmenü, mit einem Stern für die obere Leiste."
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "Gib den Preis einer horizontalen Linie in ihrer Leiste ein oder die Punkte jeder Zeichnung unter Koordinaten, mit einem Kalender für das Datum."
 
@@ -9062,6 +9095,9 @@ msgstr "Deine Gespräche mit deinen Agenten erscheinen hier."
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "Dein Standard-Chartstil. Er gilt für alle Charts in der App"
+
+msgid "Your own intervals stay"
+msgstr "Eigene Intervalle bleiben"
 
 msgid "Your own shortcuts"
 msgstr "Eigene Tastenkürzel"

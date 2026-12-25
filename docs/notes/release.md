@@ -136,10 +136,12 @@ https://ahaan-shah.github.io/opentern/ on pushes touching `site/`. Install lines
 must match `install.sh` / `install.ps1` and the README.
 
 ## Releasing (only when asked; same as Magpie and Spotsie)
-0. **Ask the maintainer whether to run a whole-app code review first.** Only on
-   a yes: review the entire app (not just the diff since the last tag), fix what
-   it finds (into `## Unreleased`), report, and stop until they've looked and
-   say go. On a no, carry on.
+0. **Every fifth release, ask the maintainer whether to run a whole-app code
+   review first** (their rule, 25 Dec 2026; the others go without asking). Next
+   time to ask: the fifth release after 0.4.1 (0.4.6 if the numbers run on);
+   move this on once asked. Only on a yes: review the entire app (not just the
+   diff since the last tag), fix what it finds (into `## Unreleased`), report,
+   and stop until they've looked and say go. On a no, carry on.
 1. Bump `version` in `Cargo.toml` (workspace) and every `opentern-* = { version
    = … }` path dep in `crates/*/Cargo.toml`, README's `OPENTERN_VERSION=`
    example; `cargo update -w`.

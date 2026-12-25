@@ -7,12 +7,18 @@
 //! 10, its own ban). Live streams already open are not touched by a
 //! pause; only new requests wait.
 //!
+//! Some services also count over a longer time (Upstox: half an hour).
+//! Those have a `quota`: every request is counted, and once it's used up
+//! the next one waits for the oldest to drop out, or says so when that's
+//! far off. Two fifths are kept for charts (threads with a `set_cancel`
+//! flag), so a long list can't use up what an open chart needs.
+//!
 //! A chart that closes (another symbol picked) stops its downloads at the
 //! next request: its thread is marked (`set_cancel`) and `wait` refuses.
 
 use crate::provider::{Error, Result, now_ms};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -27,6 +33,10 @@ const RETRY_AFTER_MAX: i64 = 60 * 60_000;
 /// dozen charts reloading don't arrive as one burst.
 const EASE: i64 = 60_000;
 const EASE_GAP: i64 = 500;
+
+/// The longest a request waits for its turn under a `quota`; past that it
+/// says when to try again instead.
+const QUOTA_WAIT: i64 = 60_000;
 
 /// What `wait` says on a chart that closed; never shown.
 pub(crate) const STOPPED: &str = "Stopped.";
@@ -54,6 +64,11 @@ pub(crate) struct Service {
     spare_gap: i64,
     /// When the next such refresh may go (ms).
     spare_next: Mutex<i64>,
+    /// At most this many requests in this long (ms), however they're
+    /// spaced; (0, 0): no such limit.
+    quota: (usize, i64),
+    /// When the requests under the quota went (ms, oldest first).
+    sent: Mutex<VecDeque<i64>>,
 }
 
 /// The least `spare_gap`, however much a service allows.
@@ -77,7 +92,34 @@ impl Service {
             // A quarter of the service's pace.
             spare_gap: if gap * 4 > SPARE_MIN { gap * 4 } else { SPARE_MIN },
             spare_next: Mutex::new(0),
+            quota: (0, 0),
+            sent: Mutex::new(VecDeque::new()),
         }
+    }
+
+    /// At most `n` requests in any `ms`.
+    const fn quota(mut self, n: usize, ms: i64) -> Service {
+        self.quota = (n, ms);
+        self
+    }
+
+    /// When a request that may use `n` of the quota can go, `at` the
+    /// earliest.
+    fn quota_slot(&self, sent: &VecDeque<i64>, n: usize, at: i64) -> i64 {
+        match sent.len().checked_sub(n.max(1)) {
+            Some(k) if self.quota.0 > 0 => at.max(sent[k] + self.quota.1),
+            _ => at,
+        }
+    }
+
+    /// How much of the quota is used at `now` (0 to 1).
+    pub(crate) fn used(&self, now: i64) -> f64 {
+        if self.quota.0 == 0 {
+            return 0.0;
+        }
+        let sent = self.sent.lock().unwrap_or_else(|e| e.into_inner());
+        let n = sent.iter().rev().take_while(|t| **t > now - self.quota.1).count();
+        n as f64 / self.quota.0 as f64
     }
 
     const fn spare_every(mut self, ms: i64) -> Service {
@@ -96,7 +138,10 @@ impl Service {
         let queued = *self.next.lock().unwrap_or_else(|e| e.into_inner()) - now;
         let queued = if queued > self.gap.max(250) { queued } else { 0 };
         let turn = *self.spare_next.lock().unwrap_or_else(|e| e.into_inner()) - now;
-        queued.max(turn).max(0)
+        // Three fifths of a quota at the most.
+        let sent = self.sent.lock().unwrap_or_else(|e| e.into_inner());
+        let quota = self.quota_slot(&sent, self.quota.0 * 3 / 5, now) - now;
+        queued.max(turn).max(quota).max(0)
     }
 
     fn spare_take(&self, now: i64, requests: i64) {
@@ -120,7 +165,10 @@ impl Service {
 
     /// What a request says while the service is paused.
     pub(crate) fn message(&self, now: i64) -> String {
-        let until = self.until.load(Ordering::Relaxed);
+        self.message_until(self.until.load(Ordering::Relaxed), now)
+    }
+
+    fn message_until(&self, until: i64, now: i64) -> String {
         let min = ((until - now).max(1) + 59_999) / 60_000;
         if self.name.is_empty() {
             format!("The data service is limiting requests. Trying again in {min} min.")
@@ -130,21 +178,43 @@ impl Service {
         }
     }
 
-    /// Err while paused; else how long to wait before sending (ms).
-    pub(crate) fn hold(&self, now: i64) -> Result<i64> {
+    /// Err while paused, or while the quota is used up for longer than a
+    /// request waits; else how long to wait before sending (ms). `chart`:
+    /// it may use the whole quota.
+    pub(crate) fn hold_for(&self, now: i64, chart: bool) -> Result<i64> {
         let until = self.until.load(Ordering::Relaxed);
         if now < until {
             return Err(Error::Down(self.message(now)));
         }
         let easing = until != 0 && now < until + EASE;
         let gap = if easing { self.gap.max(EASE_GAP) } else { self.gap };
-        if gap == 0 {
+        if gap == 0 && self.quota.0 == 0 {
             return Ok(0);
         }
         let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = (*next).max(now);
-        *next = slot + gap;
+        let mut slot = (*next).max(now);
+        if self.quota.0 > 0 {
+            let mut sent = self.sent.lock().unwrap_or_else(|e| e.into_inner());
+            let n = if chart { self.quota.0 } else { self.quota.0 * 3 / 5 };
+            slot = self.quota_slot(&sent, n, slot);
+            if slot - now > QUOTA_WAIT {
+                return Err(Error::Down(self.message_until(slot, now)));
+            }
+            // In order, though a chart may go before a list that waits.
+            let k = sent.partition_point(|t| *t <= slot);
+            sent.insert(k, slot);
+            if sent.len() > self.quota.0 {
+                sent.pop_front();
+            }
+        }
+        // (A list waiting for its quota holds up no chart.)
+        *next = (*next).max(now) + gap;
         Ok(slot - now)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hold(&self, now: i64) -> Result<i64> {
+        self.hold_for(now, false)
     }
 
     /// Whether an HTTP status means "too many requests".
@@ -252,12 +322,15 @@ static HYPERLIQUID: Service = Service::new("Hyperliquid", 1_000);
 static ALPACA: Service = Service::new("Alpaca", 300);
 /// 120 requests a second.
 static OANDA: Service = Service::new("OANDA", 10);
-/// 25 a second, 250 a minute.
-static UPSTOX: Service = Service::new("Upstox", 240);
+/// 50 a second, 500 a minute and 2,000 per 30 minutes (Dec 2026; its page
+/// says "per API", but one number is safe whichever way it counts). The
+/// charts' and lists' prices share one request (`upstox::quotes`).
+pub(crate) static UPSTOX: Service = Service::new("Upstox", 130).quota(1_900, 30 * 60_000).spare_every(3_000);
 
-/// A gateway on this computer: IBKR allows 60 history requests per 10
-/// minutes.
-static GATEWAY: Service = Service::new("IBKR", 0).spare_every(15_000);
+/// A gateway on this computer: IBKR allows 10 requests a second in all…
+static GATEWAY: Service = Service::new("IBKR", 110);
+/// …and 50 for history a minute (and 5 at once: `ibkr::Turn`).
+static GATEWAY_HISTORY: Service = Service::new("IBKR", 110).quota(45, 60_000).spare_every(15_000);
 
 /// Whether refreshes nobody is waiting for may go to these services now
 /// (with how many requests each); if so their turns are taken, else how
@@ -288,7 +361,7 @@ pub(crate) fn of_source(source: &str) -> &'static Service {
         "alpaca" => &ALPACA,
         "oanda" => &OANDA,
         "upstox" => &UPSTOX,
-        "ibkr" => &GATEWAY,
+        "ibkr" => &GATEWAY_HISTORY,
         _ => &YAHOO,
     }
 }
@@ -311,6 +384,14 @@ pub(crate) fn service(url: &str) -> &'static Service {
     }
     if url.contains("/api/v5/rubik/") && matches!(h, "www.okx.com" | "app.okx.com" | "my.okx.com") {
         return &OKX_STATS;
+    }
+    // The IBKR gateway, wherever it runs.
+    if let Some((_, path)) = url.split_once("/v1/api/iserver/") {
+        return if path.starts_with("marketdata/history") {
+            &GATEWAY_HISTORY
+        } else {
+            &GATEWAY
+        };
     }
     match h {
         "query1.finance.yahoo.com" | "query2.finance.yahoo.com" | "fc.yahoo.com" => &YAHOO,
@@ -367,7 +448,11 @@ pub(crate) fn wait(s: &Service) -> Result<()> {
     if cancelled() {
         return Err(Error::Down(STOPPED.into()));
     }
-    let mut left = s.hold(now_ms())?;
+    let chart = cancel_flag().is_some();
+    if std::ptr::eq(s, &GATEWAY_HISTORY) && GATEWAY.paused(now_ms()) {
+        return Err(Error::Down(GATEWAY.message(now_ms())));
+    }
+    let mut left = s.hold_for(now_ms(), chart)?;
     while left > 0 {
         let step = left.min(100);
         std::thread::sleep(Duration::from_millis(step as u64));
@@ -519,6 +604,56 @@ mod tests {
         YAHOO.limited(t, None);
         assert_eq!(spare(&[(&YAHOO, 1)], t), Err(PAUSE_FIRST + EASE));
         assert_eq!(spare(&[(&YAHOO, 1)], t + PAUSE_FIRST + EASE), Ok(()));
+    }
+
+    /// A long list, a screen's refreshes and charts together stay under
+    /// the half hour's number in every half hour, and the charts always
+    /// get through.
+    #[test]
+    fn a_quota_holds_however_long_the_list() {
+        const HALF: i64 = 30 * 60_000;
+        static UPSTOX: Service = Service::new("Upstox", 130).quota(1_900, HALF).spare_every(3_000);
+        let t = 50_000_000;
+        let mut sent = Vec::new();
+        let mut refused = 0;
+        let mut chart = t;
+        let mut free = t; // the list's thread waits for each of its turns
+        for step in 0..(3 * HALF / 100) {
+            let now = t + step * 100;
+            // (As `upstox::poll_every`.)
+            if now >= chart {
+                chart = now + if UPSTOX.used(now) > 0.65 { 5_000 } else { 2_000 };
+                let wait = UPSTOX.hold_for(now, true).expect("a chart gets through");
+                assert!(wait < 1_000, "{wait}");
+                sent.push(now + wait);
+            }
+            if now >= free {
+                match UPSTOX.hold_for(now, false) {
+                    Ok(wait) => {
+                        sent.push(now + wait);
+                        free = now + wait;
+                    }
+                    Err(e) => {
+                        assert!(e.to_string().starts_with("Upstox is limiting requests."));
+                        (refused, free) = (refused + 1, now + 5_000);
+                    }
+                }
+            }
+            if spare(&[(&UPSTOX, 1)], now).is_ok()
+                && let Ok(wait) = UPSTOX.hold_for(now, false)
+            {
+                sent.push(now + wait);
+            }
+        }
+        assert!(refused > 0);
+        sent.sort_unstable();
+        let most = sent.windows(1_901).all(|w| w[1_900] - w[0] >= HALF);
+        assert!(most, "never 1,901 in half an hour");
+        // The gateway's paths, wherever it runs.
+        let history = service("https://localhost:5000/v1/api/iserver/marketdata/history?conid=1");
+        assert!(std::ptr::eq(history, &GATEWAY_HISTORY));
+        let other = service("https://192.168.1.5:5001/v1/api/iserver/marketdata/snapshot?conids=1");
+        assert!(std::ptr::eq(other, &GATEWAY));
     }
 
     #[test]

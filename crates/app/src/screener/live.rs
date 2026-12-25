@@ -1,5 +1,7 @@
-//! The Screener keeps itself up to date while it's on screen: Run is only
+//! While Live is on (`ScreenSetup::live`, the switch beside Run), the
+//! Screener keeps itself up to date as long as it's on screen: Run is only
 //! for a change to what it reads (the list, the interval, an indicator).
+//! With Live off it asks for nothing but what Run does.
 //!
 //! Two sources, so the numbers stay right without asking for much:
 //! - **Live prices** (`follow.rs`, the watchlist's own streams and batches)
@@ -115,7 +117,11 @@ impl Screener {
 
     /// Results that follow the market.
     pub(super) fn is_live(&self) -> bool {
-        !self.busy() && !self.needs_run() && self.live.open && self.rows.iter().any(|r| r.done && r.error.is_none())
+        self.setup.live
+            && !self.busy()
+            && !self.needs_run()
+            && self.live.open
+            && self.rows.iter().any(|r| r.done && r.error.is_none())
     }
 }
 
@@ -339,6 +345,9 @@ pub(super) struct Asked {
 impl App {
     /// Keeps the rows live. Every logic pass, for each window.
     pub(super) fn screener_live(&mut self) {
+        if !self.screener.setup.live && !self.screener.live.listing {
+            return;
+        }
         if !self.tab_shows(Tab::Screener) && !self.screener.live.listing {
             return;
         }

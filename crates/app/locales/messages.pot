@@ -209,6 +209,9 @@ msgstr ""
 msgid "A layout for each workspace"
 msgstr ""
 
+msgid "A live Screener"
+msgstr ""
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr ""
 
@@ -1633,6 +1636,9 @@ msgstr ""
 msgid "Clearing…"
 msgstr ""
 
+msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
+msgstr ""
+
 msgid "Click a bar to start from it"
 msgstr ""
 
@@ -1649,6 +1655,9 @@ msgid "Click the + by the price scale to add an alert or a horizontal line at th
 msgstr ""
 
 msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr ""
+
+msgid "Click the calendar after the date ranges, or press Alt+G. Replay can start from a date too, and step back a candle."
 msgstr ""
 
 msgid "Click to put the best of these on the chart"
@@ -3699,6 +3708,9 @@ msgstr ""
 msgid "July"
 msgstr ""
 
+msgid "Jump to any date"
+msgstr ""
+
 msgid "Jump to real time"
 msgstr ""
 
@@ -3730,6 +3742,9 @@ msgid "Keep checking alerts"
 msgstr ""
 
 msgid "Keep checking, even after your computer restarts"
+msgstr ""
+
+msgid "Keep prices and volumes up to date"
 msgstr ""
 
 msgid "Keep text"
@@ -5097,6 +5112,9 @@ msgstr ""
 msgid "Not installed"
 msgstr ""
 
+msgid "Not live"
+msgstr ""
+
 msgid "Not run"
 msgstr ""
 
@@ -5265,6 +5283,9 @@ msgstr ""
 msgid "Once per bar close"
 msgstr ""
 
+msgid "One layout, many workspaces"
+msgstr ""
+
 msgid "Only once"
 msgstr ""
 
@@ -5336,6 +5357,9 @@ msgid "Open the layout {0}"
 msgstr ""
 
 msgid "Open the market overview"
+msgstr ""
+
+msgid "Open the same layout in as many workspaces as you like, each on its own symbols. Indicators and drawings stay the same in all of them."
 msgstr ""
 
 msgid "Open this formula"
@@ -6041,6 +6065,12 @@ msgid "Quarterly"
 msgstr ""
 
 msgid "Quicker chart controls"
+msgstr ""
+
+msgid "Quiet and Snooze for alerts"
+msgstr ""
+
+msgid "Quiet turns off the sound but still tells you everywhere else. Snooze pauses one alert, or all of them."
 msgstr ""
 
 msgid "Quiet: alerts fire without a sound"
@@ -8326,6 +8356,9 @@ msgstr ""
 msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
 msgstr ""
 
+msgid "Type 6h or 3M on the chart and it keeps a place in the intervals menu, with a star for the top bar."
+msgstr ""
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr ""
 
@@ -9061,6 +9094,9 @@ msgid "Your conversations with your agents show up here."
 msgstr ""
 
 msgid "Your go-to chart style. It applies to all charts across the app"
+msgstr ""
+
+msgid "Your own intervals stay"
 msgstr ""
 
 msgid "Your own shortcuts"

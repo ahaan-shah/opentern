@@ -116,7 +116,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "strategy",
-        short: "A strategy on the chart. Actions: report (the default), settings (capital, sizing, commission, …).",
+        short: "A strategy on the chart. Actions: report (the default), settings (capital, sizing, …).",
         from: &["strategy_report", "strategy_settings"],
     },
     Public {

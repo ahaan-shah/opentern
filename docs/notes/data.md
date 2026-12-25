@@ -680,14 +680,30 @@ is queued, and nothing while a service is limiting us or in the minute after. Ya
 polling slows down past 300 symbols (`yahoo_every`), so it never asks more than 30 times
 a minute.
 
+**Anything that asks for data has to hold for every provider** (the maintainer, 25 Dec 2026),
+with a long list, several charts and the live Screener at once: Yahoo, the crypto exchanges,
+Alpaca, Upstox, IBKR and OANDA. The keyed ones (Dec 2026; from their docs and simulated
+requests, no account here to try):
+- **A quota** (`Service::quota`) counts requests over a longer time. Lists, screens and
+  refreshes get three fifths of it, charts (threads with a `set_cancel` flag) all of it. A turn
+  more than a minute off is refused with "Trying again in N min".
+- **Upstox:** 50 a second, 500 a minute, 2,000 per 30 minutes. `upstox::quotes` asks for up to
+  500 instruments in one request, shared by every chart (every 2 s; 5 s once 65% of the quota is
+  used; a minute while the market is shut) and by lists (30 s: watchlists, a custom index's
+  members, the Screener). The previous close is `last_price - net_change`. An instrument it refuses
+  (400) is found by halves and left out; one it has no price for falls back to daily bars.
+- **Alpaca:** 200 a minute; a list of `n` is asked for every `n` seconds from 30 on (`keyed_every`).
+- **IBKR:** 10 a second, 50 history requests a minute, 5 at once (`GATEWAY`, `GATEWAY_HISTORY`,
+  by the gateway's path wherever it runs; `ibkr::Turn`); a list every `3n` seconds.
+
 ## One Yahoo price feed (0.2.13, Nov 2026)
 - **The quote worker's threads** (`hub::quote_worker`, issue #52, Dec
   2026): each source runs on a thread of its own, so a slow one never
   holds up another's prices. The exchanges' streams (`pricefeed`) send
   into one channel; the worker's own thread hands each price on as it
   arrives (`hand_on`: quote, then the formulas using it). Yahoo
-  (`yahoo_quotes`) and the keyed providers (`keyed_quotes`) are asked on
-  two more threads; both get every polled symbol and pick theirs each
+  (`yahoo_quotes`) and the keyed providers (`keyed_quotes`, one each: `KEYED`)
+  are asked on threads of their own; all get every polled symbol and pick theirs each
   round (`yahoo_routed`: keys can change while running). The `Quoter` is
   shared behind a mutex, never held across a request. Before this,
   Binance and the other exchanges' prices waited for every Yahoo and keyed
@@ -711,9 +727,8 @@ a minute.
   this and the quote worker count as trading from 5 min before the open
   to 5 min after the close (`calendar::near_trading`, `MARGIN`).
   Keyed quotes (`hub::keyed_due`) follow the same hours at each provider's
-  pace (`keyed_every`): OANDA 10 s; Alpaca, Upstox and IBKR 30 s (their
-  limits: 200/min, 250/min and 1,000 per 30 min, 50 history calls/min, and
-  their charts poll too). Live check 1 Dec 2026: 30 US charts at once,
+  pace (`keyed_every`): OANDA 10 s; Alpaca, Upstox and IBKR 30 s, Alpaca and
+  IBKR slower for long lists ("Request limits" above). Live check 1 Dec 2026: 30 US charts at once,
   every gap 9.6–10.7 s for 95 s, no errors.
 - **Yahoo's shared pause** (`limits::YAHOO`, Dec 2026; every service has
   one now, see "Request limits" above): the first 429 on any Yahoo
@@ -748,9 +763,9 @@ a minute.
   shared there).
   Every charted symbol is in the quote subscription (not only US stocks).
   The crypto exchanges' pairs share one connection per exchange
-  (`pricefeed`, above). Keyed providers still use `daily_quote` every 30 s:
-  Alpaca's free plan allows one websocket (the chart's), and Upstox/IBKR
-  would need batched quote calls nobody can test without an account. Charts still poll
+  (`pricefeed`, above). Upstox's list goes in one quote request; Alpaca and
+  IBKR use `daily_quote` a symbol at a time (Alpaca's free plan allows one
+  websocket, the chart's). Charts still poll
   their own bars (spark has no volume or intraday bars).
 - **Who is followed** (`crates/app/src/follow.rs`, 0.4.0): one place decides it on every
   logic pass, for the whole app and all its windows (`tend_quotes`, one `Request::Quotes`):

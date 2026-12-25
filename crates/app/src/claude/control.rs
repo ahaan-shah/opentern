@@ -1827,6 +1827,9 @@ impl App {
                 }
                 self.screener.setup.filters = out;
             }
+            if let Some(on) = flag(a, "live") {
+                self.screener.setup.live = on;
+            }
             self.save_screener();
         }
         Some(match action {
@@ -1855,6 +1858,7 @@ impl App {
                 pretty(&json!({
                     "universe": self.universe_name(),
                     "timeframe": s.tf,
+                    "live": s.live,
                     "filters": s.filters.iter().map(|f| {
                         let mut o = json!({"field": f.field.key(), "op": f.op.key()});
                         match f.against {

@@ -1,6 +1,7 @@
 //! Upstox (India, NSE and BSE): historical and intraday candles from the v3
-//! API, and live prices by polling quotes once a second (built into bars;
-//! volume from the day's running total). Instruments are addressed by
+//! API, and live prices by polling quotes (built into bars; volume from the
+//! day's running total): one request for every chart, one for a whole
+//! list (`quotes`), since Upstox counts requests, not symbols. Instruments are addressed by
 //! Upstox keys (`NSE_EQ|INE002A01018`), looked up in Upstox's published
 //! instrument list, downloaded once per run. Needs an access token (Upstox
 //! tokens last a day).
@@ -9,7 +10,7 @@ use crate::builder::BarBuilder;
 use crate::provider::{self, Error, Live, Provider, Result, num};
 use crate::resample::to_utc_midnight;
 use opentern_core::{Bar, Symbol, Timeframe, Unit};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -19,6 +20,8 @@ const MASTER: &str = "https://assets.upstox.com/market-quote/instruments/exchang
 
 pub struct Upstox {
     agent: provider::Shared,
+    /// `API`, or a test's own server.
+    api: String,
     token: String,
 }
 
@@ -113,11 +116,116 @@ pub(crate) fn parse_candles(v: &serde_json::Value, daily: bool) -> Result<Vec<Ba
     Ok(bars)
 }
 
-/// A quotes reply → (last price, day volume, if it came).
-pub(crate) fn parse_quote(v: &serde_json::Value) -> Option<(f64, Option<f64>)> {
-    let q = v["data"].as_object()?.values().next()?;
-    let volume = num(&q["volume"]).filter(|v| v.is_finite() && *v >= 0.0);
-    Some((num(&q["last_price"])?, volume))
+/// One instrument's quote.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Quote {
+    pub last: f64,
+    /// The day's volume, if it came.
+    pub volume: Option<f64>,
+    /// The close before, if the day's change came.
+    pub prev: Option<f64>,
+    /// When it was asked for (ms).
+    pub at: i64,
+}
+
+/// A quotes reply → each instrument key's quote. (The reply's own keys are
+/// `NSE_EQ:RELIANCE`; the one asked with is in `instrument_token`.)
+pub(crate) fn parse_quotes(v: &serde_json::Value, at: i64) -> HashMap<String, Quote> {
+    let good = |v: &f64| v.is_finite() && *v > 0.0;
+    let all = v["data"].as_object().into_iter().flat_map(|d| d.values());
+    all.filter_map(|q| {
+        let last = num(&q["last_price"]).filter(good)?;
+        let quote = Quote {
+            last,
+            volume: num(&q["volume"]).filter(|v| v.is_finite() && *v >= 0.0),
+            prev: num(&q["net_change"]).map(|c| last - c).filter(good),
+            at,
+        };
+        Some((q["instrument_token"].as_str()?.to_string(), quote))
+    })
+    .collect()
+}
+
+/// The most instruments one quote request may name.
+const BATCH: usize = 500;
+/// How often charts' prices are asked for (ms), all in one request; slower
+/// once most of the half hour's requests are used, and while the market is
+/// shut.
+const POLL: i64 = 2_000;
+const POLL_SAVING: i64 = 5_000;
+const POLL_SHUT: i64 = 60_000;
+/// A chart that hasn't looked for this long isn't polled for.
+const CHART_GONE: i64 = 10_000;
+
+/// Quotes shared by everything that shows Upstox prices.
+#[derive(Default)]
+struct Board {
+    seen: HashMap<String, Quote>,
+    /// Charts' instruments, and when each last looked.
+    charts: HashMap<String, i64>,
+    /// Instruments Upstox refused, which would fail everyone's request.
+    refused: HashSet<String>,
+}
+
+impl Board {
+    /// What to ask for so that `keys` are at most `age` old: nothing when
+    /// they are, else those that aren't, and the open charts' with them.
+    fn missing(&self, keys: &[String], age: i64, now: i64) -> Vec<String> {
+        let stale = |k: &String| !self.refused.contains(k) && self.seen.get(k).is_none_or(|q| now - q.at >= age);
+        let mut want: Vec<String> = keys.iter().filter(|k| stale(k)).cloned().collect();
+        if !want.is_empty() {
+            let open = self.charts.iter().filter(|(_, at)| now - **at < CHART_GONE);
+            for (k, _) in open {
+                if !self.refused.contains(k) && !want.contains(k) {
+                    want.push(k.clone());
+                }
+            }
+        }
+        want
+    }
+}
+
+fn board() -> std::sync::MutexGuard<'static, Board> {
+    static BOARD: OnceLock<Mutex<Board>> = OnceLock::new();
+    let b = BOARD.get_or_init(Default::default);
+    b.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// How often a chart's price is asked for now (ms).
+fn poll_every(now: i64) -> i64 {
+    if !opentern_core::calendar::near_trading(opentern_core::calendar::Market::India, now) {
+        POLL_SHUT
+    } else if crate::limits::UPSTOX.used(now) > 0.65 {
+        POLL_SAVING
+    } else {
+        POLL
+    }
+}
+
+/// Asks for some instruments' quotes.
+type Ask<'a> = dyn FnMut(&[String]) -> Result<HashMap<String, Quote>> + 'a;
+
+/// Quotes for `keys` with `ask`, which takes many at once. One that's
+/// refused fails the whole request (400): the halves are asked for then,
+/// until it's found.
+fn ask_all(keys: &[String], refused: &mut Vec<String>, ask: &mut Ask) -> Result<HashMap<String, Quote>> {
+    let mut out = HashMap::new();
+    for batch in keys.chunks(BATCH) {
+        match ask(batch) {
+            Ok(q) => out.extend(q),
+            Err(Error::Bad(m)) if m.contains("(400)") => {
+                if let [one] = batch {
+                    refused.push(one.clone());
+                    continue;
+                }
+                let (a, b) = batch.split_at(batch.len() / 2);
+                out.extend(ask_all(a, refused, ask)?);
+                out.extend(ask_all(b, refused, ask)?);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(out)
 }
 
 fn encode(key: &str) -> String {
@@ -134,6 +242,7 @@ impl Upstox {
     pub fn new(token: &str) -> Upstox {
         Upstox {
             agent: provider::Shared,
+            api: API.into(),
             token: token.into(),
         }
     }
@@ -149,7 +258,7 @@ impl Upstox {
 
     /// One cheap request that needs the token (`check`).
     pub fn check(&self) -> Result<()> {
-        self.get(&format!("{API}/v2/user/profile")).map(|_| ())
+        self.get(&format!("{}/v2/user/profile", self.api)).map(|_| ())
     }
 
     /// The Upstox key for a symbol (downloading the instrument list once).
@@ -186,10 +295,60 @@ impl Upstox {
             .ok_or_else(|| Error::Bad(format!("Upstox doesn't list {}.", sym.id)))
     }
 
+    /// Quotes at most `age` ms old for these instrument keys, in as few
+    /// requests as there can be: whoever asks first asks for every open
+    /// chart too, and the others read its answer.
+    fn quotes(&self, keys: &[String], age: i64) -> Result<HashMap<String, Quote>> {
+        static ASKING: Mutex<()> = Mutex::new(());
+        if !board().missing(keys, age, provider::now_ms()).is_empty() {
+            let _one = ASKING.lock().unwrap_or_else(|e| e.into_inner());
+            // (Someone else's answer may have come meanwhile.)
+            let want = board().missing(keys, age, provider::now_ms());
+            let mut refused = Vec::new();
+            let got = ask_all(&want, &mut refused, &mut |batch| {
+                let at = provider::now_ms();
+                let list: Vec<String> = batch.iter().map(|k| encode(k)).collect();
+                let v = self.get(&format!(
+                    "{}/v2/market-quote/quotes?instrument_key={}",
+                    self.api,
+                    list.join(",")
+                ))?;
+                Ok(parse_quotes(&v, at))
+            });
+            let mut b = board();
+            b.refused.extend(refused);
+            b.seen.extend(got?);
+        }
+        let b = board();
+        Ok(keys.iter().filter_map(|k| Some((k.clone(), *b.seen.get(k)?))).collect())
+    }
+
+    /// Last price and previous close of these symbols, at most `age` ms
+    /// old, by id. One Upstox has no quote for isn't in it.
+    pub fn prices(&self, syms: &[&Symbol], age: i64) -> Result<HashMap<String, (f64, f64)>> {
+        let mut keys = Vec::new();
+        for s in syms {
+            match self.key(s) {
+                Ok(k) => keys.push((s.id.clone(), k)),
+                // The instrument list didn't come: none of them has a key.
+                Err(Error::Offline) => return Err(Error::Offline),
+                Err(_) => {}
+            }
+        }
+        let ask: Vec<String> = keys.iter().map(|k| k.1.clone()).collect();
+        let got = self.quotes(&ask, age)?;
+        let price = |(id, k): (String, String)| {
+            let q = got.get(&k)?;
+            Some((id, (q.last, q.prev?)))
+        };
+        Ok(keys.into_iter().filter_map(price).collect())
+    }
+
     fn history(&self, key: &str, tf: Timeframe, from: i64, to: i64) -> Result<Vec<Bar>> {
         let (u, n) = unit(tf).ok_or_else(|| Error::Bad(format!("Upstox has no {} bars", tf.label())))?;
         let url = format!(
-            "{API}/v3/historical-candle/{}/{u}/{n}/{}/{}",
+            "{}/v3/historical-candle/{}/{u}/{n}/{}/{}",
+            self.api,
             encode(key),
             date(to),
             date(from)
@@ -202,7 +361,7 @@ impl Upstox {
         if !matches!(u, "minutes" | "hours" | "days") {
             return Ok(Vec::new());
         }
-        let url = format!("{API}/v3/historical-candle/intraday/{}/{u}/{n}", encode(key));
+        let url = format!("{}/v3/historical-candle/intraday/{}/{u}/{n}", self.api, encode(key));
         parse_candles(&self.get(&url)?, !tf.is_intraday())
     }
 
@@ -282,14 +441,26 @@ impl Provider for Upstox {
         let key = self.key(sym)?;
         let last = self.latest(sym, tf, 1)?.pop();
         let mut builder = BarBuilder::new(tf, ist(), last);
-        let url = format!("{API}/v2/market-quote/quotes?instrument_key={}", encode(&key));
+        let mut shown = 0;
         let mut prev_volume: Option<f64> = None;
         let mut next = Instant::now();
         loop {
             if Instant::now() >= next {
-                next = Instant::now() + Duration::from_secs(1);
-                let (price, volume) = parse_quote(&self.get(&url)?)
+                next = Instant::now() + Duration::from_millis(500);
+                let now = provider::now_ms();
+                board().charts.insert(key.clone(), now);
+                let Quote { last, volume, at, .. } = *self
+                    .quotes(std::slice::from_ref(&key), poll_every(now))?
+                    .get(&key)
                     .ok_or_else(|| Error::Bad("Upstox: no quote for this symbol.".into()))?;
+                // (Nothing new since the last look.)
+                if at == shown {
+                    if !sink(Live::Idle) {
+                        return Ok(());
+                    }
+                    continue;
+                }
+                shown = at;
                 // A reply without the volume isn't a day of none: the next
                 // one's change would be the whole day's.
                 let dv = match (prev_volume, volume) {
@@ -297,7 +468,7 @@ impl Provider for Upstox {
                     _ => 0.0,
                 };
                 prev_volume = volume.or(prev_volume);
-                if !sink(Live::Bar(builder.trade(provider::now_ms(), price, dv))) {
+                if !sink(Live::Bar(builder.trade(provider::now_ms(), last, dv))) {
                     return Ok(());
                 }
             } else {
@@ -344,11 +515,141 @@ mod tests {
         );
         assert_eq!(m.get("NSE:RELIANCE").map(|s| s.as_str()), Some("NSE_EQ|INE002A01018"));
         assert_eq!(m.len(), 1);
-        let q =
-            serde_json::json!({"status":"success","data":{"NSE_EQ:RELIANCE":{"last_price":1255.5,"volume":123456}}});
-        assert_eq!(parse_quote(&q), Some((1255.5, Some(123456.0))));
-        let q = serde_json::json!({"status":"success","data":{"NSE_EQ:RELIANCE":{"last_price":1255.5}}});
-        assert_eq!(parse_quote(&q), Some((1255.5, None)));
+        let q = serde_json::json!({"status":"success","data":{
+                "NSE_EQ:RELIANCE":{"instrument_token":"NSE_EQ|INE002A01018","last_price":1255.5,"volume":123456,"net_change":-4.5},
+                "NSE_EQ:NHPC":{"instrument_token":"NSE_EQ|INE848E01016","last_price":52.05},
+                "NSE_EQ:GONE":{"instrument_token":"NSE_EQ|X","last_price":0}}});
+        let q = parse_quotes(&q, 7);
+        let of = |last, volume, prev| Quote {
+            last,
+            volume,
+            prev,
+            at: 7,
+        };
+        assert_eq!(q.len(), 2);
+        assert_eq!(q["NSE_EQ|INE002A01018"], of(1255.5, Some(123456.0), Some(1260.0)));
+        assert_eq!(q["NSE_EQ|INE848E01016"], of(52.05, None, None));
         assert_eq!(encode("NSE_INDEX|Nifty 50"), "NSE_INDEX%7CNifty%2050");
+    }
+
+    /// Charts share one request, a list goes in one, and an instrument
+    /// Upstox refuses is found and left out.
+    #[test]
+    fn quotes_are_asked_for_together() {
+        let keys = |n: usize| (0..n).map(|k| format!("K{k}")).collect::<Vec<String>>();
+        let quote = |at| Quote {
+            last: 1.0,
+            volume: None,
+            prev: None,
+            at,
+        };
+        let mut b = Board::default();
+        let t = 1_000_000;
+        // Ten charts looking twice a second, for half an hour.
+        let mut asked = 0;
+        for step in 0..3_600 {
+            let now = t + step * 500;
+            for k in keys(10) {
+                b.charts.insert(k.clone(), now);
+                let want = b.missing(&[k], POLL, now);
+                if !want.is_empty() {
+                    asked += 1;
+                    b.seen.extend(want.into_iter().map(|k| (k, quote(now))));
+                }
+            }
+        }
+        // (The first look knows of one chart, the next of two, …)
+        assert!((900..=910).contains(&asked), "{asked}");
+        // A list's instruments aren't polled at the charts' pace.
+        let now = t + 3_600 * 500;
+        assert_eq!(b.missing(&["L".into()], 30_000, now).len(), 11);
+        b.seen.insert("L".into(), quote(now));
+        assert_eq!(b.missing(&["K1".into()], POLL, now + POLL).len(), 10);
+
+        let mut calls = 0;
+        let mut refused = Vec::new();
+        let mut ask = |batch: &[String]| {
+            calls += 1;
+            assert!(batch.len() <= BATCH);
+            if batch.iter().any(|k| k == "K700") {
+                return Err(Error::Bad("The data service answered with an error (400).".into()));
+            }
+            Ok(batch.iter().map(|k| (k.clone(), quote(1))).collect())
+        };
+        let got = ask_all(&keys(1_000), &mut refused, &mut ask).unwrap();
+        assert_eq!((got.len(), refused), (999, vec!["K700".to_string()]));
+        assert!(calls <= 22, "{calls}");
+        // A refused token isn't looked for among the instruments.
+        let mut calls = 0;
+        let r = ask_all(&keys(1_000), &mut Vec::new(), &mut |_| {
+            calls += 1;
+            Err(Error::Bad(provider::KEY_REFUSED.into()))
+        });
+        assert!(r.is_err() && calls == 1);
+    }
+
+    /// Against a server that answers as Upstox does: a list of sixty (a
+    /// watchlist, or an index's members) and four charts at once.
+    #[test]
+    fn a_list_and_charts_share_requests() {
+        use std::io::{BufRead, BufReader, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let api = format!("http://{}", server.local_addr().unwrap());
+        let asked: &'static Mutex<Vec<usize>> = Box::leak(Default::default());
+        std::thread::spawn(move || {
+            for c in server.incoming().flatten() {
+                std::thread::spawn(move || {
+                    let mut lines = BufReader::new(c.try_clone().unwrap()).lines();
+                    let mut c = c;
+                    while let Some(Ok(first)) = lines.next() {
+                        while lines.next().is_some_and(|l| l.is_ok_and(|l| !l.is_empty())) {}
+                        let url = first.split(' ').nth(1).unwrap_or_default().replace("%7C", "|");
+                        let keys = url.split_once("instrument_key=").unwrap().1.split(',');
+                        let data: serde_json::Map<String, serde_json::Value> = keys
+                            .map(|k| {
+                                let v = serde_json::json!({"instrument_token": k, "last_price": 102.0,
+                                    "net_change": 2.0, "volume": 10});
+                                (k.replace('|', ":"), v)
+                            })
+                            .collect();
+                        asked.lock().unwrap().push(data.len());
+                        let body = serde_json::json!({"status": "success", "data": data}).to_string();
+                        let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length";
+                        let _ = write!(c, "{head}: {}\r\n\r\n{body}", body.len());
+                    }
+                });
+            }
+        });
+        let syms: Vec<Symbol> = (0..60).map(|k| Symbol::bare(&format!("NSE:FAKE{k}"))).collect();
+        for s in &syms {
+            let key = format!("NSE_EQ|{}", s.ticker());
+            keys().lock().unwrap().insert(s.id.clone(), key);
+        }
+        let up = Upstox {
+            api,
+            ..Upstox::new("token")
+        };
+        std::thread::scope(|sc| {
+            for s in &syms[..4] {
+                let up = &up;
+                sc.spawn(move || {
+                    let key = up.key(s).unwrap();
+                    let t = Instant::now();
+                    while t.elapsed() < Duration::from_millis(2_900) {
+                        board().charts.insert(key.clone(), provider::now_ms());
+                        let q = up.quotes(std::slice::from_ref(&key), 1_000).unwrap();
+                        assert_eq!((q[&key].last, q[&key].prev), (102.0, Some(100.0)));
+                        std::thread::sleep(Duration::from_millis(50));
+                    }
+                });
+            }
+            let got = up.prices(&syms.iter().collect::<Vec<_>>(), 15_000).unwrap();
+            assert_eq!(got.len(), 60);
+            assert!(got.values().all(|p| *p == (102.0, 100.0)));
+        });
+        let asked = asked.lock().unwrap().clone();
+        assert!(asked.iter().any(|n| *n >= 56), "the list in one: {asked:?}");
+        // Three seconds of four charts, a second apart, and the list.
+        assert!(asked.len() <= 8, "{asked:?}");
     }
 }

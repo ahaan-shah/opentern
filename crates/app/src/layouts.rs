@@ -40,13 +40,16 @@ impl App {
     }
 
     /// The other workspaces' layouts, as they stand (a change made to
-    /// them all, or Autosave turned back on).
+    /// them all, or Autosave turned back on). A layout several have open is
+    /// written once: it's the same in all of them.
     pub(crate) fn save_other_workspaces(&mut self) -> bool {
         let mut result = Ok(());
+        let mut done = vec![UNTITLED, self.layout_id];
         for (i, w) in self.ws.list.iter().enumerate() {
-            if i == self.ws.current || w.layout_id == UNTITLED {
+            if i == self.ws.current || done.contains(&w.layout_id) {
                 continue;
             }
+            done.push(w.layout_id);
             if let Some(state) = &w.saved
                 && let Ok(j) = serde_json::to_string(state)
                 && let Err(e) = self.store.save_layout(w.layout_id, &w.layout_name, &j)
@@ -82,6 +85,7 @@ impl App {
         self.saved_layout = (self.layout_id, self.layout_name.clone(), j);
         self.save_value("layout_id", &self.layout_id.to_string());
         self.mark_clean();
+        self.share_layout(true);
         true
     }
 
@@ -117,17 +121,13 @@ impl App {
         comparable(&saved) != comparable(&self.layout_state())
     }
 
-    /// Opens saved layout `id`: in the workspace that has it open, if one
-    /// does; else here, asking first about unsaved changes.
+    /// Opens saved layout `id` here, asking first about unsaved changes
+    /// (none are lost while another workspace has the layout open).
     pub fn load_layout(&mut self, id: i64) {
         if id == self.layout_id {
             return;
         }
-        if let Some(k) = self.ws_with_layout(id) {
-            self.switch_workspace(k);
-            return;
-        }
-        if self.layout_unsaved() {
+        if self.layout_unsaved() && !self.layout_elsewhere(self.layout_id) {
             self.modal = Some(crate::dialogs::Modal::SaveChanges(Then::Open(id)));
             return;
         }
@@ -146,7 +146,8 @@ impl App {
         );
     }
 
-    /// Opens saved layout `id` in the shown workspace, as it was saved.
+    /// Opens saved layout `id` in the shown workspace, as it was saved or as
+    /// another workspace has it now.
     pub(crate) fn open_layout_here(&mut self, id: i64) {
         let Some(info) = self.store.layouts().iter().find(|l| l.id == id).cloned() else {
             return;
@@ -164,10 +165,18 @@ impl App {
         if !self.save_if_auto() {
             return;
         }
+        self.share_layout(false);
+        let elsewhere = self.layout_open_elsewhere(id);
+        // (What that one hasn't saved isn't saved here either.)
+        let clean = elsewhere.is_some().then(|| comparable(&state));
+        let state = elsewhere.unwrap_or(state);
         self.layout_id = id;
         self.layout_name = info.name;
         self.install_layout(state);
-        self.mark_clean();
+        match clean {
+            Some(c) => self.layout_clean = Some(c),
+            None => self.mark_clean(),
+        }
         self.ws.changed += 1;
     }
 
@@ -231,7 +240,7 @@ impl App {
 
     /// A fresh layout here (asking first about unsaved changes).
     pub fn new_layout(&mut self) {
-        if self.layout_unsaved() {
+        if self.layout_unsaved() && !self.layout_elsewhere(self.layout_id) {
             self.modal = Some(crate::dialogs::Modal::SaveChanges(Then::New));
             return;
         }
@@ -244,6 +253,7 @@ impl App {
         if !self.save_if_auto() {
             return;
         }
+        self.share_layout(false);
         let state = self.blank_state();
         self.layout_id = UNTITLED;
         self.layout_name = tr("Untitled").to_string();
@@ -279,7 +289,9 @@ impl App {
             return;
         }
         let was = std::mem::replace(&mut self.layout_name, name.to_string());
-        if !self.save_layout_now() {
+        if self.save_layout_now() {
+            self.layout_renamed(self.layout_id, name);
+        } else {
             self.layout_name = was;
         }
     }
@@ -342,7 +354,7 @@ impl App {
                 let on = l.id == self.layout_id;
                 let resp = w::menu_item(ui, t, Some(ph::LAYOUT), &l.name, "", on);
                 // Open in a workspace: not deleted from here.
-                if !on && self.ws_with_layout(l.id).is_none() {
+                if !on && self.workspaces_with(l.id).is_empty() {
                     // A delete button that shows on hover, at the row's end.
                     let bin = egui::Rect::from_center_size(
                         resp.rect.right_center() - egui::vec2(16.0, 0.0),
@@ -387,7 +399,7 @@ impl App {
 /// A layout as compared for unsaved changes: without where its charts
 /// are looking (scrolled to, and each pane's price range, which an
 /// auto-scaled pane changes with every tick).
-fn comparable(l: &LayoutState) -> serde_json::Value {
+pub(crate) fn comparable(l: &LayoutState) -> serde_json::Value {
     let mut v = serde_json::to_value(l).unwrap_or_default();
     let strip = |c: &mut serde_json::Value| {
         if let Some(o) = c.as_object_mut() {
@@ -505,8 +517,7 @@ mod step_tests {
 
     /// A new workspace has the throwaway Untitled layout: what's put on it
     /// stays with the workspace (also after a restart) without making a
-    /// layout, until it's saved as one. Picking a layout another workspace
-    /// has open goes to that workspace.
+    /// layout, until it's saved as one.
     #[test]
     fn new_workspaces_are_untitled_until_saved() {
         let mut d = crate::drive::Driver::new("layout-untitled");
@@ -523,9 +534,8 @@ mod step_tests {
         line(&mut d, 0.4);
         d.app.set_layout_autosave(false);
         assert!(!d.app.layout_unsaved(), "Untitled never asks");
-        d.app.load_layout(first);
-        assert_eq!(d.app.ws.current, 0, "went to the workspace that has it");
-        assert_eq!(d.app.chart.drawings.len(), 1);
+        d.app.switch_workspace(0);
+        assert_eq!((d.app.layout_id, d.app.chart.drawings.len()), (first, 1));
         d.app.switch_workspace(1);
         assert_eq!(d.app.chart.symbol.id, eth.id, "kept with the workspace");
         assert_eq!(d.app.chart.drawings.len(), 1);
