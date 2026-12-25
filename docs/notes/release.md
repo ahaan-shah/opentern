@@ -160,7 +160,11 @@ must match `install.sh` / `install.ps1` and the README.
    `venue_days.rs`; add NSE's new year to `NSE_HOLIDAYS` by hand.
    If dependencies or bundled assets changed: `python3
    scripts/third-party-licenses.py`. Run `cargo audit` (CI fails on advisories).
-4. fmt / clippy / test / `scripts/check-leaks.sh`, plus the cross-checks
+4. **Rust:** CI and the release builds use a pinned version, the one Arch
+   has (`dtolnay/rust-toolchain@…` in `ci.yml` and `release.yml`), so a new
+   lint shows here first. After a system update, if `rustc --version` is
+   newer, raise all five together and run clippy before pushing.
+   Then fmt / clippy / test / `scripts/check-leaks.sh`, plus the cross-checks
    against second sources (`cargo test -p opentern-data --test crosscheck --
    --ignored --nocapture --test-threads=1`: US closes = the consolidated tape's (Alpaca SIP; set `ALPACA_KEY` and `ALPACA_SECRET`, skipped otherwise) to the cent,
    Binance vs Coinbase, NSE vs BSE listings, old prices pinned). Then commit, push `main`, and
