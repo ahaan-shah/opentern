@@ -1771,14 +1771,12 @@ impl App {
                 );
                 let (state, c) = if a.expired(now) {
                     (tr("Expired"), t.text3)
-                } else if a.active && self.alerts.snoozed {
-                    (tr("Snoozed"), t.text3)
-                } else if a.active {
+                } else if a.active && !self.alerts.snoozed {
                     (tr("Active"), t.pos)
                 } else if is_triggered(a, now) {
                     (tr("Triggered"), t.warn)
                 } else {
-                    (tr("Stopped"), t.text3)
+                    (tr("Snoozed"), t.text3)
                 };
                 // Its message (else its name), what it watches with the
                 // ticker, then its state: each line its own step down, with
@@ -1838,10 +1836,12 @@ impl App {
                     c,
                 );
                 if hover > 0.0 {
-                    // Sound, pause/resume, edit and delete, on hover.
-                    let pause = match a.active {
-                        true => (ph::PAUSE, tr("Pause"), 0),
-                        false => (ph::PLAY, tr("Resume"), 0),
+                    // Sound, snooze, edit and delete, on hover. One that
+                    // ended by itself (triggered, expired) starts again.
+                    let snooze = match a.active {
+                        true => (ph::MOON, tr("Snooze"), 0),
+                        false if a.expired(now) || is_triggered(a, now) => (ph::PLAY, tr("Resume"), 0),
+                        false => (ph::MOON_STARS, tr("Resume"), 0),
                     };
                     let sounds = match a.sound {
                         true => (ph::SPEAKER_HIGH, tr("Quiet: fires without a sound"), 3),
@@ -1851,7 +1851,7 @@ impl App {
                     for (glyph, tip, what) in [
                         (ph::TRASH, tr("Delete"), 2),
                         (ph::PENCIL_SIMPLE, tr("Edit"), 1),
-                        pause,
+                        snooze,
                         sounds,
                     ] {
                         let br = egui::Rect::from_center_size(pos2(x - 13.0, y1), vec2(26.0, 26.0));
@@ -2173,12 +2173,13 @@ mod tests {
         for _ in 0..12 {
             d.frame(vec![]);
         }
-        let pause = d.text_rect(ph::PAUSE).unwrap().center();
-        press(&mut d, pause - vec2(28.0, 0.0));
+        let moons = d.text_rects(ph::MOON).into_iter();
+        let moon = moons.max_by(|a, b| a.top().total_cmp(&b.top())).unwrap().center();
+        press(&mut d, moon - vec2(28.0, 0.0));
         assert!(!d.app.alerts.list[0].0.sound);
-        press(&mut d, pause);
+        press(&mut d, moon);
         assert!(!d.app.alerts.list[0].0.active);
-        assert!(d.texts().iter().any(|s| s.contains("Stopped")));
+        assert!(d.texts().iter().any(|s| s.contains("Snoozed")));
         assert_eq!(d.app.panics, 0);
     }
 

@@ -29,7 +29,6 @@ pub use tree::{Node, Piece};
 pub(crate) use window::{charts, charts_mut};
 
 use crate::app::App;
-use crate::chart::style::TimeZoneChoice;
 use crate::claude::cursor::{self, Spot};
 use crate::i18n::{nt, tr, trf};
 use crate::icons::ph;
@@ -91,10 +90,6 @@ pub struct Desk {
     /// Its drawing tools are folded away to a strip.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     tools_away: bool,
-    /// The default timezone its charts know, when it changed while the desk
-    /// wasn't shown: they follow the new one as it comes back.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    timezone: Option<TimeZoneChoice>,
 }
 
 impl Desk {
@@ -107,7 +102,6 @@ impl Desk {
             layouts: Vec::new(),
             open: Open::default(),
             tools_away: false,
-            timezone: None,
         }
     }
 
@@ -490,29 +484,6 @@ impl App {
         }
     }
 
-    /// The timezone charts start with (Settings → General).
-    pub(crate) fn default_timezone(&self) -> TimeZoneChoice {
-        self.app_chart_look().unwrap_or_default().timezone
-    }
-
-    /// Sets it. The charts still on the last one follow, on every desk;
-    /// those given their own keep it.
-    pub(crate) fn set_default_timezone(&mut self, to: TimeZoneChoice) {
-        let mut look = self.app_chart_look().unwrap_or_default();
-        let from = std::mem::replace(&mut look.timezone, to.clone());
-        if from == to {
-            return;
-        }
-        self.set_app_chart_look(&look);
-        self.each_desk(|a| a.follow_timezone(&from, &to));
-        for k in 0..self.desks.list.len() {
-            if k != self.desks.current && !self.desks.elsewhere(k) {
-                self.desks.list[k].timezone.get_or_insert_with(|| from.clone());
-            }
-        }
-        self.save_desks();
-    }
-
     /// The next desk no other window shows, or the one before.
     pub(crate) fn step_desk(&mut self, by: isize) {
         let (n, at) = (self.desks.list.len() as isize, self.desks.current as isize);
@@ -526,11 +497,6 @@ impl App {
     fn bring_desk(&mut self, k: usize) {
         self.arrive_at(k);
         self.show_its_charts(k);
-        if let Some(from) = self.desks.list[k].timezone.take() {
-            let to = self.default_timezone();
-            self.follow_timezone(&from, &to);
-            self.save_desks();
-        }
     }
 
     fn show_its_charts(&mut self, k: usize) {

@@ -1242,42 +1242,64 @@ fn a_busy_desks_icon_is_plain() {
     assert!(charts(&blocks[0]) && !blocks[1..].iter().any(charts));
 }
 
-/// Settings → General → Timezone: charts on the last default follow it, on
-/// a desk that isn't shown too, once it is; one given its own keeps it.
+/// One timezone for every chart: other workspaces and desks take it when
+/// they're shown, and so does a chart that comes with another.
 #[test]
-fn charts_follow_the_default_timezone() {
+fn every_chart_is_on_one_timezone() {
     use crate::chart::style::TimeZoneChoice as Z;
     let mut d = plain("desk-timezone", &[Piece::Charts, WATCH]);
     let zone = |d: &Driver| d.app.chart.style.timezone.clone();
-    let own = Z::Zone("Asia/Tokyo".into());
-    // Its second workspace has a timezone of its own.
     d.app.new_workspace();
     settle(&mut d, 10);
-    let mut s = d.app.chart.style.clone();
-    s.timezone = own.clone();
-    d.app.set_chart_style(s);
     d.app.switch_workspace(0);
-    settle(&mut d, 10);
-    assert_eq!((zone(&d), d.app.default_timezone()), (Z::Exchange, Z::Exchange));
-    // Changed from the main desk, twice.
     d.app.switch_desk(0);
     settle(&mut d, 10);
-    d.app.set_default_timezone(Z::Utc);
     let kolkata = Z::Zone("Asia/Kolkata".into());
-    d.app.set_default_timezone(kolkata.clone());
-    assert_eq!((zone(&d), d.app.default_timezone()), (kolkata.clone(), kolkata.clone()));
+    d.app.set_timezone(kolkata.clone());
+    assert_eq!((zone(&d), d.app.timezone.clone()), (kolkata.clone(), kolkata.clone()));
     assert_eq!(d.app.chart.tz.iana_name(), Some("Asia/Kolkata"));
-    // A new workspace starts on it.
+    // Settings → Chart shows the same one.
+    assert_eq!(d.app.app_chart_look().unwrap().timezone, kolkata);
     d.app.new_workspace();
     settle(&mut d, 10);
     assert_eq!(zone(&d), kolkata);
-    d.app.switch_desk(1);
-    settle(&mut d, 10);
+    for k in [0, 1] {
+        d.app.switch_desk(1);
+        d.app.switch_workspace(k);
+        settle(&mut d, 10);
+        assert_eq!(zone(&d), kolkata);
+        assert_eq!(d.app.chart.tz.iana_name(), Some("Asia/Kolkata"));
+    }
+    // Picked in Chart settings it's every chart's too; Cancel puts it back.
+    let form = crate::dialogs::ChartSettings::new(&d.app);
+    d.app.set_timezone(Z::Local);
+    form.cancel(&mut d.app);
+    assert_eq!((zone(&d), d.app.timezone.clone()), (kolkata.clone(), kolkata.clone()));
+    // A look with another one (a template, an older layout).
+    let mut s = d.app.chart.style.clone();
+    s.timezone = Z::Utc;
+    d.app.set_chart_style(s);
+    settle(&mut d, 2);
     assert_eq!(zone(&d), kolkata);
-    d.app.switch_workspace(1);
-    settle(&mut d, 10);
-    assert_eq!(zone(&d), own);
     assert_eq!(d.app.panics, 0);
+}
+
+/// From a version where each chart had its own: the open chart's is kept,
+/// unless a default was picked.
+#[test]
+fn the_open_charts_timezone_becomes_the_apps() {
+    use crate::chart::style::TimeZoneChoice as Z;
+    let mut d = plain("desk-timezone-before", &[Piece::Charts]);
+    let mut open = |own: Z, had: Z| {
+        d.app.store.set_value("one_timezone", "").unwrap();
+        d.app.timezone = had;
+        d.app.chart.style.timezone = own;
+        d.app.one_timezone();
+        (d.app.timezone.clone(), d.app.chart.style.timezone.clone())
+    };
+    let tokyo = || Z::Zone("Asia/Tokyo".into());
+    assert_eq!(open(tokyo(), Z::Exchange), (tokyo(), tokyo()));
+    assert_eq!(open(Z::Local, Z::Utc), (Z::Utc, Z::Utc));
 }
 
 /// Add indicator opens a box for it, sliding, with its list already open;

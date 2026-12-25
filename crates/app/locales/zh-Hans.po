@@ -7290,6 +7290,9 @@ msgstr "快照已保存"
 msgid "Snapshots"
 msgstr "快照"
 
+msgid "Snooze"
+msgstr "暂停"
+
 msgid "Snooze all"
 msgstr "全部暂停"
 
@@ -7516,9 +7519,6 @@ msgstr "止损价"
 
 msgid "Stop: {0} ({1})"
 msgstr "止损：{0} ({1})"
-
-msgid "Stopped"
-msgstr "已停止"
 
 msgid "Stopped here: {0}"
 msgstr "在此停止：{0}"

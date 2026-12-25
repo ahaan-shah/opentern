@@ -7290,6 +7290,9 @@ msgstr "Captura guardada"
 msgid "Snapshots"
 msgstr "Capturas"
 
+msgid "Snooze"
+msgstr "Pausar"
+
 msgid "Snooze all"
 msgstr "Pausar todas"
 
@@ -7516,9 +7519,6 @@ msgstr "Precio de stop"
 
 msgid "Stop: {0} ({1})"
 msgstr "Stop: {0} ({1})"
-
-msgid "Stopped"
-msgstr "Detenida"
 
 msgid "Stopped here: {0}"
 msgstr "Se detuvo aquí: {0}"

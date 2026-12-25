@@ -250,8 +250,8 @@ impl App {
             "chart": chart,
             "chart_note": "[value, what it takes] on the active chart. set {chart: {…}, scope?: chart | workspace (default) | all (every chart, and new ones)}.",
             "app": {
-                "timezone": chart_shown("timezone", &serde_json::to_value(self.default_timezone()).unwrap_or_default()),
-                "timezone_takes": "what charts start with: exchange, utc, local or a zone like Asia/Kolkata",
+                "timezone": chart_shown("timezone", &serde_json::to_value(&self.timezone).unwrap_or_default()),
+                "timezone_takes": "every chart's: exchange, utc, local or a zone like Asia/Kolkata",
                 "hidden_files": self.shows_hidden_files(),
                 "symbol_logos": self.logos.enabled,
                 "large_numbers": numbers,
@@ -289,12 +289,16 @@ impl App {
             return Err("chart is an object, e.g. {\"show_volume\": false, \"countdown\": true}.".into());
         };
         // Checked once on the active chart before anything changes.
-        patched(&self.chart.style, patch)?;
+        let checked = patched(&self.chart.style, patch)?;
         let ext = match patch.get("extended_hours") {
             None => None,
             Some(v) => Some(v.as_bool().ok_or("extended_hours is true or false.")?),
         };
-        if patch.keys().any(|k| k != "extended_hours") {
+        if patch.contains_key("timezone") {
+            // Every chart's, whatever the scope.
+            self.set_timezone(checked.timezone);
+        }
+        if patch.keys().any(|k| k != "extended_hours" && k != "timezone") {
             self.restyle(scope, &|s| {
                 if let Ok(n) = patched(s, patch) {
                     *s = n;
@@ -313,6 +317,9 @@ impl App {
         }
         let names: Vec<&str> = patch.keys().map(String::as_str).collect();
         let mut said = format!("Set {} on {}.", names.join(", "), scope.on());
+        if names.contains(&"timezone") && scope != Scope::All {
+            said += " The timezone is every chart's.";
+        }
         if names.contains(&"show_volume") {
             said += " show_volume is only the figure in the status line: for the volume bars, use indicator show or hide on Volume.";
         }
@@ -340,8 +347,8 @@ impl App {
         let mut done = Vec::new();
         if let Some(v) = o.get("timezone") {
             let zone = serde_json::from_value(chart_value("timezone", v)?).map_err(|e| e.to_string())?;
-            self.set_default_timezone(zone);
-            done.push("Charts start with that timezone, and those on the last one follow.".into());
+            self.set_timezone(zone);
+            done.push("Every chart is on that timezone.".into());
         }
         if let Some(v) = o.get("hidden_files") {
             let on = v.as_bool().ok_or("hidden_files is true or false.")?;

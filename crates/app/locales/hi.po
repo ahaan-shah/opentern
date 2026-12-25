@@ -7290,6 +7290,9 @@ msgstr "स्नैपशॉट सहेजा गया"
 msgid "Snapshots"
 msgstr "स्नैपशॉट"
 
+msgid "Snooze"
+msgstr "रोकें"
+
 msgid "Snooze all"
 msgstr "सभी रोकें"
 
@@ -7516,9 +7519,6 @@ msgstr "स्टॉप भाव"
 
 msgid "Stop: {0} ({1})"
 msgstr "स्टॉप: {0} ({1})"
-
-msgid "Stopped"
-msgstr "रुका हुआ"
 
 msgid "Stopped here: {0}"
 msgstr "यहाँ रुका: {0}"

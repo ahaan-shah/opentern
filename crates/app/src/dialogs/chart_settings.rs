@@ -105,6 +105,8 @@ impl ChartSettings {
             settings.red_up = self.orig_red_up;
             let _ = app.store.set_settings(settings);
         }
+        // So is the timezone.
+        app.set_timezone(self.orig.timezone.clone());
         app.set_chart_style(self.orig.clone());
         app.set_ext(self.orig_ext);
         if let Some((time, offset)) = self.orig_right {
@@ -188,6 +190,7 @@ impl ChartSettings {
                     app.app_chart_look().unwrap_or_default()
                 };
                 self.style.follow_theme(t);
+                self.style.timezone = app.timezone.clone();
                 changed = true;
                 ui.close();
             }
@@ -217,6 +220,7 @@ impl ChartSettings {
                     && let Ok(mut s) = serde_json::from_str::<ChartStyle>(&tpl.json)
                 {
                     s.follow_theme(t);
+                    s.timezone = app.timezone.clone();
                     self.style = s;
                     changed = true;
                     ui.close();
@@ -232,6 +236,8 @@ impl ChartSettings {
     pub fn page(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
         // Its colours are the app theme's (each theme keeps its own).
         self.style.follow_theme(t);
+        // The clock under the chart changes it too.
+        self.style.timezone = app.timezone.clone();
         ui.label(
             egui::RichText::new(tr("Your go-to chart style. It applies to all charts across the app"))
                 .font(theme::regular(13.0))
@@ -685,7 +691,11 @@ fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::T
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_width(250.0);
-                changed |= crate::timezones::picker(ui, t, egui::Id::new("chart-tz-search"), &mut s.timezone, exchange);
+                if crate::timezones::picker(ui, t, egui::Id::new("chart-tz-search"), &mut s.timezone, exchange) {
+                    // Every chart's, not only this look's.
+                    app.set_timezone(s.timezone.clone());
+                    changed = true;
+                }
             });
     });
     changed

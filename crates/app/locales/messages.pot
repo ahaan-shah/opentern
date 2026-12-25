@@ -7290,6 +7290,9 @@ msgstr ""
 msgid "Snapshots"
 msgstr ""
 
+msgid "Snooze"
+msgstr ""
+
 msgid "Snooze all"
 msgstr ""
 
@@ -7515,9 +7518,6 @@ msgid "Stop price"
 msgstr ""
 
 msgid "Stop: {0} ({1})"
-msgstr ""
-
-msgid "Stopped"
 msgstr ""
 
 msgid "Stopped here: {0}"

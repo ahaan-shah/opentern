@@ -7290,6 +7290,9 @@ msgstr "Снимок сохранён"
 msgid "Snapshots"
 msgstr "Снимки"
 
+msgid "Snooze"
+msgstr "Приостановить"
+
 msgid "Snooze all"
 msgstr "Приостановить все"
 
@@ -7516,9 +7519,6 @@ msgstr "Стоп-цена"
 
 msgid "Stop: {0} ({1})"
 msgstr "Стоп: {0} ({1})"
-
-msgid "Stopped"
-msgstr "Остановлено"
 
 msgid "Stopped here: {0}"
 msgstr "Остановлено здесь: {0}"

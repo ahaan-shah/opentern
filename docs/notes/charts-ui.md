@@ -1157,9 +1157,9 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   pixels back (`snapshot::Read`).
 - **The icon by a desk's name** shows its own panels up to `GLYPH_MOST` (4), then four
   even blocks.
-- **The default timezone** (Settings → General) is `App::set_default_timezone`: charts
-  still on the old default follow, ones given their own keep it. A desk that isn't on
-  screen follows when it's back (`Desk::timezone` is the default its charts last saw).
+- **One timezone for every chart** (the maintainer, 25 Dec 2026): `App::timezone`, set with
+  `App::set_timezone` from the clock under the chart, Chart settings and Settings → Chart.
+  A saved chart, layout or template with another takes it when drawn (`follow_timezone`).
 - **Switching themes crossfades** (`crossfade.rs`, `theme::Step`): the last frame is copied
   on the graphics card (OpenGL) and faded out over the new theme. Mixing the two themes'
   colours, the old way, flickered: many colours are cached or picked by dark/light. It's

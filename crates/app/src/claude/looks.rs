@@ -534,9 +534,10 @@ impl App {
                         Ok(s) => s,
                         Err(e) => return Some(error(e)),
                     };
-                    let Some(style) = self.chart_template(&name) else {
+                    let Some(mut style) = self.chart_template(&name) else {
                         return Some(error(format!("{name} can't be read.")));
                     };
+                    style.timezone = self.timezone.clone();
                     match scope {
                         Scope::Chart => self.set_chart_style(style),
                         Scope::Workspace => self.style_in_workspace(&style),

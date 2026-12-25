@@ -1548,9 +1548,7 @@ impl App {
                         let mut choice = self.chart.style.timezone.clone();
                         let exchange = self.chart.sym_tz.clone();
                         if crate::timezones::picker(ui, t, Id::new("clock-tz-search"), &mut choice, &exchange) {
-                            let mut s = self.chart.style.clone();
-                            s.timezone = choice;
-                            self.set_chart_style(s);
+                            self.set_timezone(choice);
                         }
                     });
                 let secs = 60 - (now.second() as u64).min(59);
@@ -1708,6 +1706,7 @@ impl App {
             }
             self.chart.touch();
         }
+        self.follow_timezone();
         let (up, down) = (self.chart.style.up_body, self.chart.style.down_body);
         let mut bars = false;
         for s in &mut self.chart.studies {

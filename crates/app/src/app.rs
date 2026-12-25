@@ -60,6 +60,8 @@ pub(crate) fn app_chart_ext(store: &Store) -> bool {
 
 pub struct App {
     pub store: Store,
+    /// Every chart's timezone (`timezones.rs`).
+    pub(crate) timezone: crate::chart::style::TimeZoneChoice,
     pub theme: ThemeState,
     pub updater: Updater,
     pub layout: Arrangement,
@@ -416,6 +418,7 @@ impl App {
         crate::format::load_numbers(store.value(crate::format::NUMBERS_KEY).as_deref());
         let desks = crate::desk::Desks::load(&mut store);
         let mut app = App {
+            timezone: app_chart_look(&store).unwrap_or_default().timezone,
             store,
             theme,
             app_lock: None,
@@ -604,6 +607,7 @@ impl App {
         if !app.store.layouts().iter().any(|l| l.id == app.layout_id) {
             app.save_layout_now();
         }
+        app.one_timezone();
         app.mark_clean();
         if fresh {
             app.saved = app.layout_version();
@@ -1931,8 +1935,10 @@ impl App {
         }
     }
 
-    /// Sets the app's chart look (Settings → Chart).
+    /// Sets the app's chart look (Settings → Chart). Its timezone is every
+    /// chart's.
     pub(crate) fn set_app_chart_look(&mut self, style: &ChartStyle) {
+        self.timezone = style.timezone.clone();
         if let Ok(json) = serde_json::to_string(style) {
             self.save_value(NEW_CHART_LOOK, &json);
         }
@@ -3518,6 +3524,7 @@ impl App {
             theme::install_fonts(&ctx, &self.store.settings().font);
         }
         self.logos.poll(&ctx);
+        self.follow_timezone();
         let now = ctx.input(|i| i.time);
         // The titlebar moves the window unless the workspace row (drawn
         // below, not during onboarding) has a pill or button there.

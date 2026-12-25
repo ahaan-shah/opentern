@@ -1,14 +1,63 @@
-//! The chart's timezone: Exchange, UTC, this computer's, or a city (as
-//! TradingView's list). Picked from the clock in the range bar or in Chart
-//! settings → Symbol.
+//! The charts' timezone: Exchange, UTC, this computer's, or a city (as
+//! TradingView's list). There's one for the whole app (`App::timezone`, kept
+//! in its chart look), picked from the clock in the range bar, in Chart
+//! settings → Symbol or in Settings → Chart. A saved chart, a layout or a
+//! template with another one takes the app's as it's drawn.
 
 use crate::i18n::tr;
 use egui::Ui;
 use jiff::tz::TimeZone;
 
+use crate::app::App;
 use crate::chart::style::TimeZoneChoice;
 use crate::theme::Theme;
 use crate::widgets as w;
+
+/// Store key: the charts' own timezones, from before there was one for all,
+/// were looked at.
+const ONE: &str = "one_timezone";
+
+impl App {
+    /// Puts every chart on `to`, new ones too.
+    pub(crate) fn set_timezone(&mut self, to: TimeZoneChoice) {
+        if self.timezone == to {
+            return;
+        }
+        let mut look = self.app_chart_look().unwrap_or_default();
+        look.timezone = to;
+        self.set_app_chart_look(&look);
+        self.all_charts(|a| {
+            a.follow_timezone();
+            a.chart.touch();
+        });
+    }
+
+    /// The active chart on the app's timezone, if it came with another.
+    pub(crate) fn follow_timezone(&mut self) {
+        if let Some(g) = &mut self.chart.style_given
+            && g.timezone != self.timezone
+        {
+            g.timezone = self.timezone.clone();
+        }
+        if self.chart.style.timezone != self.timezone {
+            self.chart.style.timezone = self.timezone.clone();
+            self.chart.apply_timezone();
+            self.chart.style_changed();
+        }
+    }
+
+    /// Once, coming from a version where each chart had its own: with no
+    /// default picked, the open chart's is the app's.
+    pub(crate) fn one_timezone(&mut self) {
+        if self.store.value(ONE).is_none_or(|v| v.is_empty()) {
+            if self.timezone == TimeZoneChoice::Exchange {
+                self.set_timezone(self.chart.style.timezone.clone());
+            }
+            self.save_value(ONE, "1");
+        }
+        self.all_charts(|a| a.follow_timezone());
+    }
+}
 
 /// Cities offered, by IANA name. Shown sorted by their offset today.
 pub(crate) const CITIES: &[(&str, &str)] = &[

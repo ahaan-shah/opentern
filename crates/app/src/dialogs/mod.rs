@@ -163,12 +163,6 @@ pub(crate) fn border_stroke(t: &Theme) -> egui::Stroke {
 pub fn sheen(ui: &Ui, t: &Theme, slots: &[egui::layers::ShapeIdx], frame: egui::Rect, radius: u8) {
     let p = ui.painter();
     let reach = 120.0_f32.min(frame.height());
-    let top = CornerRadius {
-        nw: radius,
-        ne: radius,
-        sw: 0,
-        se: 0,
-    };
     let base = t.popup();
     let (glow, most) = if t.dark {
         {
@@ -184,10 +178,38 @@ pub fn sheen(ui: &Ui, t: &Theme, slots: &[egui::layers::ShapeIdx], frame: egui::
         // Tallest and faintest first, the short strong ones on top.
         let h = reach * (n - k) as f32 / n as f32;
         let c = base.lerp_to_gamma(glow, most * (k + 1) as f32 / n as f32);
-        // At least twice the radius: egui caps a corner at half the
-        // rect's height, and a sharper corner poked past the border's curve.
-        let r = egui::Rect::from_min_size(frame.min, vec2(frame.width(), h.max(2.0 * radius as f32 + 1.0)));
-        p.set(*slot, egui::Shape::rect_filled(r, top, c));
+        let (r, corners) = sheen_band(frame, h, radius);
+        p.set(*slot, egui::Shape::rect_filled(r, corners, c));
+    }
+}
+
+/// One of [`sheen`]'s bands, `h` tall from the frame's top. On a short card
+/// one that comes down to the bottom corners fills the whole card, rounded
+/// like it: square, it poked past their curve.
+fn sheen_band(frame: egui::Rect, h: f32, radius: u8) -> (egui::Rect, CornerRadius) {
+    // At least twice the radius: egui caps a corner at half the rect's
+    // height, and a sharper corner poked past the border's curve.
+    let h = h.max(2.0 * radius as f32 + 1.0);
+    if h > frame.height() - radius as f32 {
+        return (frame, CornerRadius::same(radius));
+    }
+    let top = CornerRadius {
+        nw: radius,
+        ne: radius,
+        sw: 0,
+        se: 0,
+    };
+    (egui::Rect::from_min_size(frame.min, vec2(frame.width(), h)), top)
+}
+
+#[cfg(test)]
+#[test]
+fn a_short_cards_glow_stays_inside_its_corners() {
+    let card = egui::Rect::from_min_size(egui::pos2(5.0, 7.0), vec2(320.0, 64.0));
+    for h in 1..=64 {
+        let (r, c) = sheen_band(card, h as f32, 13);
+        let clear = card.bottom() - r.bottom() >= 13.0;
+        assert!(card.contains_rect(r) && (clear || (r == card && c == CornerRadius::same(13))));
     }
 }
 

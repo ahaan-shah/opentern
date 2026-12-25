@@ -7,12 +7,13 @@
 - **Hotlists in the Screener:** run it on the crypto, US or Indian gainers, losers or volume leaders. The symbols change as the market does.
 - **Go to date:** the calendar after the date ranges (`Alt G`) takes the chart to a day, a range or the oldest candle, loading history on the way.
 - **Start a replay from a date** or from the oldest candle, and step back a candle. While it runs, `Shift ↓` plays and pauses, and `Shift ←` and `Shift →` step.
-- **Quiet and Snooze all** in the Alerts panel: Quiet turns off the sounds while alerts still fire, are logged and reach your webhook, Telegram and email. Snooze all pauses every alert until you resume them. Each alert has its own Quiet too.
+- **Quiet and Snooze all** in the Alerts panel: Quiet turns off the sounds while alerts still fire, are logged and reach your webhook, Telegram and email. Snooze all pauses every alert until you resume them. Each alert has its own Quiet and Snooze too.
 - **Your own intervals keep a place in the intervals menu** (issue #157): type one there or straight on the chart, say 6h or 3M, and it gets a row like the others, with a star that puts it in the top bar. The × on its row takes it out again. Thanks to JakeHPark for this and the next three.
 - **Show a drawing on this interval and below** (issue #159): Visibility has "1h and below" beside "1h and above".
 - **Several lines of text on drawings** (issue #160): Shift+Enter starts a new line. Drag the bar at the side of a text or a callout to set its width, and the text wraps to it; **Wrap text** in the drawing's bar turns that on and off. The agent can do both.
 
 ### Changed
+- **One timezone for every chart.** The clock below the chart, Chart settings and Settings → Chart now show and set the same one. It's gone from Settings → General.
 - **Longer intervals on Renko, Kagi, Line Break and Point & figure charts are the real candles** in Pine scripts, so a weekly average there is the symbol's own. They used to be put together from the bricks.
 - **The price scale stays as you set it when you change the interval** (issue #158): auto-scaling stays off if you turned it off. If the new candles would all be off the screen, the scale moves to them. Another symbol still starts on auto.
 
@@ -23,6 +24,7 @@
 - **No extra candle after the close on a half day** on US stocks from Yahoo with EXT off.
 - **Pine's `request.security` sees a longer interval's whole history** (issue #161): a 200-week average on a 4h chart was missing, because the weeks were built from the chart's own candles. They now go back to before the chart starts, and so do scripts with `indicator(timeframe = …)`, also with ADJ or EXT on. Thanks to JakeHPark.
 - **The Strategy Lab's portfolio runs load what a strategy reads**: other symbols, other intervals and older weeks. Such strategies used to be refused.
+- **A notification card's glow** poked out square past its two bottom corners.
 - **OpenCode's new models show up by themselves**: the list used to be read once per launch.
 - **ADJ on daily charts of US stocks** lowered the ex-dividend day's own candle as well.
 - **The last year's earnings are back** on US stocks, and now show on Indian ones too. They came from Nasdaq's site, which stopped answering and also held up dividends for up to 20 seconds; Yahoo has them. Reports are kept on your computer once seen.
