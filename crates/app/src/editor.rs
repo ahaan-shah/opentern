@@ -1860,8 +1860,16 @@ impl App {
         }
         self.note_changes(ui.ctx());
         let asks = self.editor_asks() || self.asks_to_leave();
+        // Enter, with or without Ctrl, belongs to the box being typed in: the
+        // agent's sends with it.
+        let typing =
+            ui.memory(|m| m.has_focus(Id::new("claude-input"))) || (!self.editor.home && ui.ctx().text_edit_focused());
         let pressed = |a: &App, e| {
-            let ours = a.editor.home || a.keys.editor(e).is_none_or(|c| a.keys.action(c).is_none());
+            let ours = match a.keys.editor(e) {
+                Some(c) if c.key == Key::Enter && typing => false,
+                Some(c) => a.editor.home || a.keys.action(c).is_none(),
+                None => true,
+            };
             a.modal.is_none() && !asks && ours && a.keys.pressed(ui, e)
         };
         let run = pressed(self, Ed::Run);

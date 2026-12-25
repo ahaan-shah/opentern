@@ -2842,8 +2842,12 @@ impl App {
         };
         let field_id = egui::Id::new(("claude-rename", id));
         ui.painter().rect_filled(rect, style::RADIUS, t.hover_wash());
-        let resp = ui.put(
-            rect.shrink2(vec2(TITLE_PAD, 0.0)),
+        // In a Ui of its own: `put` would have what follows start right under
+        // the field, over the rest of the chat's row.
+        let inside = rect.shrink2(vec2(TITLE_PAD, 0.0));
+        let mut own = ui.new_child(egui::UiBuilder::new().max_rect(inside));
+        let resp = own.put(
+            inside,
             egui::TextEdit::singleline(&mut text)
                 .id(field_id)
                 .font(font)
@@ -7822,6 +7826,82 @@ for line in sys.stdin:
             assert_eq!(title(&d), want);
             assert!(d.app.claude.renaming.is_none());
         }
+    }
+
+    /// Ctrl+Enter in the box sends the message, on a desk with the Editor
+    /// beside the agent and no chart: the open script doesn't run, whoever
+    /// had the keys before.
+    #[test]
+    fn ctrl_enter_beside_the_editor_sends() {
+        use egui::{Id, Key, Modifiers};
+        let mut d = crate::drive::Driver::new("agent-beside-editor");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a.pine"), "//@version=6\nindicator(\"T\")\nplot(close)\n").unwrap();
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.desk_still("code");
+        d.app.open_in_editor("a.pine");
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = vec![Agent::Claude];
+        d.app.claude.cli = Some(Some(d.dir.join("no-such-agent")));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        // As if it works on something: what's sent waits in its queue.
+        let id = d.app.new_chat();
+        d.app.claude.chat_mut(id).unwrap().busy = true;
+        let input = Id::new("claude-input");
+        for (home, text) in [(false, "first"), (true, "second")] {
+            d.app.editor.home = home;
+            d.app.claude.input = text.into();
+            d.ctx.memory_mut(|m| m.request_focus(input));
+            d.frame(vec![]);
+            assert!(d.ctx.memory(|m| m.has_focus(input)), "typing to the agent");
+            d.key(Key::Enter, Modifiers::COMMAND);
+            assert!(d.app.scripts.is_empty(), "the script ran");
+            assert!(d.app.claude.input.is_empty(), "sent");
+            assert_eq!(d.app.claude.chat().unwrap().queued.last().unwrap().text, text);
+        }
+        // In the Editor, it runs.
+        let code = Id::new(("code", &d.app.editor.doc().unwrap().key));
+        d.app.editor.home = true;
+        d.ctx.memory_mut(|m| m.request_focus(code));
+        d.frame(vec![]);
+        d.key(Key::Enter, Modifiers::COMMAND);
+        assert_eq!(d.app.scripts.len(), 1);
+    }
+
+    /// Renaming a chat in the list leaves the ones below where they were.
+    #[test]
+    fn renaming_in_the_list_moves_nothing() {
+        let mut d = crate::drive::Driver::new("agent-rename-list");
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude_switch(Agent::Claude, None, 0.0);
+        for title in ["Lower chat", "Upper chat"] {
+            let id = d.app.new_chat();
+            let c = d.app.claude.chat_mut(id).unwrap();
+            c.title = title.into();
+            c.items.push(Item::User("hello".into()));
+            c.updated = jiff::Timestamp::now().as_millisecond() + id as i64;
+        }
+        d.app.claude.view = View::Chats;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        let mut rows = ["Upper chat", "Lower chat"].map(|s| (d.text_rect(s).expect(s).top(), s));
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let [(_, upper), (before, lower)] = rows;
+        let c = d.app.claude.chats.iter().find(|c| c.title == upper).unwrap();
+        d.app.claude.renaming = Some((c.id, upper.into()));
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        assert!(d.app.claude.renaming.is_some(), "editing");
+        assert_eq!(d.text_rect(lower).unwrap().top(), before);
     }
 
     /// The effort slider in the model menu, and what a pick does to the

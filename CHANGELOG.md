@@ -12,6 +12,8 @@
 - **The price scale stays as you set it when you change the interval** (issue #158): auto-scaling stays off if you turned it off. If the new candles would all be off the screen, the scale moves to them. Another symbol still starts on auto.
 
 ### Fixed
+- **Ctrl+Enter in the agent's box sends the message** on a desk with the Editor beside it. It used to run the open script and bring up the chart.
+- **Renaming a chat in the agent's list** no longer pulls the next chat up over it.
 - **After hours start at 1 PM on the US market's half days** (issue #155), such as Christmas Eve, and end at 5 PM: the shading used to start at 4 PM. Thanks to TheDifferentOne.
 - **No extra candle after the close on a half day** on US stocks from Yahoo with EXT off.
 - **Pine's `request.security` sees a longer interval's whole history** (issue #161): a 200-week average on a 4h chart was missing, because the weeks were built from the chart's own candles. They now go back to before the chart starts, and so do scripts with `indicator(timeframe = …)`, also with ADJ or EXT on. Thanks to JakeHPark.
