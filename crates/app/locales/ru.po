@@ -4746,10 +4746,6 @@ msgstr "Найроби"
 msgid "Name"
 msgstr "Имя"
 
-#, message
-msgid "Nasdaq sent no earnings."
-msgstr "Nasdaq не прислал отчётов."
-
 msgid "National Day"
 msgstr "Национальный день"
 

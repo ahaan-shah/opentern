@@ -4746,10 +4746,6 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#, message
-msgid "Nasdaq sent no earnings."
-msgstr ""
-
 msgid "National Day"
 msgstr ""
 

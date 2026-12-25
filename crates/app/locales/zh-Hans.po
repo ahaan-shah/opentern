@@ -4746,10 +4746,6 @@ msgstr "内罗毕"
 msgid "Name"
 msgstr "名称"
 
-#, message
-msgid "Nasdaq sent no earnings."
-msgstr "Nasdaq 未返回财报。"
-
 msgid "National Day"
 msgstr "国庆日"
 

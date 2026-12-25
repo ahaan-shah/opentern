@@ -4746,10 +4746,6 @@ msgstr "ナイロビ"
 msgid "Name"
 msgstr "名前"
 
-#, message
-msgid "Nasdaq sent no earnings."
-msgstr "Nasdaqから決算が届きませんでした。"
-
 msgid "National Day"
 msgstr "建国記念日"
 

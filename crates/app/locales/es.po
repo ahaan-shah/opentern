@@ -4746,10 +4746,6 @@ msgstr "Nairobi"
 msgid "Name"
 msgstr "Nombre"
 
-#, message
-msgid "Nasdaq sent no earnings."
-msgstr "Nasdaq no envió resultados."
-
 msgid "National Day"
 msgstr "Día Nacional"
 

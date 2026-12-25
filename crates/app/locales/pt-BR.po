@@ -4746,10 +4746,6 @@ msgstr "Nairóbi"
 msgid "Name"
 msgstr "Nome"
 
-#, message
-msgid "Nasdaq sent no earnings."
-msgstr "A Nasdaq não enviou resultados."
-
 msgid "National Day"
 msgstr "Dia Nacional"
 

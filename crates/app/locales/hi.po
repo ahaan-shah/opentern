@@ -4746,10 +4746,6 @@ msgstr "नैरोबी"
 msgid "Name"
 msgstr "नाम"
 
-#, message
-msgid "Nasdaq sent no earnings."
-msgstr "Nasdaq ने नतीजे नहीं भेजे।"
-
 msgid "National Day"
 msgstr "राष्ट्रीय दिवस"
 
