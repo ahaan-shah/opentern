@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- **Your own intervals keep a place in the intervals menu** (issue #157): type one there, say 24h or 3M, and it gets a row like the others, with a star that puts it in the top bar. The star beside what you type does both at once, and the × on its row takes it out again. Thanks to JakeHPark for this and the next three.
+- **Your own intervals keep a place in the intervals menu** (issue #157): type one there or straight on the chart, say 6h or 3M, and it gets a row like the others, with a star that puts it in the top bar. The × on its row takes it out again. Thanks to JakeHPark for this and the next three.
 - **Show a drawing on this interval and below** (issue #159): Visibility has "1h and below" beside "1h and above".
 - **Several lines of text on drawings** (issue #160): Shift+Enter starts a new line. Drag the bar at the side of a text or a callout to set its width, and the text wraps to it; **Wrap text** in the drawing's bar turns that on and off. The agent can do both.
 

@@ -810,7 +810,8 @@ the accent), then a caret opening the menu; menus have a fixed id (`interval-men
 `bars-style-menu`) so starring, which changes the buttons before the caret, doesn't close
 them, and every row shows a faint star (`interval_row`, `row_star`). An empty interval list
 means the six defaults only until `intervals_set` is stored (the first star or unstar).
-An interval typed into the menu gets a row of its own (issue #157; favourites kind
+An interval typed into the menu or straight over the chart (`Modal::Interval`; both go
+through `go_to_typed`) gets a row of its own (issue #157; favourites kind
 `interval_own`, so it's exported too; `menu_intervals`): Enter adds and opens it, the star in
 the field adds and pins it with the menu still open, the × on its row (on hover) removes and
 unpins it. Whole hours typed as minutes ("240") become hours.

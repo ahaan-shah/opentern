@@ -1299,6 +1299,17 @@ mod tests {
         d.frame(vec![]);
         assert_eq!(d.app.chart.tf, tf("4h"));
         assert_eq!(own(&d), ["24h", "3M"]);
+        // Typed straight over the chart, it gets its row in order too.
+        d.move_to(d.at(0.5, 0.5));
+        for c in ["6", "h"] {
+            d.frame(vec![Event::Text(c.into())]);
+            d.frame(vec![]);
+        }
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.tf, tf("6h"));
+        assert_eq!(own(&d), ["6h", "24h", "3M"]);
+        d.app.remove_interval(tf("6h"));
         // The × beside the star, only on their own rows.
         open(&mut d);
         let row = d.text_rect("24 hours").expect("its row");

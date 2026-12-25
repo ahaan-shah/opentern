@@ -1753,7 +1753,26 @@ impl App {
         v
     }
 
-    /// Gives an interval typed into the menu a row of its own there.
+    /// The interval typed text stands for, in the menu or over the chart.
+    /// Whole hours typed as minutes are hours ("60", "240"), not rows of
+    /// minutes beside them.
+    pub fn typed_interval(text: &str) -> Option<Timeframe> {
+        use opentern_core::Unit;
+        let tf = Timeframe::parse(text).filter(|_| !text.trim().is_empty())?;
+        Some(match (tf.unit, tf.count) {
+            (Unit::Minute, n) if n % 60 == 0 => Timeframe::new(n / 60, Unit::Hour),
+            _ => tf,
+        })
+    }
+
+    /// Goes to an interval that was typed, and keeps a row for it in the
+    /// menu, where it can be starred.
+    pub fn go_to_typed(&mut self, tf: Timeframe) {
+        self.add_interval(tf);
+        self.set_interval_synced(tf);
+    }
+
+    /// Gives a typed interval a row of its own in the menu.
     pub fn add_interval(&mut self, tf: Timeframe) {
         if self.menu_intervals().iter().any(|(t, _)| *t == tf) {
             return;

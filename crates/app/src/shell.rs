@@ -858,21 +858,13 @@ impl App {
                 .hint_text(tr("Custom: 7m, 3h, 2D"))
                 .desired_width(f32::INFINITY),
         );
-        // ("60" and "240" are 1 and 4 hours, not rows of minutes beside them.)
-        let typed = Timeframe::parse(&text)
-            .filter(|_| !text.trim().is_empty())
-            .map(|tf| match (tf.unit, tf.count) {
-                (Unit::Minute, n) if n % 60 == 0 => Timeframe::new(n / 60, Unit::Hour),
-                _ => tf,
-            });
-        if let Some(tf) = typed {
+        if let Some(tf) = App::typed_interval(&text) {
             if row_star(ui, t, &r, favs.contains(&tf)) {
                 self.add_interval(tf);
                 self.toggle_interval_favorite(tf);
                 text.clear();
             } else if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                self.add_interval(tf);
-                self.set_interval_synced(tf);
+                self.go_to_typed(tf);
                 text.clear();
                 picked = true;
             }

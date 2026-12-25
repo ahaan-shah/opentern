@@ -413,7 +413,7 @@ fn interval(ui: &mut Ui, app: &mut App, t: &Theme, text: &mut String) -> Done {
                 state.store(ui.ctx(), r.id);
             }
         }
-        let parsed = opentern_core::Timeframe::parse(text);
+        let parsed = App::typed_interval(text);
         let hint = match parsed {
             Some(tf) => trf!("Press Enter for {}", tf.label()),
             None => tr("Like 15, 4h, D, W or 3M").into(),
@@ -422,7 +422,7 @@ fn interval(ui: &mut Ui, app: &mut App, t: &Theme, text: &mut String) -> Done {
         if ui.input(|i| i.key_pressed(egui::Key::Enter))
             && let Some(tf) = parsed
         {
-            app.set_interval_synced(tf);
+            app.go_to_typed(tf);
             app.show_picked();
             done = Done::Close;
         }
