@@ -324,7 +324,18 @@ impl App {
         // The symbol's daily bars, for the built-ins that read them, as far
         // back as they need (more than a script asked for, perhaps).
         if let Some((key, count)) = daily {
-            read.insert(key.clone());
+            // For ADJ alone, they only move on until they reach the newest
+            // dividend, and while the bar it's in is the newest.
+            let ex = self.chart.newest_dividend();
+            let newest = self.chart.bars.last().map(|b| b.time);
+            if self.chart.studies.iter().any(|s| s.inst.wants_daily().is_some())
+                || ex.is_some_and(|ex| {
+                    let had = self.chart.daily.as_ref().and_then(|(_, d)| d.bars.last());
+                    had.is_none_or(|b| b.time < ex) || newest.is_some_and(|t| t < ex)
+                })
+            {
+                read.insert(key.clone());
+            }
             let st = &mut self.feeds_state;
             match st.reqs.get_mut(&key) {
                 Some(r) if r.pending || r.count >= count => {}
@@ -485,9 +496,12 @@ impl App {
     }
 
     /// The feed with this chart's symbol's daily bars, and how many of them
-    /// its built-ins need, when any reads them (`Study::wants_daily`).
+    /// its built-ins need, when any reads them (`Study::wants_daily`) or
+    /// ADJ does (`Chart::adjusts_by_days`).
     fn daily_need(&self) -> Option<(String, usize)> {
-        let before = self.chart.studies.iter().filter_map(|s| s.inst.wants_daily()).max()?;
+        let adj = self.chart.adjusts_by_days().then_some(30);
+        let studies = self.chart.studies.iter().filter_map(|s| s.inst.wants_daily());
+        let before = studies.chain(adj).max()?;
         let first = self.chart.bars.first()?.time;
         let now = jiff::Timestamp::now().as_millisecond();
         let days = ((now - first).max(0) / 86_400_000) as usize;
@@ -512,6 +526,7 @@ impl App {
         let tz = self.chart.sym_tz.clone();
         let day = move |t: i64| crate::chart::trading_day(market, &tz, t);
         let id = symbol.id.clone();
+        let old = had.map(|(_, d)| d.bars.clone());
         self.chart.daily = Some((
             id,
             Daily {
@@ -529,6 +544,7 @@ impl App {
                 .collect();
             self.rerun_pine(&uids);
         }
+        self.chart.days_came(old.as_ref().map(|b| &b[..]));
     }
 
     /// Steps the studies again when the market closes or opens, for those
@@ -1212,6 +1228,83 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// ADJ on a weekly chart asks for the symbol's days, and a dividend
+    /// inside a week moves only the days before it, also as it ticks.
+    #[test]
+    fn adj_on_weeks_reads_the_days() {
+        use opentern_data::Event;
+        const DAY: i64 = 86_400_000;
+        let mut d = crate::drive::Driver::new("adj-weeks");
+        let week = Timeframe::parse("1W").unwrap();
+        d.app.open_symbol(resolve("NASDAQ:AAPL", []));
+        d.app.set_interval(week);
+        d.wait(|a| a.chart.tf == week && a.chart.bars.len() > 60);
+        let chart = d.app.chart.id;
+        let pays = |ex: &[i64]| Event::Corporate {
+            chart,
+            corporate: opentern_data::yahoo::Corporate {
+                dividends: ex.iter().map(|t| (*t, 5.0)).collect(),
+                ..Default::default()
+            },
+        };
+        let n = d.app.chart.bars.len();
+        let (then, now) = (d.app.chart.bars[n - 20].time, d.app.chart.bars[n - 1].time);
+        d.app.chart.apply(pays(&[then + 2 * DAY]));
+        assert!(d.app.chart.daily.is_none(), "nothing asked for with ADJ off");
+        d.app.chart.set_adj(true);
+        d.wait(|a| a.chart.daily.is_some());
+        // The demo's weeks have a path of their own: ones made of its days
+        // (and the newest week with a day at least on each side).
+        let bar = |time: i64, close: f64| Bar {
+            time,
+            open: close,
+            high: close + 1.0,
+            low: close - 1.0,
+            close,
+            quote_volume: None,
+            volume: 1.0,
+        };
+        let days: Vec<Bar> = (0..n as i64 * 7 - 3)
+            .filter(|i| i % 7 < 5)
+            .map(|i| bar(now - (n as i64 - 1) * 7 * DAY + i * DAY, 100.0))
+            .collect();
+        let tz = jiff::tz::TimeZone::UTC;
+        let weeks = opentern_data::resample::resample(&days, week, &tz);
+        assert_eq!(weeks.len(), n);
+        d.app.chart.daily.as_mut().unwrap().1.bars = Arc::new(days);
+        let c = &mut d.app.chart;
+        c.apply(Event::Bars {
+            chart,
+            bars: weeks.clone(),
+            complete: true,
+        });
+        c.apply(pays(&[then + 2 * DAY, now + 2 * DAY]));
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} {b}");
+        // Wednesday's: Monday and Tuesday a twentieth lower (twice, with the
+        // newest), the close only by the newest.
+        near(c.bars[n - 20].open, 100.0 * 0.95 * 0.95);
+        near(c.bars[n - 20].close, 95.0);
+        near(c.bars[n - 21].close, 100.0 * 0.95 * 0.95);
+        near(c.bars[n - 1].open, 95.0);
+        near(c.bars[n - 1].low, 99.0 * 0.95);
+        near(c.bars[n - 1].close, 100.0);
+        // A tick: the close is the price, what came before stays adjusted.
+        let bar = Bar {
+            close: 104.0,
+            high: 104.0,
+            ..weeks[n - 1]
+        };
+        c.apply(Event::Tick { chart, bar });
+        near(c.bars[n - 1].open, 95.0);
+        near(c.bars[n - 1].low, 99.0 * 0.95);
+        near(c.bars[n - 1].high, 104.0);
+        near(c.bars[n - 1].close, 104.0);
+        assert_eq!(c.bars.len(), n);
+        c.set_adj(false);
+        near(c.bars[n - 1].open, 100.0);
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// Yahoo's own bars: with EXT on, a 5-minute chart's hours go on from
     /// the fetched ones; with ADJ on, an hourly chart's weeks do (run by
     /// hand).
@@ -1302,9 +1395,7 @@ mod tests {
             }
             let feed = feed.expect("fetched");
             // The bars it has of the chart's stretch are the chart's (a thin
-            // hour before the open now and then ends on another print, and
-            // Yahoo's hours with EXT start at 9:30 again, so the 4h bar to
-            // noon has its 12:00 to 12:30 in it, as on a 4h chart).
+            // hour before the open now and then ends on another print).
             let first = bars[0].time;
             let (mut same, mut off) = (0, Vec::new());
             for w in feed.windows(2).filter(|w| w[0].time > first) {

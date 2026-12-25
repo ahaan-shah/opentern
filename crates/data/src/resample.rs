@@ -216,6 +216,12 @@ fn weekday_bucket(t: i64, tf: Timeframe, round_the_clock: bool) -> Option<i64> {
     Some(weekday.div_euclid(tf.count as i64))
 }
 
+/// Which bar of `tf` (2D, a week, a month) a day stamped `t` is in: a number
+/// that only grows with time.
+pub(crate) fn long_bucket(t: i64, tf: Timeframe, round_the_clock: bool) -> i64 {
+    weekday_bucket(t, tf, round_the_clock).unwrap_or_else(|| calendar_bucket(t, tf))
+}
+
 /// Recomputes just the last target bar from the tail of `base`: enough to
 /// follow a live stream without resampling everything on each tick.
 pub fn resample_last(base: &[Bar], tf: Timeframe, tz: &TimeZone) -> Option<Bar> {
@@ -248,7 +254,7 @@ pub fn resample_last_on(base: &[Bar], tf: Timeframe, tz: &TimeZone, day_starts: 
         }
         i
     } else {
-        let id = |t: i64| weekday_bucket(t, tf, round_the_clock).unwrap_or_else(|| calendar_bucket(t, tf));
+        let id = |t: i64| long_bucket(t, tf, round_the_clock);
         let key = id(last.time);
         let mut i = base.len() - 1;
         while i > 0 && id(base[i - 1].time) == key {
@@ -338,7 +344,7 @@ pub fn whole_periods<'a>(base: &'a [Bar], tf: Timeframe, tz: &TimeZone, day_star
         }
     } else {
         let round = day_starts.round_the_clock();
-        let id = |t: i64| weekday_bucket(t, tf, round).unwrap_or_else(|| calendar_bucket(t, tf));
+        let id = |t: i64| long_bucket(t, tf, round);
         // The session before the first bar (days are stamped at UTC
         // midnight; markets closed at weekends skip them): in the same
         // period, the first one is short.

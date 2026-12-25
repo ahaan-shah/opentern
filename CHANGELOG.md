@@ -20,7 +20,8 @@
 - **The Strategy Lab's portfolio runs load what a strategy reads**: other symbols, other intervals and older weeks. Such strategies used to be refused.
 - **OpenCode's new models show up by themselves**: the list used to be read once per launch.
 - **ADJ on daily charts of US stocks** lowered the ex-dividend day's own candle as well.
-- **4h and other longer candles with EXT on** count from 4 AM on every day, also when a stock's first trade comes later.
+- **ADJ on weekly, monthly and other charts longer than a day** moves only the days before a dividend. It used to lower the whole candle the dividend fell in, its close too.
+- **4h and other longer candles with EXT on** count from 4 AM on every day, also when a stock's first trade comes later. From Yahoo, those of the last 60 days no longer have half an hour of the next candle in them.
 - **Charts on the same symbol and interval share one live feed**, so there's less to download and fewer requests count towards the exchanges' limits.
 - **`barstate.*` and `last_bar_index` inside `request.security`** and in scripts with their own timeframe go by that timeframe's bars, not the chart's, and their drawings land on the right candles.
 - **Longer intervals on a Heikin Ashi chart** were averaged twice. `ticker.standard` gives the real prices there now.

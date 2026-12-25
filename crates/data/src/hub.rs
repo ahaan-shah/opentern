@@ -743,7 +743,7 @@ fn fetch_like(
     like: &Like,
 ) -> crate::provider::Result<Vec<Bar>> {
     let extended = (like.ext && has_ext(symbol, tf, demo))
-        .then(|| extended_provider(symbol))
+        .then(|| extended_provider(symbol, tf))
         .flatten();
     let ext = extended.is_some();
     let provider = extended.unwrap_or_else(|| provider_for(symbol, demo));
@@ -1246,9 +1246,12 @@ pub fn check_source(c: &Credentials, m: Market) -> crate::provider::Result<()> {
 
 /// The source for a US stock's pre-market and after-hours bars (EXT): the
 /// one that serves it, asked for those hours. `None` where it has none.
-fn extended_provider(sym: &Symbol) -> Option<Arc<dyn Provider>> {
+fn extended_provider(sym: &Symbol, tf: Timeframe) -> Option<Arc<dyn Provider>> {
     if yahoo_routed(sym) {
-        return Some(Arc::new(Yahoo::extended()));
+        let hour = Timeframe::new(1, opentern_core::Unit::Hour);
+        let plain = Yahoo::extended();
+        let from_hours = tf != hour && resample::choose_base(tf, &plain.natives()) == Some(hour);
+        return Some(Arc::new(if from_hours { Yahoo::extended_long() } else { plain }));
     }
     let c = creds().read().unwrap_or_else(|e| e.into_inner()).clone();
     match sym.exchange() {
@@ -1497,7 +1500,7 @@ impl Session {
         // intervals, from whichever source serves the symbol (Yahoo,
         // Alpaca or IBKR). Cached apart from the regular-hours ones.
         let ext = ext && has_ext(&symbol, tf, demo);
-        let extended = ext.then(|| extended_provider(&symbol)).flatten();
+        let extended = ext.then(|| extended_provider(&symbol, tf)).flatten();
         let ext = extended.is_some();
         let provider: Arc<dyn Provider> = extended.unwrap_or_else(|| provider_for(&symbol, demo));
         let mut cache_id = provider.cache_id(&symbol);
@@ -3390,9 +3393,9 @@ mod tests {
     /// gateway; crypto and India have no extended hours to ask for.
     #[test]
     fn extended_hours_come_from_the_symbols_source() {
-        assert!(extended_provider(&Symbol::bare("IBKR:AAPL")).is_some());
-        assert!(extended_provider(&Symbol::bare("BINANCE:BTCUSDT")).is_none());
-        assert!(extended_provider(&Symbol::bare("OANDA:EURUSD")).is_none());
+        assert!(extended_provider(&Symbol::bare("IBKR:AAPL"), Timeframe::parse("5m").unwrap()).is_some());
+        assert!(extended_provider(&Symbol::bare("BINANCE:BTCUSDT"), Timeframe::parse("5m").unwrap()).is_none());
+        assert!(extended_provider(&Symbol::bare("OANDA:EURUSD"), Timeframe::parse("5m").unwrap()).is_none());
     }
 
     #[test]

@@ -43,6 +43,8 @@ pub struct Yahoo {
     agent: provider::Shared,
     /// Pre- and after-hours bars too (US stocks).
     prepost: bool,
+    /// Half-hour bars with hourly ones before them (`extended_long`).
+    long: bool,
 }
 
 impl Default for Yahoo {
@@ -50,6 +52,7 @@ impl Default for Yahoo {
         Yahoo {
             agent: provider::Shared,
             prepost: false,
+            long: false,
         }
     }
 }
@@ -62,6 +65,38 @@ impl Yahoo {
             ..Yahoo::default()
         }
     }
+
+    /// `extended`, for candles of 2 hours and more. Yahoo's hourly bars
+    /// start again at 9:30, so the 8:00 candle of four hours would have
+    /// 12:00 to 12:30 in it. Half hours fit, but go back 60 days: what's
+    /// before is hourly. One series, cached under a name of its own.
+    pub fn extended_long() -> Yahoo {
+        Yahoo {
+            long: true,
+            ..Yahoo::extended()
+        }
+    }
+
+    /// Hourly bars from `start` on that end by `end`, where half hours take
+    /// over.
+    fn hours_before(&self, sym: &Symbol, start: i64, end: i64) -> Result<Vec<Bar>> {
+        let hour = Timeframe::new(1, opentern_core::Unit::Hour);
+        let (hours, _) = self.chart(sym, hour, "730d")?;
+        Ok(hours_until(&hours, start, end))
+    }
+}
+
+/// The bars of `hours` from `start` on that end by `end` (the one before
+/// the open is half as long: the next begins at 9:30).
+fn hours_until(hours: &[Bar], start: i64, end: i64) -> Vec<Bar> {
+    let ends = |i: usize| {
+        let full = hours[i].time + 3_600_000;
+        hours.get(i + 1).map_or(full, |n| full.min(n.time))
+    };
+    (0..hours.len())
+        .filter(|&i| hours[i].time >= start && ends(i) <= end)
+        .map(|i| hours[i])
+        .collect()
 }
 
 /// Our symbol id → Yahoo's ticker.
@@ -576,6 +611,22 @@ fn dater<'a>(bars: &[Bar], tz: &'a jiff::tz::TimeZone) -> impl Fn(i64) -> i64 + 
 /// before an ex-date is scaled by (1 − dividend / previous close). Yahoo's
 /// prices are already split-adjusted. `tz` dates intraday bars.
 pub fn dividend_adjust(bars: &[Bar], dividends: &[(i64, f64)], tz: &jiff::tz::TimeZone) -> Vec<Bar> {
+    let factor = dividend_factors(bars, dividends, tz);
+    bars.iter().zip(factor).map(|(b, f)| scaled(b, f)).collect()
+}
+
+fn scaled(b: &Bar, f: f64) -> Bar {
+    Bar {
+        open: b.open * f,
+        high: b.high * f,
+        low: b.low * f,
+        close: b.close * f,
+        ..*b
+    }
+}
+
+/// What each bar is multiplied by in `dividend_adjust`.
+fn dividend_factors(bars: &[Bar], dividends: &[(i64, f64)], tz: &jiff::tz::TimeZone) -> Vec<f64> {
     let day = dater(bars, tz);
     let days: Vec<i64> = bars.iter().map(|b| day(b.time)).collect();
     let mut factor = vec![1.0f64; bars.len()];
@@ -596,14 +647,88 @@ pub fn dividend_adjust(bars: &[Bar], dividends: &[(i64, f64)], tz: &jiff::tz::Ti
             *x *= f;
         }
     }
+    factor
+}
+
+/// `dividend_adjust` for bars longer than a day (2D, weeks, months), with
+/// the symbol's daily bars: a dividend inside one moves only the days
+/// before it, where scaling the bar as a whole moves its close too. The
+/// newest bar may be further along than `days`, as it is while it forms.
+/// Bars from before `days`, or that don't go with them, are scaled whole.
+pub fn dividend_adjust_by_days(
+    sym: &Symbol,
+    bars: &[Bar],
+    tf: Timeframe,
+    days: &[Bar],
+    dividends: &[(i64, f64)],
+    splits: &[(i64, f64)],
+) -> Vec<Bar> {
+    let utc = jiff::tz::TimeZone::UTC;
+    let round = crate::hub::day_starts(sym) == crate::resample::Day::Midnight;
+    let key = |t: i64| crate::resample::long_bucket(t, tf, round);
+    let (Some(first), Some(last)) = (bars.first(), bars.last()) else {
+        return Vec::new();
+    };
+    // Only the days of these bars (a replay ends before today), and a few
+    // more in front to see a split by its gap.
+    let from = days.partition_point(|d| key(d.time) < key(first.time));
+    let to = days.partition_point(|d| key(d.time) <= key(last.time));
+    let few = from.saturating_sub(30);
+    let days = &days[few..to.max(few)];
+    let split = split_adjust(days, splits, &utc);
+    let days = &split.as_deref().unwrap_or(days)[(from - few).min(days.len())..];
+    let Some(start) = days.first().map(|d| d.time) else {
+        return dividend_adjust(bars, dividends, &utc);
+    };
+    let (old, new): (Vec<_>, Vec<_>) = dividends.iter().copied().partition(|(ex, _)| *ex <= start);
+    // Those have no day before them: they move the bars before their own,
+    // which may be stamped earlier (a Monday the market was shut).
+    let own = |ex: i64| bars.get(bars.partition_point(|b| key(b.time) < key(ex)));
+    let old: Vec<_> = old.iter().filter_map(|&(ex, a)| Some((own(ex)?.time, a))).collect();
+    let bars = dividend_adjust(bars, &old, &utc);
+    let factor = dividend_factors(days, &new, &utc);
+    let mut at = 0;
     bars.iter()
-        .zip(factor)
-        .map(|(b, f)| Bar {
-            open: b.open * f,
-            high: b.high * f,
-            low: b.low * f,
-            close: b.close * f,
-            ..*b
+        .map(|b| {
+            let k = key(b.time);
+            at += days[at..].partition_point(|d| key(d.time) < k);
+            let n = days[at..].partition_point(|d| key(d.time) == k);
+            let (inside, f) = (&days[at..at + n], &factor[at..at + n]);
+            let (Some(open), Some(&end)) = (inside.first(), f.last()) else {
+                // Between days there are: scaled as the next one is.
+                return scaled(b, factor.get(at).copied().unwrap_or(1.0));
+            };
+            let cut = f.partition_point(|x| *x != end);
+            if cut == 0 {
+                return scaled(b, end);
+            }
+            if (open.open / b.open - 1.0).abs() > 0.02 {
+                return scaled(b, f[0]);
+            }
+            let fold = |of: &mut dyn Iterator<Item = Bar>| of.reduce(|a, b| crate::resample::merge(&a, &b));
+            let before = fold(&mut inside[..cut].iter().copied());
+            let moved = fold(&mut inside[..cut].iter().zip(f).map(|(d, f)| scaled(d, *f)));
+            let after = fold(&mut inside[cut..].iter().copied());
+            let (Some(before), Some(moved), Some(after)) = (before, moved, after) else {
+                return scaled(b, f[0]);
+            };
+            // What the bar saw past the days there are: its close, and an
+            // extreme that no day before the dividend made.
+            let high = after
+                .high
+                .max(b.close)
+                .max(if b.high > before.high { b.high } else { f64::MIN });
+            let low = after
+                .low
+                .min(b.close)
+                .min(if b.low < before.low { b.low } else { f64::MAX });
+            Bar {
+                open: moved.open,
+                high: moved.high.max(high * end),
+                low: moved.low.min(low * end),
+                close: b.close * end,
+                ..*b
+            }
         })
         .collect()
 }
@@ -927,7 +1052,18 @@ impl Provider for Yahoo {
         !tf.is_intraday()
     }
 
+    fn cache_id(&self, sym: &Symbol) -> String {
+        if self.long {
+            format!("{}#long", sym.id)
+        } else {
+            sym.id.clone()
+        }
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
+        if self.long {
+            return vec![Timeframe::new(30, opentern_core::Unit::Minute)];
+        }
         ["1m", "2m", "5m", "15m", "30m", "90m", "1h", "1D", "1W", "1M"]
             .iter()
             .filter_map(|s| Timeframe::parse(s))
@@ -938,11 +1074,29 @@ impl Provider for Yahoo {
     /// so there's no point holding any of it back.
     fn latest(&self, sym: &Symbol, tf: Timeframe, _n: usize) -> Result<Vec<Bar>> {
         let (_, range) = interval(tf).ok_or_else(|| Error::Bad(format!("Yahoo has no {} bars", tf.label())))?;
-        Ok(self.chart(sym, tf, range)?.0)
+        let bars = self.chart(sym, tf, range)?.0;
+        match bars.first() {
+            Some(first) if self.long => {
+                let mut all = self.hours_before(sym, i64::MIN, first.time)?;
+                all.extend(bars);
+                Ok(all)
+            }
+            _ => Ok(bars),
+        }
     }
 
     fn since(&self, sym: &Symbol, tf: Timeframe, start: i64) -> Result<Vec<Bar>> {
-        Ok(self.since_with_meta(sym, tf, start)?.0)
+        let bars = self.since_with_meta(sym, tf, start)?.0;
+        match bars.first() {
+            // Away for longer than half hours go back: hours in between,
+            // after the bars there are (`hub::overlap_start`: three).
+            Some(first) if self.long && first.time - start > 7 * 86_400_000 => {
+                let mut all = self.hours_before(sym, start + 3 * 1_800_000, first.time)?;
+                all.extend(bars);
+                Ok(all)
+            }
+            _ => Ok(bars),
+        }
     }
 
     /// Yahoo only serves its fixed range per interval, all at once.
@@ -1616,6 +1770,124 @@ mod tests {
             .collect();
         let adj = dividend_adjust(&hours, &c.dividends, &ny);
         assert_eq!((adj[48].close, adj[52].close, adj[53].close), (9.75, 9.75, 10.0));
+    }
+
+    /// Bars longer than a day, with dividends inside them: what
+    /// `resample` makes of adjusted days, also while the newest forms.
+    #[test]
+    fn a_dividend_inside_a_week_moves_the_days_before_it() {
+        use crate::resample::resample;
+        let day = 86_400_000;
+        let utc = jiff::tz::TimeZone::UTC;
+        let sym = Symbol::bare("NYSE:KO");
+        // Weekdays from Monday 5 January 1970; Monday the 12th is a holiday.
+        let days: Vec<Bar> = (4..200i64)
+            .filter(|d| (d + 3) % 7 < 5 && *d != 11)
+            .map(|d| {
+                let c = 100.0 + (d * 7 % 13) as f64;
+                Bar {
+                    time: d * day,
+                    open: c - 1.0,
+                    high: c + (d % 5) as f64,
+                    low: c - 2.0 - (d % 3) as f64,
+                    close: c,
+                    quote_volume: None,
+                    volume: d as f64,
+                }
+            })
+            .collect();
+        // On the first day after that holiday, a Wednesday, a Monday, two in
+        // one month, and one in the newest week (Thursday 16 July).
+        let divs: Vec<(i64, f64)> = [12, 48, 95, 127, 141, 196].map(|d| (d * day, 2.5)).to_vec();
+        let close = |a: &[Bar], b: &[Bar]| {
+            assert_eq!(a.len(), b.len());
+            for (a, b) in a.iter().zip(b) {
+                let near = |x: f64, y: f64| (x - y).abs() < 1e-9;
+                assert!(
+                    a.time == b.time
+                        && near(a.open, b.open)
+                        && near(a.high, b.high)
+                        && near(a.low, b.low)
+                        && near(a.close, b.close)
+                        && a.volume == b.volume,
+                    "{a:?} {b:?}"
+                );
+            }
+        };
+        for tf in ["2D", "1W", "2W", "1M", "3M"] {
+            let tf = Timeframe::parse(tf).unwrap();
+            let make = |d: &[Bar]| crate::resample::resample_on(d, tf, &utc, crate::hub::day_starts(&sym));
+            let bars = make(&days);
+            let want = make(&dividend_adjust(&days, &divs, &utc));
+            let get = |bars: &[Bar], days: &[Bar]| dividend_adjust_by_days(&sym, bars, tf, days, &divs, &[]);
+            close(&get(&bars, &days), &want);
+            // The newest alone, as each tick brings it.
+            close(&get(&bars[bars.len() - 1..], &days), &want[want.len() - 1..]);
+            // A replay's end: nothing after it counts.
+            let k = bars.len() / 2;
+            let till = days.partition_point(|d| d.time < bars[k].time);
+            let past = make(&dividend_adjust(&days[..till], &divs, &utc));
+            close(&get(&bars[..k], &days), &past);
+            // No days, or none that go with them: scaled whole, as ever.
+            close(&get(&bars, &[]), &dividend_adjust(&bars, &divs, &utc));
+        }
+        // The week moved on since its days came: up to a new high, and down.
+        let week = Timeframe::parse("1W").unwrap();
+        let bars = resample(&days, week, &utc);
+        let now = bars[bars.len() - 1];
+        for price in [150.0, 50.0] {
+            let b = Bar {
+                close: price,
+                high: now.high.max(price),
+                low: now.low.min(price),
+                ..now
+            };
+            let a = dividend_adjust_by_days(&sym, &[b], week, &days, &divs, &[])[0];
+            assert_eq!(a.close, price);
+            assert!(a.high == price || a.low == price, "{a:?}");
+            assert!(a.open < now.open);
+        }
+    }
+
+    /// With EXT, four hours hold their own half hours, and hourly bars only
+    /// from before there are any, none twice.
+    #[test]
+    fn long_extended_bars_take_over_from_hours() {
+        let min = 60_000;
+        // Tuesday 2 June 2026, 4:00 in New York.
+        let four = 1_780_387_200_000i64;
+        let bar = |time, volume| Bar {
+            time,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            quote_volume: None,
+            volume,
+        };
+        // 4:00 to 9:00, then from 9:30, then from 16:00, as Yahoo has them.
+        let day = |from: i64| -> Vec<Bar> {
+            let at = (0..6)
+                .map(|i| i * 60)
+                .chain((0..7).map(|i| 330 + i * 60))
+                .chain((12..16).map(|i| i * 60));
+            at.map(|m| bar(from + m * min, 1.0)).collect()
+        };
+        let next = four + 24 * 60 * min;
+        let hours: Vec<Bar> = day(four).into_iter().chain(day(next)).collect();
+        assert_eq!(hours_until(&hours, i64::MIN, next), day(four));
+        // The bar before the open is over at 9:30.
+        assert_eq!(hours_until(&hours, four, four + 330 * min).len(), 6);
+        assert_eq!(hours_until(&hours, four, four + 320 * min).len(), 5);
+        let halves = (0..32).map(|i| bar(next + i * 30 * min, 0.5));
+        let mut all = hours_until(&hours, i64::MIN, next);
+        all.extend(halves);
+        let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        let made = crate::resample::resample_on(&all, Timeframe::parse("4h").unwrap(), &ny, crate::resample::Day::Us);
+        let h = |b: &Bar| ((b.time - four) / 3_600_000, b.volume);
+        let got: Vec<_> = made.iter().map(h).collect();
+        assert_eq!(got[4..], [(24, 4.0), (28, 4.0), (32, 4.0), (36, 4.0)]);
+        assert_eq!(got[..4].iter().map(|x| x.0).collect::<Vec<_>>(), [0, 4, 8, 12]);
     }
 
     #[test]

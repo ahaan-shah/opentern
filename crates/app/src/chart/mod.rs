@@ -2350,12 +2350,18 @@ impl Chart {
     /// A tick into the bars; the studies are stepped by `settle`.
     fn tick_bars(&mut self, bar: Bar) {
         let following = self.following();
-        // The newest bars are never scaled (no dividend comes after them).
         match self.raw.last_mut() {
             Some(last) if last.time == bar.time => *last = bar,
             Some(last) if last.time > bar.time => return,
             _ => self.raw.push(bar),
         }
+        // The newest bar is never scaled (no dividend comes after it), but
+        // for the days of a longer one before a dividend inside it.
+        let bar = if self.adjusts_by_days() {
+            self.adjust(&[bar])[0]
+        } else {
+            bar
+        };
         let bar = match self.style.transform(&[]) {
             style::Transform::None => bar,
             style::Transform::HeikinAshi => {
@@ -2470,9 +2476,49 @@ impl Chart {
 
     /// The bars to show: raw, or adjusted for dividends.
     fn adjusted(&self) -> Vec<Bar> {
-        match self.adjusts() {
-            Some(c) => opentern_data::yahoo::dividend_adjust(&self.raw, &c.dividends, &self.sym_tz),
-            None => self.raw.clone(),
+        self.adjust(&self.raw)
+    }
+
+    /// Some of its bars, adjusted for dividends when they are. Bars longer
+    /// than a day need the days for one inside them; scaled whole until
+    /// those are in (`App::lend_daily`).
+    fn adjust(&self, bars: &[Bar]) -> Vec<Bar> {
+        use opentern_data::yahoo::{dividend_adjust, dividend_adjust_by_days};
+        let Some(c) = self.adjusts() else { return bars.to_vec() };
+        match self.daily.as_ref().filter(|(id, _)| *id == self.symbol.id) {
+            Some((_, d)) if self.adjusts_by_days() => {
+                dividend_adjust_by_days(&self.symbol, bars, self.tf, &d.bars, &c.dividends, &c.splits)
+            }
+            _ => dividend_adjust(bars, &c.dividends, &self.sym_tz),
+        }
+    }
+
+    /// Whether ADJ needs the symbol's days: its bars are longer.
+    pub(crate) fn adjusts_by_days(&self) -> bool {
+        let day = self.tf.unit == opentern_core::Unit::Day && self.tf.count <= 1;
+        !self.tf.is_intraday() && !day && self.adjusts().is_some()
+    }
+
+    /// The newest dividend its bars reach, when `adjusts_by_days`.
+    pub(crate) fn newest_dividend(&self) -> Option<i64> {
+        let c = self.adjusts().filter(|_| self.adjusts_by_days())?;
+        c.dividends.last().map(|d| d.0)
+    }
+
+    /// The symbol's days came in, or moved on.
+    pub(crate) fn days_came(&mut self, had: Option<&[Bar]>) {
+        if !self.adjusts_by_days() {
+            return;
+        }
+        let now = self.daily.as_ref().map_or(&[][..], |(_, d)| &d.bars[..]);
+        let ends = |b: &[Bar]| (b.first().map(|b| b.time), b.last().map(|b| b.time));
+        if had.is_none_or(|h| ends(h) != ends(now)) {
+            self.rebuild();
+            self.touch();
+        } else if !self.replaying()
+            && let Some(last) = self.raw.last().copied()
+        {
+            self.tick(last);
         }
     }
 

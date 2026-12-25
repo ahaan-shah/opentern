@@ -110,6 +110,126 @@ fn two_charts_share_a_live_feed() {
     assert!(t[1].len() > n + 5, "it goes on alone");
 }
 
+/// The newest bars of a symbol, as a script asks for them.
+fn fetched(hub: &Hub, id: &str, tf: &str, count: usize, like: opentern_data::hub::Like) -> Vec<opentern_core::Bar> {
+    let mut symbol = Symbol::bare(id);
+    symbol.timezone = "America/New_York".into();
+    hub.send(Request::Fetch {
+        seq: 77,
+        symbol,
+        tf: Timeframe::parse(tf).unwrap(),
+        count,
+        like,
+    });
+    let until = Instant::now() + Duration::from_secs(60);
+    while Instant::now() < until {
+        for e in hub.poll() {
+            if let Event::Fetched { seq: 77, result, .. } = e {
+                return result.unwrap();
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("no {tf} bars of {id}");
+}
+
+/// Longer candles with EXT on Yahoo are its 5-minute bars put together, as
+/// far back as half hours go, and go on before that from hourly ones.
+#[test]
+#[ignore]
+fn yahoo_long_candles_with_ext() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+    let ext = || opentern_data::hub::Like {
+        ext: true,
+        adjust: None,
+    };
+    let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+    let five = fetched(&hub, "NASDAQ:AAPL", "5m", 20_000, ext());
+    for tf in ["2h", "4h"] {
+        let want = opentern_data::resample::resample_on(
+            &five,
+            Timeframe::parse(tf).unwrap(),
+            &ny,
+            opentern_data::resample::Day::Us,
+        );
+        // Twice: fresh, and from the cache.
+        for _ in 0..2 {
+            let got = fetched(&hub, "NASDAQ:AAPL", tf, 5000, ext());
+            assert!(got.windows(2).all(|w| w[0].time < w[1].time));
+            let (mut same, mut off, mut missing) = (0, 0, 0);
+            // (The first day may be cut, the last bar still forming.)
+            for w in want.iter().skip(8).rev().skip(1) {
+                match got.iter().find(|g| g.time == w.time) {
+                    Some(g) if (g.close / w.close - 1.0).abs() < 5e-4 => same += 1,
+                    Some(_) => off += 1,
+                    None => missing += 1,
+                }
+            }
+            let back = (want[0].time - got[0].time) / 86_400_000;
+            println!(
+                "{tf}: {} bars, {back} days before the 5m; {same} same, {off} off, {missing} missing",
+                got.len()
+            );
+            assert!(same > 100 && off + missing <= same / 50 && back > 400);
+        }
+    }
+}
+
+/// ADJ on weeks and months from Yahoo's days: the same as putting adjusted
+/// days together.
+#[test]
+#[ignore]
+fn yahoo_weeks_adjusted_by_days() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+    let mut ko = Symbol::bare("NYSE:KO");
+    ko.timezone = "America/New_York".into();
+    let c = opentern_data::yahoo::Yahoo::default().corporate(&ko).unwrap();
+    let days = fetched(&hub, &ko.id, "1D", 20_000, Default::default());
+    for tf in ["1W", "1M", "3M"] {
+        let bars = fetched(&hub, &ko.id, tf, 5000, Default::default());
+        let adjust = opentern_data::hub::Adjust {
+            dividends: c.dividends.clone(),
+            splits: c.splits.clone(),
+        };
+        let like = opentern_data::hub::Like {
+            ext: false,
+            adjust: Some(Arc::new(adjust)),
+        };
+        let want = fetched(&hub, &ko.id, tf, 5000, like);
+        let lists = (&c.dividends[..], &c.splits[..]);
+        let t = Timeframe::parse(tf).unwrap();
+        let at = Instant::now();
+        let got = opentern_data::yahoo::dividend_adjust_by_days(&ko, &bars, t, &days, lists.0, lists.1);
+        let took = at.elapsed();
+        let whole = opentern_data::yahoo::dividend_adjust(&bars, &c.dividends, &jiff::tz::TimeZone::UTC);
+        let far = |a: &[opentern_core::Bar]| {
+            let of = |a: &opentern_core::Bar, b: &opentern_core::Bar| {
+                let r = |x: f64, y: f64| (x / y - 1.0).abs();
+                r(a.open, b.open)
+                    .max(r(a.high, b.high))
+                    .max(r(a.low, b.low))
+                    .max(r(a.close, b.close))
+            };
+            assert_eq!(a.len(), want.len());
+            let all: Vec<f64> = a.iter().zip(&want).map(|(a, b)| of(a, b)).collect();
+            (
+                all.iter().filter(|x| **x > 1e-3).count(),
+                all.iter().copied().fold(0.0, f64::max),
+            )
+        };
+        println!(
+            "{tf}: {} bars, {} dividends, {took:?}; (off, worst) {:?}, whole {:?}",
+            bars.len(),
+            lists.0.len(),
+            far(&got),
+            far(&whole)
+        );
+        assert!(far(&got).1 < 1e-6);
+    }
+}
+
 /// EXT on Yahoo (the source with no keys): AAPL's 5-minute bars include
 /// pre-market and after hours with EXT on, and none with it off; NVDA's
 /// with EXT have no stray prints left (148 wild wicks before trimming).

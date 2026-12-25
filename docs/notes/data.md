@@ -31,8 +31,18 @@ dividends and splits. Weeks and months are then built from adjusted days: a divi
 Wednesday moves that week's Monday and Tuesday only. `Adjust::id` is the list's fingerprint.
 **A daily bar's stamp is its date** (`yahoo::dater`): read as a moment, 00:00 UTC is the
 evening before in New York, so ADJ scaled the ex-date's own bar on US daily charts, and a
-split was looked for a day late (fixed Dec 2026). A weekly or monthly chart's own bars are
-still scaled whole.
+split was looked for a day late (fixed Dec 2026).
+**ADJ on a chart of 2D, weeks or months** needs the days too: `App::daily_need` asks for them
+(the feed built-ins read, `Chart::daily`) and `yahoo::dividend_adjust_by_days` rebuilds the
+bars a dividend falls in, the forming one on every tick as well; scaled whole until the days
+are in. For ADJ alone they're refreshed only until they reach the newest dividend, and while
+its bar is the newest. KO's weeks, months and quarters equal its adjusted days put together
+(`yahoo_weeks_adjusted_by_days`, live).
+**Yahoo's candles of 2h and more with EXT** come from half hours (`Yahoo::extended_long`):
+its hourly bars start again at 9:30, so the 8:00 candle of 4h had 12:00 to 12:30 in it. Half
+hours go back 60 days; before that it's hourly bars still, in one series cached as
+`<id>#long#ext` (so half hours seen once are kept). `yahoo_long_candles_with_ext` (live)
+compares them with 5m bars.
 
 **Currency pairs quote to a tenth of a pip:** `opentern_core::forex_tick` (5 decimals,
 3 for yen pairs) for pairs from Yahoo search, `Symbol::bare("FX:…")` and OANDA; the
