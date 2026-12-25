@@ -195,6 +195,27 @@ impl App {
         }
     }
 
+    /// Asks for a hotlist when it's due: every minute while something shows
+    /// it. How long until it's due again.
+    pub(crate) fn ask_hotlist(&mut self, list: HotList) -> Duration {
+        let k = entry(&mut self.lists.hot, &list);
+        let hot = &mut self.lists.hot[k].1;
+        if hot.wait(60).is_zero() {
+            // Prices from a while ago aren't shown while the new ones come.
+            if hot.came.is_some_and(|at| at.elapsed() >= crate::chart::STALE_AFTER) {
+                hot.got = None;
+            }
+            self.lists.seq += 1;
+            hot.ask(HOT_SEQ + self.lists.seq);
+            self.hub.send(Request::Hotlist {
+                seq: hot.seq,
+                market: list.0,
+                kind: list.1,
+            });
+        }
+        hot.wait(60)
+    }
+
     pub(crate) fn hotlists_widget(&mut self, ui: &mut Ui, t: &Theme) {
         let sd = &mut self.side;
         let markets = [
@@ -216,25 +237,10 @@ impl App {
         crate::shell::small_buttons(ui, t, "hot-kind", &mut sd.kind, &kinds[..if india { 2 } else { 3 }]);
         // Every minute while open.
         let list = (sd.market, sd.kind);
-        let k = entry(&mut self.lists.hot, &list);
-        let hot = &mut self.lists.hot[k].1;
-        if hot.wait(60).is_zero() {
-            // Prices from a while ago aren't shown while the new ones come.
-            if hot.came.is_some_and(|at| at.elapsed() >= crate::chart::STALE_AFTER) {
-                hot.got = None;
-            }
-            self.lists.seq += 1;
-            hot.ask(HOT_SEQ + self.lists.seq);
-            self.hub.send(Request::Hotlist {
-                seq: hot.seq,
-                market: list.0,
-                kind: list.1,
-            });
-        }
-        ui.ctx().request_repaint_after(hot.wait(60));
+        ui.ctx().request_repaint_after(self.ask_hotlist(list));
         ui.add_space(6.0);
         let mut open = None;
-        match &hot.got {
+        match self.lists.hot(list) {
             None => {
                 ui.label(egui::RichText::new(tr("Loading…")).color(t.text3));
             }

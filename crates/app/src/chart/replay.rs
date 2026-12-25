@@ -99,6 +99,44 @@ impl Chart {
         self.data_version += 1;
     }
 
+    /// Starts the replay at the bar a date falls on (there's always one left
+    /// to step to).
+    pub(super) fn replay_at(&mut self, t: i64) {
+        if self.replay.as_ref().is_some_and(|r| !r.full.is_empty()) {
+            let full = self.replay.as_ref().map(|r| r.full.clone()).unwrap_or_default();
+            self.raw = full;
+            self.rebuild();
+        }
+        let i = self.bar_from(t).min(self.bars.len().saturating_sub(2));
+        self.replay_from(i);
+    }
+
+    /// One bar back, paused. False at the first one.
+    pub fn replay_back(&mut self) -> bool {
+        let Some(r) = self.replay.as_mut().filter(|r| !r.selecting) else {
+            return false;
+        };
+        r.playing = false;
+        if r.cut < 2 {
+            return false;
+        }
+        r.cut -= 1;
+        self.raw = r.full[..r.cut].to_vec();
+        self.data_version += 1;
+        let (right, last) = (self.view.right, self.last_index());
+        self.rebuild();
+        // The view goes along, as it does forwards.
+        self.view.right = right + self.last_index() - last;
+        true
+    }
+
+    /// Plays or pauses the replay.
+    pub fn replay_play(&mut self) {
+        if let Some(r) = self.replay.as_mut().filter(|r| !r.selecting) {
+            r.playing = !r.playing && r.cut < r.full.len();
+        }
+    }
+
     /// One bar forward. False when there are none left.
     pub fn replay_step(&mut self) -> bool {
         let Some(r) = self.replay.as_mut() else { return false };
@@ -210,11 +248,11 @@ pub fn controls(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
     let left_text = trf!("{left} left");
     let picking = selecting && !has_full;
     let w = if picking {
-        PAD + BTN + RULE + measure(hint, theme::regular(12.5)) + 12.0 + BTN + PAD
+        PAD + (BTN + GAP) * 2.0 - GAP + RULE + measure(hint, theme::regular(12.5)) + 12.0 + BTN + PAD
     } else {
-        PAD + BTN
+        PAD + (BTN + GAP) * 2.0 - GAP
             + RULE
-            + (BTN + GAP) * 2.0
+            + (BTN + GAP) * 3.0
             + speed_w
             + RULE
             + BTN
@@ -248,20 +286,29 @@ pub fn controls(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
             .vline(cx, bar.y_range().shrink(PAD + 6.0), Stroke::new(1.0, t.border));
         *x += RULE - GAP;
     };
-    let icon = |ui: &mut Ui, x: &mut f32, glyph: &str, tip: &str, on: bool, id: &str| -> bool {
+    let press = |ui: &mut Ui, x: &mut f32, glyph: &str, tip: &str, on: bool, id: &str| {
         let r = Rect::from_min_size(pos2(*x, top), vec2(BTN, BTN));
         *x = r.right() + GAP;
         let resp = ui.interact(r, Id::new(("replay", key, id)), Sense::click());
         if let Some(b) = ["play", "step", "close"].into_iter().find(|b| *b == id) {
             cursor::mark(ui, Spot::Replay(b), r);
         }
-        crate::widgets::tool_button_look(ui, t, resp, glyph, tip, on).clicked()
+        crate::widgets::tool_button_look(ui, t, resp, glyph, tip, on)
+    };
+    let icon = |ui: &mut Ui, x: &mut f32, glyph: &str, tip: &str, on: bool, id: &str| {
+        press(ui, x, glyph, tip, on, id).clicked()
     };
     if icon(ui, &mut x, ph::SCISSORS, tr("Select bar"), selecting, "select")
         && let Some(r) = chart.replay.as_mut()
     {
         r.selecting = !r.selecting;
         r.playing = false;
+    }
+    let date = press(ui, &mut x, ph::CALENDAR_BLANK, tr("Start from a date"), false, "date");
+    super::goto::picker(&date, chart, t, true);
+    if chart.replay.is_none() {
+        // It loads the history first.
+        return;
     }
     rule(ui, &mut x);
     if picking {
@@ -277,6 +324,12 @@ pub fn controls(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
             chart.replay = None;
         }
         return;
+    }
+    if icon(ui, &mut x, ph::SKIP_BACK, tr("Back one bar"), false, "back") {
+        if let Some(r) = chart.replay.as_mut() {
+            r.selecting = false;
+        }
+        chart.replay_back();
     }
     let (glyph, tip) = if playing {
         (ph::PAUSE, tr("Pause"))

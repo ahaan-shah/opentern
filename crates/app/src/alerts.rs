@@ -139,6 +139,10 @@ pub struct Alerts {
     pub watcher: crate::watcher::Watcher,
     /// The Alerts panel shows what fired instead of the alerts.
     pub history: bool,
+    /// No sounds: alerts still fire, are logged and sent.
+    pub quiet: bool,
+    /// None is watched until they're woken.
+    pub snoozed: bool,
     /// An alert's row clicked once (its id, symbol and when): its chart
     /// opens once a double-click, which edits it instead, can't follow.
     open_soon: Option<(i64, String, f64)>,
@@ -148,6 +152,11 @@ pub struct Alerts {
     /// Alerts as they are in `list` but not in the store: saving them failed.
     pub(crate) unsaved: HashSet<i64>,
 }
+
+/// The two switches above the list, in the store (the background process
+/// keeps to them too).
+const QUIET: &str = "alerts_quiet";
+const SNOOZED: &str = "alerts_snoozed";
 
 /// An alert the list shows as Triggered: a once-only alert that fired
 /// and turned itself off (an expired one shows as Expired instead).
@@ -593,6 +602,8 @@ impl Alerts {
             away: false,
             watcher: crate::watcher::Watcher::new(scripts),
             history: false,
+            quiet: store.value(QUIET).is_some_and(|v| v == "1"),
+            snoozed: store.value(SNOOZED).is_some_and(|v| v == "1"),
             open_soon: None,
             list_pass: 0,
             unsaved: HashSet::new(),
@@ -645,6 +656,30 @@ impl Alerts {
             && old.failures != a.failures
         {
             let _ = self.save(store, a);
+        }
+    }
+
+    /// Sounds off or on, for every alert.
+    pub(crate) fn set_quiet(&mut self, store: &mut opentern_core::Store, on: bool) {
+        self.quiet = on;
+        let _ = store.set_value(QUIET, if on { "1" } else { "0" });
+        if on {
+            crate::sound::stop_all();
+        }
+    }
+
+    /// Stops watching, or starts again from what's there now: what crossed
+    /// in between doesn't fire.
+    pub(crate) fn set_snoozed(&mut self, store: &mut opentern_core::Store, on: bool) {
+        self.snoozed = on;
+        let _ = store.set_value(SNOOZED, if on { "1" } else { "0" });
+        self.fed.clear();
+        self.subs.clear();
+        self.seen.clear();
+        self.since.clear();
+        self.list.iter_mut().for_each(|(_, w)| *w = Watch::default());
+        if on {
+            crate::sound::stop_all();
         }
     }
 
@@ -727,6 +762,9 @@ impl Alerts {
         mut probe: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64) -> crate::watcher::Probe,
     ) -> Vec<Hit> {
         use crate::watcher::Probe;
+        if self.snoozed {
+            return Vec::new();
+        }
         let now = now_ms();
         let mut fire: Vec<Hit> = Vec::new();
         let mut expired = Vec::new();
@@ -896,7 +934,7 @@ impl Alerts {
                 title: format!("Opentern: {name}"),
                 body,
                 notify: a.notify,
-                sound: a.sound.then(|| crate::sound::for_alert(store, &a)),
+                sound: (a.sound && !self.quiet).then(|| crate::sound::for_alert(store, &a)),
                 away: self.away,
                 webhook: a.webhook.clone(),
                 telegram: a.telegram,
@@ -1475,7 +1513,7 @@ impl App {
             .list
             .iter()
             .map(|(a, _)| a)
-            .filter(|a| a.active && !self.on_chart(a))
+            .filter(|a| a.active && !self.alerts.snoozed && !self.on_chart(a))
             .cloned()
             .collect();
         let hub = self.hub.sender();
@@ -1497,7 +1535,7 @@ impl App {
             .alerts
             .list
             .iter()
-            .filter(|(a, _)| a.active && self.on_chart(a))
+            .filter(|(a, _)| a.active && !self.alerts.snoozed && self.on_chart(a))
             .map(|(a, _)| (a.id, self.chart_probe(a, now)))
             .collect();
         let fire = self
@@ -1541,7 +1579,7 @@ impl App {
         let body = shown(&f.symbol, &f.message);
         let id = self.alerts.list[i].0.id;
         self.claude_alert_fired(id, &f.name, &body);
-        let rings = self.alerts.list[i].0.sound;
+        let rings = self.alerts.list[i].0.sound && !self.alerts.quiet;
         self.notify_alert_fired(&f.name, &body, rings.then_some(id), (id, f.symbol.clone()));
         self.egui_ctx.request_repaint();
     }
@@ -1607,7 +1645,7 @@ impl App {
         self.refresh_alert_context();
         let Some(lock) = self.app_lock.take() else { return };
         drop(lock);
-        let active = self.alerts.list.iter().any(|(a, _)| a.active);
+        let active = !self.alerts.snoozed && self.alerts.list.iter().any(|(a, _)| a.active);
         let importing = opentern_core::transfer::pending(self.store.dir());
         if active && !importing && crate::daemon::background_on(&self.store) && !crate::app::headless() {
             crate::daemon::spawn(self.store.dir(), self.demo);
@@ -1659,6 +1697,29 @@ impl App {
                 {
                     self.alerts.history = true;
                 }
+                if !self.alerts.list.is_empty() {
+                    let switch = |ui: &mut Ui, id: &str| {
+                        let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
+                        ui.interact(r, ui.id().with(id), Sense::click())
+                    };
+                    let (quiet, snoozed) = (self.alerts.quiet, self.alerts.snoozed);
+                    let (glyph, tip) = match snoozed {
+                        true => (ph::MOON_STARS, tr("Resume all")),
+                        false => (ph::MOON, tr("Snooze all")),
+                    };
+                    let r = switch(ui, "snooze-all");
+                    if crate::widgets::live_button(ui, t, r, glyph, tip, snoozed, 1.0).clicked() {
+                        self.alerts.set_snoozed(&mut self.store, !snoozed);
+                    }
+                    let (glyph, tip) = match quiet {
+                        true => (ph::SPEAKER_SLASH, tr("Turn sounds back on")),
+                        false => (ph::SPEAKER_HIGH, tr("Quiet: alerts fire without a sound")),
+                    };
+                    let r = switch(ui, "quiet-all");
+                    if crate::widgets::live_button(ui, t, r, glyph, tip, quiet, 1.0).clicked() {
+                        self.alerts.set_quiet(&mut self.store, !quiet);
+                    }
+                }
             });
         });
         ui.add_space(6.0);
@@ -1673,6 +1734,7 @@ impl App {
         let mut edit = None;
         let mut delete = None;
         let mut toggle = None;
+        let mut sound = None;
         let mut clicked = None;
         let now = now_ms();
         // ↑ ↓ walk the alerts, Enter shows the chart.
@@ -1709,6 +1771,8 @@ impl App {
                 );
                 let (state, c) = if a.expired(now) {
                     (tr("Expired"), t.text3)
+                } else if a.active && self.alerts.snoozed {
+                    (tr("Snoozed"), t.text3)
                 } else if a.active {
                     (tr("Active"), t.pos)
                 } else if is_triggered(a, now) {
@@ -1720,7 +1784,8 @@ impl App {
                 // ticker, then its state: each line its own step down, with
                 // room above and below. With neither, the ticker is the title.
                 let (y1, y2, y3) = (r.top() + 19.0, r.top() + 38.0, r.top() + 55.0);
-                p.circle_filled(pos2(r.left() + 13.0, y1), 3.5, c);
+                let dot = crate::motion::tween_color(ui.ctx(), ui.id().with((a.id, "dot")), c, 0.25);
+                p.circle_filled(pos2(r.left() + 13.0, y1), 3.5, dot);
                 let ticker = a.symbol.rsplit(':').next().unwrap_or(&a.symbol);
                 let (name, what) = match title(a) {
                     Some(m) => (m.to_string(), condition_on(ticker, &a.condition)),
@@ -1731,7 +1796,7 @@ impl App {
                     None => what,
                 };
                 // Clear of the buttons that show on hover.
-                let room = r.width() - 28.0 - if inside { 84.0 } else { 8.0 };
+                let room = r.width() - 28.0 - if inside { 112.0 } else { 8.0 };
                 let font = theme::medium(13.5);
                 let name = crate::format::elide_to(p, &name, &font, room);
                 p.text(pos2(r.left() + 26.0, y1), Align2::LEFT_CENTER, name, font, t.text);
@@ -1744,10 +1809,10 @@ impl App {
                     if more > 0 { format!("{one} +{more}") } else { one }
                 });
                 let (line, c) = match (self.alerts.watcher.error(a.id), failed) {
-                    _ if a.active && self.waits_for_interval(a) => {
+                    _ if a.active && !self.alerts.snoozed && self.waits_for_interval(a) => {
                         (trf!("Paused until the chart is back on {}", a.tf), t.warn)
                     }
-                    (Some(e), _) if a.active => (trm(e).into_owned(), t.warn),
+                    (Some(e), _) if a.active && !self.alerts.snoozed => (trm(e).into_owned(), t.warn),
                     // A way of telling you that didn't work last time (issue #44).
                     (_, Some(f)) => (f, t.warn),
                     _ => (trf!("{state} · {} · fired {}×", tr(a.freq.name()), a.fired), t.text3),
@@ -1772,34 +1837,31 @@ impl App {
                     theme::regular(11.5),
                     c,
                 );
-                if inside {
-                    // Pause/resume, edit and delete, on hover.
+                if hover > 0.0 {
+                    // Sound, pause/resume, edit and delete, on hover.
+                    let pause = match a.active {
+                        true => (ph::PAUSE, tr("Pause"), 0),
+                        false => (ph::PLAY, tr("Resume"), 0),
+                    };
+                    let sounds = match a.sound {
+                        true => (ph::SPEAKER_HIGH, tr("Quiet: fires without a sound"), 3),
+                        false => (ph::SPEAKER_SLASH, tr("Turn its sound on"), 3),
+                    };
                     let mut x = r.right() - 4.0;
-                    for (glyph, what) in [
-                        (crate::icons::ph::TRASH, 2),
-                        (crate::icons::ph::PENCIL_SIMPLE, 1),
-                        (
-                            if a.active {
-                                crate::icons::ph::PAUSE
-                            } else {
-                                crate::icons::ph::PLAY
-                            },
-                            0,
-                        ),
+                    for (glyph, tip, what) in [
+                        (ph::TRASH, tr("Delete"), 2),
+                        (ph::PENCIL_SIMPLE, tr("Edit"), 1),
+                        pause,
+                        sounds,
                     ] {
                         let br = egui::Rect::from_center_size(pos2(x - 13.0, y1), vec2(26.0, 26.0));
                         x -= 28.0;
                         let b = ui.interact(br, ui.id().with((a.id, what)), Sense::click());
-                        let col = crate::motion::with_alpha(
-                            crate::motion::lerp_color(t.text2, t.text, crate::motion::hover(&b)),
-                            hover,
-                        );
-                        ui.painter()
-                            .text(br.center(), Align2::CENTER_CENTER, glyph, theme::regular(14.0), col);
-                        if b.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        if crate::widgets::live_button(ui, t, b, glyph, tip, false, hover).clicked() {
                             match what {
                                 0 => toggle = Some(a.id),
                                 1 => edit = Some(a.id),
+                                3 => sound = Some(a.id),
                                 _ => delete = Some(a.id),
                             }
                         }
@@ -1846,6 +1908,16 @@ impl App {
             a.active = !a.active;
             if a.active && a.expired(now) {
                 a.expires = None;
+            }
+            self.save_alert(a);
+        }
+        if let Some(id) = sound
+            && let Some((a, _)) = self.alerts.list.iter().find(|(a, _)| a.id == id)
+        {
+            let mut a = a.clone();
+            a.sound = !a.sound;
+            if !a.sound {
+                crate::sound::stop(id);
             }
             self.save_alert(a);
         }
@@ -1998,6 +2070,116 @@ mod tests {
         // Telegram's own words, with the token taken out.
         let token = "123:SECRET";
         assert!(!clip(&format!("Unauthorized for bot{token}").replace(token, "…")).contains("SECRET"));
+    }
+
+    fn above(price: f64) -> Alert {
+        Alert {
+            symbol: "BINANCE:BTCUSDT".into(),
+            condition: Condition::Price {
+                op: opentern_engine::alerts::Op::Crossing,
+                value: price,
+            },
+            freq: Freq::EveryTime,
+            active: true,
+            sound: true,
+            webhook: "https://example.invalid/hook".into(),
+            ..Alert::default()
+        }
+    }
+
+    /// Quiet takes only the sound away: it fires, is logged, and goes to
+    /// the webhook as before.
+    #[test]
+    fn quiet_alerts_still_fire_and_are_sent() {
+        let mut d = crate::drive::Driver::new("alert-quiet");
+        d.app.save_alert(above(100.0));
+        let (tx, rx) = unbounded();
+        d.app.alerts.tx = Some(tx);
+        let fire = |d: &mut crate::drive::Driver| {
+            d.app.fire_alert(0, String::new(), None);
+            rx.recv().unwrap()
+        };
+        assert!(fire(&mut d).sound.is_some());
+        d.app.alerts.set_quiet(&mut d.app.store, true);
+        let sent = fire(&mut d);
+        assert!(sent.sound.is_none() && sent.webhook.ends_with("/hook"));
+        assert_eq!((d.app.alerts.log.len(), d.app.alerts.list[0].0.fired), (2, 2));
+        // Kept for the next launch, and the background process.
+        let again = Alerts::load(&d.app.store, d.app.scripts_dir());
+        assert!(again.quiet && !again.snoozed);
+        // One alert of its own.
+        d.app.alerts.set_quiet(&mut d.app.store, false);
+        let mut a = d.app.alerts.list[0].0.clone();
+        a.sound = false;
+        d.app.save_alert(a);
+        assert!(fire(&mut d).sound.is_none());
+    }
+
+    /// Snoozed, nothing is watched; woken, what crossed meanwhile doesn't
+    /// fire, and what crosses after does.
+    #[test]
+    fn snoozed_alerts_wake_up_fresh() {
+        let mut d = crate::drive::Driver::new("alert-snooze");
+        d.app.save_alert(above(100.0));
+        let look = |d: &mut crate::drive::Driver, price: f64| {
+            let see =
+                |_: &Alert, _: &mut crate::watcher::Watcher, now| crate::watcher::Probe::Values(price, 100.0, now);
+            d.app.alerts.evaluate(&mut d.app.store, see).len()
+        };
+        assert_eq!((look(&mut d, 90.0), look(&mut d, 110.0)), (0, 1));
+        d.app.alerts.set_snoozed(&mut d.app.store, true);
+        assert_eq!((look(&mut d, 90.0), look(&mut d, 110.0), look(&mut d, 90.0)), (0, 0, 0));
+        d.frame(vec![]);
+        assert!(d.app.alerts.watcher.symbols().next().is_none(), "nothing is followed");
+        d.app.alerts.set_snoozed(&mut d.app.store, false);
+        assert_eq!((look(&mut d, 110.0), look(&mut d, 90.0)), (0, 1));
+    }
+
+    /// The switches above the list and the buttons on a row.
+    #[test]
+    fn the_panels_buttons_do_what_they_say() {
+        use crate::icons::ph;
+        let mut d = crate::drive::Driver::new("alert-buttons");
+        d.app.save_alert(above(1.0));
+        d.app.layout.widget = Some(crate::shell::Widget::Alerts);
+        for _ in 0..12 {
+            d.frame(vec![]);
+        }
+        let press = |d: &mut crate::drive::Driver, at: egui::Pos2| {
+            d.click(at);
+            for _ in 0..40 {
+                d.frame(vec![]);
+            }
+        };
+        // Snooze all and Quiet are left of History, 26 wide each.
+        let history = d.text_rect(ph::CLOCK_COUNTER_CLOCKWISE).unwrap().center();
+        // (The drawing tools have a bin of their own, far to the left.)
+        let bins = d.text_rects(ph::TRASH).into_iter().map(|r| r.center().x - history.x);
+        let step = bins.filter(|x| *x > 0.0).fold(f32::MAX, f32::min);
+        let (snooze, quiet) = (history - vec2(step, 0.0), history - vec2(2.0 * step, 0.0));
+        press(&mut d, quiet);
+        assert!(d.app.alerts.quiet);
+        press(&mut d, snooze);
+        assert!(d.app.alerts.snoozed && d.texts().iter().any(|s| s.contains("Snoozed")));
+        press(&mut d, snooze);
+        press(&mut d, quiet);
+        assert!(!d.app.alerts.snoozed && !d.app.alerts.quiet);
+        // The row's, under the pointer.
+        let row = d
+            .text_rects("BTCUSDT")
+            .into_iter()
+            .max_by(|a, b| a.top().total_cmp(&b.top()));
+        d.move_to(row.unwrap().center());
+        for _ in 0..12 {
+            d.frame(vec![]);
+        }
+        let pause = d.text_rect(ph::PAUSE).unwrap().center();
+        press(&mut d, pause - vec2(28.0, 0.0));
+        assert!(!d.app.alerts.list[0].0.sound);
+        press(&mut d, pause);
+        assert!(!d.app.alerts.list[0].0.active);
+        assert!(d.texts().iter().any(|s| s.contains("Stopped")));
+        assert_eq!(d.app.panics, 0);
     }
 
     /// A way of telling the person that failed shows on the alert's row,

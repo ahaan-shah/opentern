@@ -941,6 +941,22 @@ impl App {
                 self.move_alert(id, price);
                 text(format!("Moved it to {price}."))
             }
+            "quiet" | "snooze_all" => {
+                let on = flag(a, "on").unwrap_or(true);
+                if st(a, "action") == "quiet" {
+                    self.alerts.set_quiet(&mut self.store, on);
+                    text(match on {
+                        true => "Alerts fire without a sound now; they're still logged and sent.",
+                        false => "Alerts sound again.",
+                    })
+                } else {
+                    self.alerts.set_snoozed(&mut self.store, on);
+                    text(match on {
+                        true => "Every alert is snoozed: none is watched until they're resumed.",
+                        false => "Alerts are watched again.",
+                    })
+                }
+            }
             "delete_all" => {
                 if flag(a, "confirm") != Some(true) {
                     return Some(error(

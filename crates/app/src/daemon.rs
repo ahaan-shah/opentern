@@ -169,7 +169,7 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
         .unwrap_or_else(|| dir.join("scripts"));
     let mut alerts = Alerts::load(&store, scripts);
     alerts.away = true;
-    if !alerts.list.iter().any(|(a, _)| a.active) {
+    if alerts.snoozed || !alerts.list.iter().any(|(a, _)| a.active) {
         return 0;
     }
     let (wake_tx, wake_rx) = crossbeam_channel::bounded::<()>(1);

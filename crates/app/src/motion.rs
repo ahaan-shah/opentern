@@ -182,6 +182,15 @@ pub fn toggle(ctx: &Context, id: Id, on: bool, dur: f32) -> f32 {
     tween_eased(ctx, id, if on { 1.0 } else { 0.0 }, dur, smooth)
 }
 
+/// A colour that eases to a new one.
+pub fn tween_color(ctx: &Context, id: Id, to: Color32, dur: f32) -> Color32 {
+    let mut out = [0u8; 4];
+    for (k, c) in to.to_array().into_iter().enumerate() {
+        out[k] = tween(ctx, id.with(k), f32::from(c), dur).round().clamp(0.0, 255.0) as u8;
+    }
+    Color32::from_rgba_premultiplied(out[0], out[1], out[2], out[3])
+}
+
 /// How far a widget's hover look has eased in, 0–1.
 pub fn hover(resp: &egui::Response) -> f32 {
     hover_if(resp, resp.hovered())

@@ -1590,6 +1590,8 @@ impl App {
                         self.show_range(r);
                     }
                 }
+                let open = std::mem::take(&mut self.go_to_open);
+                crate::chart::goto::button(ui, &mut self.chart, t, open);
             });
         });
     }

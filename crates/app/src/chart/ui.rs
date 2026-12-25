@@ -607,6 +607,7 @@ fn show_as(
     if !chart.bars.is_empty() {
         let done = chart.status != Status::Loading;
         chart.fit_range(plot_all.width(), done);
+        chart.land(plot_all.width());
     }
 
     // ---- horizontal map and visible range
@@ -2487,6 +2488,9 @@ fn show_as(
         && let Some(g) = geos.first()
     {
         super::replay::controls(ui, chart, t, g.rect);
+    }
+    if let Some(g) = geos.first() {
+        super::goto::progress(ui, chart, t, g.rect);
     }
     if placing
         && cui

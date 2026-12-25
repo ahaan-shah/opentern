@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- **The Screener keeps itself up to date** (issue #156): it runs when you open it and then follows live prices, indicators and filters included, while volumes, highs and lows refresh in the background. Symbols you add to the list join by themselves. Press Run only when you change the list, the interval or an indicator.
+- **Hotlists in the Screener:** run it on the crypto, US or Indian gainers, losers or volume leaders. The symbols change as the market does.
+- **Go to date:** the calendar after the date ranges (`Alt G`) takes the chart to a day, a range or the oldest candle, loading history on the way.
+- **Start a replay from a date** or from the oldest candle, and step back a candle. While it runs, `Shift ↓` plays and pauses, and `Shift ←` and `Shift →` step.
+- **Quiet and Snooze all** in the Alerts panel: Quiet turns off the sounds while alerts still fire, are logged and reach your webhook, Telegram and email. Snooze all pauses every alert until you resume them. Each alert has its own Quiet too.
 - **Your own intervals keep a place in the intervals menu** (issue #157): type one there or straight on the chart, say 6h or 3M, and it gets a row like the others, with a star that puts it in the top bar. The × on its row takes it out again. Thanks to JakeHPark for this and the next three.
 - **Show a drawing on this interval and below** (issue #159): Visibility has "1h and below" beside "1h and above".
 - **Several lines of text on drawings** (issue #160): Shift+Enter starts a new line. Drag the bar at the side of a text or a callout to set its width, and the text wraps to it; **Wrap text** in the drawing's bar turns that on and off. The agent can do both.

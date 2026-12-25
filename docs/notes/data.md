@@ -674,6 +674,12 @@ asked again at once.
   `page_back_at_once`'s threads): its next request fails with
   `limits::STOPPED`, and the session says nothing more.
 
+**Refreshes nobody waits for** (`hub::spare`, Dec 2026; the live Screener): one budget
+for the whole app and each service, a quarter of its rate (Yahoo: 20 a minute), after whatever
+is queued, and nothing while a service is limiting us or in the minute after. Yahoo's price
+polling slows down past 300 symbols (`yahoo_every`), so it never asks more than 30 times
+a minute.
+
 ## One Yahoo price feed (0.2.13, Nov 2026)
 - **The quote worker's threads** (`hub::quote_worker`, issue #52, Dec
   2026): each source runs on a thread of its own, so a slow one never

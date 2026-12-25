@@ -1290,6 +1290,44 @@ pub(crate) fn yahoo_routed(sym: &Symbol) -> bool {
     }
 }
 
+/// Whether a refresh of `sym`'s bars nobody is waiting for may go now (its
+/// turn is then taken); else how long until it may be asked about again.
+/// One budget for the whole app, whatever asks: such refreshes get a part
+/// of each service's limit, after the charts and everything else.
+pub fn spare(sym: &Symbol) -> std::result::Result<(), Duration> {
+    if DEMO.load(std::sync::atomic::Ordering::Relaxed) {
+        return Ok(());
+    }
+    // A formula's or an index's bars are its legs'.
+    let (_, legs) = quote_legs(vec![sym.clone()]);
+    let mut needs: Vec<(&'static crate::limits::Service, i64)> = Vec::new();
+    for l in &legs {
+        let s = crate::limits::of_source(&source_of(l));
+        match needs.iter_mut().find(|(x, _)| std::ptr::eq(*x, s)) {
+            Some((_, n)) => *n += 1,
+            None => needs.push((s, 1)),
+        }
+    }
+    crate::limits::spare(&needs, crate::provider::now_ms()).map_err(|ms| Duration::from_millis(ms as u64))
+}
+
+/// Which service `sym`'s bars come from.
+fn source_of(sym: &Symbol) -> String {
+    if let Some(f) = crate::pricefeed::feed_of(sym) {
+        return f.to_string();
+    }
+    if opentern_core::oi_perp(&sym.id).is_some() {
+        return sym.exchange().to_lowercase();
+    }
+    let c = creds().read().unwrap_or_else(|e| e.into_inner());
+    match (sym.exchange(), Market::of_exchange(sym.exchange())) {
+        ("OANDA", _) => "oanda".into(),
+        ("IBKR", _) => "ibkr".into(),
+        (_, Some(m)) => format!("{:?}", c.source(m)).to_lowercase(),
+        _ => "yahoo".into(),
+    }
+}
+
 /// A pair's two latest daily bars, for its quote stream
 /// (`pricefeed`): today's start, open and close, and the day before's
 /// close.
@@ -2037,15 +2075,22 @@ struct YahooQuotes {
     round: Option<Instant>,
 }
 
+/// How often `n` Yahoo symbols are asked for while they trade (ms): a
+/// request takes 20, and a long list (a screen over an index) slows down
+/// rather than ask more than 30 times a minute.
+fn yahoo_every(n: usize) -> i64 {
+    QUOTE_EVERY.max(n.div_ceil(20) as i64 * 2_000)
+}
+
 impl YahooQuotes {
-    fn due(&self, s: &Symbol, now: i64) -> bool {
+    fn due(&self, s: &Symbol, now: i64, every: i64) -> bool {
         let Some(&at) = self.tried.get(&s.id) else {
             return true;
         };
         let m = opentern_core::calendar::Market::of(s);
         let age = now - at;
         age >= QUOTE_SHUT
-            || (age >= QUOTE_EVERY
+            || (age >= every
                 && (opentern_core::calendar::near_trading(m, now)
                     || opentern_core::calendar::closed_between(m, at, now)))
     }
@@ -2135,10 +2180,11 @@ impl YahooQuotes {
         }
         // Symbols a keyed provider serves (keys can change while running)
         // are the worker's other loop's.
+        let every = yahoo_every(self.syms.iter().filter(|s| yahoo_routed(s)).count());
         let due: Vec<Symbol> = self
             .syms
             .iter()
-            .filter(|s| yahoo_routed(s) && self.due(s, now))
+            .filter(|s| yahoo_routed(s) && self.due(s, now, every))
             .cloned()
             .collect();
         if due.is_empty() {
@@ -3195,6 +3241,28 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Yahoo's prices slow down for long lists: never more than 30
+    /// requests a minute, whatever a screen runs on.
+    #[test]
+    fn long_lists_of_stocks_are_asked_for_less_often() {
+        assert_eq!((yahoo_every(1), yahoo_every(300)), (30_000, 30_000));
+        assert_eq!(yahoo_every(500), 50_000);
+        for n in [1usize, 60, 301, 500, 2_000] {
+            let a_minute = n.div_ceil(20) as f64 * 60_000.0 / yahoo_every(n) as f64;
+            assert!(a_minute <= 30.0, "{n}: {a_minute}");
+        }
+    }
+
+    #[test]
+    fn a_refresh_counts_against_the_service_its_bars_come_from() {
+        let of = |id: &str| source_of(&Symbol::bare(id));
+        assert_eq!(of("BINANCE:BTCUSDT"), "binance");
+        assert_eq!(of("BINANCE:BTCUSDT.P"), "binance-perp");
+        assert_eq!(of("IBKR:AAPL"), "ibkr");
+        assert_eq!(of("NASDAQ:AAPL"), "yahoo");
+        assert_eq!(of("NSE:TCS"), "yahoo");
+    }
 
     /// Issue #137: three charts of a symbol opening at once ask once.
     #[test]

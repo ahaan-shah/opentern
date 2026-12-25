@@ -49,7 +49,15 @@ pub(crate) struct Service {
     strikes: AtomicUsize,
     /// The next free send time (ms).
     next: Mutex<i64>,
+    /// The least time between two refreshes nobody is waiting for (ms):
+    /// they only get a part of what the service allows.
+    spare_gap: i64,
+    /// When the next such refresh may go (ms).
+    spare_next: Mutex<i64>,
 }
+
+/// The least `spare_gap`, however much a service allows.
+const SPARE_MIN: i64 = 250;
 
 fn never(_: &serde_json::Value) -> bool {
     false
@@ -66,7 +74,33 @@ impl Service {
             until: AtomicI64::new(0),
             strikes: AtomicUsize::new(0),
             next: Mutex::new(0),
+            // A quarter of the service's pace.
+            spare_gap: if gap * 4 > SPARE_MIN { gap * 4 } else { SPARE_MIN },
+            spare_next: Mutex::new(0),
         }
+    }
+
+    const fn spare_every(mut self, ms: i64) -> Service {
+        self.spare_gap = ms;
+        self
+    }
+
+    /// How long until a refresh nobody is waiting for may go (ms; 0: now).
+    /// It gives way to everything else: a pause, the easing after one, and
+    /// requests already queued.
+    fn spare_wait(&self, now: i64) -> i64 {
+        let until = self.until.load(Ordering::Relaxed);
+        if until != 0 && now < until + EASE {
+            return until + EASE - now;
+        }
+        let queued = *self.next.lock().unwrap_or_else(|e| e.into_inner()) - now;
+        let queued = if queued > self.gap.max(250) { queued } else { 0 };
+        let turn = *self.spare_next.lock().unwrap_or_else(|e| e.into_inner()) - now;
+        queued.max(turn).max(0)
+    }
+
+    fn spare_take(&self, now: i64, requests: i64) {
+        *self.spare_next.lock().unwrap_or_else(|e| e.into_inner()) = now + self.spare_gap * requests;
     }
 
     pub(crate) const fn first_pause(mut self, ms: i64) -> Service {
@@ -181,8 +215,9 @@ fn bitfinex_body(v: &serde_json::Value) -> bool {
 // gaps keep well inside them, since the charts, the watchlist and search
 // all share them.
 /// Yahoo publishes none; it blocks bursts (issue #137: several charts
-/// asking at the same moment), so requests leave a little apart.
-pub(crate) static YAHOO: Service = Service::new("Yahoo", 100);
+/// asking at the same moment), so requests leave a little apart, and
+/// refreshes in the background at most 20 a minute.
+pub(crate) static YAHOO: Service = Service::new("Yahoo", 100).spare_every(3_000);
 /// Spot: 6,000 weight a minute; a page of klines weighs 2.
 static BINANCE: Service = Service::new("Binance", 25);
 /// Futures: 2,400 weight a minute; a page of 1,000 klines weighs 10.
@@ -219,6 +254,44 @@ static ALPACA: Service = Service::new("Alpaca", 300);
 static OANDA: Service = Service::new("OANDA", 10);
 /// 25 a second, 250 a minute.
 static UPSTOX: Service = Service::new("Upstox", 240);
+
+/// A gateway on this computer: IBKR allows 60 history requests per 10
+/// minutes.
+static GATEWAY: Service = Service::new("IBKR", 0).spare_every(15_000);
+
+/// Whether refreshes nobody is waiting for may go to these services now
+/// (with how many requests each); if so their turns are taken, else how
+/// long to wait (ms).
+pub(crate) fn spare(needs: &[(&'static Service, i64)], now: i64) -> std::result::Result<(), i64> {
+    let wait = needs.iter().map(|(s, _)| s.spare_wait(now)).max().unwrap_or(0);
+    if wait > 0 {
+        return Err(wait);
+    }
+    for (s, n) in needs {
+        s.spare_take(now, *n);
+    }
+    Ok(())
+}
+
+/// The service a symbol's bars come from, by its source's name.
+pub(crate) fn of_source(source: &str) -> &'static Service {
+    match source {
+        "binance" => &BINANCE,
+        "binance-perp" => &BINANCE_FUTURES,
+        "bybit" | "bybit-perp" => &BYBIT,
+        "okx" => &OKX,
+        "coinbase" => &COINBASE,
+        "kraken" => &KRAKEN,
+        "bitfinex" => &BITFINEX,
+        "gemini" => &GEMINI,
+        "hyperliquid" => &HYPERLIQUID,
+        "alpaca" => &ALPACA,
+        "oanda" => &OANDA,
+        "upstox" => &UPSTOX,
+        "ibkr" => &GATEWAY,
+        _ => &YAHOO,
+    }
+}
 
 /// The host and port of a URL ("https://api.bybit.com/v5/…" →
 /// "api.bybit.com").
@@ -413,6 +486,39 @@ mod tests {
             service("https://api.bybit.com/v5/market/kline?x=1"),
             &BYBIT
         ));
+    }
+
+    /// Refreshes in the background keep to a part of the pace, and stand
+    /// back for a pause and for requests somebody is waiting for.
+    #[test]
+    fn refreshes_in_the_background_only_get_what_is_spare() {
+        static YAHOO: Service = Service::new("Yahoo", 100).spare_every(3_000);
+        static KRAKEN: Service = Service::new("Kraken", 1_000);
+        let t = 9_000_000;
+        // An hour of asking every 50 ms: 20 a minute get through.
+        let sent = (0..72_000)
+            .filter(|k| spare(&[(&YAHOO, 1)], t + k * 50).is_ok())
+            .count();
+        assert_eq!(sent, 1_200);
+        let t = t + 3_700_000;
+        // One that takes three requests waits three turns after.
+        assert_eq!(spare(&[(&YAHOO, 3)], t), Ok(()));
+        assert_eq!(spare(&[(&YAHOO, 1)], t), Err(9_000));
+        // Both services have to be free, and neither's turn is used up.
+        assert_eq!(spare(&[(&YAHOO, 1), (&KRAKEN, 1)], t), Err(9_000));
+        assert_eq!(spare(&[(&KRAKEN, 1)], t), Ok(()));
+        // A chart's downloads are queued: they go first.
+        let t = t + 60_000;
+        for _ in 0..20 {
+            YAHOO.hold(t).unwrap();
+        }
+        assert_eq!(spare(&[(&YAHOO, 1)], t), Err(2_000));
+        assert_eq!(spare(&[(&YAHOO, 1)], t + 1_900), Ok(()));
+        // Nothing at all while paused, nor in the minute after.
+        let t = t + 60_000;
+        YAHOO.limited(t, None);
+        assert_eq!(spare(&[(&YAHOO, 1)], t), Err(PAUSE_FIRST + EASE));
+        assert_eq!(spare(&[(&YAHOO, 1)], t + PAUSE_FIRST + EASE), Ok(()));
     }
 
     #[test]

@@ -96,12 +96,12 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "replay",
-        short: "Bar replay. Actions: start, step, play, pause, stop, status.",
+        short: "Bar replay. Actions: start, step, back, play, pause, stop, status.",
         from: &["replay"],
     },
     Public {
         name: "alerts",
-        short: "Alerts on a price, % move, drawing, indicator or script, for a symbol or a watchlist. Actions: list, create (e.g. {value: 60000, op: crossing}; or change_pct, drawing, indicator), edit, delete, pause, resume, move, delete_all.",
+        short: "Alerts on a price, % move, drawing, indicator or script. Actions: list, create (e.g. {value: 60000, op: crossing}; or change_pct, drawing, indicator), edit, delete, pause, resume, move, quiet, snooze_all, delete_all.",
         from: &["alerts"],
     },
     Public {
@@ -116,7 +116,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "strategy",
-        short: "A strategy on the chart. Actions: report (metrics and the latest trades; the default), settings (capital, sizing, commission, …).",
+        short: "A strategy on the chart. Actions: report (the default), settings (capital, sizing, commission, …).",
         from: &["strategy_report", "strategy_settings"],
     },
     Public {

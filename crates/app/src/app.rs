@@ -84,6 +84,8 @@ pub struct App {
     pub quotes: HashMap<String, (f64, f64)>,
     /// When each symbol's quote last arrived (`watchlists::stale_quote`).
     pub quote_at: HashMap<String, std::time::Instant>,
+    /// The date ranges' calendar opens with the next frame (its shortcut).
+    pub(crate) go_to_open: bool,
     /// Delisted pairs already announced this run (`pair_replaced`).
     pub replaced_told: std::collections::HashSet<String>,
     /// US stocks' pre-market or after-hours prices, per symbol id.
@@ -431,6 +433,7 @@ impl App {
             import_seq: 0,
             quotes: HashMap::new(),
             quote_at: HashMap::new(),
+            go_to_open: false,
             replaced_told: Default::default(),
             extended: HashMap::new(),
             follow: Default::default(),
@@ -880,11 +883,16 @@ impl App {
             } else if part == "invert" {
                 // The price scale upside down.
                 self.chart.invert = true;
+            } else if matches!(part, "go-to" | "go-to:range") {
+                self.go_to_open = true;
             } else if part == "calendar" {
                 // The first date picker opens itself (`widgets::date_picker`).
             } else if part == "alerts" {
                 // Two price alerts with the default look: on the scale only.
                 self.still_alerts = true;
+            } else if part == "alerts-quiet" {
+                // Quiet and snoozed, not saved.
+                (self.alerts.quiet, self.alerts.snoozed) = (true, true);
             } else if part == "alert-lines" || part == "alert-lines:menu" {
                 self.still_alert_lines = true;
                 self.still_alerts = true;
@@ -3388,7 +3396,11 @@ impl App {
                     pressed: true,
                     modifiers,
                     ..
-                } if self.keys.action(crate::keys::Chord::new(key, modifiers)).is_some() => {
+                } if self
+                    .keys
+                    .action(crate::keys::Chord::new(key, modifiers))
+                    .is_some_and(|a| self.chart.replaying() || !crate::keys::Action::REPLAY.contains(&a)) =>
+                {
                     let types = key.name().chars().count() == 1;
                     if types && !modifiers.command && !modifiers.alt && !modifiers.ctrl {
                         shortcut_texts += 1;
@@ -3445,6 +3457,14 @@ impl App {
         match a {
             Action::Alert => self.open_alert_dialog(None),
             Action::ResetView => self.chart.reset_view(),
+            Action::GoToDate => self.go_to_open = true,
+            Action::ReplayPlay => self.chart.replay_play(),
+            Action::ReplayBack => {
+                self.chart.replay_back();
+            }
+            Action::ReplayForward => {
+                self.chart.replay_step();
+            }
             Action::Snapshot => self.take_snapshot(crate::snapshot::Snap::Save),
             Action::Watch => self.watch_chart_symbol(),
             Action::Overview => {
@@ -3925,6 +3945,7 @@ impl App {
         self.poll_funding();
         self.alert_lines();
         self.poll_other_charts();
+        self.poll_going();
         self.each_desk(App::poll_screener);
         self.poll_list_import();
         self.tend_indices();

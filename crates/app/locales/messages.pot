@@ -74,6 +74,9 @@ msgstr ""
 msgid "%b %-d"
 msgstr ""
 
+msgid "%b %Y"
+msgstr ""
+
 msgid "%b '%y"
 msgstr ""
 
@@ -888,6 +891,9 @@ msgid "BOP"
 msgstr ""
 
 msgid "Back"
+msgstr ""
+
+msgid "Back one bar"
 msgstr ""
 
 msgid "Back to alerts"
@@ -2088,9 +2094,6 @@ msgstr ""
 msgid "Create a watchlist or an index first"
 msgstr ""
 
-msgid "Create a watchlist or an index to run the screener"
-msgstr ""
-
 msgid "Create alert"
 msgstr ""
 
@@ -3181,7 +3184,13 @@ msgstr ""
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr ""
 
+msgid "Go"
+msgstr ""
+
 msgid "Go back to the desk"
+msgstr ""
+
+msgid "Go to date"
 msgstr ""
 
 msgid "Go to line"
@@ -3999,6 +4008,9 @@ msgid "Loaded {0} of {1}…"
 msgstr ""
 
 msgid "Loading commands"
+msgstr ""
+
+msgid "Loading history · {at}"
 msgstr ""
 
 msgid "Loading models"
@@ -5208,6 +5220,12 @@ msgstr ""
 msgid "Older"
 msgstr ""
 
+msgid "Older history didn't load. Try again."
+msgstr ""
+
+msgid "Oldest"
+msgstr ""
+
 msgid "On"
 msgstr ""
 
@@ -5803,6 +5821,9 @@ msgstr ""
 msgid "Play"
 msgstr ""
 
+msgid "Play or pause"
+msgstr ""
+
 msgid "Plot"
 msgstr ""
 
@@ -5925,6 +5946,9 @@ msgstr ""
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr ""
 
+msgid "Prices are live, volumes from the last {0} min"
+msgstr ""
+
 msgid "Prices received."
 msgstr ""
 
@@ -6017,6 +6041,12 @@ msgid "Quarterly"
 msgstr ""
 
 msgid "Quicker chart controls"
+msgstr ""
+
+msgid "Quiet: alerts fire without a sound"
+msgstr ""
+
+msgid "Quiet: fires without a sound"
 msgstr ""
 
 msgid "Quieter when markets are shut"
@@ -6457,6 +6487,12 @@ msgid "Restore panel"
 msgstr ""
 
 msgid "Restore|window"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
+
+msgid "Resume all"
 msgstr ""
 
 msgid "Resyncing"
@@ -7254,6 +7290,12 @@ msgstr ""
 msgid "Snapshots"
 msgstr ""
 
+msgid "Snooze all"
+msgstr ""
+
+msgid "Snoozed"
+msgstr ""
+
 msgid "Sold"
 msgstr ""
 
@@ -7372,6 +7414,9 @@ msgid "Start a replay at {0}"
 msgstr ""
 
 msgid "Start again"
+msgstr ""
+
+msgid "Start from a date"
 msgstr ""
 
 #, message
@@ -7747,6 +7792,12 @@ msgid "That price isn't valid."
 msgstr ""
 
 msgid "That watchlist has no symbols."
+msgstr ""
+
+msgid "That's a lot of bars. A longer interval goes back further."
+msgstr ""
+
+msgid "That's as far back as its history goes on this interval."
 msgstr ""
 
 msgid "That's too much text for a list."
@@ -8233,6 +8284,9 @@ msgstr ""
 msgid "Tuesday"
 msgstr ""
 
+msgid "Turn its sound on"
+msgstr ""
+
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr ""
 
@@ -8243,6 +8297,9 @@ msgid "Turn on to trade from the ladder (paper only)"
 msgstr ""
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+msgstr ""
+
+msgid "Turn sounds back on"
 msgstr ""
 
 msgid "Turn the price scale upside down from its right-click menu, or with Alt I."

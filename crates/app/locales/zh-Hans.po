@@ -74,6 +74,9 @@ msgstr "%y年%-m月%-d日 %a %H:%M:%S"
 msgid "%b %-d"
 msgstr "%-m月%-d日"
 
+msgid "%b %Y"
+msgstr "%Y年%-m月"
+
 msgid "%b '%y"
 msgstr "%y年%-m月"
 
@@ -889,6 +892,9 @@ msgstr ""
 
 msgid "Back"
 msgstr "返回"
+
+msgid "Back one bar"
+msgstr "后退一根 K 线"
 
 msgid "Back to alerts"
 msgstr "返回警报"
@@ -2088,9 +2094,6 @@ msgstr "创建"
 msgid "Create a watchlist or an index first"
 msgstr "请先创建自选列表或指数"
 
-msgid "Create a watchlist or an index to run the screener"
-msgstr "创建自选列表或指数后即可运行筛选器"
-
 msgid "Create alert"
 msgstr "创建警报"
 
@@ -3181,8 +3184,14 @@ msgstr "在样式标签页中，颜色和宽度旁边可以为每条指标线选
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail、Outlook 等多数邮箱需要应用专用密码：请在账户的安全设置中创建。"
 
+msgid "Go"
+msgstr "转到"
+
 msgid "Go back to the desk"
 msgstr "返回工作台"
+
+msgid "Go to date"
+msgstr "跳转到日期"
 
 msgid "Go to line"
 msgstr "转到行"
@@ -4000,6 +4009,9 @@ msgstr "已加载 {0}/{1}…"
 
 msgid "Loading commands"
 msgstr "正在加载命令"
+
+msgid "Loading history · {at}"
+msgstr "正在加载历史数据 · {at}"
 
 msgid "Loading models"
 msgstr "正在加载模型"
@@ -5208,6 +5220,12 @@ msgstr "确定"
 msgid "Older"
 msgstr "更早"
 
+msgid "Older history didn't load. Try again."
+msgstr "更早的历史数据未能加载，请重试。"
+
+msgid "Oldest"
+msgstr "最早"
+
 msgid "On"
 msgstr "开"
 
@@ -5803,6 +5821,9 @@ msgstr "计划"
 msgid "Play"
 msgstr "播放"
 
+msgid "Play or pause"
+msgstr "播放或暂停"
+
 msgid "Plot"
 msgstr "绘图线"
 
@@ -5925,6 +5946,9 @@ msgstr "价格和仓位大小"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "休市期间每 5 分钟获取一次价格，Yahoo 限制请求时 Opentern 会主动退让。"
 
+msgid "Prices are live, volumes from the last {0} min"
+msgstr "价格实时更新，成交量为最近 {0} 分钟内的数据"
+
 msgid "Prices received."
 msgstr "已收到价格。"
 
@@ -6018,6 +6042,12 @@ msgstr "每季"
 
 msgid "Quicker chart controls"
 msgstr "更快捷的图表控件"
+
+msgid "Quiet: alerts fire without a sound"
+msgstr "静音：警报触发时不发出声音"
+
+msgid "Quiet: fires without a sound"
+msgstr "静音：触发时不发出声音"
 
 msgid "Quieter when markets are shut"
 msgstr "休市时更安静"
@@ -6458,6 +6488,12 @@ msgstr "还原面板"
 
 msgid "Restore|window"
 msgstr "还原"
+
+msgid "Resume"
+msgstr "恢复"
+
+msgid "Resume all"
+msgstr "全部恢复"
 
 msgid "Resyncing"
 msgstr "重新同步中"
@@ -7254,6 +7290,12 @@ msgstr "快照已保存"
 msgid "Snapshots"
 msgstr "快照"
 
+msgid "Snooze all"
+msgstr "全部暂停"
+
+msgid "Snoozed"
+msgstr "已暂停"
+
 msgid "Sold"
 msgstr "卖出"
 
@@ -7373,6 +7415,9 @@ msgstr "从 {0} 开始回放"
 
 msgid "Start again"
 msgstr "重新开始"
+
+msgid "Start from a date"
+msgstr "从某个日期开始"
 
 #, message
 msgid "Started a helper: {0}"
@@ -7748,6 +7793,12 @@ msgstr "价格无效。"
 
 msgid "That watchlist has no symbols."
 msgstr "该自选列表中没有品种。"
+
+msgid "That's a lot of bars. A longer interval goes back further."
+msgstr "K 线太多了，更长的周期可以看到更早的数据。"
+
+msgid "That's as far back as its history goes on this interval."
+msgstr "该周期的历史数据最早只到这里。"
 
 msgid "That's too much text for a list."
 msgstr "文本太多，无法作为列表。"
@@ -8233,6 +8284,9 @@ msgstr "周二"
 msgid "Tuesday"
 msgstr "星期二"
 
+msgid "Turn its sound on"
+msgstr "开启声音"
+
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "在策略的属性中打开K线放大器，它的止损和限价单会沿着每根K线内的更小K线成交，与 TradingView 相同。"
 
@@ -8244,6 +8298,9 @@ msgstr "开启后可从价格阶梯交易（仅模拟）"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "在图表设置中打开盘前和盘后。现在也可来自 Interactive Brokers 和 Alpaca。"
+
+msgid "Turn sounds back on"
+msgstr "重新开启声音"
 
 msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
 msgstr "通过价格刻度的右键菜单或 Alt I 将其上下翻转。"

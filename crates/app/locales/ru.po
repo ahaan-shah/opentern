@@ -74,6 +74,9 @@ msgstr "%a %d %b '%y %H:%M:%S"
 msgid "%b %-d"
 msgstr "%-d %b"
 
+msgid "%b %Y"
+msgstr ""
+
 msgid "%b '%y"
 msgstr "%b '%y"
 
@@ -889,6 +892,9 @@ msgstr ""
 
 msgid "Back"
 msgstr "Назад"
+
+msgid "Back one bar"
+msgstr "Назад на один бар"
 
 msgid "Back to alerts"
 msgstr "Назад к оповещениям"
@@ -2088,9 +2094,6 @@ msgstr "Создать"
 msgid "Create a watchlist or an index first"
 msgstr "Сначала создайте список или индекс"
 
-msgid "Create a watchlist or an index to run the screener"
-msgstr "Создайте список или индекс, чтобы запустить скринер"
-
 msgid "Create alert"
 msgstr "Создать оповещение"
 
@@ -3181,8 +3184,14 @@ msgstr "Задайте каждой линии индикатора свой с�
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook и большинство служб требуют пароль приложения: создайте его в настройках безопасности своей учётной записи."
 
+msgid "Go"
+msgstr "Перейти"
+
 msgid "Go back to the desk"
 msgstr "Вернуться на стол"
+
+msgid "Go to date"
+msgstr "Перейти к дате"
 
 msgid "Go to line"
 msgstr "Перейти к строке"
@@ -4000,6 +4009,9 @@ msgstr "Загружено {0} из {1}…"
 
 msgid "Loading commands"
 msgstr "Загрузка команд"
+
+msgid "Loading history · {at}"
+msgstr "Загрузка истории · {at}"
 
 msgid "Loading models"
 msgstr "Загрузка моделей"
@@ -5208,6 +5220,12 @@ msgstr "ОК"
 msgid "Older"
 msgstr "Ранее"
 
+msgid "Older history didn't load. Try again."
+msgstr "Более старая история не загрузилась. Попробуйте ещё раз."
+
+msgid "Oldest"
+msgstr "Самый старый"
+
 msgid "On"
 msgstr "Вкл."
 
@@ -5803,6 +5821,9 @@ msgstr "План"
 msgid "Play"
 msgstr "Воспроизвести"
 
+msgid "Play or pause"
+msgstr "Воспроизвести или приостановить"
+
 msgid "Plot"
 msgstr "Линия"
 
@@ -5925,6 +5946,9 @@ msgstr "Цены и размер позиции"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "Пока рынок закрыт, цены запрашиваются раз в 5 минут, а когда Yahoo ограничивает запросы, Opentern делает паузу."
 
+msgid "Prices are live, volumes from the last {0} min"
+msgstr "Цены в реальном времени, объёмы за последние {0} мин"
+
 msgid "Prices received."
 msgstr "Цены получены."
 
@@ -6018,6 +6042,12 @@ msgstr "Квартальный"
 
 msgid "Quicker chart controls"
 msgstr "Удобнее управлять графиком"
+
+msgid "Quiet: alerts fire without a sound"
+msgstr "Тихо: оповещения срабатывают без звука"
+
+msgid "Quiet: fires without a sound"
+msgstr "Тихо: срабатывает без звука"
 
 msgid "Quieter when markets are shut"
 msgstr "Тише, когда рынки закрыты"
@@ -6458,6 +6488,12 @@ msgstr "Восстановить панель"
 
 msgid "Restore|window"
 msgstr "Восстановить"
+
+msgid "Resume"
+msgstr "Возобновить"
+
+msgid "Resume all"
+msgstr "Возобновить все"
 
 msgid "Resyncing"
 msgstr "Пересинхронизация"
@@ -7254,6 +7290,12 @@ msgstr "Снимок сохранён"
 msgid "Snapshots"
 msgstr "Снимки"
 
+msgid "Snooze all"
+msgstr "Приостановить все"
+
+msgid "Snoozed"
+msgstr "Приостановлено"
+
 msgid "Sold"
 msgstr "Продано"
 
@@ -7373,6 +7415,9 @@ msgstr "Начать воспроизведение с {0}"
 
 msgid "Start again"
 msgstr "Начать заново"
+
+msgid "Start from a date"
+msgstr "Начать с даты"
 
 #, message
 msgid "Started a helper: {0}"
@@ -7748,6 +7793,12 @@ msgstr "Недопустимая цена."
 
 msgid "That watchlist has no symbols."
 msgstr "В этом списке нет символов."
+
+msgid "That's a lot of bars. A longer interval goes back further."
+msgstr "Слишком много баров. Более длинный интервал охватывает больше истории."
+
+msgid "That's as far back as its history goes on this interval."
+msgstr "На этом интервале более ранней истории нет."
 
 msgid "That's too much text for a list."
 msgstr "Слишком много текста для списка."
@@ -8233,6 +8284,9 @@ msgstr "вт"
 msgid "Tuesday"
 msgstr "вторник"
 
+msgid "Turn its sound on"
+msgstr "Включить звук"
+
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "Включите Увеличение баров в Свойствах стратегии, и её стопы и лимиты исполняются по меньшим барам внутри каждого бара, как в TradingView."
 
@@ -8244,6 +8298,9 @@ msgstr "Включите, чтобы торговать из стакана (т�
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Включите премаркет и постмаркет в настройках графика. Теперь они приходят и от Interactive Brokers и Alpaca."
+
+msgid "Turn sounds back on"
+msgstr "Снова включить звуки"
 
 msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
 msgstr "Переверните ценовую шкалу через её контекстное меню или клавишами Alt I."

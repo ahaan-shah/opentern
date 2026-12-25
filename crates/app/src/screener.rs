@@ -14,6 +14,7 @@ use crate::theme::{self, Theme};
 use crate::tip::Tip;
 use crate::universe::Universe;
 use egui::{Align, Layout, Sense, Ui, vec2};
+use opentern_core::calendar::Market;
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
 use opentern_data::Request;
 use opentern_pine::Want;
@@ -22,6 +23,8 @@ use opentern_series::study::{Inputs, Value, sessions};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
+
+mod live;
 
 /// Bars fetched per symbol (enough for a 200 SMA with room to warm up).
 const BARS: usize = 400;
@@ -458,9 +461,55 @@ pub struct Row {
     pub forming: bool,
     pub error: Option<String>,
     pub done: bool,
+    market: Market,
+    /// Its bars, kept live (`live.rs`), and how often they've changed.
+    bars: Option<Arc<Vec<Bar>>>,
+    stamp: u64,
+    /// The `stamp` its columns are worked out for.
+    worked: u64,
+    /// When its bars are from, when they were last asked for, and when a
+    /// live price was last seen (ms).
+    fetched_at: i64,
+    asked_at: i64,
+    seen_at: i64,
+    /// A refresh of its bars is out.
+    out: bool,
+    /// Its bars are needed again soon.
+    due: bool,
+    /// Its newest bar was begun by a live price: the volume isn't known.
+    begun: bool,
+    /// Since when its live price has been on another footing (a split).
+    odd_at: i64,
+    /// Answers in a row that seemed older than what it has.
+    refused: u8,
 }
 
 impl Row {
+    fn new(symbol: Symbol, whole: bool) -> Row {
+        Row {
+            market: Market::of(&symbol),
+            symbol,
+            whole,
+            values: HashMap::new(),
+            series: HashMap::new(),
+            trend: Vec::new(),
+            forming: false,
+            error: None,
+            done: false,
+            bars: None,
+            stamp: 0,
+            worked: 0,
+            fetched_at: 0,
+            asked_at: 0,
+            seen_at: 0,
+            out: false,
+            due: false,
+            begun: false,
+            odd_at: 0,
+            refused: 0,
+        }
+    }
+
     pub fn get(&self, f: Field) -> f64 {
         self.values.get(&f).copied().unwrap_or(f64::NAN)
     }
@@ -516,22 +565,40 @@ impl Row {
 
 /// A computed row coming back from the thread pool.
 struct Computed {
-    run: u64,
+    pub(crate) run: u64,
     symbol: Symbol,
     bars: Arc<Vec<Bar>>,
+    /// The row's `stamp` those bars had.
+    stamp: u64,
     measured: Measured,
     error: Option<String>,
+}
+
+impl Computed {
+    fn new(run: u64, symbol: Symbol, bars: Arc<Vec<Bar>>, stamp: u64, r: Result<Measured, String>) -> Computed {
+        let (measured, error) = match r {
+            Ok(m) => (m, None),
+            Err(e) => (Measured::default(), Some(e)),
+        };
+        Computed {
+            run,
+            symbol,
+            bars,
+            stamp,
+            measured,
+            error,
+        }
+    }
 }
 
 /// The bars a run's Pine columns read besides each symbol's own.
 #[derive(Default)]
 struct Extra {
     feeds: opentern_pine::Feeds,
-    /// Every series asked for, by its key: its fetch, and whether the answer
-    /// came (bars or not).
-    asked: HashMap<String, (u64, bool)>,
-    /// Symbols that wait for some, with their bars.
-    held: Vec<(Symbol, Arc<Vec<Bar>>, Vec<String>)>,
+    /// Every series asked for, by its key.
+    asked: HashMap<String, live::Asked>,
+    /// Symbols that wait for some.
+    held: Vec<(Symbol, Vec<String>)>,
 }
 
 /// A run's fetches: up to this many symbols, then what their scripts read.
@@ -551,10 +618,17 @@ struct Measured {
 pub struct Screener {
     pub setup: ScreenSetup,
     pub rows: Vec<Row>,
+    /// What the rows were worked out for, and its Pine files as they were.
+    ran: Option<ScreenSetup>,
+    sources: HashMap<String, Option<String>>,
+    live: live::Live,
+    /// The rows' order while the pointer is on them: live numbers don't
+    /// move a row away from under it.
+    held: Option<Vec<String>>,
     /// Other workspaces' screens as they were left, results and all.
     shelf: Vec<Shelved>,
     /// The run whose answers are wanted (older ones are dropped).
-    run: u64,
+    pub(crate) run: u64,
     seq_base: u64,
     extra: Extra,
     pub(crate) pending: usize,
@@ -582,6 +656,7 @@ pub struct Screener {
 /// A screen that was run, while another workspace shows its own.
 struct Shelved {
     setup: ScreenSetup,
+    ran: Option<ScreenSetup>,
     rows: Vec<Row>,
     sort: (Field, bool),
     status: String,
@@ -604,11 +679,16 @@ impl Screener {
         let was = std::mem::replace(&mut self.setup, setup.clone());
         let rows = std::mem::take(&mut self.rows);
         let status = std::mem::take(&mut self.status);
+        let ran = self.ran.take();
+        self.live = Default::default();
+        self.held = None;
+        self.sources.clear();
         // (One still running is run again when it's back.)
         if self.pending == 0 && !rows.is_empty() {
             self.shelf.retain(|s| s.setup != was);
             self.shelf.push(Shelved {
                 setup: was,
+                ran,
                 rows,
                 sort: self.sort,
                 status,
@@ -626,7 +706,7 @@ impl Screener {
         (self.editing, self.panel, self.boxes, self.filters) = Default::default();
         if let Some(k) = self.shelf.iter().position(|s| s.setup == *setup) {
             let s = self.shelf.remove(k);
-            (self.rows, self.sort, self.status) = (s.rows, s.sort, s.status);
+            (self.rows, self.sort, self.status, self.ran) = (s.rows, s.sort, s.status, s.ran);
         }
     }
 
@@ -650,6 +730,10 @@ impl Screener {
             };
             if desc { o.reverse() } else { o }
         });
+        if let Some(held) = &self.held {
+            let place: HashMap<&str, usize> = held.iter().enumerate().map(|(k, id)| (id.as_str(), k)).collect();
+            rows.sort_by_key(|r| place.get(r.symbol.id.as_str()).copied().unwrap_or(usize::MAX));
+        }
         rows
     }
 
@@ -666,7 +750,7 @@ impl Screener {
     /// The symbols that pass the filters, in the table's order, once the
     /// run is done.
     pub(crate) fn matches(&self) -> Vec<Symbol> {
-        if self.pending > 0 {
+        if self.busy() {
             return Vec::new();
         }
         self.shown()
@@ -689,6 +773,10 @@ impl Default for Screener {
         Screener {
             setup: ScreenSetup::default(),
             rows: Vec::new(),
+            ran: None,
+            sources: HashMap::new(),
+            live: Default::default(),
+            held: None,
             shelf: Vec::new(),
             run: 0,
             seq_base: 1 << 40,
@@ -1051,27 +1139,31 @@ impl App {
         let whole = whole.map(|d| d.symbol());
         let index = whole.as_ref().map(|s| s.id.clone());
         let mut symbols = self.universe_symbols(&universe);
+        // A hotlist has to come in first (`live.rs`).
+        let listing = symbols.is_empty() && matches!(universe, Universe::Hotlist(_));
         symbols.splice(0..0, whole);
         self.screener.setup.universe = universe;
+        // The scripts as they are now: an edit shows with the next run.
+        let files = self.pine_columns().into_iter();
+        let sources = files.map(|f| (f.clone(), self.screen_source(&f))).collect();
         let sc = &mut self.screener;
+        sc.sources = sources;
+        sc.ran = Some(sc.setup.clone());
+        sc.held = None;
+        sc.live = Default::default();
+        (sc.live.tried, sc.live.listing) = (true, listing);
         sc.run += 1;
         sc.seq_base = (1 << 40) + sc.run * 10_000;
         sc.extra = Extra::default();
         sc.pending = symbols.len();
         sc.rows = symbols
             .iter()
-            .map(|s| Row {
-                symbol: s.clone(),
-                whole: index.as_ref() == Some(&s.id),
-                values: HashMap::new(),
-                series: HashMap::new(),
-                trend: Vec::new(),
-                forming: false,
-                error: None,
-                done: false,
-            })
+            .map(|s| Row::new(s.clone(), index.as_ref() == Some(&s.id)))
             .collect();
-        sc.status = msg!("Loading {} symbols…", symbols.len());
+        sc.status = match listing {
+            true => nt!("Loading…").into(),
+            false => msg!("Loading {} symbols…", symbols.len()),
+        };
         for (k, s) in symbols.into_iter().enumerate() {
             self.hub.send(Request::Fetch {
                 seq: self.screener.seq_base + k as u64,
@@ -1106,57 +1198,78 @@ impl App {
         }
         if seq >= sc.seq_base + EXTRA {
             // What scripts read: the symbols that waited for it go on.
-            let Some((key, a)) = sc.extra.asked.iter_mut().find(|(_, a)| a.0 == seq) else {
+            let Some((key, a)) = sc.extra.asked.iter_mut().find(|(_, a)| a.seq == seq) else {
                 return;
             };
-            a.1 = true;
+            let again = std::mem::replace(&mut a.done, true);
+            a.out = false;
             if let Ok(bars) = result {
                 let mut feeds = sc.extra.feeds.write().unwrap_or_else(|e| e.into_inner());
                 feeds.insert(key.clone(), Arc::new(bars));
+                sc.live.feeds |= again;
             }
-            let here = |k: &String| sc.extra.asked.get(k).is_none_or(|a| a.1);
+            let here = |k: &String| sc.extra.asked.get(k).is_none_or(|a| a.done);
             let ready: Vec<_> = sc
                 .extra
                 .held
-                .extract_if(.., |(_, _, keys)| keys.iter().all(here))
+                .extract_if(.., |(_, keys)| keys.iter().all(here))
                 .collect();
-            for (symbol, bars, _) in ready {
-                self.screen(symbol, Ok(bars));
+            for (symbol, _) in ready {
+                self.screen(symbol);
             }
             return;
         }
-        let Some(row) = sc.rows.iter().find(|r| r.symbol.id == id) else {
+        let Some(row) = sc.rows.iter_mut().find(|r| r.symbol.id == id) else {
             return;
         };
-        let symbol = row.symbol.clone();
-        self.screen(symbol, result.map(Arc::new));
+        if row.done || row.out || sc.pending == 0 {
+            return self.screener_refreshed(id, result);
+        }
+        match result {
+            Ok(bars) => {
+                let now = live::now_ms();
+                row.asked_at = now;
+                // (None at all is an error: `measure` says so.)
+                if !row.take_bars(bars, true, now) {
+                    row.bars = Some(Default::default());
+                }
+                let symbol = row.symbol.clone();
+                self.screen(symbol);
+            }
+            Err(e) => {
+                let (tx, symbol, run) = (sc.tx.clone(), row.symbol.clone(), sc.run);
+                row.asked_at = live::now_ms();
+                let _ = tx.send(Computed::new(run, symbol, Default::default(), row.stamp, Err(e)));
+                self.egui_ctx.request_repaint();
+            }
+        }
     }
 
     /// Measures one symbol on the thread pool.
-    fn screen(&self, symbol: Symbol, result: Result<Arc<Vec<Bar>>, String>) {
+    fn screen(&self, symbol: Symbol) {
         let sc = &self.screener;
+        let Some(row) = sc.rows.iter().find(|r| r.symbol.id == symbol.id) else {
+            return;
+        };
+        let (bars, stamp) = (row.bars.clone().unwrap_or_default(), row.stamp);
         let tf = Timeframe::parse(&sc.setup.tf).unwrap_or(Timeframe::parse("1D").expect("valid"));
         let jobs = self.screen_jobs(&symbol);
         let (tx, run) = (sc.tx.clone(), sc.run);
         let ctx = self.egui_ctx.clone();
         rayon::spawn(move || {
-            let bars = result.as_ref().map(Arc::clone).unwrap_or_default();
-            let (measured, error) = match result.and_then(|bars| {
-                std::panic::catch_unwind(|| measure(&bars, tf, &symbol, &jobs))
-                    .unwrap_or_else(|_| Err(nt!("The script crashed.").into()))
-            }) {
-                Ok(m) => (m, None),
-                Err(e) => (Measured::default(), Some(e)),
-            };
-            let _ = tx.send(Computed {
-                run,
-                symbol,
-                bars,
-                measured,
-                error,
-            });
+            let r = std::panic::catch_unwind(|| measure(&bars, tf, &symbol, &jobs))
+                .unwrap_or_else(|_| Err(nt!("The script crashed.").into()));
+            let _ = tx.send(Computed::new(run, symbol, bars, stamp, r));
             ctx.request_repaint();
         });
+    }
+
+    /// A Pine column's file as it is on disk.
+    fn screen_source(&self, file: &str) -> Option<String> {
+        if !opentern_core::transfer::stays_inside(file) {
+            return None;
+        }
+        std::fs::read_to_string(self.scripts_dir().join(file)).ok()
     }
 
     fn screen_jobs(&self, symbol: &Symbol) -> Vec<Job> {
@@ -1170,9 +1283,14 @@ impl App {
                     Some(m) => Job::Builtin(m, self.builtin_inputs(m, col), *plot),
                     None => Job::None,
                 },
-                ScreenScript::Pine(file, _) if !opentern_core::transfer::stays_inside(file) => Job::None,
-                ScreenScript::Pine(file, plot) => match std::fs::read_to_string(self.scripts_dir().join(file)) {
-                    Ok(src) => Job::Pine(Box::new(PineJob {
+                ScreenScript::Pine(file, plot) => match self
+                    .screener
+                    .sources
+                    .get(file)
+                    .cloned()
+                    .unwrap_or_else(|| self.screen_source(file))
+                {
+                    Some(src) => Job::Pine(Box::new(PineJob {
                         src,
                         file: file.clone(),
                         // Its requests read what this run fetches for
@@ -1184,7 +1302,7 @@ impl App {
                         plot: *plot,
                         inputs: col.inputs.clone(),
                     })),
-                    Err(_) => Job::None,
+                    None => Job::None,
                 },
             })
             .collect()
@@ -1325,49 +1443,71 @@ impl App {
             let key = want.key();
             let n = self.screener.extra.asked.len() as u64;
             match self.screener.extra.asked.get(&key) {
-                Some((_, true)) => continue,
+                Some(a) if a.done => continue,
                 Some(_) => {}
                 None if n >= 10_000 - EXTRA => continue,
                 None => {
-                    let seq = self.screener.seq_base + EXTRA + n;
-                    self.screener.extra.asked.insert(key.clone(), (seq, false));
-                    self.hub.send(Request::Fetch {
-                        seq,
+                    let a = live::Asked {
+                        seq: self.screener.seq_base + EXTRA + n,
+                        done: false,
                         symbol: self.feed_symbol(&want.symbol),
                         tf: want.tf,
                         count: crate::feeds::bars_needed(&c.bars, tf, want.tf),
                         like: crate::feeds::like_of(want.cut),
+                        at: live::now_ms(),
+                        out: true,
+                    };
+                    self.hub.send(Request::Fetch {
+                        seq: a.seq,
+                        symbol: a.symbol.clone(),
+                        tf: a.tf,
+                        count: a.count,
+                        like: a.like.clone(),
                     });
+                    self.screener.extra.asked.insert(key.clone(), a);
                 }
             }
             keys.push(key);
         }
         let waits = !keys.is_empty();
         if waits {
-            self.screener.extra.held.push((c.symbol.clone(), c.bars.clone(), keys));
+            self.screener.extra.held.retain(|h| h.0.id != c.symbol.id);
+            self.screener.extra.held.push((c.symbol.clone(), keys));
         }
         waits
     }
 
     pub(crate) fn poll_screener(&mut self) {
         self.screener_load();
-        let mut got = false;
+        let (mut got, mut back) = (false, 0);
         while let Ok(c) = self.screener.rx.try_recv() {
-            if c.run != self.screener.run || self.screen_waits(&c) {
+            if c.run != self.screener.run {
                 continue;
             }
-            got = true;
+            back += 1;
+            if self.screen_waits(&c) {
+                continue;
+            }
             let sc = &mut self.screener;
-            if let Some(r) = sc.rows.iter_mut().find(|r| r.symbol.id == c.symbol.id && !r.done) {
-                r.symbol.tick_size = finer_tick(&r.symbol, &c.measured.trend);
-                r.values = c.measured.values;
-                r.series = c.measured.series;
-                r.trend = c.measured.trend;
-                r.forming = c.measured.forming;
-                r.error = c.error;
-                r.done = true;
+            let row = sc.rows.iter_mut().find(|r| r.symbol.id == c.symbol.id);
+            // (Not one for older bars than it shows.)
+            let Some(r) = row.filter(|r| !r.done || c.stamp >= r.worked) else {
+                continue;
+            };
+            got = true;
+            let mut m = c.measured;
+            if r.begun {
+                live::without_volume(&mut m.values, &mut m.series);
+            }
+            r.symbol.tick_size = finer_tick(&r.symbol, &m.trend);
+            (r.values, r.series, r.trend, r.forming) = (m.values, m.series, m.trend, m.forming);
+            (r.error, r.worked) = (c.error, c.stamp);
+            if !std::mem::replace(&mut r.done, true) {
                 sc.pending = sc.pending.saturating_sub(1);
             }
+        }
+        if back > 0 {
+            self.screener_worked(back);
         }
         let sc = &mut self.screener;
         if got {
@@ -1381,6 +1521,7 @@ impl App {
                 nt!("Done.").into()
             };
         }
+        self.screener_live();
     }
 
     pub(crate) fn screener_tab(&mut self, ui: &mut Ui, t: &Theme) {
@@ -1661,6 +1802,10 @@ impl App {
             // One hairline between rows, so nothing else is needed there.
             ui.spacing_mut().item_spacing.y = 0.0;
             let row_h = 36.0;
+            // Rows stay where they are while the pointer moves over them.
+            let over = ui.rect_contains_pointer(ui.available_rect_before_wrap())
+                && ui.input(|i| i.pointer.time_since_last_movement() < 3.0);
+            self.screener.hold(over);
             let rows = self.screener.shown();
             // ↑ ↓ walk the rows, Enter opens one.
             let claim = crate::listnav::Claim::default();
@@ -2328,8 +2473,7 @@ impl App {
     fn screener_universe(&mut self, ui: &mut Ui, width: f32) {
         let was = cursor::was(ui, cursor::Spot::ScreenUniverse);
         let now = self.screener.setup.universe.clone();
-        let empty = tr("Create a watchlist or an index to run the screener");
-        if let Some(u) = self.universe_picker(ui, "screen-universe", width, &now, was, empty) {
+        if let Some(u) = self.universe_picker(ui, "screen-universe", width, &now, was, None) {
             self.screener.setup.universe = u;
         }
     }
@@ -2352,7 +2496,12 @@ impl App {
     fn screener_run(&mut self, ui: &mut Ui, slim: bool) {
         let name = if slim { "" } else { tr("Run") };
         let any = self.universe(&self.screener.setup.universe).is_some();
-        if crate::widgets::button(ui, crate::widgets::Kind::Primary, any, Some(ph::PLAY), name)
+        // It stands out while there's something new to run.
+        let kind = match self.screener.needs_run() {
+            true => crate::widgets::Kind::Primary,
+            false => crate::widgets::Kind::Secondary,
+        };
+        if crate::widgets::button(ui, kind, any, Some(ph::PLAY), name)
             .tip(tr("Fetch and measure every symbol"))
             .clicked()
         {
@@ -2366,11 +2515,26 @@ impl App {
         if self.screener.status.is_empty() || room < 40.0 || cursor::pending(ui, cursor::Spot::ScreenRun) {
             return;
         }
-        let text = egui::RichText::new(trm(&self.screener.status)).color(t.text3);
+        let live = self.screener.is_live();
+        let failed = self.screener.rows.iter().any(|r| r.error.is_some());
+        let text = match live && !failed {
+            true => tr("Live").into(),
+            false => trm(&self.screener.status),
+        };
+        let text = egui::RichText::new(text).color(t.text3);
         let size = vec2(room, ui.available_height());
-        ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        let r = ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+            if live {
+                let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
+                ui.painter().circle_filled(dot.center(), 3.0, t.up());
+            }
             ui.add(egui::Label::new(text).truncate());
         });
+        if live {
+            let min = self.screener.oldest_minutes();
+            r.response
+                .tip(trf!("Prices are live, volumes from the last {} min", min));
+        }
     }
 
     /// A column's name for the filters and the table.
@@ -2437,6 +2601,12 @@ impl App {
 
     /// Takes away box `k`, its column's values and filters with it.
     fn remove_box(&mut self, k: usize) {
+        // Its column goes and the others are as they were: no run needed.
+        if !self.screener.needs_run()
+            && let Some(ran) = &mut self.screener.ran
+        {
+            ran.remove_script(k);
+        }
         self.screener.setup.remove_script(k);
         self.screener.editing = match self.screener.editing {
             Some(e) if e == k => None,
@@ -2744,14 +2914,9 @@ mod tests {
         assert!(v[&Field::Rsi] > 70.0, "a steady climb is overbought");
         assert!(v[&Field::Sma50] > 0.0 && v[&Field::Sma200] > v[&Field::Sma50]);
         let row = Row {
-            symbol: Symbol::bare("X"),
-            whole: false,
             values: v,
-            series: HashMap::new(),
-            trend: Vec::new(),
-            forming: false,
-            error: None,
             done: true,
+            ..Row::new(Symbol::bare("X"), false)
         };
         let f = Filter::new;
         assert!(row.passes(&[f(Field::Rsi, Op::Above, 50.0)]));
@@ -2901,14 +3066,11 @@ mod tests {
 
     fn row_of(series: &[(Field, &[f64])], forming: bool) -> Row {
         Row {
-            symbol: Symbol::bare("X"),
-            whole: false,
             values: series.iter().map(|(f, s)| (*f, *s.last().unwrap())).collect(),
             series: series.iter().map(|(f, s)| (*f, s.to_vec())).collect(),
-            trend: Vec::new(),
             forming,
-            error: None,
             done: true,
+            ..Row::new(Symbol::bare("X"), false)
         }
     }
 

@@ -4,9 +4,11 @@
 use crate::app::App;
 use crate::i18n::tr;
 use crate::icons::ph;
+use crate::side::HotList;
 use crate::widgets as w;
 use egui::{Align, Layout, Ui, vec2};
 use opentern_core::Symbol;
+use opentern_data::feeds::{HotKind, HotMarket};
 use serde::{Deserialize, Serialize};
 
 /// A list to run on.
@@ -19,6 +21,61 @@ pub enum Universe {
     Watchlist(i64),
     /// A custom index, by its ticker.
     Index(String),
+    /// A hotlist, whose symbols change as the market does (the Screener's
+    /// only: a backtest over today's gainers would flatter itself).
+    Hotlist(Hot),
+}
+
+/// A hotlist, saved by name.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub struct Hot(pub HotList);
+
+/// The hotlists there are (no volume list for India), with their saved
+/// names.
+const HOT: [(&str, HotList); 8] = [
+    ("crypto-gainers", (HotMarket::Crypto, HotKind::Gainers)),
+    ("crypto-losers", (HotMarket::Crypto, HotKind::Losers)),
+    ("crypto-volume", (HotMarket::Crypto, HotKind::Volume)),
+    ("us-gainers", (HotMarket::UsStocks, HotKind::Gainers)),
+    ("us-losers", (HotMarket::UsStocks, HotKind::Losers)),
+    ("us-volume", (HotMarket::UsStocks, HotKind::Volume)),
+    ("india-gainers", (HotMarket::India, HotKind::Gainers)),
+    ("india-losers", (HotMarket::India, HotKind::Losers)),
+];
+
+impl From<String> for Hot {
+    fn from(s: String) -> Hot {
+        Hot(HOT.iter().find(|h| h.0 == s).unwrap_or(&HOT[2]).1)
+    }
+}
+
+impl From<Hot> for String {
+    fn from(h: Hot) -> String {
+        HOT.iter().find(|x| x.1 == h.0).map_or("", |x| x.0).to_string()
+    }
+}
+
+impl Hot {
+    /// Its name on screen, in the app's language.
+    fn name(self) -> String {
+        let market = match self.0.0 {
+            HotMarket::Crypto => tr("Crypto"),
+            HotMarket::UsStocks => "NYSE · NASDAQ",
+            HotMarket::India => "NSE · BSE",
+        };
+        let kind = match self.0.1 {
+            HotKind::Gainers => tr("Gainers"),
+            HotKind::Losers => tr("Losers"),
+            HotKind::Volume => tr("Volume leaders"),
+        };
+        format!("{market} · {kind}")
+    }
+
+    /// Its name to the agent.
+    fn key(self) -> String {
+        String::from(self).replace('-', " ")
+    }
 }
 
 /// As saved. Before 0.4.0 it could also be one of three built-in lists.
@@ -27,6 +84,7 @@ enum Saved {
     First,
     Watchlist(i64),
     Index(String),
+    Hotlist(Hot),
     Preset(String),
 }
 
@@ -35,6 +93,7 @@ impl From<Saved> for Universe {
         match s {
             Saved::Watchlist(id) => Universe::Watchlist(id),
             Saved::Index(ticker) => Universe::Index(ticker),
+            Saved::Hotlist(h) => Universe::Hotlist(h),
             Saved::First => Universe::First,
             Saved::Preset(_gone) => Universe::First,
         }
@@ -57,6 +116,9 @@ impl App {
     /// The one `u` stands for: the first there is when none was picked, or
     /// the one that was is gone or empty. None when there are none.
     pub(crate) fn universe(&self, u: &Universe) -> Option<Named> {
+        if let Universe::Hotlist(h) = u {
+            return Some((u.clone(), h.name()));
+        }
         let (lists, indices) = self.universes();
         let mut all = lists.into_iter().chain(indices);
         let first = all.next()?;
@@ -79,6 +141,11 @@ impl App {
                 let on = def.map(|d| d.members.iter().filter(|m| d.includes(&m.id)).cloned());
                 on.map(|m| m.collect()).unwrap_or_default()
             }
+            // As last fetched.
+            Universe::Hotlist(h) => match self.lists.hot(h.0) {
+                Some(Ok(rows)) => rows.iter().map(|r| r.symbol.clone()).collect(),
+                _ => Vec::new(),
+            },
         }
     }
 
@@ -103,6 +170,16 @@ impl App {
         }
     }
 
+    /// The same for the Screener, which runs on hotlists too.
+    pub(crate) fn screen_universe_named(&self, name: &str) -> Result<Universe, String> {
+        use crate::claude::control::norm;
+        let hot = HOT.iter().map(|h| Hot(h.1)).find(|h| norm(&h.key()) == norm(name));
+        self.universe_named(name).or_else(|e| match hot {
+            Some(h) => Ok(Universe::Hotlist(h)),
+            None => Err(format!("{e} {}", hotlists_there())),
+        })
+    }
+
     /// What the agent can pick from, in words.
     pub(crate) fn universes_there(&self) -> String {
         let names = |all: Vec<Named>| match all.is_empty() {
@@ -120,7 +197,8 @@ impl App {
     /// The dropdown: Watchlists and Indices each open into the user's own,
     /// or with only one kind its lists show straight away. `label` is shown
     /// for the one picked (the agent's cursor holds the last one back),
-    /// `empty` when there are none. What was picked.
+    /// `empty` when there are none; without it hotlists are offered, so there
+    /// always are. What was picked.
     pub(crate) fn universe_picker(
         &mut self,
         ui: &mut Ui,
@@ -128,7 +206,7 @@ impl App {
         width: f32,
         now: &Universe,
         label: Option<String>,
-        empty: &str,
+        empty: Option<&str>,
     ) -> Option<Universe> {
         let t = self.t();
         let picked = self.universe(now);
@@ -144,21 +222,26 @@ impl App {
             let combo = w::combo(id).selected_text(label).width(width).truncate();
             let r = combo.show_ui(ui, |ui| {
                 let (lists, indices) = self.universes();
+                let hot = HOT.iter().filter(|_| empty.is_none()).map(|h| Hot(h.1));
+                let hot: Vec<Named> = hot.map(|h| (Universe::Hotlist(h), h.name())).collect();
                 let on = on.as_ref();
-                match (lists.is_empty(), indices.is_empty()) {
-                    (true, true) => {
+                let all = [
+                    (ph::LIST_BULLETS, tr("Watchlists"), &lists),
+                    (ph::CHART_PIE_SLICE, tr("Indices"), &indices),
+                    (ph::FIRE, tr("Hotlists"), &hot),
+                ];
+                let groups: Vec<_> = all.into_iter().filter(|g| !g.2.is_empty()).collect();
+                match groups.len() {
+                    0 => {
                         ui.set_width(220.0);
                         ui.add_space(4.0);
-                        let text = egui::RichText::new(empty).color(t.text3);
+                        let text = egui::RichText::new(empty.unwrap_or_default()).color(t.text3);
                         ui.add(egui::Label::new(text).wrap().selectable(false));
                         ui.add_space(4.0);
                         None
                     }
-                    (false, false) => {
-                        let groups = [
-                            (ph::LIST_BULLETS, tr("Watchlists"), &lists),
-                            (ph::CHART_PIE_SLICE, tr("Indices"), &indices),
-                        ];
+                    1 => rows(ui, groups[0].2, on),
+                    _ => {
                         let wide = groups.iter().map(|g| w::menu_row_width(ui, true, g.1, "", 24.0));
                         ui.set_min_width(wide.fold(150.0, f32::max));
                         let mut to = None;
@@ -183,7 +266,6 @@ impl App {
                         }
                         to
                     }
-                    _ => rows(ui, if indices.is_empty() { &lists } else { &indices }, on),
                 }
             });
             if still && self.still_menu.is_some() {
@@ -193,6 +275,12 @@ impl App {
         })
         .inner
     }
+}
+
+/// The hotlists by the names the agent gives them.
+pub(crate) fn hotlists_there() -> String {
+    let names: Vec<String> = HOT.iter().map(|h| Hot(h.1).key()).collect();
+    format!("Hotlists (they change with the market): {}.", names.join(", "))
 }
 
 fn rows(ui: &mut Ui, all: &[Named], on: Option<&Universe>) -> Option<Universe> {
@@ -247,10 +335,10 @@ mod tests {
         }
     }
 
-    /// Only watchlists: they show straight away. With an index too, each
-    /// kind opens into its own.
+    /// Watchlists and hotlists open into their own; indices too once there
+    /// are some.
     #[test]
-    fn the_picker_nests_only_when_there_are_both() {
+    fn each_kind_of_list_opens_into_its_own() {
         let mut d = screener("universe-nests");
         let first = d.app.watchlists[0].name.clone();
         let few = few(&d, 77, "Fewer", 2);
@@ -258,7 +346,21 @@ mod tests {
         d.app.watchlists.push(few);
         settle(&mut d);
         assert_eq!(d.app.universe_name(), first);
+        let row = |d: &mut Driver, name: &str| {
+            let all = d.text_rects(name);
+            all.iter()
+                .map(|r| r.center())
+                .max_by(|a, b| a.y.total_cmp(&b.y))
+                .unwrap()
+        };
         open(&mut d, &first);
+        let at = row(&mut d, "Hotlists");
+        d.move_to(at);
+        settle(&mut d);
+        assert!(d.text_rect("Crypto · Volume leaders").is_some());
+        let at = row(&mut d, "Watchlists");
+        d.move_to(at);
+        settle(&mut d);
         click(&mut d, "Fewer");
         assert_eq!(d.app.screener.setup.universe, Universe::Watchlist(77));
         assert!(d.text_rects("Fewer").len() == 1, "picked, and the menu is away");
@@ -269,13 +371,6 @@ mod tests {
         settle(&mut d);
         open(&mut d, "Fewer");
         assert!(d.text_rect("Pair index").is_none(), "behind its row");
-        let row = |d: &mut Driver, name: &str| {
-            let all = d.text_rects(name);
-            all.iter()
-                .map(|r| r.center())
-                .max_by(|a, b| a.y.total_cmp(&b.y))
-                .unwrap()
-        };
         let at = row(&mut d, "Indices");
         d.move_to(at);
         settle(&mut d);
@@ -289,13 +384,6 @@ mod tests {
         d.app.indices.defs[0].off = vec![members[0].id.clone()];
         assert_eq!(d.app.universe_symbols(&u), members[1..]);
 
-        // Only indices: no rows to open, either.
-        d.app.watchlists.truncate(1);
-        d.app.watchlists[0].items.clear();
-        settle(&mut d);
-        open(&mut d, "Pair index");
-        assert!(d.text_rect("Watchlists").is_none());
-        assert_eq!(d.text_rects("Pair index").len(), 2);
         assert_eq!(d.app.panics, 0);
     }
 
@@ -352,20 +440,20 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
-    /// Nothing to screen: the menu says what's missing, and Run waits.
+    /// No list of the user's own: Run waits, and hotlists are still there.
     #[test]
-    fn without_lists_it_says_what_to_make() {
+    fn without_lists_there_are_hotlists() {
         let mut d = screener("universe-none");
         d.app.watchlists[0].items.clear();
         settle(&mut d);
         assert_eq!(d.app.universe(&Universe::First), None);
         open(&mut d, "None");
-        assert!(
-            d.text_rect("Create a watchlist or an index to run the screener")
-                .is_some()
-        );
+        assert!(d.text_rect("Crypto · Volume leaders").is_some());
+        let run = d.app.screener.run;
         d.app.run_screener();
-        assert!(d.app.screener.rows.is_empty() && d.app.screener.status.is_empty());
+        assert_eq!(d.app.screener.run, run);
+        click(&mut d, "Crypto · Volume leaders");
+        assert!(matches!(d.app.screener.setup.universe, Universe::Hotlist(_)));
         assert_eq!(d.app.panics, 0);
     }
 

@@ -3,7 +3,7 @@
 //!
 //! - **Prices** (`tend_quotes`, one `Request::Quotes` for the whole app):
 //!   what's on screen in any window (the watchlist or flag list showing,
-//!   the charts, the Indices tab), plus what works off it (paper trades,
+//!   the charts, the Indices tab, the Screener's rows), plus what works off it (paper trades,
 //!   alerts, what the agent asked for). A symbol that leaves the screen is
 //!   followed for `LINGER` more, so going back and forth between desks asks
 //!   for nothing again.
@@ -186,6 +186,11 @@ impl App {
                 for m in &d.members {
                     tell(&m.id, &|| m.clone());
                 }
+            }
+        }
+        if self.tab_shows(Tab::Screener) {
+            for r in &self.screener.rows {
+                tell(&r.symbol.id, &|| r.symbol.clone());
             }
         }
         // A chart asleep still names the market these are about.

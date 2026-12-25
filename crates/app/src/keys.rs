@@ -27,6 +27,12 @@ const STORE_KEY: &str = "shortcuts";
 pub enum Action {
     Alert,
     ResetView,
+    /// The calendar beside the date ranges.
+    GoToDate,
+    /// The bar replay's, only while one runs (else the arrows pan).
+    ReplayPlay,
+    ReplayBack,
+    ReplayForward,
     Snapshot,
     Watch,
     Overview,
@@ -257,9 +263,10 @@ impl Mod {
 
 impl Action {
     /// The general ones, in the sheet's order.
-    pub const GENERAL: [Action; 9] = [
+    pub const GENERAL: [Action; 10] = [
         Action::Alert,
         Action::ResetView,
+        Action::GoToDate,
         Action::Snapshot,
         Action::Watch,
         Action::Overview,
@@ -268,6 +275,7 @@ impl Action {
         Action::Redo,
         Action::HideDrawings,
     ];
+    pub const REPLAY: [Action; 3] = [Action::ReplayPlay, Action::ReplayBack, Action::ReplayForward];
     pub const SCALE: [Action; 4] = [
         Action::LogScale,
         Action::PercentScale,
@@ -308,6 +316,7 @@ impl Action {
     pub fn all() -> impl Iterator<Item = Action> {
         Action::GENERAL
             .into_iter()
+            .chain(Action::REPLAY)
             .chain(Action::SCALE)
             .chain(Action::WORKSPACES)
             .chain(Action::CHARTS)
@@ -320,6 +329,10 @@ impl Action {
         match self {
             Action::Alert => nt!("Create an alert"),
             Action::ResetView => nt!("Reset the chart view"),
+            Action::GoToDate => nt!("Go to date"),
+            Action::ReplayPlay => nt!("Play or pause"),
+            Action::ReplayBack => nt!("Back one bar"),
+            Action::ReplayForward => nt!("Forward one bar"),
             Action::Snapshot => nt!("Save a snapshot"),
             Action::Watch => nt!("Add to watchlist"),
             Action::Overview => nt!("Overview"),
@@ -386,6 +399,10 @@ impl Action {
         let s = match self {
             Action::Alert => "Alt A",
             Action::ResetView => "Alt R",
+            Action::GoToDate => "Alt G",
+            Action::ReplayPlay => "Shift ArrowDown",
+            Action::ReplayBack => "Shift ArrowLeft",
+            Action::ReplayForward => "Shift ArrowRight",
             Action::Snapshot => "Alt S",
             Action::Watch => "Alt W",
             Action::Overview => "Alt M",
@@ -757,7 +774,9 @@ mod tests {
                 continue;
             }
             let c = km.chord(a).unwrap_or_else(|| panic!("{a:?} has no default"));
-            assert!(c.usable() || a == Action::FullScreen, "{a:?}: {c:?}");
+            // (The replay's are only its own while one runs.)
+            let known = a == Action::FullScreen || Action::REPLAY.contains(&a);
+            assert!(c.usable() || known, "{a:?}: {c:?}");
             if let Some(b) = seen.insert(c, a) {
                 panic!("{a:?} and {b:?} share {}", c.label());
             }

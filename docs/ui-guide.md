@@ -26,6 +26,7 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
 | A number with ↑/↓ steps | `w::number` |
 | A search box | `w::search_field` |
 | Either/or choice, dialog tabs | `w::segmented` |
+| An icon button that changes state where it is (pause/play, sound on/off) | `w::live_button` (gives way when pressed, the icon turns into the other) |
 | A date | a field plus `w::date_picker` beside it (see `dialogs::time_input`) |
 | A menu | `w::menu_item`, `w::menu_rule`, `w::menu_heading`, `w::menu_danger` |
 | Nothing to show yet | `w::empty_state(ui, t, icon, title)` (an icon and a title only) |
@@ -154,6 +155,8 @@ state that's hard to reach, add a still for it.
 
 | Pull request | What we changed |
 |---|---|
+| — | An icon that jumped to another on a click (an alert's pause) → `w::live_button` |
+| — | A date field in a popup with no edge, its hint cut short → `t.border` round it, the full width |
 | #21 | A question mark for tooltips → `ph::INFO` in `t.text3` |
 | #21 | Inline input rows out of the label column, in another font → `form_row`'s column and font |
 | #21 | Session and date fields too narrow ("09:3", "2026-11-(") → wider fields; a calendar beside the date |

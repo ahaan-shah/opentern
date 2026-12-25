@@ -316,7 +316,7 @@ impl App {
                     }
                 }
                 Wait::Screener => {
-                    if self.screener.pending == 0 {
+                    if !self.screener.busy() {
                         self.agent_reveals(super::cursor::Scene::Screened);
                         Some(self.screener_results(50))
                     } else if age > Duration::from_secs(180) {
@@ -1152,6 +1152,18 @@ impl App {
                 }
                 self.stepped(stepped)
             }
+            "back" => {
+                let n = num(a, "bars").unwrap_or(1.0).clamp(1.0, 1000.0) as usize;
+                if !self.chart.replaying() {
+                    return Some(error("Start a replay first."));
+                }
+                for _ in 0..n {
+                    if !self.chart.replay_back() {
+                        break;
+                    }
+                }
+                pretty(&self.replay_status())
+            }
             "play" | "pause" => {
                 let play = st(a, "action") == "play";
                 let speed = st(a, "speed").to_string();
@@ -1702,7 +1714,7 @@ impl App {
         if matches!(action, "set" | "run") {
             let u = st(a, "universe");
             if !u.is_empty() {
-                match self.universe_named(u) {
+                match self.screen_universe_named(u) {
                     Ok(u) => self.screener.setup.universe = u,
                     Err(e) => return Some(error(e)),
                 }
@@ -1824,7 +1836,7 @@ impl App {
                 }
                 self.run_screener();
                 self.agent_opens(chat, Piece::Tab(Tab::Screener));
-                if self.screener.pending == 0 {
+                if !self.screener.busy() {
                     return Some(self.screener_results(50));
                 }
                 self.claude.waiting.push(Waiting {

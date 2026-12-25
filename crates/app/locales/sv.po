@@ -74,6 +74,9 @@ msgstr "%a %-d %b '%y %H:%M:%S"
 msgid "%b %-d"
 msgstr "%-d %b"
 
+msgid "%b %Y"
+msgstr ""
+
 msgid "%b '%y"
 msgstr "%b '%y"
 
@@ -889,6 +892,9 @@ msgstr ""
 
 msgid "Back"
 msgstr "Tillbaka"
+
+msgid "Back one bar"
+msgstr "Bakåt en stapel"
 
 msgid "Back to alerts"
 msgstr "Tillbaka till larmen"
@@ -2088,9 +2094,6 @@ msgstr "Skapa"
 msgid "Create a watchlist or an index first"
 msgstr "Skapa först en bevakningslista eller ett index"
 
-msgid "Create a watchlist or an index to run the screener"
-msgstr "Skapa en bevakningslista eller ett index för att köra aktiefiltret"
-
 msgid "Create alert"
 msgstr "Skapa larm"
 
@@ -3181,8 +3184,14 @@ msgstr "Ge varje indikatorlinje sin egen stil, bredvid färg och bredd på flike
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook och de flesta leverantörer kräver ett applösenord: skapa ett i kontots säkerhetsinställningar."
 
+msgid "Go"
+msgstr "Gå"
+
 msgid "Go back to the desk"
 msgstr "Gå tillbaka till skrivbordet"
+
+msgid "Go to date"
+msgstr "Gå till datum"
 
 msgid "Go to line"
 msgstr "Gå till rad"
@@ -4000,6 +4009,9 @@ msgstr "Laddat {0} av {1}…"
 
 msgid "Loading commands"
 msgstr "Läser in kommandon"
+
+msgid "Loading history · {at}"
+msgstr "Laddar historik · {at}"
 
 msgid "Loading models"
 msgstr "Laddar modeller"
@@ -5208,6 +5220,12 @@ msgstr "OK"
 msgid "Older"
 msgstr "Äldre"
 
+msgid "Older history didn't load. Try again."
+msgstr "Den äldre historiken laddades inte. Försök igen."
+
+msgid "Oldest"
+msgstr "Äldsta"
+
 msgid "On"
 msgstr "På"
 
@@ -5803,6 +5821,9 @@ msgstr "Planera"
 msgid "Play"
 msgstr "Spela"
 
+msgid "Play or pause"
+msgstr "Spela eller pausa"
+
 msgid "Plot"
 msgstr "Plott"
 
@@ -5925,6 +5946,9 @@ msgstr "Priser och positionsstorlek"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "När marknaden är stängd hämtas priser var 5:e minut, och Opentern backar när Yahoo begränsar förfrågningar."
 
+msgid "Prices are live, volumes from the last {0} min"
+msgstr "Priserna är live, volymerna från de senaste {0} min"
+
 msgid "Prices received."
 msgstr "Priser mottagna."
 
@@ -6018,6 +6042,12 @@ msgstr "Kvartalsvis"
 
 msgid "Quicker chart controls"
 msgstr "Snabbare diagramkontroller"
+
+msgid "Quiet: alerts fire without a sound"
+msgstr "Tyst: larm utlöses utan ljud"
+
+msgid "Quiet: fires without a sound"
+msgstr "Tyst: utlöses utan ljud"
 
 msgid "Quieter when markets are shut"
 msgstr "Lugnare när marknaderna är stängda"
@@ -6458,6 +6488,12 @@ msgstr "Återställ panelen"
 
 msgid "Restore|window"
 msgstr "Återställ"
+
+msgid "Resume"
+msgstr "Återuppta"
+
+msgid "Resume all"
+msgstr "Återuppta alla"
 
 msgid "Resyncing"
 msgstr "Synkar om"
@@ -7254,6 +7290,12 @@ msgstr "Ögonblicksbild sparad"
 msgid "Snapshots"
 msgstr "Ögonblicksbilder"
 
+msgid "Snooze all"
+msgstr "Pausa alla"
+
+msgid "Snoozed"
+msgstr "Pausat"
+
 msgid "Sold"
 msgstr "Sålt"
 
@@ -7373,6 +7415,9 @@ msgstr "Starta en repris vid {0}"
 
 msgid "Start again"
 msgstr "Börja om"
+
+msgid "Start from a date"
+msgstr "Börja från ett datum"
 
 #, message
 msgid "Started a helper: {0}"
@@ -7748,6 +7793,12 @@ msgstr "Priset är inte giltigt."
 
 msgid "That watchlist has no symbols."
 msgstr "Den bevakningslistan har inga symboler."
+
+msgid "That's a lot of bars. A longer interval goes back further."
+msgstr "Det är väldigt många staplar. Ett längre intervall når längre bak."
+
+msgid "That's as far back as its history goes on this interval."
+msgstr "Historiken på det här intervallet går inte längre bak."
 
 msgid "That's too much text for a list."
 msgstr "För mycket text för en lista."
@@ -8233,6 +8284,9 @@ msgstr "tis"
 msgid "Tuesday"
 msgstr "tisdag"
 
+msgid "Turn its sound on"
+msgstr "Slå på ljudet"
+
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "Slå på Stapelförstorare i en strategis Egenskaper så fylls dess stoppar och limiter längs de mindre staplarna i varje stapel, som på TradingView."
 
@@ -8244,6 +8298,9 @@ msgstr "Slå på för att handla från stegen (bara papper)"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Slå på förmarknad och eftermarknad i diagraminställningarna. De kommer nu också från Interactive Brokers och Alpaca."
+
+msgid "Turn sounds back on"
+msgstr "Slå på ljuden igen"
 
 msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
 msgstr "Vänd prisskalan upp och ner från dess högerklicksmeny eller med Alt I."

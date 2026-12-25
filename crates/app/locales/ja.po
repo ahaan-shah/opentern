@@ -74,6 +74,9 @@ msgstr "%y年%-m月%-d日(%a) %H:%M:%S"
 msgid "%b %-d"
 msgstr "%-m月%-d日"
 
+msgid "%b %Y"
+msgstr "%Y年%-m月"
+
 msgid "%b '%y"
 msgstr "%y年%-m月"
 
@@ -889,6 +892,9 @@ msgstr ""
 
 msgid "Back"
 msgstr "戻る"
+
+msgid "Back one bar"
+msgstr "1本戻す"
 
 msgid "Back to alerts"
 msgstr "アラートに戻る"
@@ -2088,9 +2094,6 @@ msgstr "作成"
 msgid "Create a watchlist or an index first"
 msgstr "先にウォッチリストか指数を作成してください"
 
-msgid "Create a watchlist or an index to run the screener"
-msgstr "スクリーナーを実行するには、ウォッチリストか指数を作成してください"
-
 msgid "Create alert"
 msgstr "アラートを作成"
 
@@ -3181,8 +3184,14 @@ msgstr "インジケーターのラインごとに、スタイルタブの色と
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail、Outlookなど多くのサービスではアプリパスワードが必要です。アカウントのセキュリティ設定で作成してください。"
 
+msgid "Go"
+msgstr "移動"
+
 msgid "Go back to the desk"
 msgstr "デスクに戻る"
+
+msgid "Go to date"
+msgstr "日付へ移動"
 
 msgid "Go to line"
 msgstr "行へ移動"
@@ -4000,6 +4009,9 @@ msgstr "{1}件中{0}件を読み込み済み…"
 
 msgid "Loading commands"
 msgstr "コマンドを読み込み中"
+
+msgid "Loading history · {at}"
+msgstr "履歴を読み込み中 · {at}"
 
 msgid "Loading models"
 msgstr "モデルを読み込み中"
@@ -5208,6 +5220,12 @@ msgstr "OK"
 msgid "Older"
 msgstr "それ以前"
 
+msgid "Older history didn't load. Try again."
+msgstr "古い履歴を読み込めませんでした。もう一度お試しください。"
+
+msgid "Oldest"
+msgstr "最古"
+
 msgid "On"
 msgstr "オン"
 
@@ -5803,6 +5821,9 @@ msgstr "計画"
 msgid "Play"
 msgstr "再生"
 
+msgid "Play or pause"
+msgstr "再生または一時停止"
+
 msgid "Plot"
 msgstr "プロット"
 
@@ -5925,6 +5946,9 @@ msgstr "価格とポジションサイズ"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "市場が閉まっている間は 5 分ごとに価格を取得し、Yahoo がリクエストを制限したときは Opentern が間隔をあけます。"
 
+msgid "Prices are live, volumes from the last {0} min"
+msgstr "価格はリアルタイム、出来高は直近{0}分以内"
+
 msgid "Prices received."
 msgstr "価格を受信しました。"
 
@@ -6018,6 +6042,12 @@ msgstr "四半期"
 
 msgid "Quicker chart controls"
 msgstr "チャート操作がもっと手軽に"
+
+msgid "Quiet: alerts fire without a sound"
+msgstr "消音: アラートは音なしで発動します"
+
+msgid "Quiet: fires without a sound"
+msgstr "消音: 音なしで発動します"
 
 msgid "Quieter when markets are shut"
 msgstr "市場が閉まっているときは控えめに"
@@ -6458,6 +6488,12 @@ msgstr "パネルを元に戻す"
 
 msgid "Restore|window"
 msgstr "元のサイズに戻す"
+
+msgid "Resume"
+msgstr "再開"
+
+msgid "Resume all"
+msgstr "すべて再開"
 
 msgid "Resyncing"
 msgstr "再同期中"
@@ -7254,6 +7290,12 @@ msgstr "スナップショットを保存しました"
 msgid "Snapshots"
 msgstr "スナップショット"
 
+msgid "Snooze all"
+msgstr "すべて一時停止"
+
+msgid "Snoozed"
+msgstr "一時停止中"
+
 msgid "Sold"
 msgstr "売られた"
 
@@ -7373,6 +7415,9 @@ msgstr "{0}からリプレイを開始"
 
 msgid "Start again"
 msgstr "最初からやり直す"
+
+msgid "Start from a date"
+msgstr "日付から開始"
 
 #, message
 msgid "Started a helper: {0}"
@@ -7748,6 +7793,12 @@ msgstr "その価格は無効です。"
 
 msgid "That watchlist has no symbols."
 msgstr "そのウォッチリストには銘柄がありません。"
+
+msgid "That's a lot of bars. A longer interval goes back further."
+msgstr "バーが多すぎます。長い時間足ならもっと前まで戻れます。"
+
+msgid "That's as far back as its history goes on this interval."
+msgstr "この時間足の履歴はここまでです。"
 
 msgid "That's too much text for a list."
 msgstr "リストにはテキストが多すぎます。"
@@ -8233,6 +8284,9 @@ msgstr "火"
 msgid "Tuesday"
 msgstr "火曜日"
 
+msgid "Turn its sound on"
+msgstr "音をオンにする"
+
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "ストラテジーのプロパティでバーマグニファイアをオンにすると、ストップや指値が各バーの中の小さいバーに沿って約定します。TradingView と同じです。"
 
@@ -8244,6 +8298,9 @@ msgstr "オンにすると板から取引できます (ペーパーのみ)"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "チャート設定でプレマーケットとアフターアワーをオンにできます。Interactive BrokersとAlpacaからも取得します。"
+
+msgid "Turn sounds back on"
+msgstr "音を再びオンにする"
 
 msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
 msgstr "価格スケールを右クリックメニューか Alt I で上下反転できます。"

@@ -793,6 +793,39 @@ gets one beside it.** Today that's Pine `input.time` (`study_inputs::time_input`
 Settings and the screener's script settings). Keep it above `widgets.rs`'s tests module:
 the translation extractor stops there. Still: `OPENTERN_STILL=…,calendar`.
 
+## Going to a date (issue #156, Dec 2026)
+
+`chart/goto.rs`: one picker (Date | Range, a typed date, a time on intraday intervals,
+`w::month_grid`, Oldest), opened by the calendar after the date ranges (`Alt G`) and, without
+Range, by the one in the replay bar. It sets `Chart::going`; `App::poll_going` asks for
+older pages one at a time (every chart, also hidden ones) until the date is in, then `arrive`
+starts the replay or sets `landing`, which the next frame turns into a view (`land`, where the
+plot's width is known). At most 500,000 bars: a date clearly further is refused at once.
+Dates on daily and longer bars are UTC midnights, on intraday ones the chart's zone.
+A new symbol or interval cancels it. Stills: `go-to`, `go-to:range`.
+Replay: `replay_at` (a date), `replay_back`; the `Shift` arrows act only while one runs.
+
+## The Screener stays live (issue #156, Dec 2026)
+
+`screener/live.rs`. Rows keep their bars (`Row::bars`) while the tab shows:
+- **Live prices** (`follow.rs` follows the rows) move the newest bar, at most every 2 s and at
+  most a tenth of the time; every column is then worked out again, scripts included.
+  A price counts only when it's newer than the bars, the market is in its regular
+  session, and it falls in the newest bar or certainly the next one (`next_bar`). A bar begun
+  this way shows no volume until its own bars come. A previous close more than 2% off ours (a
+  split) waits for new bars.
+- **Bars again**, the neediest first (`Row::need`), at most two out, only when
+  `opentern_data::hub::spare` gives a turn (`docs/notes/data.md` → Request limits). A shut market
+  is asked once more after its close, then not at all. An answer older than what's there
+  (the cache while offline) is dropped.
+- `Screener::ran` is what the rows are for: when the list, interval or scripts differ
+  (`needs_run`), updates stop and Run lights up. Filters, columns and order apply at once.
+- The rows follow their list (`screener_members`), hotlists too (`Universe::Hotlist`, only here:
+  a backtest over today's gainers would flatter itself).
+- The order holds while the pointer moves over the rows (`hold`).
+- Check it on real services: `cargo test -p opentern -- --ignored a_real_screen_stays_right
+  --nocapture` (it compares with a fresh run, over the end of a 15-minute bar).
+
 ## Price scale menu (Dec 2026, issue #26)
 Right-click on the main pane's price scale (`Action::ScaleMenu`) opens `App::scale_menu`, framed
 as the chart's right-click menu: checkboxes for Auto, **Scale price chart only**

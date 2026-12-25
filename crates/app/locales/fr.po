@@ -74,6 +74,9 @@ msgstr "%a %d %b '%y %H:%M:%S"
 msgid "%b %-d"
 msgstr "%-d %b"
 
+msgid "%b %Y"
+msgstr ""
+
 msgid "%b '%y"
 msgstr "%b '%y"
 
@@ -889,6 +892,9 @@ msgstr ""
 
 msgid "Back"
 msgstr "Retour"
+
+msgid "Back one bar"
+msgstr "Reculer d'une barre"
 
 msgid "Back to alerts"
 msgstr "Retour aux alertes"
@@ -2088,9 +2094,6 @@ msgstr "Créer"
 msgid "Create a watchlist or an index first"
 msgstr "Créez d'abord une liste ou un indice"
 
-msgid "Create a watchlist or an index to run the screener"
-msgstr "Créez une liste ou un indice pour lancer le filtre de valeurs"
-
 msgid "Create alert"
 msgstr "Créer une alerte"
 
@@ -3181,8 +3184,14 @@ msgstr "Donnez à chaque ligne d'indicateur son propre style, à côté de sa co
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook et la plupart des fournisseurs exigent un mot de passe d'application : créez-en un dans les réglages de sécurité de votre compte."
 
+msgid "Go"
+msgstr "Aller"
+
 msgid "Go back to the desk"
 msgstr "Revenir au bureau"
+
+msgid "Go to date"
+msgstr "Aller à la date"
 
 msgid "Go to line"
 msgstr "Aller à la ligne"
@@ -4000,6 +4009,9 @@ msgstr "{0} sur {1} chargés…"
 
 msgid "Loading commands"
 msgstr "Chargement des commandes"
+
+msgid "Loading history · {at}"
+msgstr "Chargement de l'historique · {at}"
 
 msgid "Loading models"
 msgstr "Chargement des modèles"
@@ -5208,6 +5220,12 @@ msgstr "OK"
 msgid "Older"
 msgstr "Plus anciens"
 
+msgid "Older history didn't load. Try again."
+msgstr "L'historique plus ancien n'a pas été chargé. Réessayez."
+
+msgid "Oldest"
+msgstr "La plus ancienne"
+
 msgid "On"
 msgstr "Oui"
 
@@ -5803,6 +5821,9 @@ msgstr "Planifier"
 msgid "Play"
 msgstr "Lire"
 
+msgid "Play or pause"
+msgstr "Lire ou mettre en pause"
+
 msgid "Plot"
 msgstr "Tracé"
 
@@ -5925,6 +5946,9 @@ msgstr "Prix et taille de la position"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "Marché fermé, les cours sont demandés toutes les 5 minutes, et Opentern ralentit quand Yahoo limite les requêtes."
 
+msgid "Prices are live, volumes from the last {0} min"
+msgstr "Prix en direct, volumes des {0} dernières min"
+
 msgid "Prices received."
 msgstr "Cours reçus."
 
@@ -6018,6 +6042,12 @@ msgstr "Trimestriel"
 
 msgid "Quicker chart controls"
 msgstr "Des commandes de graphique plus rapides"
+
+msgid "Quiet: alerts fire without a sound"
+msgstr "Silencieux : les alertes se déclenchent sans son"
+
+msgid "Quiet: fires without a sound"
+msgstr "Silencieux : se déclenche sans son"
 
 msgid "Quieter when markets are shut"
 msgstr "Plus discret quand les marchés sont fermés"
@@ -6458,6 +6488,12 @@ msgstr "Restaurer le panneau"
 
 msgid "Restore|window"
 msgstr "Restaurer"
+
+msgid "Resume"
+msgstr "Reprendre"
+
+msgid "Resume all"
+msgstr "Tout reprendre"
 
 msgid "Resyncing"
 msgstr "Resynchronisation"
@@ -7254,6 +7290,12 @@ msgstr "Capture enregistrée"
 msgid "Snapshots"
 msgstr "Captures"
 
+msgid "Snooze all"
+msgstr "Tout suspendre"
+
+msgid "Snoozed"
+msgstr "Suspendue"
+
 msgid "Sold"
 msgstr "Vendu"
 
@@ -7373,6 +7415,9 @@ msgstr "Lancer une relecture à {0}"
 
 msgid "Start again"
 msgstr "Recommencer"
+
+msgid "Start from a date"
+msgstr "Commencer à une date"
 
 #, message
 msgid "Started a helper: {0}"
@@ -7748,6 +7793,12 @@ msgstr "Ce prix n'est pas valide."
 
 msgid "That watchlist has no symbols."
 msgstr "Cette liste n'a aucun symbole."
+
+msgid "That's a lot of bars. A longer interval goes back further."
+msgstr "Cela fait beaucoup de barres. Un intervalle plus long remonte plus loin."
+
+msgid "That's as far back as its history goes on this interval."
+msgstr "L'historique ne remonte pas plus loin sur cet intervalle."
 
 msgid "That's too much text for a list."
 msgstr "Trop de texte pour une liste."
@@ -8233,6 +8284,9 @@ msgstr "mar."
 msgid "Tuesday"
 msgstr "mardi"
 
+msgid "Turn its sound on"
+msgstr "Activer son son"
+
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "Activez la Loupe de barres dans les Propriétés d'une stratégie et ses stops et limites s'exécutent le long des barres plus petites de chaque barre, comme sur TradingView."
 
@@ -8244,6 +8298,9 @@ msgstr "Activer pour trader depuis l’échelle (fictif uniquement)"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Activez la pré-ouverture et l'après-clôture dans les paramètres du graphique. Elles viennent aussi d'Interactive Brokers et d'Alpaca."
+
+msgid "Turn sounds back on"
+msgstr "Réactiver les sons"
 
 msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
 msgstr "Retournez l'échelle des prix depuis son menu contextuel, ou avec Alt I."

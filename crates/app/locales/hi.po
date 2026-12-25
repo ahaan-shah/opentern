@@ -74,6 +74,9 @@ msgstr "%a %-d %b '%y %H:%M:%S"
 msgid "%b %-d"
 msgstr "%-d %b"
 
+msgid "%b %Y"
+msgstr ""
+
 msgid "%b '%y"
 msgstr "%b '%y"
 
@@ -889,6 +892,9 @@ msgstr ""
 
 msgid "Back"
 msgstr "वापस"
+
+msgid "Back one bar"
+msgstr "एक बार पीछे"
 
 msgid "Back to alerts"
 msgstr "अलर्ट पर वापस"
@@ -2088,9 +2094,6 @@ msgstr "बनाएँ"
 msgid "Create a watchlist or an index first"
 msgstr "पहले वॉचलिस्ट या सूचकांक बनाएँ"
 
-msgid "Create a watchlist or an index to run the screener"
-msgstr "स्क्रीनर चलाने के लिए वॉचलिस्ट या सूचकांक बनाएँ"
-
 msgid "Create alert"
 msgstr "अलर्ट बनाएँ"
 
@@ -3181,8 +3184,14 @@ msgstr "हर इंडिकेटर लाइन को उसकी अप�
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook और अधिकतर सेवाओं में ऐप पासवर्ड चाहिए: अपने खाते की सुरक्षा सेटिंग्स में बनाएँ।"
 
+msgid "Go"
+msgstr "जाएँ"
+
 msgid "Go back to the desk"
 msgstr "डेस्क पर वापस जाएं"
+
+msgid "Go to date"
+msgstr "तारीख पर जाएँ"
 
 msgid "Go to line"
 msgstr "लाइन पर जाएँ"
@@ -4000,6 +4009,9 @@ msgstr "{1} में से {0} लोड हुए…"
 
 msgid "Loading commands"
 msgstr "कमांड लोड हो रहे हैं"
+
+msgid "Loading history · {at}"
+msgstr "इतिहास लोड हो रहा है · {at}"
 
 msgid "Loading models"
 msgstr "मॉडल लोड हो रहे हैं"
@@ -5208,6 +5220,12 @@ msgstr "ठीक है"
 msgid "Older"
 msgstr "पुराने"
 
+msgid "Older history didn't load. Try again."
+msgstr "पुराना इतिहास लोड नहीं हुआ। फिर से कोशिश करें।"
+
+msgid "Oldest"
+msgstr "सबसे पुराना"
+
 msgid "On"
 msgstr "चालू"
 
@@ -5803,6 +5821,9 @@ msgstr "योजना"
 msgid "Play"
 msgstr "चलाएँ"
 
+msgid "Play or pause"
+msgstr "चलाएँ या रोकें"
+
 msgid "Plot"
 msgstr "प्लॉट"
 
@@ -5925,6 +5946,9 @@ msgstr "भाव और पोज़िशन का आकार"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "बाज़ार बंद रहने पर भाव हर 5 मिनट में माँगे जाते हैं, और Yahoo के अनुरोध सीमित करने पर Opentern रुककर चलता है।"
 
+msgid "Prices are live, volumes from the last {0} min"
+msgstr "कीमतें लाइव हैं, वॉल्यूम पिछले {0} मिनट के"
+
 msgid "Prices received."
 msgstr "भाव मिल गए।"
 
@@ -6018,6 +6042,12 @@ msgstr "त्रैमासिक"
 
 msgid "Quicker chart controls"
 msgstr "चार्ट के तेज़ कंट्रोल"
+
+msgid "Quiet: alerts fire without a sound"
+msgstr "शांत: अलर्ट बिना आवाज़ के आते हैं"
+
+msgid "Quiet: fires without a sound"
+msgstr "शांत: बिना आवाज़ के आता है"
 
 msgid "Quieter when markets are shut"
 msgstr "बाज़ार बंद होने पर शांत"
@@ -6458,6 +6488,12 @@ msgstr "पैनल पहले जैसा करें"
 
 msgid "Restore|window"
 msgstr "पहले के आकार में लाएँ"
+
+msgid "Resume"
+msgstr "फिर शुरू करें"
+
+msgid "Resume all"
+msgstr "सभी फिर शुरू करें"
 
 msgid "Resyncing"
 msgstr "फिर से सिंक हो रहा है"
@@ -7254,6 +7290,12 @@ msgstr "स्नैपशॉट सहेजा गया"
 msgid "Snapshots"
 msgstr "स्नैपशॉट"
 
+msgid "Snooze all"
+msgstr "सभी रोकें"
+
+msgid "Snoozed"
+msgstr "रुका हुआ"
+
 msgid "Sold"
 msgstr "बेचा"
 
@@ -7373,6 +7415,9 @@ msgstr "{0} से रीप्ले शुरू करें"
 
 msgid "Start again"
 msgstr "फिर से शुरू करें"
+
+msgid "Start from a date"
+msgstr "तारीख से शुरू करें"
 
 #, message
 msgid "Started a helper: {0}"
@@ -7748,6 +7793,12 @@ msgstr "यह भाव मान्य नहीं है।"
 
 msgid "That watchlist has no symbols."
 msgstr "उस वॉचलिस्ट में कोई सिंबल नहीं है।"
+
+msgid "That's a lot of bars. A longer interval goes back further."
+msgstr "ये बहुत सारे बार हैं। लंबा इंटरवल और पीछे तक जाता है।"
+
+msgid "That's as far back as its history goes on this interval."
+msgstr "इस इंटरवल पर इतिहास इससे पीछे नहीं जाता।"
 
 msgid "That's too much text for a list."
 msgstr "एक सूची के लिए बहुत ज़्यादा टेक्स्ट।"
@@ -8233,6 +8284,9 @@ msgstr "मंगल"
 msgid "Tuesday"
 msgstr "मंगलवार"
 
+msgid "Turn its sound on"
+msgstr "इसकी आवाज़ चालू करें"
+
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "किसी रणनीति के गुण में बार मैग्निफ़ायर चालू करें, और उसके स्टॉप और लिमिट हर बार के अंदर के छोटे बार के साथ भरते हैं, जैसे TradingView पर।"
 
@@ -8244,6 +8298,9 @@ msgstr "लैडर से ट्रेड करने के लिए चा
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "चार्ट सेटिंग्स में प्री-मार्केट और आफ़्टर आवर्स चालू करें। ये अब Interactive Brokers और Alpaca से भी आते हैं।"
+
+msgid "Turn sounds back on"
+msgstr "आवाज़ें फिर चालू करें"
 
 msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
 msgstr "प्राइस स्केल को उसके राइट-क्लिक मेन्यू से या Alt I से उलटा करें।"

@@ -1706,7 +1706,7 @@ impl App {
                 row(ui, t, tr("Symbols"), |ui| {
                     let width = ui.available_width().min(150.0);
                     let empty = tr("Create a watchlist or an index first");
-                    if let Some(u) = self.universe_picker(ui, "lab-universe", width, &now, None, empty) {
+                    if let Some(u) = self.universe_picker(ui, "lab-universe", width, &now, None, Some(empty)) {
                         self.lab.setup.universe = u;
                     }
                 });

@@ -1372,6 +1372,11 @@ impl App {
             clicked |= self.shortcut_edit_row(ui, t, None, a, recording);
         }
         ui.add_space(18.0);
+        crate::dialogs::section(ui, t, tr("Bar replay"));
+        for a in Action::REPLAY {
+            clicked |= self.shortcut_edit_row(ui, t, None, a, recording);
+        }
+        ui.add_space(18.0);
         crate::dialogs::section(ui, t, tr("Price scale"));
         for a in Action::SCALE {
             clicked |= self.shortcut_edit_row(ui, t, None, a, recording);

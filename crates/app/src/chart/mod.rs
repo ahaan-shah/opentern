@@ -6,6 +6,7 @@ pub mod agent;
 pub mod draw;
 pub mod drawing_ui;
 pub mod footprint;
+pub mod goto;
 pub mod groups;
 pub(crate) mod input_markers;
 pub mod jobs;
@@ -394,6 +395,9 @@ pub struct Chart {
     /// A date range to fit once bars arrive (the range bar's 1D…All):
     /// days back, 0 for year to date, -1 for everything.
     pub fit_days: Option<i64>,
+    /// On its way to a date, and where it lands with the next frame.
+    pub going: Option<goto::Going>,
+    pub landing: Option<(i64, Option<i64>)>,
     /// The drawings on this symbol (saved per symbol, not per layout).
     pub drawings: Vec<draw::Drawing>,
     /// Bumped when drawings change, so they get saved.
@@ -799,6 +803,8 @@ impl Chart {
             asleep: false,
             unread: None,
             fit_days: None,
+            going: None,
+            landing: None,
             drawings: Vec::new(),
             drawings_changed: 0,
             agent: Default::default(),
@@ -1155,6 +1161,7 @@ impl Chart {
         self.newest = None;
         self.complete = false;
         self.asked_more = false;
+        (self.going, self.landing) = (None, None);
         self.replay = None;
         for c in &mut self.compares {
             c.bars.clear();

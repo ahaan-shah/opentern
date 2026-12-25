@@ -551,7 +551,7 @@ impl App {
                     // Runs, as picking it in the menu does.
                     self.apply_screen_template(&name);
                     self.agent_opens(chat, crate::desk::Piece::Tab(Tab::Screener));
-                    if self.screener.pending == 0 {
+                    if !self.screener.busy() {
                         return Some(self.screener_results(50));
                     }
                     self.claude.waiting.push(Waiting {
@@ -810,7 +810,7 @@ impl App {
         if name.is_empty() {
             return error("to_watchlist needs the list's \"name\".");
         }
-        if self.screener.pending > 0 {
+        if self.screener.busy() {
             return error("The screener is still loading. Try again when its results are in.");
         }
         let mut found = self.screener.matches();

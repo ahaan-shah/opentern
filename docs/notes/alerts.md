@@ -116,6 +116,14 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   failed; Telegram's own description (token cut out); SMTP's first line (password cut
   out); Not set up.
 
+## Quiet and Snooze all (issue #156, Dec 2026)
+
+Two switches in the store (`alerts_quiet`, `alerts_snoozed`), which `--daemon` keeps to as
+well. Quiet drops only `Delivery::sound`; the log, cards, notifications, webhook, Telegram and
+email are as before. One alert's quiet is its own `Alert::sound`. Snoozed: `evaluate` returns
+nothing, nothing is followed, and the background process doesn't start; waking clears every
+`Watch`, so what crossed meanwhile doesn't fire. The rows' buttons are `w::live_button`.
+
 ## Background alerts, earnings, EXT (0.2.5, Nov 2026)
 - **`opentern --daemon`** (`daemon.rs`): watches alerts with no window.
   One evaluator per workspace: the app holds `app.lock` (std file locks,
