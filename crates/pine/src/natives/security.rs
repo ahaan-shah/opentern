@@ -9,18 +9,20 @@
 //! of them.
 //!
 //! The chart's own symbol at the same or a longer interval is built from
-//! the chart's bars; anything else comes from `Env::feeds`.
+//! the chart's bars, after the history from before them (`seed`); anything
+//! else comes from `Env::feeds`.
 
 use crate::compile::{Sec, SecBody};
 use crate::feed_key;
-use crate::run::{Frame, G, Ring, Stop, X, close_in, day_key, market_of, open_in, session_day};
+use crate::run::{Frame, G, Phase, Place, Ring, Stop, X, close_in, day_key, market_of, open_in, session_day};
 use crate::value::V;
 use crate::{
     Env,
-    natives::{HEIKIN_ASHI, parse_tf},
+    natives::{HEIKIN_ASHI, STANDARD, parse_tf},
 };
 use opentern_core::calendar::Market;
 use opentern_core::{Bar, Timeframe, Unit};
+use opentern_series::study::ChartKind;
 use std::sync::Arc;
 
 /// The most contexts one call site may ask for.
@@ -54,6 +56,16 @@ pub(crate) struct SecState {
     tf: Timeframe,
     /// How many source bars have been run.
     k: usize,
+    /// Whether the history from before the chart's first bar was looked for,
+    /// and the bar of the period the chart starts inside.
+    seeded: bool,
+    cut: Option<Bar>,
+    /// The newest bar of the series it runs in, the stamp of its own bar
+    /// that one falls in, and how many bars it has if a feed says so.
+    end: Option<(i64, i64)>,
+    total: Option<usize>,
+    /// The feed's length when that was counted.
+    fed: usize,
     /// What it returned on the chart bar it last ran on.
     out: Option<(usize, V)>,
     /// The last bar's day, and the day's first bar.
@@ -79,6 +91,22 @@ impl SecState {
         }
     }
 
+    /// Gives the period the chart starts inside what it had before that.
+    fn complete(&mut self) {
+        let Some(c) = self.cut.filter(|c| self.open.is_some_and(|(k, _)| k == c.time)) else {
+            return;
+        };
+        let Some(h) = &mut self.raw else { return };
+        h.high = h.high.max(c.high);
+        h.low = h.low.min(c.low);
+        h.volume = h.volume.max(c.volume);
+        let h = *h;
+        let shown = self.shown(&h);
+        if let Some(top) = self.bars.get_mut(0) {
+            *top = shown;
+        }
+    }
+
     /// Its period is over.
     fn close(&mut self) {
         if let Some((k, _)) = self.open.take() {
@@ -88,19 +116,7 @@ impl SecState {
 
     /// A bar as the expression sees it.
     fn shown(&self, b: &Bar) -> Bar {
-        let Some(prev) = self.ha else { return *b };
-        let close = (b.open + b.high + b.low + b.close) / 4.0;
-        let open = match prev {
-            Some((o, c)) => (o + c) / 2.0,
-            None => (b.open + b.close) / 2.0,
-        };
-        Bar {
-            open,
-            high: b.high.max(open).max(close),
-            low: b.low.min(open).min(close),
-            close,
-            ..*b
-        }
+        self.ha.map_or(*b, |prev| heikin_ashi(prev, b))
     }
 
     /// A new bar of this context.
@@ -120,6 +136,22 @@ impl SecState {
     }
 }
 
+/// A Heikin Ashi bar, from the last one's open and close.
+pub(crate) fn heikin_ashi(prev: Option<(f64, f64)>, b: &Bar) -> Bar {
+    let close = (b.open + b.high + b.low + b.close) / 4.0;
+    let open = match prev {
+        Some((o, c)) => (o + c) / 2.0,
+        None => (b.open + b.close) / 2.0,
+    };
+    Bar {
+        open,
+        high: b.high.max(open).max(close),
+        low: b.low.min(open).min(close),
+        close,
+        ..*b
+    }
+}
+
 /// A call site's contexts.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Contexts(Vec<Context>);
@@ -128,6 +160,8 @@ pub(crate) struct Contexts(Vec<Context>);
 struct Context {
     symbol: Option<Arc<str>>,
     ha: bool,
+    /// Made of the bars as they traded, on a Heikin Ashi chart.
+    real: bool,
     tf: Timeframe,
     state: Option<Box<SecState>>,
 }
@@ -169,7 +203,7 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
     } else {
         parse_tf(tf_s).ok_or_else(|| Stop::Err(format!("\"{tf_s}\" isn't a timeframe.")))?
     };
-    let (mut ha, mut all) = (false, false);
+    let (mut ha, mut all, mut standard) = (false, false, false);
     let symbol: Option<Arc<str>> = match &sec.symbol {
         Some(e) => {
             let v = x.eval(e, f, root)?;
@@ -188,6 +222,13 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
                 }
                 None => s,
             };
+            let s = match s.strip_prefix(STANDARD) {
+                Some(rest) => {
+                    standard = true;
+                    rest
+                }
+                None => s,
+            };
             let env = &x.g.env;
             (!(s.is_empty() || s == env.tickerid || s == env.ticker())).then(|| Arc::from(s))
         }
@@ -196,12 +237,24 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
     let body = sec.body(x.p);
     let gaps = !sec.lower && truthy(&x.eval(&sec.gaps, f, root)?);
     let lookahead = !sec.lower && truthy(&x.eval(&sec.lookahead, f, root)?);
-    let fed = all || sec.lower || symbol.is_some() || approx_ms(tf) < approx_ms(here);
+    let mut fed = all || sec.lower || symbol.is_some() || approx_ms(tf) < approx_ms(here);
+    let mut real = false;
+    if symbol.is_none() && !fed {
+        if x.g.kind == ChartKind::HeikinAshi && x.g.real.is_some() && x.g.sec_nest == 0 {
+            // A Heikin Ashi chart: its longer bars are Heikin Ashi bars of
+            // the real ones, and its own are the chart's.
+            real = standard || tf != here;
+            ha = real && !standard;
+        } else if standard && (x.g.kind != ChartKind::Standard || x.g.adjusted) {
+            // Bricks and the like can't give the real bars back.
+            fed = true;
+        }
+    }
 
     let contexts = &mut f.secs[sec.site as usize].0;
     let at = match contexts
         .iter()
-        .position(|c| c.tf == tf && c.ha == ha && c.symbol == symbol)
+        .position(|c| c.tf == tf && c.ha == ha && c.real == real && c.symbol == symbol)
     {
         Some(k) => k,
         None => {
@@ -213,6 +266,7 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
             contexts.push(Context {
                 symbol: symbol.clone(),
                 ha,
+                real,
                 tf,
                 state: None,
             });
@@ -231,7 +285,7 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
             let r = if fed {
                 from_feed(x, body, &mut st, symbol.as_deref(), (gaps, lookahead, sec.lower))
             } else {
-                from_chart(x, body, &mut st, gaps, lookahead)
+                from_chart(x, body, &mut st, gaps, lookahead, real)
             };
             if let Ok(v) = &r {
                 st.out = Some((now, v.clone()));
@@ -283,6 +337,11 @@ fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool
         last: V::Na,
         tf,
         k: 0,
+        seeded: false,
+        cut: None,
+        end: None,
+        total: None,
+        fed: 0,
         out: None,
         day: (i64::MIN, 0),
         new_session: false,
@@ -294,7 +353,7 @@ fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool
 }
 
 /// Evaluates the request with the context's bars standing in for the chart's.
-fn run_on(x: &mut X, sec: &SecBody, st: &mut SecState, fr: &mut Frame) -> Result<V, Stop> {
+fn run_on(x: &mut X, sec: &SecBody, st: &mut SecState, fr: &mut Frame, at: Phase) -> Result<V, Stop> {
     fn swap(g: &mut G, st: &mut SecState, nested: bool) {
         std::mem::swap(&mut g.bars, &mut st.bars);
         std::mem::swap(&mut g.day, &mut st.day);
@@ -311,7 +370,15 @@ fn run_on(x: &mut X, sec: &SecBody, st: &mut SecState, fr: &mut Frame) -> Result
         }
     }
     let saved = (x.g.index, x.g.bar_no, x.g.line);
+    let outer = (x.g.forming, x.g.place);
     swap(x.g, st, sec.nested);
+    x.g.forming = at.forming;
+    x.g.place = Some(Place {
+        end: st.end.map_or(i64::MAX, |(_, k)| k),
+        total: st.total,
+        left: at.left,
+        realtime: at.realtime,
+    });
     let quiet = std::mem::replace(&mut x.g.quiet, true);
     x.g.sec_nest += 1;
     (x.g.index, x.g.bar_no) = (st.count.saturating_sub(1), st.bar_no + 1);
@@ -325,6 +392,7 @@ fn run_on(x: &mut X, sec: &SecBody, st: &mut SecState, fr: &mut Frame) -> Result
     x.g.sec_nest -= 1;
     swap(x.g, st, sec.nested);
     (x.g.index, x.g.bar_no) = (saved.0, saved.1);
+    (x.g.forming, x.g.place) = outer;
     x.g.quiet = quiet;
     if r.is_ok() {
         x.g.line = saved.2;
@@ -333,9 +401,14 @@ fn run_on(x: &mut X, sec: &SecBody, st: &mut SecState, fr: &mut Frame) -> Result
 }
 
 /// Runs the context's newest bar for good.
-fn finish(x: &mut X, sec: &SecBody, st: &mut SecState) -> Result<(), Stop> {
+fn finish(x: &mut X, sec: &SecBody, st: &mut SecState, at: Phase) -> Result<(), Stop> {
+    st.complete();
     let mut fr = std::mem::replace(&mut st.frame, Frame::new(&sec.layout));
-    let v = run_on(x, sec, st, &mut fr);
+    // Each of its bars is a bar: catching up with thousands of them on one
+    // chart bar isn't an endless loop.
+    let ops = std::mem::take(&mut x.g.ops);
+    let v = run_on(x, sec, st, &mut fr, at);
+    x.g.ops = ops;
     st.bar_no += 1;
     fr.commit(&sec.layout, &x.p.funcs, st.bar_no);
     st.frame = fr;
@@ -362,30 +435,67 @@ fn peek(x: &mut X, sec: &SecBody, st: &SecState) -> Result<V, Stop> {
     let mut held = Vec::new();
     fr.refs(&mut held);
     let kept = x.g.heap.keep(held);
-    let v = run_on(x, sec, &mut tmp, &mut fr);
+    let at = x.g.phase(0);
+    let v = run_on(x, sec, &mut tmp, &mut fr, at);
     Ok(x.g.heap.put_back(kept, v?))
 }
 
+/// Starts a context with the symbol's own bars from before the first one
+/// here: 200 weeks are 200 weeks on a 4h chart too (issue #161).
+fn seed(x: &mut X, sec: &SecBody, st: &mut SecState, first: i64, real: bool) -> Result<(), Stop> {
+    st.seeded = true;
+    // (Inside another request, the bars it has already reach back.)
+    if x.g.sec_nest > 0 {
+        return Ok(());
+    }
+    let Some((feed, n, cut)) = x.g.before(st.tf, first, real) else {
+        return Ok(());
+    };
+    let end = st.end.map_or(i64::MAX, |(_, k)| k);
+    st.total = Some(feed.partition_point(|b| b.time <= end));
+    for b in &feed[..n] {
+        st.push(*b);
+        finish(x, sec, st, Phase::PAST)?;
+    }
+    st.cut = cut;
+    Ok(())
+}
+
 /// This symbol at the same or a longer interval, built from the bars here.
-fn from_chart(x: &mut X, sec: &SecBody, st: &mut SecState, gaps: bool, lookahead: bool) -> Result<V, Stop> {
-    let all = x.g.all.clone();
+fn from_chart(x: &mut X, sec: &SecBody, st: &mut SecState, gaps: bool, lookahead: bool, real: bool) -> Result<V, Stop> {
+    let newest = x.g.newest();
+    if st.end.is_none_or(|(n, _)| n != newest) {
+        let same = st.tf == x.g.tf || newest == i64::MAX;
+        st.end = Some((newest, if same { newest } else { x.g.bucket(st.tf, newest) }));
+    }
+    let (all, bar) = match x.g.real.filter(|_| real) {
+        Some(r) => (x.g.all_real.clone(), r),
+        None => (x.g.all.clone(), x.g.bar()),
+    };
+    if !st.seeded {
+        let first = all.first().map_or(bar.time, |b| b.time);
+        seed(x, sec, st, first, real)?;
+    }
     let mut fresh = false;
     while st.k < all.len() {
         let b = all[st.k];
         st.k += 1;
-        fold(x, sec, st, &b)?;
+        fold(x, sec, st, &b, all.len() - st.k + 1)?;
     }
-    let bar = x.g.bar();
-    let started = fold_open(x, sec, st, &bar, &mut fresh)?;
+    let started = fold_open(x, sec, st, &bar, &mut fresh, 0)?;
     let ended = ends(x, st, &bar);
     let value = if st.open.is_none() {
         st.last.clone()
     } else if ended && !x.g.forming {
-        finish(x, sec, st)?;
+        let at = x.g.phase(0);
+        finish(x, sec, st, at)?;
         st.close();
         fresh = true;
         st.last.clone()
     } else if lookahead || x.g.forming {
+        if x.g.live() {
+            st.complete();
+        }
         let v = peek(x, sec, st)?;
         if lookahead {
             fresh = started;
@@ -399,11 +509,12 @@ fn from_chart(x: &mut X, sec: &SecBody, st: &mut SecState, gaps: bool, lookahead
     Ok(if gaps && !fresh { V::Na } else { value })
 }
 
-/// Takes in a bar that's over.
-fn fold(x: &mut X, sec: &SecBody, st: &mut SecState, b: &Bar) -> Result<(), Stop> {
-    fold_open(x, sec, st, b, &mut false)?;
+/// Takes in a bar that's over, `behind` bars ago.
+fn fold(x: &mut X, sec: &SecBody, st: &mut SecState, b: &Bar, behind: usize) -> Result<(), Stop> {
+    fold_open(x, sec, st, b, &mut false, behind)?;
     if ends(x, st, b) {
-        finish(x, sec, st)?;
+        let at = x.g.phase(behind);
+        finish(x, sec, st, at)?;
         st.close();
     }
     Ok(())
@@ -416,7 +527,14 @@ fn ends(x: &X, st: &SecState, b: &Bar) -> bool {
 
 /// Adds `b` to the period it belongs to, after finishing the one before.
 /// Returns whether it started one.
-fn fold_open(x: &mut X, sec: &SecBody, st: &mut SecState, b: &Bar, fresh: &mut bool) -> Result<bool, Stop> {
+fn fold_open(
+    x: &mut X,
+    sec: &SecBody,
+    st: &mut SecState,
+    b: &Bar,
+    fresh: &mut bool,
+    behind: usize,
+) -> Result<bool, Stop> {
     let key = if st.tf == x.g.tf {
         b.time
     } else {
@@ -425,13 +543,17 @@ fn fold_open(x: &mut X, sec: &SecBody, st: &mut SecState, b: &Bar, fresh: &mut b
     if let Some((k, _)) = st.open
         && k != key
     {
-        finish(x, sec, st)?;
+        // It ended with the bar before.
+        let at = x.g.phase(behind + 1);
+        finish(x, sec, st, at)?;
         (st.open, st.done) = (None, k);
         *fresh = true;
     }
     // The chart starts inside the first period: built from its last days
-    // only, it would be wrong, so the request waits for the next one.
+    // only, it would be wrong, so the request waits for the next one (unless
+    // the feed knows how it began).
     if st.count == 0
+        && st.cut.is_none()
         && st.open.is_none()
         && st.done == i64::MIN
         && st.tf != x.g.tf
@@ -462,7 +584,11 @@ fn fold_open(x: &mut X, sec: &SecBody, st: &mut SecState, b: &Bar, fresh: &mut b
         }
         return Ok(false);
     }
-    st.push(Bar { time: key, ..*b });
+    let mut b = Bar { time: key, ..*b };
+    if let Some(c) = st.cut.filter(|c| c.time == key) {
+        (b.open, b.high, b.low) = (c.open, b.high.max(c.open), b.low.min(c.open));
+    }
+    st.push(b);
     st.open = Some((key, close_in(st.tf, key, &st.tz, st.market)));
     Ok(true)
 }
@@ -530,6 +656,19 @@ fn from_feed(
     let bar = x.g.bar();
     let (from, to) = (x.g.open_time(bar.time), x.g.close_time(bar.time));
     let opens = |st: &SecState, b: &Bar| open_in(st.tf, b.time, &st.tz, st.market);
+    // The feed can go on past the chart (a replay's), or lag it.
+    let newest = x.g.newest();
+    if st.end.is_none_or(|(n, _)| n != newest) || st.fed != feed.len() {
+        st.fed = feed.len();
+        let last = if newest == i64::MAX {
+            i64::MAX
+        } else {
+            x.g.close_time(newest)
+        };
+        let n = feed.partition_point(|b| opens(st, b) < last);
+        st.end = Some((newest, n.checked_sub(1).map_or(i64::MAX, |k| feed[k].time)));
+        st.total = Some(n);
+    }
     let mut fresh = false;
     let mut inside = Vec::new();
     // Every feed bar that has finished by this chart bar's close.
@@ -538,8 +677,15 @@ fn from_feed(
             break;
         }
         st.push(b);
-        finish(x, sec, st)?;
-        if opens(st, &b) >= from {
+        // The newest one runs on as long as the chart's does.
+        let now = opens(st, &b) >= from;
+        let at = Phase {
+            forming: x.g.forming && now && st.k + 1 == feed.len(),
+            realtime: now && x.g.phase(0).realtime,
+            left: 0,
+        };
+        finish(x, sec, st, at)?;
+        if now {
             inside.push(st.last.clone());
         }
         st.k += 1;

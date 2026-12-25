@@ -127,6 +127,8 @@ pub struct Alerts {
     subs: HashMap<(i64, String), Watch>,
     /// Script alerts already seen, per alert and symbol: (bar time, message).
     seen: HashMap<(i64, String), HashSet<(i64, String)>>,
+    /// The bar that was forming when they were last looked at.
+    since: HashMap<(i64, String), i64>,
     tx: Option<Sender<Delivery>>,
     delivery: Option<std::thread::JoinHandle<()>>,
     /// What the delivery thread says back.
@@ -584,6 +586,7 @@ impl Alerts {
             fed: HashMap::new(),
             subs: HashMap::new(),
             seen: HashMap::new(),
+            since: HashMap::new(),
             tx,
             delivery,
             reports,
@@ -706,6 +709,7 @@ impl Alerts {
                 *slot = (a, Watch::default());
                 self.fed.retain(|k, _| k.0 != id);
                 self.seen.retain(|k, _| k.0 != id);
+                self.since.retain(|k, _| k.0 != id);
                 self.subs.retain(|k, _| k.0 != id);
             }
             None => self.list.push((a, Watch::default())),
@@ -758,22 +762,25 @@ impl Alerts {
                             continue;
                         };
                         let close_only = a.freq == Freq::OncePerBarClose;
-                        let first = !self.seen.contains_key(&key);
+                        // Alerts from history don't fire when the alert is
+                        // made or the app starts; only new ones do. Nor when
+                        // the script runs over it again with more to go by (a
+                        // feed that came in, older bars): what bars that were
+                        // over say then is no news.
+                        let since = self.since.insert(key.clone(), forming);
                         let seen = self.seen.entry(key).or_default();
-                        for (time, message, al_title) in raised {
+                        for r in raised {
                             let wanted = match title {
-                                Some(t) => &al_title == t,
-                                None => al_title.is_empty(),
+                                Some(t) => &r.title == t,
+                                None => r.title.is_empty(),
                             };
-                            if !wanted || (close_only && time >= forming) {
+                            if !wanted || (close_only && !r.closed.unwrap_or(r.at < forming)) {
                                 continue;
                             }
-                            // Alerts from history don't fire when the alert is
-                            // made or the app starts; only new ones do.
-                            if seen.insert((time, message.clone())) && !first {
+                            if seen.insert((r.time, r.message.clone())) && since.is_some_and(|s| r.at >= s) {
                                 fire.push(Hit {
                                     i,
-                                    message,
+                                    message: r.message,
                                     symbol: symbol.clone(),
                                 });
                             }
@@ -1389,6 +1396,13 @@ impl App {
                     None => Probe::Nothing,
                 }
             }
+            // Nor while it runs over its history again: a bar that closes
+            // meanwhile is news once it's back.
+            Condition::Plot { uid, .. } | Condition::Script { uid, .. }
+                if self.waits_for_feeds(*uid) || self.chart.computing(*uid) =>
+            {
+                Probe::Nothing
+            }
             Condition::Plot { uid, plot, value, .. } => {
                 let v = self
                     .chart
@@ -1469,6 +1483,15 @@ impl App {
         self.alerts.watcher.sync(off.iter(), &|r| {
             let _ = hub.send(r);
         });
+        self.alerts.watcher.sync_series(
+            &|text| {
+                let listed = self.watchlists.iter().flat_map(|w| w.symbols());
+                crate::feeds::resolve(text, listed)
+            },
+            &|r| {
+                let _ = hub.send(r);
+            },
+        );
         let now = now_ms();
         let mut probes: HashMap<i64, crate::watcher::Probe> = self
             .alerts
@@ -2112,6 +2135,64 @@ mod tests {
             }
         }
         assert_eq!(fired, 1, "fired again in the same bar");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A script that runs over its history again with more to go by (a feed
+    /// that came in, older bars) fires nothing for bars that were over: it
+    /// used to fire them all.
+    #[test]
+    fn a_script_run_again_over_history_fires_only_what_is_new() {
+        use crate::watcher::{Probe, Raised};
+        let dir = std::env::temp_dir().join(format!("opentern-alerts-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = opentern_core::Store::open(&dir).unwrap();
+        let mut alerts = Alerts::load(&store, dir.join("scripts"));
+        let script = |freq| Alert {
+            symbol: "TEST:X".into(),
+            tf: "1h".into(),
+            condition: Condition::Script {
+                uid: 1,
+                study: "S".into(),
+                title: None,
+            },
+            freq,
+            ..Alert::default()
+        };
+        let _ = alerts.save(&mut store, script(Freq::OncePerBar));
+        let _ = alerts.save(&mut store, script(Freq::OncePerBarClose));
+        // (bar, the chart's bar it came on, whether it had closed)
+        let raised = |list: &[(i64, i64, bool)]| {
+            list.iter()
+                .map(|&(time, at, closed)| Raised {
+                    time,
+                    at,
+                    closed: Some(closed),
+                    message: "x".into(),
+                    title: String::new(),
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut fires = |list: &[(i64, i64, bool)], forming: i64| -> Vec<usize> {
+            alerts
+                .evaluate(&mut store, |_, _, _| Probe::Script(raised(list), forming))
+                .iter()
+                .map(|h| h.i)
+                .collect()
+        };
+        assert!(fires(&[(3, 3, true), (10, 10, false)], 10).is_empty(), "history");
+        // Its history says more now, and so does the bar that's forming.
+        let more = [(1, 1, true), (3, 3, true), (8, 8, true), (9, 9, true), (10, 10, false)];
+        assert!(fires(&more, 10).is_empty());
+        // That bar closes: news for the one that waits for closes.
+        let mut next = more;
+        next[4].2 = true;
+        assert_eq!(fires(&next, 11), [1]);
+        assert!(fires(&next, 11).is_empty());
+        // A longer interval's bar that's still forming, stamped before both:
+        // only when it's over is it news for that one.
+        assert_eq!(fires(&[(7, 11, false)], 11), [0]);
+        assert_eq!(fires(&[(7, 12, true)], 12), [1]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

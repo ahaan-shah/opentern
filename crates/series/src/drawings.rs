@@ -192,6 +192,39 @@ impl Drawings {
         }
     }
 
+    /// Turns every x coordinate counted in bars into a time: `f` gives a
+    /// bar's (a script that ran on bars other than the chart's).
+    pub fn index_to_time(&mut self, f: impl Fn(i64) -> i64) {
+        let at = |x: &mut i64, loc: XLoc| {
+            if loc == XLoc::BarIndex && *x != NO_X {
+                *x = f(*x);
+            }
+        };
+        let line = |l: &mut Line| {
+            at(&mut l.x1, l.xloc);
+            at(&mut l.x2, l.xloc);
+            l.xloc = XLoc::BarTime;
+        };
+        self.labels.iter_mut().for_each(|l| {
+            at(&mut l.x, l.xloc);
+            l.xloc = XLoc::BarTime;
+        });
+        self.lines.iter_mut().for_each(line);
+        self.linefills.iter_mut().for_each(|f| {
+            line(&mut f.a);
+            line(&mut f.b);
+        });
+        self.boxes.iter_mut().for_each(|b| {
+            at(&mut b.left, b.xloc);
+            at(&mut b.right, b.xloc);
+            b.xloc = XLoc::BarTime;
+        });
+        for p in &mut self.polylines {
+            let loc = std::mem::replace(&mut p.xloc, XLoc::BarTime);
+            p.points.iter_mut().for_each(|(x, _)| at(x, loc));
+        }
+    }
+
     /// Changes every x coordinate measured in time.
     pub fn map_times(&mut self, f: impl Fn(i64) -> i64) {
         let at = |x: &mut i64, loc: XLoc| {

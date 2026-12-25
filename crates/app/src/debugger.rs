@@ -34,6 +34,10 @@ pub struct Trace {
     pub error: Option<(usize, String)>,
     /// The chart it ran on: its symbol and interval.
     pub chart: (String, Timeframe),
+    /// The series its requests read or asked for, and the longer ones of
+    /// the chart's symbol (`PineStudy::older`).
+    pub feeds: Vec<(String, Timeframe)>,
+    pub older: Vec<(String, Timeframe)>,
 }
 
 impl Trace {
@@ -58,6 +62,8 @@ pub struct Debugger {
     pub status: String,
     /// The chart's crosshair line is ours (cleared when the tab goes).
     marked: bool,
+    /// Run again for a feed that came in: the bar shown stays (its time).
+    keep: Option<i64>,
     /// The pass the Debug tab was last drawn in.
     shown_pass: u64,
 }
@@ -68,19 +74,28 @@ impl Debugger {
     }
 }
 
+/// The chart a script is run on, as the chart itself runs it.
+struct On {
+    symbol: opentern_core::Symbol,
+    bars: Vec<Bar>,
+    sessions: Vec<bool>,
+    tf: Timeframe,
+    about: opentern_series::study::About,
+    whole_history: bool,
+    visible: Option<(i64, i64)>,
+    /// The lines its inputs read, and a Heikin Ashi chart's real bars.
+    links: opentern_series::study::Links,
+    real: Option<Arc<Vec<Bar>>>,
+}
+
 /// Runs a script bar by bar and keeps its variables' values.
-#[allow(clippy::too_many_arguments)]
 fn run(
     src: &str,
     key: &str,
     env: opentern_pine::Env,
     inputs: Option<Inputs>,
-    bars: &[Bar],
-    sessions: &[bool],
-    tf: Timeframe,
+    on: On,
     stop: &AtomicBool,
-    chart: (String, Timeframe),
-    kind: opentern_series::study::ChartKind,
 ) -> Result<Option<Trace>, String> {
     let script = opentern_pine::compile(src, key, env).map_err(|e| e.to_string())?;
     let meta = script.meta();
@@ -88,43 +103,51 @@ fn run(
         .map(|i| i.normalized(meta))
         .unwrap_or_else(|| meta.default_inputs());
     let mut inst = opentern_series::study::Instance::with_factory(meta, &inputs, script.factory());
-    inst.set_about(opentern_series::study::About {
-        kind,
-        ..Default::default()
-    });
-    let n = bars.len();
-    let first = n.saturating_sub(MAX_BARS);
+    inst.set_about(on.about);
+    inst.set_whole_history(on.whole_history);
+    inst.set_visible(on.visible);
+    inst.set_links(on.links);
+    inst.set_real(on.real);
+    let bars = &on.bars;
+    let first = bars.len().saturating_sub(MAX_BARS);
     let mut trace = Trace {
         key: key.to_string(),
         vars: Vec::new(),
         first,
-        times: Vec::with_capacity(n - first),
-        values: Vec::with_capacity(n - first),
+        times: Vec::with_capacity(bars.len() - first),
+        values: Vec::with_capacity(bars.len() - first),
         error: None,
-        chart,
+        chart: (on.symbol.id.clone(), on.tf),
+        feeds: Vec::new(),
+        older: Vec::new(),
     };
-    for k in 1..=n {
-        if stop.load(Ordering::Relaxed) {
-            return Ok(None);
-        }
-        inst.update_with_last(&bars[..k], &sessions[..k], tf, false);
-        let Some(st) = inst
-            .latest_state()
-            .and_then(|s| s.downcast_ref::<opentern_pine::PineStudy>())
-        else {
-            break;
+    let forming = !crate::strategy::is_pine_strategy(&inst)
+        || crate::strategy::last_bar_forming(&on.symbol, on.tf, bars, on.about.replay);
+    inst.recompute_watched(bars, &on.sessions, on.tf, forming, stop, &mut |i, st| {
+        let Some(st) = st.as_any().and_then(|s| s.downcast_ref::<opentern_pine::PineStudy>()) else {
+            return false;
         };
         if trace.vars.is_empty() {
             trace.vars = st.variables();
         }
-        if k > first {
-            trace.times.push(bars[k - 1].time);
+        if i >= first {
+            trace.times.push(bars[i].time);
             trace.values.push(st.values());
         }
         if let Some(e) = st.error() {
             trace.error = Some((trace.times.len().saturating_sub(1), e.to_string()));
-            break;
         }
+        trace.error.is_none()
+    });
+    if stop.load(Ordering::Relaxed) {
+        return Ok(None);
+    }
+    if let Some(p) = inst
+        .latest_state()
+        .and_then(|s| s.downcast_ref::<opentern_pine::PineStudy>())
+    {
+        trace.feeds = p.wanted().iter().chain(p.read_feeds()).cloned().collect();
+        trace.older = p.older().to_vec();
     }
     Ok(Some(trace))
 }
@@ -142,21 +165,25 @@ impl App {
         if let Some((stop, _)) = self.editor.debug.job.take() {
             stop.store(true, Ordering::Relaxed);
         }
-        let inputs = self
-            .scripts
-            .iter()
-            .find(|r| r.file == key)
-            .and_then(|r| r.uid)
-            .and_then(|uid| self.chart.studies.iter().find(|s| s.uid == uid))
+        let chart = &self.chart;
+        let uid = self.scripts.iter().find(|r| r.file == key).and_then(|r| r.uid);
+        let inputs = uid
+            .and_then(|uid| chart.studies.iter().find(|s| s.uid == uid))
             .map(|s| s.inst.inputs.clone());
-        let env = opentern_pine::Env {
-            libraries: crate::pine_host::libraries_in(&self.scripts_dir()),
-            ..crate::pine_host::env_of(&self.chart.symbol)
+        // What its requests read is in the feeds while it's on the chart.
+        let env = self.pine_env();
+        let (links, real) = chart.lent_to(uid.unwrap_or(0));
+        let on = On {
+            symbol: chart.symbol.clone(),
+            sessions: chart.day_starts(&chart.bars),
+            bars: chart.bars.clone(),
+            tf: chart.tf,
+            about: chart.about(),
+            whole_history: chart.complete,
+            visible: chart.view_ran(),
+            links,
+            real,
         };
-        let bars = Arc::new(self.chart.bars.clone());
-        let sessions = Arc::new(self.chart.day_starts(&bars));
-        let (tf, chart) = (self.chart.tf, (self.chart.symbol.id.clone(), self.chart.tf));
-        let kind = self.chart.style.kind.for_scripts();
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
         let ctx = self.egui_ctx.clone();
@@ -165,9 +192,8 @@ impl App {
             .name("pine-debug".into())
             .stack_size(32 << 20)
             .spawn(move || {
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    run(&src, &key, env, inputs, &bars, &sessions, tf, &halt, chart, kind)
-                }));
+                let r =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&src, &key, env, inputs, on, &halt)));
                 let r = match r {
                     Ok(Ok(Some(t))) => Ok(t),
                     Ok(Ok(None)) => return,
@@ -188,6 +214,35 @@ impl App {
         self.editor.panel_tab = 2;
     }
 
+    /// What the script in the Debug tab reads besides this chart's bars
+    /// (other series, then longer ones of its own symbol).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn debug_feeds(&self) -> Option<(&[(String, Timeframe)], &[(String, Timeframe)])> {
+        let t = self.editor.debug.trace.as_ref()?;
+        (self.debugging() && t.chart == (self.chart.symbol.id.clone(), self.chart.tf)).then_some((&t.feeds, &t.older))
+    }
+
+    /// A feed's history came in: the script in the Debug tab runs again if
+    /// it reads it.
+    pub(crate) fn debug_feed_came(&mut self, key: &str) {
+        let reads = self.debug_feeds().is_some_and(|(feeds, older)| {
+            feeds
+                .iter()
+                .chain(older)
+                .any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == key)
+        });
+        let dbg = &self.editor.debug;
+        let Some(t) = dbg.trace.as_ref().filter(|_| reads && !dbg.running()) else {
+            return;
+        };
+        if self.editor.doc().is_none_or(|d| d.key != t.key) {
+            return;
+        }
+        let keep = t.times.get(dbg.at).copied().filter(|_| dbg.at + 1 < t.times.len());
+        self.debug_script();
+        self.editor.debug.keep = keep;
+    }
+
     /// The Debug tab is on screen, or a run is under way.
     pub(crate) fn debugging(&self) -> bool {
         let d = &self.editor.debug;
@@ -201,7 +256,9 @@ impl App {
         if let Some((_, rx)) = &dbg.job {
             match rx.try_recv() {
                 Ok(Ok(t)) => {
-                    dbg.at = t.error.as_ref().map_or(t.times.len().saturating_sub(1), |(k, _)| *k);
+                    let end = t.times.len().saturating_sub(1);
+                    let kept = dbg.keep.take().and_then(|at| t.times.binary_search(&at).ok());
+                    dbg.at = t.error.as_ref().map_or(kept.unwrap_or(end), |(k, _)| *k);
                     dbg.trace = Some(t);
                     dbg.job = None;
                 }
@@ -413,23 +470,33 @@ mod tests {
                 }
             })
             .collect();
-        let sess = vec![false; bars.len()];
-        let src = "//@version=6\nindicator(\"d\")\nvar n = 0\nn += 1\nx = close * 2\nk = chart.is_kagi\nplot(x)\n";
         let tf = Timeframe::parse("1h").unwrap();
-        let t = run(
-            src,
-            "d.pine",
-            Default::default(),
-            None,
-            &bars,
-            &sess,
+        let on = |kind| On {
+            symbol: opentern_core::Symbol::bare("BINANCE:BTCUSDT"),
+            bars: bars.clone(),
+            sessions: vec![false; bars.len()],
             tf,
-            &AtomicBool::new(false),
-            ("X".into(), tf),
-            opentern_series::study::ChartKind::Kagi,
-        )
-        .unwrap()
-        .unwrap();
+            about: opentern_series::study::About {
+                kind,
+                ..Default::default()
+            },
+            whole_history: false,
+            visible: None,
+            links: Vec::new(),
+            real: None,
+        };
+        let run = |src: &str, kind| {
+            run(
+                src,
+                "d.pine",
+                Default::default(),
+                None,
+                on(kind),
+                &AtomicBool::new(false),
+            )
+        };
+        let src = "//@version=6\nindicator(\"d\")\nvar n = 0\nn += 1\nx = close * 2\nk = chart.is_kagi\nplot(x)\n";
+        let t = run(src, opentern_series::study::ChartKind::Kagi).unwrap().unwrap();
         assert_eq!(t.vars.iter().map(|v| v.0.as_str()).collect::<Vec<_>>(), ["n", "x", "k"]);
         assert_eq!(t.times.len(), 50);
         assert_eq!(t.values[0], ["1", "200", "true"]);
@@ -437,37 +504,18 @@ mod tests {
         assert!(t.error.is_none());
         // A runtime error stops it on its bar.
         let src = "//@version=6\nindicator(\"d\")\na = array.new<float>(0)\nv = bar_index > 10 ? array.get(a, 3) : 0.0\nplot(v)\n";
-        let t = run(
-            src,
-            "d.pine",
-            Default::default(),
-            None,
-            &bars,
-            &sess,
-            tf,
-            &AtomicBool::new(false),
-            ("X".into(), tf),
-            Default::default(),
-        )
-        .unwrap()
-        .unwrap();
+        let t = run(src, Default::default()).unwrap().unwrap();
         let (k, e) = t.error.expect("stopped");
         assert_eq!(k, 11, "{e}");
+        // The bar states are the chart's: every bar used to be the last one,
+        // come in live.
+        let src = "//@version=6\nindicator(\"d\")\nl = barstate.islast\nr = barstate.isrealtime\nn = last_bar_index\nplot(close)\n";
+        let t = run(src, Default::default()).unwrap().unwrap();
+        assert_eq!(t.values[0], ["false", "false", "49"]);
+        assert_eq!(t.values[48], ["false", "false", "49"]);
+        assert_eq!(t.values[49], ["true", "true", "49"]);
         // A compile error is said as it is.
-        let e = run(
-            "plot(",
-            "d.pine",
-            Default::default(),
-            None,
-            &bars,
-            &sess,
-            tf,
-            &AtomicBool::new(false),
-            ("X".into(), tf),
-            Default::default(),
-        )
-        .err()
-        .expect("an error");
+        let e = run("plot(", Default::default()).err().expect("an error");
         assert!(!e.is_empty());
     }
 
@@ -520,6 +568,20 @@ mod tests {
         d.frame(vec![]);
         assert!(d.text_rect(&(n - 1).to_string()).is_some());
         assert_ne!(d.app.chart_ui.sync_cross, Some((t_last, None)));
+        // What its requests read comes in, and it runs again.
+        d.app.editor.debug.trace = None;
+        std::fs::write(
+            root.join("two.pine"),
+            "//@version=6\nindicator(\"d\")\neth = request.security(\"BINANCE:ETHUSDT\", timeframe.period, close)\nplot(eth)\n",
+        )
+        .unwrap();
+        d.app.open_in_editor("two.pine");
+        d.frame(vec![]);
+        d.app.debug_script();
+        d.wait(|a| {
+            let t = a.editor.debug.trace.as_ref();
+            t.is_some_and(|t| t.values.last().is_some_and(|v| v[0] != "na" && v[0] != "NaN"))
+        });
         // Away from the editor: the chart's line goes.
         d.app.layout.tab = None;
         // (The panel slides shut first.)

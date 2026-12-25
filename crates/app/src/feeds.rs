@@ -23,7 +23,7 @@ const DAILY: Timeframe = Timeframe {
     count: 1,
     unit: Unit::Day,
 };
-const REFRESH: Duration = Duration::from_secs(60);
+pub(crate) const REFRESH: Duration = Duration::from_secs(60);
 
 pub struct FeedReq {
     pub symbol: String,
@@ -42,6 +42,11 @@ pub struct FeedReq {
     want: usize,
     /// The last whole fetch failed: tried again after `REFRESH`.
     failed: bool,
+    /// When its newest bars came (ms).
+    at: i64,
+    /// What it had was from before the chart's first bar: the scripts run
+    /// from their first bar once it's back, whatever changed.
+    again: bool,
 }
 
 #[derive(Default)]
@@ -50,10 +55,17 @@ pub struct FeedState {
     next_seq: u64,
 }
 
+/// Bars of a longer interval to have from before the chart's first bar: a
+/// 200-week average is whole from the chart's first bar on, and a long EMA
+/// has settled.
+const BEFORE: usize = 2_000;
+/// A feed this many bars short of what's needed is close enough.
+pub(crate) const SHORT: usize = 100;
+
 /// How many bars of `tf` cover the chart's history, with some warm-up: up
 /// to 20,000, or for a timeframe below the chart's (`request.security_lower_tf`,
 /// the bar magnifier) TradingView's 200,000.
-fn bars_needed(chart: &[Bar], chart_tf: Timeframe, tf: Timeframe) -> usize {
+pub(crate) fn bars_needed(chart: &[Bar], chart_tf: Timeframe, tf: Timeframe) -> usize {
     let span = match (chart.first(), chart.last()) {
         (Some(a), Some(b)) => (b.time - a.time).max(0),
         _ => 0,
@@ -61,7 +73,11 @@ fn bars_needed(chart: &[Bar], chart_tf: Timeframe, tf: Timeframe) -> usize {
     let ms = tf.millis().unwrap_or(30 * 86_400_000).max(1);
     let lower = chart_tf.millis().is_none_or(|c| ms < c);
     let most = if lower { 200_000 } else { 20_000 };
-    ((span / ms) as usize + 300).clamp(300, most)
+    let warm = match chart_tf.millis() {
+        Some(c) if ms > c => BEFORE,
+        _ => 300,
+    };
+    ((span / ms) as usize + warm).clamp(300, most)
 }
 
 /// Fetches this long or longer show their newest part first.
@@ -81,7 +97,7 @@ fn first_look(chart: &[Bar], left: usize, tf: Timeframe, count: usize) -> Option
 
 /// How the studies have to catch up with a feed response.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CatchUp {
+pub(crate) enum CatchUp {
     /// The feed is new, or the response changed its history: a study has to
     /// run it from the first bar.
     Replay,
@@ -101,7 +117,7 @@ enum CatchUp {
 /// like a different one. The stored feed therefore takes only the new and
 /// revised bars at its end; a response that rewrote or reaches further back
 /// than the stored history replaces it and is replayed.
-fn store_feed(feeds: &mut HashMap<String, Arc<Vec<Bar>>>, key: &str, bars: Vec<Bar>) -> CatchUp {
+pub(crate) fn store_feed(feeds: &mut HashMap<String, Arc<Vec<Bar>>>, key: &str, bars: Vec<Bar>) -> CatchUp {
     let Some(old) = feeds.get(key) else {
         feeds.insert(key.to_string(), Arc::new(bars));
         return CatchUp::Replay;
@@ -156,27 +172,51 @@ fn merge_feed(old: &[Bar], bars: &[Bar]) -> Option<Vec<Bar>> {
     Some(merged)
 }
 
-impl App {
-    /// The symbol a script's string means: a full id, or a bare ticker
-    /// resolved against the watchlists (as formulas are).
-    pub(crate) fn feed_symbol(&self, text: &str) -> Symbol {
-        let mut known: Vec<Symbol> = opentern_core::starter_watchlist();
-        for w in &self.watchlists {
-            known.extend(w.symbols());
+/// The symbol a script's string means: a full id, or a bare ticker resolved
+/// against the symbols that are known (as formulas are).
+pub(crate) fn resolve(text: &str, more: impl IntoIterator<Item = Symbol>) -> Symbol {
+    let mut known: Vec<Symbol> = opentern_core::starter_watchlist();
+    known.extend(more);
+    // Exchange prefixes are TradingView's in any case ("Binance:…").
+    let text = match text.trim().split_once(':') {
+        Some((ex, t)) if ex.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => {
+            format!("{}:{t}", ex.to_ascii_uppercase())
         }
-        known.push(self.chart.symbol.clone());
-        // Exchange prefixes are TradingView's in any case ("Binance:…").
-        let text = match text.trim().split_once(':') {
-            Some((ex, t)) if ex.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => {
-                format!("{}:{t}", ex.to_ascii_uppercase())
-            }
-            _ => text.trim().to_string(),
-        };
-        let id = opentern_data::expr::resolve(&text, &known);
-        known.into_iter().find(|s| s.id == id).unwrap_or_else(|| {
-            let mut s = Symbol::bare(&id);
-            s.timezone = opentern_data::expr::guess_tz(&id);
-            s
+        _ => text.trim().to_string(),
+    };
+    let id = opentern_data::expr::resolve(&text, &known);
+    known.into_iter().find(|s| s.id == id).unwrap_or_else(|| {
+        let mut s = Symbol::bare(&id);
+        s.timezone = opentern_data::expr::guess_tz(&id);
+        s
+    })
+}
+
+/// The feeds a script asked for and doesn't have, and the longer bars of its
+/// own symbol it starts with (there or not).
+pub(crate) fn missing_feeds(inst: &opentern_series::study::Instance) -> impl Iterator<Item = String> {
+    let p = inst.latest_state().and_then(|s| s.downcast_ref::<PineStudy>());
+    p.into_iter()
+        .flat_map(|p| p.wanted().iter().chain(p.older()))
+        .map(|(sym, tf)| opentern_pine::feed_key(sym, *tf))
+}
+
+impl App {
+    /// [`resolve`], with the watchlists' symbols known.
+    pub(crate) fn feed_symbol(&self, text: &str) -> Symbol {
+        let listed = self.watchlists.iter().flat_map(|w| w.symbols());
+        resolve(text, listed.chain([self.chart.symbol.clone()]))
+    }
+
+    /// Whether study `uid` still waits for bars its requests read (new ones
+    /// of a feed it has don't count): what it says until they're in isn't
+    /// what it will say.
+    pub(crate) fn waits_for_feeds(&self, uid: u64) -> bool {
+        self.chart.studies.iter().find(|s| s.uid == uid).is_some_and(|s| {
+            missing_feeds(&s.inst).any(|key| {
+                let r = self.feeds_state.reqs.get(&key);
+                r.is_none_or(|r| r.pending && !r.failed && (r.count == 0 || r.again))
+            })
         })
     }
 
@@ -187,9 +227,14 @@ impl App {
         // A strategy waits for all of it: trades on half its history would
         // be wrong ones.
         let mut whole: HashSet<String> = HashSet::new();
+        // Longer bars of this symbol, from before the chart's first.
+        let mut older: Vec<(String, Timeframe)> = Vec::new();
         for s in &self.chart.studies {
             if let Some(p) = s.inst.latest_state().and_then(|a| a.downcast_ref::<PineStudy>()) {
                 wanted.extend(p.wanted().iter().cloned());
+                // What it reads may have been asked for by a shorter chart.
+                wanted.extend(p.read_feeds().iter().cloned());
+                older.extend(p.older().iter().cloned());
                 if p.broker().is_some() {
                     whole.extend(p.wanted().iter().map(|(sym, tf)| opentern_pine::feed_key(sym, *tf)));
                 }
@@ -201,6 +246,11 @@ impl App {
                 );
             }
         }
+        if let Some((feeds, more)) = self.debug_feeds() {
+            read.extend(feeds.iter().map(|(sym, tf)| opentern_pine::feed_key(sym, *tf)));
+            wanted.extend(feeds.iter().cloned());
+            older.extend(more.iter().cloned());
+        }
         self.lend_daily();
         self.lend_next();
         let daily = self.daily_need();
@@ -209,17 +259,30 @@ impl App {
         self.lend_inner(&inner);
         let count_for = |tf| bars_needed(&self.chart.bars, self.chart.tf, tf);
         let left = (self.chart.view.right - self.visible_bars()).max(0.0) as usize;
+        let first_bar = self.chart.bars.first().map(|b| b.time);
         let mut sends = Vec::new();
-        for (sym, tf) in wanted {
+        for (k, (sym, tf)) in wanted.iter().chain(&older).cloned().enumerate() {
             let key = opentern_pine::feed_key(&sym, tf);
-            if self.feeds_state.reqs.contains_key(&key) {
+            let count = count_for(tf);
+            let st = &mut self.feeds_state;
+            if let Some(r) = st.reqs.get_mut(&key) {
+                // One fetched before the chart's first bar says nothing of
+                // the bars between them.
+                let stale = k >= wanted.len() && !r.failed && first_bar.is_some_and(|t| r.at < t);
+                if r.pending || (r.failed && now - r.asked <= REFRESH) || !(stale || r.count + SHORT < count) {
+                    continue;
+                }
+                r.again |= stale;
+                r.asked = now;
+                r.pending = true;
+                r.want = count;
+                sends.push((r.seq, r.symbol.clone(), r.tf, count));
                 continue;
             }
-            let st = &mut self.feeds_state;
             st.next_seq += 1;
             let seq = SEQ_BASE + st.next_seq;
-            let count = count_for(tf);
-            let look = first_look(&self.chart.bars, left, tf, count).filter(|_| !whole.contains(&key));
+            let look =
+                first_look(&self.chart.bars, left, tf, count).filter(|_| !whole.contains(&key) && k < wanted.len());
             let first = look.map(|n| {
                 st.next_seq += 1;
                 let seq = SEQ_BASE + st.next_seq;
@@ -238,6 +301,8 @@ impl App {
                     count: 0,
                     want: count,
                     failed: false,
+                    at: 0,
+                    again: false,
                 },
             );
             sends.push((seq, sym, tf, count));
@@ -273,6 +338,8 @@ impl App {
                             count: 0,
                             want: count,
                             failed: false,
+                            at: 0,
+                            again: false,
                         },
                     );
                 }
@@ -324,6 +391,8 @@ impl App {
                             count: 0,
                             want: count,
                             failed: false,
+                            at: 0,
+                            again: false,
                         },
                     );
                 }
@@ -335,7 +404,8 @@ impl App {
             if !r.pending && now - r.asked > REFRESH && read.contains(key) {
                 r.asked = now;
                 r.pending = true;
-                sends.push((r.seq, r.symbol.clone(), r.tf, count_for(r.tf)));
+                r.want = count_for(r.tf);
+                sends.push((r.seq, r.symbol.clone(), r.tf, r.want));
             }
         }
         for (seq, sym, tf, count) in sends {
@@ -471,6 +541,7 @@ impl App {
             req.pending = false;
             match &result {
                 Ok(_) => {
+                    req.at = jiff::Timestamp::now().as_millisecond();
                     req.count = req.count.max(req.want);
                     req.failed = false;
                 }
@@ -486,21 +557,28 @@ impl App {
                 return;
             }
         };
+        let again = !req.pending && std::mem::take(&mut req.again);
         let key = key.clone();
         let catch_up = {
             let mut feeds = self.feeds.write().unwrap_or_else(|e| e.into_inner());
-            store_feed(&mut feeds, &key, bars)
+            match store_feed(&mut feeds, &key, bars) {
+                CatchUp::Step if again => CatchUp::Replay,
+                c => c,
+            }
         };
         // Only the scripts that read this feed need to move: a symbol picked
         // on one chart must not re-run the others' indicators.
         match catch_up {
             // The feed's history is new or was corrected: run those scripts
             // from the first bar (on a worker, so this is quick).
-            CatchUp::Replay => self.all_charts(|a| {
-                a.lend_daily();
-                let uids = a.feed_readers(&key);
-                a.rerun_pine(&uids);
-            }),
+            CatchUp::Replay => {
+                self.all_charts(|a| {
+                    a.lend_daily();
+                    let uids = a.feed_readers(&key);
+                    a.rerun_pine(&uids);
+                });
+                self.debug_feed_came(&key);
+            }
             // Only the newest bars are new: step the forming bar again.
             CatchUp::Step => self.all_charts(|a| {
                 a.lend_daily();
@@ -519,6 +597,7 @@ impl App {
             p.wanted()
                 .iter()
                 .chain(p.read_feeds())
+                .chain(p.older())
                 .any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == key)
         };
         let daily = opentern_pine::feed_key(&self.chart.symbol.id, DAILY) == key;
@@ -619,6 +698,8 @@ mod tests {
                 count: 0,
                 want: 0,
                 failed: false,
+                at: 0,
+                again: false,
             },
         );
         d.app.feeds_state.reqs.get_mut(&used).unwrap().asked = old;
@@ -781,6 +862,8 @@ mod tests {
                 count: 0,
                 want: 0,
                 failed: false,
+                at: 0,
+                again: false,
             },
         );
         let before = d.app.chart.changed;
@@ -834,6 +917,8 @@ mod tests {
                 count: 0,
                 want: 0,
                 failed: false,
+                at: 0,
+                again: false,
             },
         );
         let before = d.app.chart.changed;
@@ -880,6 +965,8 @@ mod tests {
                 count: 0,
                 want: 0,
                 failed: false,
+                at: 0,
+                again: false,
             },
         );
         let before = d.app.chart.changed;
@@ -910,6 +997,8 @@ mod tests {
                 count: 0,
                 want: 0,
                 failed: false,
+                at: 0,
+                again: false,
             },
         );
         d.app.feed_fetched(seq, result);
@@ -972,6 +1061,59 @@ mod tests {
             .expect("the feed was loaded")
     }
 
+    /// A request for the symbol's own weeks reaches back before the chart's
+    /// first bar (issue #161: a 200-week average had nothing to show on an
+    /// intraday chart), and one fetched before the chart began is fetched
+    /// again.
+    #[test]
+    fn longer_bars_reach_back_before_the_chart() {
+        let mut d = crate::drive::Driver::new("feeds-older");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("weeks.pine"),
+            "//@version=6\nindicator(\"Weeks\", overlay = true)\nplot(request.security(syminfo.tickerid, \"1W\", ta.sma(close, 200), lookahead = barmerge.lookahead_on))\nplot(timenow)\n",
+        )
+        .unwrap();
+        d.app.add_script("weeks.pine");
+        let whole = |a: &crate::app::App| {
+            let s = a.chart.studies.iter().find(|s| s.meta().id == "pine:weeks.pine");
+            s.is_some_and(|s| {
+                let p = &s.inst.out.plots[0];
+                p.len() > 10 && p.len() == a.chart.bars.len() && p.iter().all(|v| v.is_finite())
+            })
+        };
+        d.wait(|a| whole(a) && idle(a));
+        let c = &d.app.chart;
+        let weeks = (c.bars.last().unwrap().time - c.bars[0].time) / (7 * 86_400_000);
+        assert!(weeks < 200, "the chart alone would do: {weeks} weeks");
+        let key = opentern_pine::feed_key(&c.symbol.id, Timeframe::parse("1W").unwrap());
+        let first = c.bars[0].time;
+        let r = &d.app.feeds_state.reqs[&key];
+        assert!(!r.pending && r.at > first && !r.again);
+        // It isn't refreshed: the chart's own bars go on from there.
+        d.app.feeds_state.reqs.get_mut(&key).unwrap().asked -= REFRESH * 2;
+        d.app.request_feeds();
+        assert!(!d.app.feeds_state.reqs[&key].pending);
+        // Had it come before the chart's first bar, it would miss some.
+        let ran = plot_of(&d, "weeks.pine", 1);
+        d.app.feeds_state.reqs.get_mut(&key).unwrap().at = first - 1;
+        d.app.request_feeds();
+        let r = &d.app.feeds_state.reqs[&key];
+        assert!(r.pending && r.again);
+        // The same bars and one more: a refresh, but it runs again.
+        let mut bars = d.app.feeds.read().unwrap()[&key].to_vec();
+        bars.push(Bar {
+            time: bars.last().unwrap().time + 7 * 86_400_000,
+            ..*bars.last().unwrap()
+        });
+        let seq = d.app.feeds_state.reqs[&key].seq;
+        d.app.feed_fetched(seq, Ok(bars));
+        d.wait(|a| whole(a) && idle(a));
+        assert_ne!(ran[0], plot_of(&d, "weeks.pine", 1)[0], "it ran from the first bar");
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn a_failed_refresh_keeps_the_feed_and_the_values() {
         let mut d = crate::drive::Driver::new("feeds-failed-refresh");
@@ -1010,6 +1152,8 @@ mod tests {
             count,
             want,
             failed: false,
+            at: 0,
+            again: false,
         };
         d.app.feeds_state.reqs.insert(key.clone(), req(1_000, 3_000));
         d.app.feed_fetched(seq, Err("timed out".into()));

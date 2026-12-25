@@ -3733,7 +3733,17 @@ impl Cx {
         let symbol = match &sym {
             E::K(V::Str(s)) => {
                 let same = s.as_ref() == self.env.tickerid || s.as_ref() == self.env.ticker() || s.is_empty();
-                (!same).then_some(sym)
+                match (same, s.is_empty()) {
+                    (true, true) => None,
+                    // By name it's the symbol as it traded, also on a chart
+                    // that shows it otherwise.
+                    (true, false) => Some(E::K(V::str(format!(
+                        "{}{}",
+                        crate::natives::STANDARD,
+                        self.env.tickerid
+                    )))),
+                    _ => Some(sym),
+                }
             }
             E::Nat { f, .. } if f.name == "syminfo.tickerid" || f.name == "syminfo.ticker" => None,
             _ => Some(sym),

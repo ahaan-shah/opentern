@@ -51,6 +51,15 @@ fn step(tf: Timeframe) -> i64 {
     tf.millis().unwrap_or(30 * 86_400_000)
 }
 
+/// When the bar that `t` falls in opened: weeks on their Monday, months on
+/// their first, as every source's.
+fn opened(t: i64, tf: Timeframe) -> i64 {
+    match tf.unit {
+        opentern_core::Unit::Week | opentern_core::Unit::Month => crate::resample::calendar_bucket(t, tf),
+        _ => t - t.rem_euclid(step(tf)),
+    }
+}
+
 /// Bars generated per series; every request is a slice of the same path,
 /// so history, paging and the live bar all agree.
 const DEPTH: usize = 20_000;
@@ -89,15 +98,18 @@ fn walk(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
         _ => DEPTH,
     };
     let len = step(tf);
-    let now = now_ms();
-    let last = now - now.rem_euclid(len);
+    let mut times: Vec<i64> = std::iter::successors(Some(opened(now_ms(), tf)), |t| Some(opened(t - 1, tf)))
+        .take(n)
+        .collect();
+    times.reverse();
     let mut rng = Rng::new(&format!("{}:{}", sym.id, tf.label()));
     let vol = 0.0008 * ((len as f64) / 60_000.0).sqrt().min(40.0);
     let start = start_price(sym);
     let mut price = start;
     let mut drift = 0.0;
-    (0..n)
-        .map(|i| {
+    times
+        .into_iter()
+        .map(|time| {
             // A gentle pull back toward the start, so prices stay plausible.
             let pull = -(price / start).ln() * 0.01 * vol;
             drift = drift * 0.97 + rng.normal() * vol * 0.03 + pull;
@@ -107,7 +119,7 @@ fn walk(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
             let low = open.min(close) * (1.0 - rng.next() * vol);
             price = close;
             Bar {
-                time: last - (n - 1 - i) as i64 * len,
+                time,
                 open,
                 high,
                 low,
@@ -142,11 +154,9 @@ impl Provider for Demo {
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {
         let mut rng = Rng::new(&format!("live:{}", sym.id));
         let mut bar = *path(sym, tf).last().expect("bars");
-        let len = step(tf);
         loop {
             std::thread::sleep(Duration::from_millis(500));
-            let now = now_ms();
-            let open_time = now - now.rem_euclid(len);
+            let open_time = opened(now_ms(), tf);
             if open_time > bar.time {
                 bar = Bar {
                     time: open_time,
@@ -205,6 +215,30 @@ mod tests {
 
     /// Each interval ends at the quote's price (they used to disagree by
     /// up to 60%).
+    #[test]
+    fn weeks_open_on_mondays_and_months_on_the_first() {
+        let sym = Symbol::bare("BINANCE:BTCUSDT");
+        let dates = |tf: &str| -> Vec<jiff::civil::Date> {
+            history(&sym, Timeframe::parse(tf).unwrap(), 30)
+                .iter()
+                .map(|b| {
+                    let t = jiff::Timestamp::from_millisecond(b.time).unwrap();
+                    t.to_zoned(jiff::tz::TimeZone::UTC).date()
+                })
+                .collect()
+        };
+        let weeks = dates("1W");
+        assert!(weeks.iter().all(|d| d.weekday() == jiff::civil::Weekday::Monday));
+        assert!(weeks.windows(2).all(|w| (w[1] - w[0]).get_days() == 7));
+        let months = dates("1M");
+        assert!(months.iter().all(|d| d.day() == 1));
+        assert!(
+            months
+                .windows(2)
+                .all(|w| w[0].last_of_month().tomorrow().unwrap() == w[1])
+        );
+    }
+
     #[test]
     fn every_interval_agrees_with_the_quote() {
         for sym in opentern_core::starter_watchlist() {

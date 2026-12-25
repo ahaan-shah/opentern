@@ -1414,7 +1414,23 @@ impl Chart {
         opentern_series::study::About {
             tick: Some((self.symbol.tick_size, self.symbol.precision())),
             next: self.studies[i].inst.reads_next().then(|| self.next_session()).flatten(),
+            ..self.about()
+        }
+    }
+
+    /// The bars in view its scripts last ran with (`Ctx::visible`).
+    pub(crate) fn view_ran(&self) -> Option<(i64, i64)> {
+        self.in_view.ran
+    }
+
+    /// What a script is told of the chart's bars, wherever it runs on them.
+    pub(crate) fn about(&self) -> opentern_series::study::About {
+        opentern_series::study::About {
             kind: self.style.kind.for_scripts(),
+            adjusted: self.adj,
+            extended: self.shows_ext(),
+            replay: self.replaying(),
+            ..Default::default()
         }
     }
 

@@ -13,6 +13,12 @@
 ### Fixed
 - **After hours start at 1 PM on the US market's half days** (issue #155), such as Christmas Eve, and end at 5 PM: the shading used to start at 4 PM. Thanks to TheDifferentOne.
 - **No extra candle after the close on a half day** on US stocks from Yahoo with EXT off.
+- **Pine's `request.security` sees a longer interval's whole history** (issue #161): a 200-week average on a 4h chart was missing, because the weeks were built from the chart's own candles. They now go back to before the chart starts, and so do scripts with `indicator(timeframe = …)`. Thanks to JakeHPark.
+- **`barstate.*` and `last_bar_index` inside `request.security`** and in scripts with their own timeframe go by that timeframe's bars, not the chart's, and their drawings land on the right candles.
+- **Longer intervals on a Heikin Ashi chart** were averaged twice. `ticker.standard` gives the real prices there now.
+- **Alerts from a script no longer fire for candles long past** when more history or another symbol's data comes in, and "Once per bar close" waits for the script's own bar, say a week.
+- **Alerts and Screener columns from Pine scripts that read other symbols** work: off the chart they never got that data.
+- **The Pine debugger** shows what the chart does: `barstate.islast` was true on every bar, and other symbols were empty.
 
 ## 0.4.0 (2026-12-25)
 

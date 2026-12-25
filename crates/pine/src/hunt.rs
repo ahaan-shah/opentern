@@ -2423,3 +2423,299 @@ fn overloads_see_what_a_call_gives() {
         .to_string();
     assert!(e.contains("is text"), "{e}");
 }
+
+// ------------------------------------------------- longer timeframes (#161)
+
+/// 1-hour bars from Monday 1 January 2024.
+fn hourly(n: i64) -> Vec<Bar> {
+    let t0 = 1_704_067_200_000;
+    (0..n)
+        .map(|i| Bar {
+            time: t0 + i * 3_600_000,
+            open: 100.0 + i as f64,
+            high: 102.0 + i as f64,
+            low: 99.0 + i as f64,
+            close: 101.0 + i as f64,
+            quote_volume: None,
+            volume: 1.0 + i as f64,
+        })
+        .collect()
+}
+
+/// A script's plots and state after a run over `bars`, the last one forming
+/// or not.
+fn run_last(src: &str, env: Env, bars: &[Bar], forming: bool) -> opentern_series::study::Instance {
+    let s = compile(src, "t", env).unwrap_or_else(|e| panic!("{e}\n{src}"));
+    let mut inst = opentern_series::study::Instance::with_factory(s.meta(), &s.meta().default_inputs(), s.factory());
+    inst.recompute_with_last(bars, &vec![false; bars.len()], H1, forming);
+    inst
+}
+
+/// The bar states of a longer timeframe are its own bars', in a request and
+/// in a script that runs on it: `barstate.islast` was the chart's bar count
+/// against its index, so it was never true there on a closed market.
+#[test]
+fn bar_states_on_a_longer_timeframe() {
+    let bars = hourly(58);
+    // Fifteen 4h bars; the last has two hours so far.
+    let both = |v: &str, bars: &[Bar], forming: bool| -> Vec<f64> {
+        let own = run_last(
+            &format!("//@version=6\nindicator(\"T\", timeframe = \"240\", timeframe_gaps = false)\nplot({v})"),
+            Env::default(),
+            bars,
+            forming,
+        );
+        let sec = run_last(
+            &format!("//@version=6\nindicator(\"T\")\nplot(request.security(syminfo.tickerid, \"240\", {v}))"),
+            Env::default(),
+            bars,
+            forming,
+        );
+        let (a, b) = (own.out.plots[0].clone(), sec.out.plots[0].clone());
+        same(&a, &b);
+        // One value for each 4h bar: the one it closed with.
+        a.chunks(4).map(|c| c[c.len() - 1]).collect()
+    };
+    let on = |v: &str, bars: &[Bar], forming: bool| -> Vec<usize> {
+        both(&format!("{v} ? 1 : 0"), bars, forming)
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| **v == 1.0)
+            .map(|(i, _)| i)
+            .collect()
+    };
+    // While the last bar forms.
+    assert_eq!(on("barstate.islast", &bars, true), [14]);
+    assert_eq!(on("barstate.isrealtime", &bars, true), [14]);
+    assert_eq!(on("not barstate.isconfirmed", &bars, true), [14]);
+    assert_eq!(on("barstate.islastconfirmedhistory", &bars, true), [13]);
+    assert_eq!(on("barstate.isfirst", &bars, true), [0]);
+    // A closed market, its last 4h bar done.
+    let whole = hourly(60);
+    assert_eq!(on("barstate.islast", &whole, false), [14]);
+    assert_eq!(on("barstate.islastconfirmedhistory", &whole, false), [14]);
+    assert!(on("barstate.isrealtime", &whole, false).is_empty());
+    assert!(on("not barstate.isconfirmed", &whole, false).is_empty());
+    // `last_bar_index` counts them too.
+    assert_eq!(both("last_bar_index", &whole, false), [14.0; 15]);
+    assert_eq!(both("last_bar_index", &bars, true), [14.0; 15]);
+}
+
+/// A 4h bar that ended with the chart's bar before is over, whatever the one
+/// that's forming now does.
+#[test]
+fn a_finished_period_is_confirmed_on_the_forming_bar() {
+    // One bar of a new 4h period, with the last of the one before missing:
+    // only the new bar says it's over.
+    let mut bars = hourly(57);
+    bars.remove(55);
+    for src in [
+        "indicator(\"T\", timeframe = \"240\", timeframe_gaps = false)\nvar int n = 0\nif barstate.isconfirmed\n    n += 1\nplot(n)",
+        "indicator(\"T\")\nf() =>\n    var int n = 0\n    if barstate.isconfirmed\n        n += 1\n    n\nplot(request.security(syminfo.tickerid, \"240\", f()))",
+    ] {
+        let inst = run_last(&format!("//@version=6\n{src}"), Env::default(), &bars, true);
+        // Fourteen finished 4h bars, the last of them just now.
+        assert_eq!(inst.out.plots[0].last(), Some(&14.0), "{src}");
+    }
+}
+
+/// What a script on a timeframe of its own draws at its bar 5 sits on that
+/// bar, not on the chart's bar 5.
+#[test]
+fn drawings_of_a_script_on_a_longer_timeframe() {
+    let bars = hourly(60);
+    let src = "//@version=6\nindicator(\"T\", timeframe = \"240\", overlay = true)\nif bar_index == 5\n    label.new(bar_index, close, \"a\")\n    label.new(time, close, \"b\", xloc = xloc.bar_time)\n    line.new(bar_index[2], low, bar_index + 3, high)\nplot(close)";
+    let inst = run_last(src, Env::default(), &bars, true);
+    let st = inst
+        .latest_state()
+        .and_then(|a| a.downcast_ref::<crate::PineStudy>())
+        .unwrap();
+    let d = st.drawings();
+    use opentern_series::drawings::XLoc;
+    let at = |i: usize| bars[4 * i].time;
+    for l in &d.labels {
+        assert_eq!((l.x, l.xloc), (at(5), XLoc::BarTime), "{}", l.text);
+    }
+    assert_eq!((d.lines[0].x1, d.lines[0].x2), (at(3), at(8)));
+}
+
+/// A script's own longer timeframe reaches back before the chart as a
+/// request does, and the period the chart starts inside is whole.
+#[test]
+fn an_own_timeframe_reaches_back_before_the_chart() {
+    let all = hourly(4 * 60);
+    let feed: Vec<Bar> = all
+        .chunks(4)
+        .map(|c| Bar {
+            time: c[0].time,
+            open: c[0].open,
+            high: c.iter().map(|b| b.high).fold(f64::MIN, f64::max),
+            low: c.iter().map(|b| b.low).fold(f64::MAX, f64::min),
+            close: c[3].close,
+            quote_volume: None,
+            volume: c.iter().map(|b| b.volume).sum(),
+        })
+        .collect();
+    // From the third hour of the 51st 4h bar.
+    let bars = &all[202..];
+    let env = || {
+        let env = Env::default();
+        let key = crate::feed_key(&env.tickerid, Timeframe::new(4, opentern_core::Unit::Hour));
+        env.feeds
+            .write()
+            .unwrap()
+            .insert(key, std::sync::Arc::new(feed.clone()));
+        env
+    };
+    let own = "//@version=6\nindicator(\"T\", timeframe = \"240\", timeframe_gaps = false)\n";
+    let sma = run_last(
+        &format!("{own}plot(ta.sma(close, 40))\nplot(bar_index)"),
+        env(),
+        bars,
+        true,
+    );
+    for (i, b) in bars.iter().enumerate() {
+        // The last 4h bar over by this bar's close.
+        let n = feed.partition_point(|f| f.time + 4 * 3_600_000 <= b.time + 3_600_000);
+        let n = if i + 1 == bars.len() { feed.len() } else { n };
+        // Until the first one closes on the chart, the feed's stand.
+        let want: f64 = feed[n - 40..n].iter().map(|f| f.close).sum::<f64>() / 40.0;
+        assert!(
+            (sma.out.plots[0][i] - want).abs() < 1e-9,
+            "bar {i}: {} not {want}",
+            sma.out.plots[0][i]
+        );
+        assert_eq!(sma.out.plots[1][i], (n - 1) as f64, "bar {i}");
+    }
+    let ohlcv = run_last(
+        &format!("{own}plot(open)\nplot(high)\nplot(low)\nplot(close)\nplot(volume)"),
+        env(),
+        bars,
+        true,
+    );
+    let first = feed[50];
+    for (k, v) in [first.open, first.high, first.low, first.close, first.volume]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(ohlcv.out.plots[k][1], v, "plot {k}");
+    }
+    // Without the feed it starts with the first whole one, and says what
+    // would help.
+    let bare = run_last(&format!("{own}plot(close)"), Env::default(), bars, true);
+    assert!(bare.out.plots[0][..5].iter().all(|v| v.is_nan()));
+    let st = bare
+        .latest_state()
+        .and_then(|a| a.downcast_ref::<crate::PineStudy>())
+        .unwrap();
+    assert_eq!(st.older().len(), 1);
+    assert!(st.wanted().is_empty());
+}
+
+/// Alerts say which chart bar raised them and whether their own bar had
+/// closed: a longer bar's stamp is days older than either.
+#[test]
+fn alerts_of_a_script_on_a_longer_timeframe() {
+    let bars = hourly(58);
+    let src =
+        "//@version=6\nindicator(\"T\", timeframe = \"240\")\nalertcondition(close > 0, \"up\", \"up\")\nplot(close)";
+    let inst = run_last(src, Env::default(), &bars, true);
+    let st = inst
+        .latest_state()
+        .and_then(|a| a.downcast_ref::<crate::PineStudy>())
+        .unwrap();
+    let a = st.alerts();
+    assert_eq!(a.len(), 15);
+    assert!(
+        a[..14]
+            .iter()
+            .enumerate()
+            .all(|(i, a)| a.closed && a.at == bars[4 * i + 3].time)
+    );
+    assert!(!a[14].closed && a[14].at == bars[57].time && a[14].time == bars[56].time);
+}
+
+/// On a Heikin Ashi chart the symbol's longer bars are Heikin Ashi bars of
+/// the real ones, and `ticker.standard`, `ticker.new` or its name give the
+/// real ones: both used to be made of the chart's Heikin Ashi bars.
+#[test]
+fn requests_on_a_heikin_ashi_chart() {
+    use opentern_series::study::{About, ChartKind, Instance};
+    let real = hourly(80);
+    let ha = |bars: &[Bar]| -> Vec<Bar> {
+        let mut prev = None;
+        bars.iter()
+            .map(|b| {
+                let h = crate::natives::security::heikin_ashi(prev, b);
+                prev = Some((h.open, h.close));
+                h
+            })
+            .collect()
+    };
+    let chart = ha(&real);
+    let four: Vec<Bar> = real
+        .chunks(4)
+        .map(|c| Bar {
+            open: c[0].open,
+            high: c.iter().map(|b| b.high).fold(f64::MIN, f64::max),
+            low: c.iter().map(|b| b.low).fold(f64::MAX, f64::min),
+            close: c[3].close,
+            volume: c.iter().map(|b| b.volume).sum(),
+            ..c[0]
+        })
+        .collect();
+    let four_ha = ha(&four);
+    let run = |src: &str, kind: ChartKind| {
+        let s = compile(&format!("//@version=6\n{src}"), "t", Env::default()).unwrap_or_else(|e| panic!("{e}\n{src}"));
+        let mut inst = Instance::with_factory(s.meta(), &s.meta().default_inputs(), s.factory());
+        inst.set_about(About {
+            kind,
+            ..Default::default()
+        });
+        if kind == ChartKind::HeikinAshi {
+            inst.set_real(Some(std::sync::Arc::new(real.clone())));
+        }
+        inst.recompute_with_last(&chart, &vec![false; chart.len()], H1, false);
+        inst
+    };
+    let on_ha = |src: &str| run(src, ChartKind::HeikinAshi).out.plots.clone();
+    let closes = |b: &[Bar]| b.iter().map(|b| b.close).collect::<Vec<f64>>();
+    // Each 4h bar's value on the chart bar it ends with.
+    let ends = |p: &[f64]| p.chunks(4).map(|c| c[3]).collect::<Vec<f64>>();
+
+    for sym in [
+        "ticker.standard(syminfo.tickerid)",
+        "ticker.standard()",
+        "ticker.new(syminfo.prefix, syminfo.ticker)",
+        "\"DEMO:DEMO\"",
+        "ticker.standard(ticker.heikinashi(syminfo.tickerid))",
+    ] {
+        let p = on_ha(&format!(
+            "indicator(\"T\")\nplot(request.security({sym}, timeframe.period, close))\nplot(request.security({sym}, \"240\", close))"
+        ));
+        same(&p[0], &closes(&real));
+        same(&ends(&p[1]), &closes(&four));
+    }
+    for sym in ["syminfo.tickerid", "ticker.heikinashi(syminfo.tickerid)", "\"\""] {
+        let p = on_ha(&format!(
+            "indicator(\"T\")\nplot(request.security({sym}, timeframe.period, close))\n[o, c] = request.security({sym}, \"240\", [open, close])\nplot(c)\nplot(o)"
+        ));
+        same(&p[0], &closes(&chart));
+        same(&ends(&p[1]), &closes(&four_ha));
+        same(&ends(&p[2]), &four_ha.iter().map(|b| b.open).collect::<Vec<_>>());
+    }
+    let own = on_ha("indicator(\"T\", timeframe = \"240\", timeframe_gaps = false)\nplot(close)");
+    same(&ends(&own[0]), &closes(&four_ha));
+
+    // Bricks can't give the real bars back: they're asked for.
+    let r = run(
+        "indicator(\"T\")\nplot(request.security(ticker.standard(syminfo.tickerid), \"240\", close))",
+        ChartKind::Renko,
+    );
+    let st = r
+        .latest_state()
+        .and_then(|a| a.downcast_ref::<crate::PineStudy>())
+        .unwrap();
+    assert_eq!(st.wanted().len(), 1);
+    assert!(r.out.plots[0].iter().all(|v| v.is_nan()));
+}

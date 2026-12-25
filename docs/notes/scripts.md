@@ -251,9 +251,29 @@ keep their original pane.
   HTF bar), the forming bar repaints; `lookahead_on` = the HTF bar so far, which equals
   TradingView for the `expr[1]` idiom; `gaps_on` = na except where a value arrives.
   Variables used inside are recomputed on the HTF from their definition (`Cx::defs`,
-  inlined); ones changed with `:=`/`var` get a plain error. Not yet: other symbols, lower
-  timeframes, `security_lower_tf` (each gives a clear error). Known gap: on stocks, a
-  "D" bar from intraday finishes one chart bar late (periods are calendar days).
+  inlined). Other symbols and shorter intervals: Feeds, below.
+- **Longer bars reach back before the chart** (issue #161, Dec 2026: 200 weeks on a 4h
+  chart were `na`, as the weeks were made of the chart's bars only). Before its first bar
+  a request takes the symbol's own longer bars from a feed (`security::seed`,
+  `G::before`), then goes on with the chart's; the period the chart starts inside gets
+  its open, high, low and volume from the feed too (`SecState::cut`). A script lists
+  what it would start with in `PineStudy::older()` and runs without it until it's there.
+  `indicator(timeframe = …)` does the same (`Higher`, `run.rs`), and so do the Strategy
+  Lab, the debugger, alerts off the chart and the Screener.
+  - Not seeded, so they start with the chart as before: ADJ charts, intraday periods with
+    EXT on, bricks (Renko and the like), a request inside another, a chart that has the
+    whole history, a feed whose periods don't line up with ours, and the Lab's portfolio runs.
+  - Each seeded bar has a loop budget of its own: 2,000 weeks aren't an endless loop.
+- **Bar states inside a request are its own series'** (`run::Place`, `Phase`, Dec 2026):
+  `barstate.islast`, `isconfirmed`, `isrealtime`, `last_bar_index` and
+  `last_bar_time` used to be the chart's, so `if barstate.islast` in a weekly request
+  was true on every week. A finished period runs as confirmed, also when the chart's bar is
+  forming (TradingView says `isconfirmed` "doesn't work" there; ours does).
+- **Heikin Ashi charts** (Dec 2026): a longer interval is Heikin Ashi bars of the real
+  longer ones, not of the chart's Heikin Ashi bars (that averaged twice). The symbol by
+  name, `ticker.standard` and `ticker.new` give the bars as they traded (`natives::STANDARD`,
+  a mark in the symbol's string); on brick charts those come from the feed. Shorter
+  intervals are the real bars.
   **A cut-off first period is left out** (Dec 2026, `G::starts_whole`): when the
   chart's first bar opens after the period's first session (a daily chart from the
   17th asking for "1M"), that period would hold only its last days, so it gives na
@@ -303,7 +323,7 @@ keep their original pane.
   (`chart/jobs.rs`, `rerun_view_readers`).
 - **The chart's type** (`chart.is_heikinashi`, `is_renko`, …; `About::kind`, set from
   `SeriesKind::for_scripts`) is lent to each run, so it needs no new compile. Strategy Lab
-  and the debugger lend it too; the Screener and background alerts run on plain bars, so
+  and the debugger lend it too (`Chart::about`); the Screener and background alerts run on plain bars, so
   there it's standard. `chart.is_range` is always false (no range charts).
 - **What old scripts get away with** (`tests::loose_syntax`): before v6 an argument given
   twice keeps the first (`args::Repeats`), a number as a strategy's direction (0 is
@@ -406,8 +426,7 @@ keep their original pane.
 
 ## Feeds: other symbols and timeframes in Pine (Oct 2026)
 - `"@all:" + syminfo.tickerid` (ours, for the bundled scripts) reads the symbol's own
-  higher interval from a feed instead of building it from the chart's bars, which may
-  not reach back as far. A look ahead or at the forming bar (`security.rs` `peek`) runs
+  higher interval from a feed all the way, instead of building it from the chart's bars. A look ahead or at the forming bar (`security.rs` `peek`) runs
   on a copy; `Heap::keep`/`put_back` put back the arrays, maps and objects it changed.
 - The chart's volume profiles take their smaller bars through the same store, under
   keys of their own (`…|profile`; `App::lend_inner`, `Chart::inner`).
@@ -426,6 +445,14 @@ keep their original pane.
   reading their plots after them, so switching a symbol on one chart leaves
   the other indicators alone. A failed refresh keeps the stored bars. Symbols resolve like formulas
   (`expr::resolve`). Inputs can pick symbol and timeframe.
+- **Longer bars than the chart's come with 2,000 more** (`feeds::BEFORE`; others 300): a
+  200-week average is whole from the chart's first bar on. One fetched before the
+  chart's first bar is asked for again (`FeedReq::again`).
+- **Who else fetches** (Dec 2026; each used to leave `na`): alerts off the chart have a
+  store of their own (`Watcher::sync_series`, seq from `watcher::SEQ_BASE`), refreshed
+  each minute; a Screener run asks once for what its Pine columns read and measures the
+  symbols that waited again (`screener::Extra`). The Lab's portfolio runs still refuse a
+  script that reads other symbols.
 - A feed bar counts as finished when its period has ended by the chart bar's
   close; lookahead/gaps/forming-bar repaint follow the same rules as HTF bars.
 - `run::period_end` + `calendar::last_close_in`: daily-and-longer periods of
@@ -579,10 +606,11 @@ closes it. Match case, Whole word and Regular expression are named in a menu: as
   egui's memory: a `Response`'s `has_focus` is also false while the OS
   window isn't focused.
 - **Debugger** (`debugger.rs`): the bug button runs the open script (as
-  typed) over the chart's bars on its own thread, stepping an `Instance` one
-  bar at a time (`update_with_last` on a growing slice) and reading
-  `PineStudy::values()` from `latest_state()` after each (the newest 20,000
-  bars kept). `Program::vars` comes from the compiler's `root_slots`
+  typed) over the chart's bars on its own thread, as the chart does
+  (`Instance::recompute_watched`; on a growing slice, as it was before Dec 2026,
+  every bar was the last and live), and reads `PineStudy::values()` after each
+  bar (the newest 20,000 kept). It gets the feeds its requests ask for and runs
+  again once they're in, staying on the bar shown (`debug_feeds`, `Debugger::keep`). `Program::vars` comes from the compiler's `root_slots`
   (top-level variables; not those inside `if`/`for` or functions). The Debug
   tab steps the bar or follows the chart's crosshair; the bar shown is
   marked through `ChartUi::sync_cross` (cleared once the tab is off screen).

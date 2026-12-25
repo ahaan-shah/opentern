@@ -30,7 +30,13 @@ impl App {
     /// its error here, where it's being written.
     pub(crate) fn run_there(&mut self, file: &str, to: &ChartAt) {
         if Lang::of(file).is_some_and(Lang::in_process) {
-            let r = instance_for_file(&self.scripts_dir(), file, &to.symbol, &Default::default());
+            let r = instance_for_file(
+                &self.scripts_dir(),
+                file,
+                &to.symbol,
+                &Default::default(),
+                &Default::default(),
+            );
             if let Err(e) = r {
                 self.editor.broken.insert(file.to_string(), e);
                 self.show_broken(file);

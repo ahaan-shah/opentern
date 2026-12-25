@@ -7,7 +7,7 @@ mod collections;
 mod draw;
 pub(crate) mod footprint;
 pub(crate) use draw::{OMITTED_MASK, POINTS_LAID_OUT, point_names};
-mod security;
+pub(crate) mod security;
 mod strategy;
 mod ta;
 
@@ -24,6 +24,25 @@ use std::sync::OnceLock;
 
 /// Marks a symbol whose Heikin Ashi bars a request wants.
 pub(crate) const HEIKIN_ASHI: &str = "=HA:";
+/// Before the chart's own symbol: its bars as they traded, on a chart that
+/// shows others (`ticker.standard`, or the symbol by name).
+pub(crate) const STANDARD: &str = "=STD:";
+
+/// A ticker without what `ticker.*` put before it.
+fn plain(sym: &str) -> &str {
+    sym.trim_start_matches(HEIKIN_ASHI).trim_start_matches(STANDARD)
+}
+
+/// The chart's own symbol as it traded, where the chart shows something
+/// else; any other symbol as it is.
+fn as_traded(g: &G, sym: &str, changed: bool) -> V {
+    let own = sym == g.env.tickerid || sym == g.env.ticker();
+    V::str(if own && changed {
+        format!("{STANDARD}{sym}")
+    } else {
+        sym.to_string()
+    })
+}
 
 pub(crate) type NatFn = fn(&mut G, &[V], &mut Option<Ta>) -> Result<V, String>;
 
@@ -369,6 +388,8 @@ fn core_defs() -> Vec<NatDef> {
             g.alerts.push(crate::run::Alert {
                 bar: g.index,
                 time,
+                at: g.chart_time,
+                closed: !g.forming,
                 message,
                 title: String::new(),
                 freq,
@@ -699,7 +720,7 @@ fn core_defs() -> Vec<NatDef> {
             Ok(V::Int(day * 86_400_000))
         })
         .var(),
-        d("last_bar_index", &[], |g, _, _| Ok(V::Int(g.count as i64 - 1))).var(),
+        d("last_bar_index", &[], |g, _, _| Ok(V::Int(g.bars_here() as i64 - 1))).var(),
         d("last_bar_time", &[], |g, _, _| {
             Ok(V::Int(crate::run::open_in(g.main_tf, g.last_time, &g.tz, g.market)))
         })
@@ -743,16 +764,13 @@ fn core_defs() -> Vec<NatDef> {
         .var(),
         // ---------------------------------------------------------------- barstate
         d("barstate.isfirst", &[], |g, _, _| Ok(V::Bool(g.index == 0))).var(),
-        d("barstate.islast", &[], |g, _, _| {
-            Ok(V::Bool(g.forming || g.index + 1 == g.count))
-        })
-        .var(),
-        d("barstate.ishistory", &[], |g, _, _| Ok(V::Bool(!realtime(g)))).var(),
-        d("barstate.isrealtime", &[], |g, _, _| Ok(V::Bool(realtime(g)))).var(),
+        d("barstate.islast", &[], |g, _, _| Ok(V::Bool(g.is_last()))).var(),
+        d("barstate.ishistory", &[], |g, _, _| Ok(V::Bool(!g.is_realtime()))).var(),
+        d("barstate.isrealtime", &[], |g, _, _| Ok(V::Bool(g.is_realtime()))).var(),
         d("barstate.isnew", &[], |_, _, _| Ok(V::Bool(true))).var(),
         d("barstate.isconfirmed", &[], |g, _, _| Ok(V::Bool(!g.forming))).var(),
         d("barstate.islastconfirmedhistory", &[], |g, _, _| {
-            Ok(V::Bool(!realtime(g) && g.index + 2 == g.loaded))
+            Ok(V::Bool(g.is_last_history()))
         })
         .var(),
         d("session.isfirstbar", &[], |g, _, _| Ok(V::Bool(g.new_session))).var(),
@@ -836,12 +854,14 @@ fn core_defs() -> Vec<NatDef> {
                 "backadjustment",
                 "settlement_as_close",
             ],
-            |_, a, _| Ok(V::str(format!("{}:{}", str_or(a, 0, ""), str_or(a, 1, "")))),
-        )
-        .pure(),
+            |g, a, _| {
+                let sym = format!("{}:{}", str_or(a, 0, ""), str_or(a, 1, ""));
+                Ok(as_traded(g, &sym, g.kind != ChartKind::Standard))
+            },
+        ),
         d("ticker.standard", &["symbol"], |g, a, _| {
             let sym = str_or(a, 0, g.env.tickerid.as_str());
-            Ok(V::str(sym.trim_start_matches(HEIKIN_ASHI)))
+            Ok(as_traded(g, plain(sym), g.kind != ChartKind::Standard || g.adjusted))
         }),
         d(
             "ticker.modify",
@@ -872,7 +892,7 @@ fn core_defs() -> Vec<NatDef> {
         ),
         d("ticker.heikinashi", &["symbol"], |g, a, _| {
             let sym = str_or(a, 0, g.env.tickerid.as_str());
-            Ok(V::str(format!("{HEIKIN_ASHI}{}", sym.trim_start_matches(HEIKIN_ASHI))))
+            Ok(V::str(format!("{HEIKIN_ASHI}{}", plain(sym))))
         }),
         // ---------------------------------------------------------------- timeframe
         d("timeframe.period", &[], |g, _, _| {
@@ -996,11 +1016,6 @@ const UNKNOWN: &[&str] = &[
 fn price_steps(tick: f64) -> (i64, i64) {
     let scale = 10i64.pow(decimals_of(tick).min(12) as u32);
     (((tick * scale as f64).round() as i64).max(1), scale)
-}
-
-/// Whether the bar came in while the script was running.
-fn realtime(g: &G) -> bool {
-    g.forming || g.index + 1 >= g.loaded
 }
 
 /// Whether the bar is its session's last: it ends when the session does.

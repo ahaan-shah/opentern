@@ -156,12 +156,14 @@ pub(crate) fn libraries_in(dir: &std::path::Path) -> Vec<(String, String)> {
 
 /// Compiles a script in `dir` with no chart (alerts watched in the
 /// background): its study with `inputs`, run as on `sym`. Python scripts
-/// need the app (they run in a worker it owns).
+/// need the app (they run in a worker it owns). `feeds` is where its
+/// requests find other symbols' bars.
 pub(crate) fn instance_for_file(
     dir: &std::path::Path,
     file: &str,
     sym: &opentern_core::Symbol,
     inputs: &opentern_series::study::Inputs,
+    feeds: &opentern_pine::Feeds,
 ) -> Result<Instance, String> {
     let lang = Lang::of(file).ok_or_else(|| msg!("{file} isn't a script"))?;
     if !lang.in_process() {
@@ -175,6 +177,7 @@ pub(crate) fn instance_for_file(
         Lang::Pine => {
             let env = Env {
                 libraries: libraries_in(dir),
+                feeds: feeds.clone(),
                 ..env_of(sym)
             };
             opentern_pine::compile(&src, file, env)

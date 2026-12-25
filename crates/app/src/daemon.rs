@@ -197,6 +197,9 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
     let mut fired_away: u64 = store.value(FIRED_AWAY).and_then(|v| v.parse().ok()).unwrap_or(0);
     let mut last_app_check = Instant::now();
     let mut quoted = Vec::new();
+    // What a bare ticker in a script means, as in the app.
+    let (lists, _) = crate::app::App::load_watchlists(&store);
+    let known: Vec<opentern_core::Symbol> = lists.iter().flat_map(|w| w.symbols()).collect();
     loop {
         let _ = wake_rx.recv_timeout(Duration::from_millis(250));
         if last_app_check.elapsed() >= Duration::from_millis(200) {
@@ -228,6 +231,11 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
             break;
         }
         alerts.watcher.sync(active.iter(), &|r| hub.send(r));
+        alerts
+            .watcher
+            .sync_series(&|text| crate::feeds::resolve(text, known.iter().cloned()), &|r| {
+                hub.send(r)
+            });
         // Extended-hours prices the bars may not have (the night's).
         let symbols = alerts.watcher.extended_symbols();
         if symbols != quoted {

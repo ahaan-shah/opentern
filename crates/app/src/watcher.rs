@@ -18,11 +18,57 @@ use std::path::PathBuf;
 pub enum Probe {
     /// (value, level, bar time) for price, line, plot and move alerts.
     Values(f64, f64, i64),
-    /// Script alerts: every (bar time, message, alertcondition title) the
-    /// script raised, and the forming bar's time.
-    Script(Vec<(i64, String, String)>, i64),
+    /// Script alerts: everything the script raised, and the forming bar's
+    /// time.
+    Script(Vec<Raised>, i64),
     /// Not known yet (no bars, or the study failed).
     Nothing,
+}
+
+/// One alert a script raised.
+pub struct Raised {
+    /// Its bar's time: a longer interval's, for a script that runs on one.
+    pub time: i64,
+    /// The bar of the alert's interval it came on.
+    pub at: i64,
+    /// Whether its bar had closed, when the script says so.
+    pub closed: Option<bool>,
+    pub message: String,
+    /// Its `alertcondition`'s, or empty.
+    pub title: String,
+}
+
+/// Sequence numbers of the bars its scripts' requests read (below the
+/// charts', `feeds::SEQ_BASE`, and above the Strategy Lab's).
+const SEQ_BASE: u64 = (1 << 42) - (1 << 32);
+
+/// A series an alert's script reads besides its own bars.
+struct Series {
+    seq: u64,
+    /// As the script wrote it.
+    symbol: String,
+    tf: Timeframe,
+    asked: std::time::Instant,
+    pending: bool,
+    /// Bars that came in, and were asked for (as `feeds::FeedReq`).
+    count: usize,
+    want: usize,
+    failed: bool,
+    /// When its bars came (ms), and whether they were from before the first
+    /// bar they're read on (`FeedReq::again`).
+    at: i64,
+    again: bool,
+}
+
+/// What the scripts need of a series.
+struct Needed {
+    symbol: String,
+    tf: Timeframe,
+    count: usize,
+    /// It's kept up to date.
+    fresh: bool,
+    /// The first bar of what it's put before.
+    first: i64,
 }
 
 struct Feed {
@@ -56,6 +102,8 @@ impl Feed {
 struct Run {
     /// The spec and feed it was built for (rebuilt if either changes).
     key: String,
+    /// Its bars' feed.
+    feed: String,
     inst: Option<Instance>,
     version: u64,
     resets: u64,
@@ -72,6 +120,11 @@ pub struct Watcher {
     /// US stocks' extended-hours prices, as the quotes bring them.
     extended: HashMap<String, Ext>,
     scripts: PathBuf,
+    /// The bars their `request.security` calls read, by `feed_key`: its own,
+    /// as a chart's follow that chart.
+    store: opentern_pine::Feeds,
+    series: HashMap<String, Series>,
+    next_seq: u64,
 }
 
 /// The data an alert needs for one symbol: that symbol on its interval,
@@ -113,6 +166,9 @@ impl Watcher {
             runs: HashMap::new(),
             extended: HashMap::new(),
             scripts,
+            store: Default::default(),
+            series: HashMap::new(),
+            next_seq: SEQ_BASE,
         }
     }
 
@@ -191,8 +247,130 @@ impl Watcher {
         self.runs.retain(|(_, id), _| !on(id));
     }
 
+    /// Asks for the bars its scripts' requests read, and for new ones once
+    /// a minute, as the charts do (`App::request_feeds`). `resolve` turns a
+    /// symbol as a script writes it into one.
+    pub fn sync_series(&mut self, resolve: &dyn Fn(&str) -> Symbol, send: &dyn Fn(Request)) {
+        let mut need: HashMap<String, Needed> = HashMap::new();
+        for r in self.runs.values() {
+            let Some(p) = r.inst.as_ref().and_then(pine) else {
+                continue;
+            };
+            let Some(f) = self.feeds.get(&r.feed).filter(|f| f.live) else {
+                continue;
+            };
+            let read = p.wanted().iter().chain(p.read_feeds()).map(|x| (x, true));
+            for ((sym, tf), fresh) in read.chain(p.older().iter().map(|x| (x, false))) {
+                let count = crate::feeds::bars_needed(&f.bars, f.tf, *tf);
+                let e = need.entry(opentern_pine::feed_key(sym, *tf)).or_insert_with(|| Needed {
+                    symbol: sym.clone(),
+                    tf: *tf,
+                    count: 0,
+                    fresh: false,
+                    first: i64::MIN,
+                });
+                e.count = e.count.max(count);
+                e.fresh |= fresh;
+                if let Some(b) = f.bars.first().filter(|_| !fresh) {
+                    e.first = e.first.max(b.time);
+                }
+            }
+        }
+        let dropped = |k: &String| !need.contains_key(k);
+        if self.series.keys().any(dropped) {
+            self.series.retain(|k, s| !dropped(k) || s.pending);
+            let mut store = self.store.write().unwrap_or_else(|e| e.into_inner());
+            store.retain(|k, _| self.series.contains_key(k));
+        }
+        let now = std::time::Instant::now();
+        for (key, n) in need {
+            let s = self.series.entry(key).or_insert_with(|| {
+                self.next_seq += 1;
+                Series {
+                    seq: self.next_seq,
+                    symbol: n.symbol,
+                    tf: n.tf,
+                    asked: now,
+                    pending: false,
+                    count: 0,
+                    want: 0,
+                    failed: false,
+                    at: 0,
+                    again: false,
+                }
+            });
+            let old = now - s.asked > crate::feeds::REFRESH;
+            let short = s.count == 0 || s.count + crate::feeds::SHORT < n.count;
+            let stale = s.at < n.first;
+            if s.pending
+                || !(if s.failed {
+                    old
+                } else {
+                    short || stale || (n.fresh && old)
+                })
+            {
+                continue;
+            }
+            s.again |= stale && s.count > 0;
+            (s.asked, s.pending, s.want) = (now, true, n.count);
+            send(Request::Fetch {
+                seq: s.seq,
+                symbol: resolve(&s.symbol),
+                tf: s.tf,
+                count: n.count,
+            });
+        }
+    }
+
+    /// Bars its scripts read came in.
+    fn series_fetched(&mut self, seq: u64, result: Result<Vec<Bar>, String>) {
+        use crate::feeds::CatchUp;
+        let Some((key, s)) = self.series.iter_mut().find(|(_, s)| s.seq == seq) else {
+            return;
+        };
+        s.pending = false;
+        s.failed = result.is_err();
+        let bars = match result {
+            Ok(b) => b,
+            Err(e) => {
+                crate::diag::crumb(format!("alerts: couldn't load {key} for a script: {e}"));
+                return;
+            }
+        };
+        s.count = s.count.max(s.want);
+        s.at = jiff::Timestamp::now().as_millisecond();
+        let again = std::mem::take(&mut s.again);
+        let how = match crate::feeds::store_feed(&mut self.store.write().unwrap_or_else(|e| e.into_inner()), key, bars)
+        {
+            CatchUp::Step if again => CatchUp::Replay,
+            how => how,
+        };
+        for r in self.runs.values_mut() {
+            let Some(p) = r.inst.as_ref().and_then(pine) else {
+                continue;
+            };
+            let mut read = p.wanted().iter().chain(p.read_feeds()).chain(p.older());
+            if !read.any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == *key) {
+                continue;
+            }
+            match how {
+                // From the first bar, whatever is under way.
+                CatchUp::Replay => (r.job, r.version, r.resets) = (None, 0, u64::MAX),
+                CatchUp::Step => r.version = 0,
+                CatchUp::None => {}
+            }
+        }
+    }
+
     /// Takes the hub events meant for its sessions; hands back the rest.
     pub fn apply(&mut self, e: Event) -> Option<Event> {
+        let e = match e {
+            Event::Fetched { seq, result, .. } if (SEQ_BASE..crate::feeds::SEQ_BASE).contains(&seq) => {
+                self.series_fetched(seq, result);
+                return None;
+            }
+            e => e,
+        };
         if let Event::Extended { id, ext } = &e {
             match ext {
                 Some(x) => self.extended.insert(id.clone(), *x),
@@ -349,7 +527,10 @@ impl Watcher {
         let rk = (a.id, symbol.to_string());
         let stale = self.runs.get(&rk).is_none_or(|r| r.key != key);
         if stale {
-            let built = build(&self.scripts, &spec.id, &spec.inputs, &f.symbol);
+            let built = build(&self.scripts, &spec.id, &spec.inputs, &f.symbol, &self.store).map(|mut i| {
+                i.set_about(about(f));
+                i
+            });
             let (inst, error) = match built {
                 Ok(i) => (Some(i), None),
                 Err(e) => {
@@ -361,6 +542,7 @@ impl Watcher {
                 rk.clone(),
                 Run {
                     key,
+                    feed: fk.clone(),
                     inst,
                     version: 0,
                     resets: u64::MAX,
@@ -410,7 +592,7 @@ impl Watcher {
                         // The watcher runs on the bars as they traded.
                         real: None,
                         daily: None,
-                        about: Default::default(),
+                        about: about(f),
                         bars: std::sync::Arc::new(f.bars.clone()),
                         sessions: std::sync::Arc::new(f.sessions.clone()),
                         tf: f.tf,
@@ -431,12 +613,39 @@ impl Watcher {
             }
             r.version = f.version;
         }
-        r.inst.as_ref()
+        // What it says before the bars its requests read are in isn't what
+        // it will say (one that can't be loaded is `na` for good).
+        let inst = r.inst.as_ref()?;
+        let waits = crate::feeds::missing_feeds(inst).any(|k| {
+            let s = self.series.get(&k);
+            s.is_none_or(|s| !s.failed && (s.count == 0 || s.again))
+        });
+        (!waits).then_some(inst)
     }
 }
 
+/// What its study is told of the feed's bars.
+fn about(f: &Feed) -> opentern_series::study::About {
+    opentern_series::study::About {
+        tick: Some((f.symbol.tick_size, f.symbol.precision())),
+        extended: f.ext,
+        ..Default::default()
+    }
+}
+
+/// The Pine script an instance runs.
+fn pine(inst: &Instance) -> Option<&PineStudy> {
+    inst.latest_state()?.downcast_ref()
+}
+
 /// A built-in by id, or a script file (`pine:rsi.pine`) in `scripts`.
-fn build(scripts: &std::path::Path, id: &str, inputs: &serde_json::Value, sym: &Symbol) -> Result<Instance, String> {
+fn build(
+    scripts: &std::path::Path,
+    id: &str,
+    inputs: &serde_json::Value,
+    sym: &Symbol,
+    feeds: &opentern_pine::Feeds,
+) -> Result<Instance, String> {
     let inputs: Option<Inputs> = serde_json::from_value(inputs.clone()).ok();
     if let Some(meta) = opentern_series::builtins::by_id(id) {
         let inputs = inputs
@@ -446,27 +655,30 @@ fn build(scripts: &std::path::Path, id: &str, inputs: &serde_json::Value, sym: &
     }
     let file = id.split_once(':').map(|(_, f)| f).unwrap_or(id);
     let inputs = inputs.unwrap_or_default();
-    crate::pine_host::instance_for_file(scripts, file, sym, &inputs)
+    crate::pine_host::instance_for_file(scripts, file, sym, &inputs, feeds)
 }
 
 /// Every alert a script raised so far, from any language.
-pub fn script_alerts(inst: &Instance) -> Option<Vec<(i64, String, String)>> {
-    let st = inst.latest_state()?;
-    if let Some(p) = st.downcast_ref::<PineStudy>() {
-        Some(
-            p.alerts()
-                .iter()
-                .map(|a| (a.time, a.message.clone(), a.title.clone()))
-                .collect(),
-        )
-    } else {
-        st.downcast_ref::<opentern_script::ScriptStudy>().map(|p| {
-            p.alerts()
-                .iter()
-                .map(|a| (a.time, a.message.clone(), String::new()))
-                .collect()
-        })
+pub fn script_alerts(inst: &Instance) -> Option<Vec<Raised>> {
+    if let Some(p) = pine(inst) {
+        let raised = p.alerts().iter().map(|a| Raised {
+            time: a.time,
+            at: a.at,
+            closed: Some(a.closed),
+            message: a.message.clone(),
+            title: a.title.clone(),
+        });
+        return Some(raised.collect());
     }
+    let p = inst.latest_state()?.downcast_ref::<opentern_script::ScriptStudy>()?;
+    let raised = p.alerts().iter().map(|a| Raised {
+        time: a.time,
+        at: a.time,
+        closed: None,
+        message: a.message.clone(),
+        title: String::new(),
+    });
+    Some(raised.collect())
 }
 
 #[cfg(test)]
@@ -644,5 +856,95 @@ mod tests {
             panic!("no value")
         };
         assert!((v - 136.0).abs() < 1e-9, "{v}");
+    }
+
+    /// A script's alert off the chart sees the other symbols it asks for:
+    /// it used to see `na` there. It says nothing before they're in.
+    #[test]
+    fn a_script_alert_reads_other_symbols_and_older_weeks() {
+        use std::cell::RefCell;
+        let dir = std::env::temp_dir().join(format!("opentern-watch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("eth.pine"),
+            "//@version=6\nindicator(\"E\")\ne = request.security(\"BINANCE:ETHUSDT\", timeframe.period, close)\nw = request.security(syminfo.tickerid, \"1W\", ta.sma(close, 20))\nplot(nz(e) + nz(w) * 1000)\nif barstate.isconfirmed\n    alert(\"now \" + str.tostring(e))\n",
+        )
+        .unwrap();
+        let hour = 3_600_000;
+        // Wednesday 3 January 2024, 100 hours.
+        let t0 = 1_704_240_000_000;
+        let bars = |c: f64| -> Vec<Bar> { (0..100).map(|i| bar(t0 + i * hour, c)).collect() };
+        let mut w = Watcher::new(dir.clone());
+        let mut a = sma_alert();
+        a.study_spec = Some(StudySpec {
+            id: "pine:eth.pine".into(),
+            inputs: serde_json::Value::Null,
+        });
+        let session = opened(&mut w, &a);
+        w.apply(Event::Bars {
+            chart: session,
+            bars: bars(5.0),
+            complete: false,
+        });
+        live(&mut w, session);
+        let sent = RefCell::new(Vec::new());
+        let ask = |w: &mut Watcher| {
+            sent.borrow_mut().clear();
+            w.sync_series(&|t| Symbol::bare(t), &|r| {
+                if let Request::Fetch { seq, symbol, tf, .. } = r {
+                    sent.borrow_mut().push((seq, symbol.id, tf));
+                }
+            });
+        };
+        assert!(matches!(w.probe(&a, 0), Probe::Nothing), "nothing to go by yet");
+        ask(&mut w);
+        let mut asked = sent.borrow().clone();
+        asked.sort_by_key(|x| x.1.clone());
+        assert_eq!(asked.len(), 2);
+        assert_eq!(
+            (asked[0].1.as_str(), asked[1].1.as_str()),
+            ("BINANCE:BTCUSDT", "BINANCE:ETHUSDT")
+        );
+        assert!(matches!(w.probe(&a, 0), Probe::Nothing), "they're on their way");
+        // The weeks before, Mondays from 1 January 2024 back.
+        let week = 7 * 24 * hour;
+        let weeks = (0..60).rev().map(|i| bar(1_704_067_200_000 - i * week, 2.0)).collect();
+        let answer = |w: &mut Watcher, k: usize, bars: Vec<Bar>| {
+            let e = Event::Fetched {
+                seq: asked[k].0,
+                symbol: asked[k].1.clone(),
+                tf: asked[k].2,
+                result: Ok(bars),
+            };
+            assert!(w.apply(e).is_none(), "it's the watcher's");
+        };
+        answer(&mut w, 0, weeks);
+        assert!(matches!(w.probe(&a, 0), Probe::Nothing), "one of them isn't in");
+        answer(&mut w, 1, bars(7.0));
+        let value = |w: &mut Watcher| match w.probe(&a, 0) {
+            Probe::Values(v, _, _) => v,
+            _ => panic!("no value"),
+        };
+        // Nineteen weeks at 2, the one so far at 5.
+        let w20 = (19.0 * 2.0 + 5.0) / 20.0;
+        assert!((value(&mut w) - (7.0 + w20 * 1000.0)).abs() < 1e-6);
+        // Nothing more to ask, until a minute is over; then only for ETH.
+        ask(&mut w);
+        assert!(sent.borrow().is_empty());
+        for s in w.series.values_mut() {
+            s.asked -= crate::feeds::REFRESH * 2;
+        }
+        ask(&mut w);
+        assert_eq!(sent.borrow().len(), 1);
+        let mut eth = bars(7.0);
+        eth[99].close = 8.0;
+        answer(&mut w, 1, eth);
+        assert!((value(&mut w) - (8.0 + w20 * 1000.0)).abs() < 1e-6);
+        // One that can't be loaded is `na` for good: the alert goes on.
+        w.sync(std::iter::empty(), &|_| {});
+        assert!(w.runs.is_empty());
+        ask(&mut w);
+        assert!(w.series.is_empty(), "nobody reads them now");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

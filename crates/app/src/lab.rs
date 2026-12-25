@@ -191,8 +191,8 @@ struct Lent {
     links: opentern_series::study::Links,
     /// The bars as they traded, on a Heikin Ashi chart.
     real: Option<Arc<Vec<Bar>>>,
-    /// The chart's type, as a script reads it.
-    kind: opentern_series::study::ChartKind,
+    /// What a script is told of the chart's bars.
+    about: opentern_series::study::About,
     /// How long before midnight the symbol's days begin (`calendar::evening`).
     evening: i64,
 }
@@ -200,10 +200,7 @@ struct Lent {
 impl Lent {
     /// Lends `inst` the part that goes with `bars`, a stretch of `on`.
     fn lend(&self, inst: &mut Instance, bars: &[Bar]) {
-        inst.set_about(opentern_series::study::About {
-            kind: self.kind,
-            ..Default::default()
-        });
+        inst.set_about(self.about);
         let Some(first) = bars.first().filter(|_| !self.links.is_empty() || self.real.is_some()) else {
             return;
         };
@@ -429,7 +426,7 @@ impl App {
                     on: Arc::new(self.chart.bars.clone()),
                     links,
                     real,
-                    kind: self.chart.style.kind.for_scripts(),
+                    about: self.chart.about(),
                     evening: opentern_core::calendar::evening(opentern_core::calendar::Market::of(&self.chart.symbol)),
                 }
             },

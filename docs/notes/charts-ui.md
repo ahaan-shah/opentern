@@ -413,8 +413,8 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   volume, RSI, vs SMA 50/200, ATR %, plus an optional script column (any built-in
   plot, or a Pine file compiled per symbol) computed on rayon. Filters above/below.
   Uses the new hub **`Request::Fetch`** (one-off bars, cache first, 4 worker
-  threads; also meant for portfolio backtests and `request.security` on other
-  symbols). Settings saved under the `screener` key.
+  threads; also for portfolio backtests and `request.security` on other
+  symbols, whose bars a run fetches too: `Extra`). Settings saved under the `screener` key.
 - **Screener indicator boxes** (Dec 2026, the maintainer's design): `ScreenSetup::scripts`
   is a list of boxes (up to `MAX_SCRIPTS` = 15; `ScreenScript::None` = an empty box, no
   column), added with + beside the last. `Field::Script(i)` is box i's column (saved as

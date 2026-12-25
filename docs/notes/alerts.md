@@ -143,8 +143,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - **`watcher.rs`**: UI-free alert evaluation: a hub session per (symbol,
   tf) and the alert's study rebuilt from `Alert::study_spec` (built-in id
   or `pine:file`, inputs) via `pine_host::instance_for_file` (Pine with the
-  folder's libraries, Luau/JS/TS; Python needs the app; no feeds, so
-  `request.security` on other symbols is `na` there). The app uses it for
+  folder's libraries, Luau/JS/TS; Python needs the app). It fetches the bars
+  their `request.security` calls read into a store of its own
+  (`Watcher::sync_series`, Dec 2026; they used to be `na`). The app uses it for
   alerts whose symbol or study isn't on the active chart. Alerts now save
   `sym` and `study_spec` (`App::fill_alert_context`, refreshed on exit).
   A feed keeps its day marks along with its ticks (`Feed::sessions`), and a
@@ -153,6 +154,15 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   ticks since (Dec 2026). Alerts are checked in `App::run_logic`, so they
   fire while the window is minimized too.
   `Alerts::{evaluate, fire, save}` are shared by both.
+- **When a script's alert is news** (Dec 2026): `Alerts::since` holds the bar
+  that was forming at the last look, and only what the script raised on it
+  or later fires (`Raised::at`, the chart's bar it came on). A script runs over
+  its history again when a feed or older bars come in and may say more about bars
+  long over: all of that used to fire. "Once per bar close" goes by the
+  script's own bar (`Raised::closed`): a week's, for one on "1W". While its
+  bars are still on their way, or its whole-history run is out, a script or plot
+  alert sees `Probe::Nothing` (`App::waits_for_feeds`); a feed that can't be
+  loaded doesn't hold it up.
 - **Where an alert's price comes from** (issue #46, Dec 2026): one live
   source at a time. The chart answers (`on_chart`) only while it's
   `Status::Live` and not replaying; a watcher feed only once its session

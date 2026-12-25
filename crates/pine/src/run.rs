@@ -256,11 +256,46 @@ fn auxiliary_color(value: &V) -> u32 {
 pub struct Alert {
     pub bar: usize,
     pub time: i64,
+    /// The chart's bar it was raised on: later than `time` for a script on a
+    /// longer timeframe of its own.
+    pub at: i64,
+    /// Its bar had closed.
+    pub closed: bool,
     pub message: String,
     /// The `alertcondition` title, empty for `alert()`.
     pub title: String,
     /// "all", "once_per_bar", "once_per_bar_close".
     pub freq: String,
+}
+
+/// Where the bar being run stands in its own series, when that isn't the
+/// chart's: a request's, or that of a script on a timeframe of its own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Place {
+    /// The stamp of the series' newest bar.
+    pub end: i64,
+    /// How many bars it has, when a feed says so.
+    pub total: Option<usize>,
+    /// The chart's bars still to come after this one.
+    pub left: usize,
+    pub realtime: bool,
+}
+
+/// How a bar of such a series is run.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Phase {
+    pub forming: bool,
+    pub realtime: bool,
+    pub left: usize,
+}
+
+impl Phase {
+    /// A bar from before the chart's first.
+    pub const PAST: Phase = Phase {
+        forming: false,
+        realtime: false,
+        left: usize::MAX / 2,
+    };
 }
 
 /// Everything a running script holds besides its frames.
@@ -282,6 +317,10 @@ pub(crate) struct G {
     pub visible: Option<(i64, i64)>,
     /// The chart's type (`chart.is_*`).
     pub kind: opentern_series::study::ChartKind,
+    /// How the chart's bars differ from the ones a feed has (`Ctx::about`).
+    pub adjusted: bool,
+    pub extended: bool,
+    pub replay: bool,
     pub forming: bool,
     pub new_session: bool,
     pub tf: Timeframe,
@@ -302,6 +341,8 @@ pub(crate) struct G {
     /// The finished bars before this one, kept when the script makes
     /// requests.
     pub all: Arc<Vec<Bar>>,
+    /// The same as they traded, on a Heikin Ashi chart.
+    pub all_real: Arc<Vec<Bar>>,
     pub keep_all: bool,
     /// Inside a request: nothing is drawn, ordered, logged or alerted.
     pub quiet: bool,
@@ -309,6 +350,10 @@ pub(crate) struct G {
     /// chart bar they're read at (from the `Ctx` of the bar being run).
     pub links: opentern_series::study::Links,
     pub link_at: usize,
+    /// The chart bar's time, and where the bar being run stands when it
+    /// isn't that one.
+    pub chart_time: i64,
+    pub place: Option<Place>,
     /// The bar being run as it traded, when the chart shows it changed
     /// (Heikin Ashi; `Ctx::real`).
     pub real: Option<Bar>,
@@ -322,6 +367,9 @@ pub(crate) struct G {
     pub day: (i64, i64),
     /// Series `request.security` asked for that aren't loaded yet.
     pub wanted: Vec<(String, Timeframe)>,
+    /// Longer bars of the chart's own symbol whose history before the
+    /// chart's first bar a request can use ([`PineStudy::older`]).
+    pub older: Vec<(String, Timeframe)>,
     /// The footprints `request.footprint` asked for, and why the last one
     /// had nothing (None: only this bar has none).
     pub prints: Vec<crate::PrintWant>,
@@ -369,13 +417,20 @@ impl G {
             last_time: 0,
             main_tf: Timeframe::new(1, Unit::Day),
             all: Arc::default(),
+            all_real: Arc::default(),
             keep_all: false,
             quiet: false,
             links: Vec::new(),
             link_at: 0,
+            chart_time: 0,
+            place: None,
             real: None,
             sec_nest: 0,
             feeds_read: Vec::new(),
+            older: Vec::new(),
+            adjusted: false,
+            extended: false,
+            replay: false,
             day: (i64::MIN, 0),
             wanted: Vec::new(),
             prints: Vec::new(),
@@ -463,6 +518,107 @@ impl G {
     /// high, low and volume), so it's left out.
     pub fn starts_whole(&self, tf: Timeframe, key: i64, t: i64) -> bool {
         self.whole_history || self.open_time(t) <= open_in(tf, key, &self.tz, self.market)
+    }
+
+    /// The symbol's own `tf` bars from before the chart's first bar, for what
+    /// is built from the chart's bars and would start with it: the finished
+    /// ones, and the one the chart starts inside, if it does. The feed is
+    /// asked for (`older`), not waited for. `real`: it's made of a Heikin Ashi
+    /// chart's bars as they traded. None when the chart's bars are of
+    /// another kind than the feed's, or the periods don't line up.
+    pub fn before(&mut self, tf: Timeframe, first: i64, real: bool) -> Option<(Arc<Vec<Bar>>, usize, Option<Bar>)> {
+        if self.whole_history
+            || self.adjusted
+            || (!real && self.kind != opentern_series::study::ChartKind::Standard)
+            || (self.extended && tf.is_intraday())
+            || crate::natives::security::approx_ms(tf) <= crate::natives::security::approx_ms(self.tf)
+        {
+            return None;
+        }
+        let own = (self.env.tickerid.clone(), tf);
+        let key = crate::feed_key(&own.0, tf);
+        if !self.older.contains(&own) {
+            self.older.push(own);
+        }
+        let feed = self.env.feeds.read().ok().and_then(|m| m.get(&key).cloned())?;
+        let start = self.bucket(tf, first);
+        let at = feed.partition_point(|b| b.time < start);
+        let cut = feed.get(at).copied().filter(|b| b.time == start)?;
+        let cut = (!self.starts_whole(tf, start, first)).then_some(cut);
+        Some((feed, at, cut))
+    }
+
+    /// Whether the bar being run is one that came live, so what a feed says
+    /// of its period so far was known by then.
+    pub fn live(&self) -> bool {
+        !self.replay && self.link_at + 1 >= self.loaded
+    }
+
+    /// How the bar `behind` chart bars ago is run now.
+    pub fn phase(&self, behind: usize) -> Phase {
+        Phase {
+            forming: self.forming && behind == 0,
+            realtime: self.link_at + 1 >= self.loaded + behind,
+            left: self.count.saturating_sub(self.link_at + 1) + behind,
+        }
+    }
+
+    /// The stamp of the newest bar of the series being run on.
+    pub fn newest(&self) -> i64 {
+        self.place.map_or(self.last_time, |p| p.end)
+    }
+
+    /// `barstate.islast`.
+    pub fn is_last(&self) -> bool {
+        match self.place {
+            None => self.forming || self.index + 1 == self.count,
+            Some(p) => self.bar().time >= p.end,
+        }
+    }
+
+    /// `barstate.isrealtime`: the bar came in while the script was running.
+    pub fn is_realtime(&self) -> bool {
+        match self.place {
+            None => self.forming || self.index + 1 >= self.loaded,
+            Some(p) => p.realtime,
+        }
+    }
+
+    /// `barstate.islastconfirmedhistory`.
+    pub fn is_last_history(&self) -> bool {
+        !self.is_realtime()
+            && match self.place {
+                None => self.index + 2 == self.loaded,
+                // The newest one on a closed market, the one before it on an
+                // open one.
+                Some(_) if self.is_last() => true,
+                Some(_) => self.count >= self.loaded && self.index + 2 == self.bars_here(),
+            }
+    }
+
+    /// How many bars the series being run on has (`last_bar_index` + 1).
+    /// For one made of the chart's bars that's only known at its end; before
+    /// it, it's what the chart's bars still to come make.
+    pub fn bars_here(&self) -> usize {
+        use crate::natives::security::approx_ms;
+        let Some(p) = self.place else { return self.count };
+        if self.is_last() {
+            return self.index + 1;
+        }
+        let left = || {
+            let ms = approx_ms(self.tf).max(1);
+            if self.tf.is_intraday() {
+                (p.left as u64)
+                    .saturating_mul(approx_ms(self.main_tf) as u64)
+                    .div_ceil(ms as u64) as usize
+            } else {
+                let n = (p.end - self.bar().time) as f64 / ms as f64;
+                let weekends = self.tf.unit == Unit::Day && self.market != Market::Crypto;
+                (if weekends { n * 5.0 / 7.0 } else { n }).round() as usize
+            }
+        };
+        let n = p.total.unwrap_or_else(|| self.index + 1 + left());
+        n.max(self.index + 2)
     }
 
     /// The newest bar's open time.
@@ -1612,6 +1768,8 @@ impl X<'_> {
                     let alert = Alert {
                         bar: self.g.index,
                         time: b.time,
+                        at: self.g.chart_time,
+                        closed: !self.g.forming,
                         message: String::new(),
                         title: d.title.clone(),
                         freq: "once_per_bar".into(),
@@ -1658,6 +1816,49 @@ struct Higher {
     done: i64,
     count: usize,
     last: OutBuf,
+    /// The finished ones' stamps: what a drawing's bar index stands for.
+    times: Arc<Vec<i64>>,
+    /// The one the chart starts inside, from the feed, and how many there
+    /// are up to the chart's last bar.
+    cut: Option<Bar>,
+    total: Option<usize>,
+    /// On a Heikin Ashi chart, made of the real bars: the last finished
+    /// one's open and close.
+    ha: Option<Option<(f64, f64)>>,
+}
+
+impl Higher {
+    /// The bar as the script sees it.
+    fn shown(&self) -> Bar {
+        self.ha
+            .map_or(self.bar, |prev| natives::security::heikin_ashi(prev, &self.bar))
+    }
+
+    /// Gives the period the chart starts inside what it had before that.
+    fn complete(&mut self) {
+        if let Some(c) = self.cut.filter(|c| self.open.is_some_and(|(k, _)| k == c.time)) {
+            self.bar.high = self.bar.high.max(c.high);
+            self.bar.low = self.bar.low.min(c.low);
+            self.bar.volume = self.bar.volume.max(c.volume);
+        }
+    }
+
+    /// The stamp of bar `i`, also to either side of the ones there are.
+    fn time(&self, i: i64) -> i64 {
+        let step = natives::security::approx_ms(self.tf);
+        let n = self.times.len() as i64;
+        match usize::try_from(i) {
+            Ok(k) if i < n => self.times[k],
+            Ok(_) => self
+                .bar
+                .time
+                .saturating_add((i - (self.count as i64).min(n)).saturating_mul(step)),
+            Err(_) => {
+                let first = self.times.first().copied().unwrap_or(self.bar.time);
+                first.saturating_add(i.saturating_mul(step))
+            }
+        }
+    }
 }
 
 impl PineStudy {
@@ -1757,6 +1958,10 @@ impl PineStudy {
 
     pub fn drawings(&self) -> Drawings {
         let mut d = self.g.heap.drawings();
+        // A script on a timeframe of its own counts its own bars.
+        if let Some(h) = &self.higher {
+            d.index_to_time(|i| open_in(h.tf, h.time(i), &self.g.tz, self.g.market));
+        }
         // Daily and longer bars are stamped at 00:00 UTC of their date;
         // the script sees their session's open.
         if !self.g.main_tf.is_intraday() {
@@ -1770,6 +1975,14 @@ impl PineStudy {
     /// fetches them and reruns the script.
     pub fn wanted(&self) -> &[(String, Timeframe)] {
         &self.g.wanted
+    }
+
+    /// Longer bars of the chart's own symbol the requests build from the
+    /// chart's (symbol, timeframe). With the feed there, they start with its
+    /// history from before the chart's first bar (issue #161); without it
+    /// they start with the chart. A script never has to wait for them.
+    pub fn older(&self) -> &[(String, Timeframe)] {
+        &self.g.older
     }
 
     /// The footprints `request.footprint` asked for: the app fills
@@ -1905,64 +2118,121 @@ impl PineStudy {
     /// when that one is done (or as it stands, on the forming bar). Returns
     /// whether it ran.
     fn higher_bar(&mut self, c: &Ctx, tf: Timeframe) -> Result<bool, Error> {
-        let mut h = self.higher.take().unwrap_or_else(|| Higher {
-            tf,
-            bar: *c.bar,
-            open: None,
-            done: i64::MIN,
-            count: 0,
-            last: self.g.out.clone(),
-        });
+        let real = c
+            .real
+            .filter(|_| c.about.kind == opentern_series::study::ChartKind::HeikinAshi);
+        let bar = real.unwrap_or(c.bar);
         let day = self.g.day_key(c.bar.time);
         if day != self.g.day.0 {
             self.g.day = (day, c.bar.time);
         }
         let key = self.g.bucket(tf, c.bar.time);
+        let end = self.g.bucket(tf, c.last_time).max(key);
         let mut ran = false;
-        let run = |me: &mut PineStudy, h: &mut Higher, keep: bool| -> Result<(), Error> {
-            let (chart, day) = (me.g.tf, me.g.day);
+        let run = |me: &mut PineStudy, h: &mut Higher, keep: bool, phase: Phase| -> Result<(), Error> {
+            let (chart, day, forming) = (me.g.tf, me.g.day, me.g.forming);
             me.g.tf = h.tf;
-            let r = me.bar(h.bar, h.count, true);
-            me.g.tf = chart;
-            me.g.day = day;
+            me.g.forming = phase.forming;
+            me.g.place = Some(Place {
+                end,
+                total: h.total,
+                left: phase.left,
+                realtime: phase.realtime,
+            });
+            let shown = h.shown();
+            let r = me.bar(shown, h.count, true);
+            (me.g.tf, me.g.day, me.g.forming, me.g.place) = (chart, day, forming, None);
             r?;
             h.last = me.g.out.clone();
             if keep {
                 h.count += 1;
+                if h.ha.is_some() {
+                    h.ha = Some(Some((shown.open, shown.close)));
+                }
+                Arc::make_mut(&mut h.times).push(h.bar.time);
                 if let Some((k, _)) = h.open.take() {
                     h.done = k;
                 }
             }
             Ok(())
         };
+        let mut h = match self.higher.take() {
+            Some(h) => h,
+            None => {
+                let mut h = Higher {
+                    tf,
+                    bar: *bar,
+                    open: None,
+                    done: i64::MIN,
+                    count: 0,
+                    last: self.g.out.clone(),
+                    times: Arc::default(),
+                    cut: None,
+                    total: None,
+                    ha: real.map(|_| None),
+                };
+                // Its history from before the chart's first bar, as a
+                // request's (issue #161).
+                if let Some((feed, n, cut)) = self.g.before(tf, c.bar.time, real.is_some()) {
+                    h.total = Some(feed.partition_point(|b| b.time <= end));
+                    for b in &feed[..n] {
+                        h.bar = *b;
+                        run(self, &mut h, true, Phase::PAST)?;
+                    }
+                    h.cut = cut;
+                }
+                h
+            }
+        };
         if h.open.is_some_and(|(k, _)| k != key) {
-            run(self, &mut h, true)?;
+            h.complete();
+            let phase = self.g.phase(1);
+            run(self, &mut h, true, phase)?;
             ran = true;
         }
-        // The chart starts inside the first period: it waits for the next.
-        if h.count == 0 && h.open.is_none() && h.done == i64::MIN && !self.g.starts_whole(tf, key, c.bar.time) {
+        // The chart starts inside the first period: it waits for the next,
+        // unless the feed knows how it began.
+        if h.count == 0
+            && h.cut.is_none()
+            && h.open.is_none()
+            && h.done == i64::MIN
+            && !self.g.starts_whole(tf, key, c.bar.time)
+        {
             h.done = key;
         }
-        if h.open.is_none() && key == h.done {
+        // Nor are bars after its close part of it, or for days and longer the
+        // ones outside the session (as in a request's `fold_open`).
+        if (h.open.is_none() && key == h.done)
+            || (!tf.is_intraday() && c.tf.is_intraday() && !self.g.in_hours(c.bar.time))
+        {
             self.higher = Some(h);
             return Ok(ran);
         }
         match h.open {
             Some(_) => {
-                h.bar.high = h.bar.high.max(c.bar.high);
-                h.bar.low = h.bar.low.min(c.bar.low);
-                h.bar.close = c.bar.close;
-                h.bar.volume += c.bar.volume;
+                h.bar.high = h.bar.high.max(bar.high);
+                h.bar.low = h.bar.low.min(bar.low);
+                h.bar.close = bar.close;
+                h.bar.volume += bar.volume;
             }
             None => {
-                h.bar = Bar { time: key, ..*c.bar };
+                h.bar = Bar { time: key, ..*bar };
+                if let Some(cut) = h.cut.filter(|cut| cut.time == key) {
+                    h.bar.open = cut.open;
+                    h.bar.high = h.bar.high.max(cut.open);
+                    h.bar.low = h.bar.low.min(cut.open);
+                }
                 h.open = Some((key, close_in(tf, key, &self.g.tz, self.g.market)));
             }
         }
         let done = h.open.is_some_and(|(_, end)| self.g.close_time(c.bar.time) >= end);
         if done || c.forming {
             // The forming bar runs on a copy of the study, thrown away.
-            run(self, &mut h, done)?;
+            if done || self.g.live() {
+                h.complete();
+            }
+            let phase = self.g.phase(0);
+            run(self, &mut h, done, phase)?;
             ran = true;
         }
         self.higher = Some(h);
@@ -2189,14 +2459,21 @@ impl Study for PineStudy {
             g.links = links.to_vec();
         }
         g.link_at = c.index;
+        g.chart_time = c.bar.time;
         // A script on a timeframe of its own runs on its own bars.
-        g.real = c.real.copied().filter(|_| self.higher.is_none());
+        if g.keep_all
+            && let Some(last) = g.real
+        {
+            Arc::make_mut(&mut g.all_real).push(last);
+        }
+        g.real = c.real.copied().filter(|_| self.prog.timeframe.is_none());
         g.main_tf = c.tf;
         g.last_time = c.last_time;
         g.loaded = c.loaded;
         g.whole_history = c.whole_history;
         g.visible = c.visible;
         g.kind = c.about.kind;
+        (g.adjusted, g.extended, g.replay) = (c.about.adjusted, c.about.extended, c.about.replay);
         if c.index == 0 {
             g.first_time = c.bar.time;
         }

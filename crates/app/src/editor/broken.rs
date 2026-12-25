@@ -47,7 +47,13 @@ impl App {
         let files: Vec<String> = self.editor.broken.keys().cloned().collect();
         let dir = self.scripts_dir();
         for f in files {
-            let r = crate::pine_host::instance_for_file(&dir, &f, &self.chart.symbol, &Default::default());
+            let r = crate::pine_host::instance_for_file(
+                &dir,
+                &f,
+                &self.chart.symbol,
+                &Default::default(),
+                &Default::default(),
+            );
             match r {
                 Ok(_) => self.editor.broken.remove(&f),
                 Err(e) => self.editor.broken.insert(f, e),

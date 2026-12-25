@@ -20,6 +20,7 @@ use opentern_series::Instance;
 use opentern_series::study::{Inputs, Value, sessions};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Bars fetched per symbol (enough for a 200 SMA with room to warm up).
 const BARS: usize = 400;
@@ -515,10 +516,25 @@ impl Row {
 /// A computed row coming back from the thread pool.
 struct Computed {
     run: u64,
-    id: String,
+    symbol: Symbol,
+    bars: Arc<Vec<Bar>>,
     measured: Measured,
     error: Option<String>,
 }
+
+/// The bars a run's Pine columns read besides each symbol's own.
+#[derive(Default)]
+struct Extra {
+    feeds: opentern_pine::Feeds,
+    /// Every series asked for, by its key: its fetch, and whether the answer
+    /// came (bars or not).
+    asked: HashMap<String, (u64, bool)>,
+    /// Symbols that wait for some, with their bars.
+    held: Vec<(Symbol, Arc<Vec<Bar>>, Vec<String>)>,
+}
+
+/// A run's fetches: up to this many symbols, then what their scripts read.
+const EXTRA: u64 = 5_000;
 
 /// One symbol's columns: their latest values and recent ones.
 #[derive(Default)]
@@ -527,6 +543,8 @@ struct Measured {
     series: HashMap<Field, Vec<f64>>,
     trend: Vec<f64>,
     forming: bool,
+    /// Series its Pine columns asked for and didn't have.
+    missing: Vec<(String, Timeframe)>,
 }
 
 pub struct Screener {
@@ -537,6 +555,7 @@ pub struct Screener {
     /// The run whose answers are wanted (older ones are dropped).
     run: u64,
     seq_base: u64,
+    extra: Extra,
     pub(crate) pending: usize,
     sort: (Field, bool),
     tx: crossbeam_channel::Sender<Computed>,
@@ -600,6 +619,7 @@ impl Screener {
         // Answers on their way are for the other one.
         self.run += 1;
         self.seq_base = (1 << 40) + self.run * 10_000;
+        self.extra = Extra::default();
         self.pending = 0;
         self.sort = (Field::Change, true);
         (self.editing, self.panel, self.boxes, self.filters) = Default::default();
@@ -671,6 +691,7 @@ impl Default for Screener {
             shelf: Vec::new(),
             run: 0,
             seq_base: 1 << 40,
+            extra: Extra::default(),
             pending: 0,
             sort: (Field::Change, true),
             tx,
@@ -854,6 +875,7 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
     let now = jiff::Timestamp::now().as_millisecond();
     let market = opentern_core::calendar::Market::of(symbol);
     let forming = now < opentern_core::bartime::close_in(tf, last.time, &tz, market);
+    let mut missing: Vec<(String, Timeframe)> = Vec::new();
     for (k, job) in jobs.iter().enumerate().take(MAX_SCRIPTS) {
         let field = Field::Script(k as u8);
         let plot = match job {
@@ -874,7 +896,7 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
                     None => meta.default_inputs(),
                 };
                 let mut inst = Instance::with_factory(meta, &ins, script.factory());
-                if script.kind() != opentern_pine::Kind::Strategy {
+                let plot = if script.kind() != opentern_pine::Kind::Strategy {
                     inst.recompute(bars, &sess, tf);
                     inst.out.plots.get(*plot).cloned().unwrap_or_default()
                 } else {
@@ -891,7 +913,14 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
                         *last = *before;
                     }
                     plot
+                };
+                if let Some(p) = inst
+                    .latest_state()
+                    .and_then(|s| s.downcast_ref::<opentern_pine::PineStudy>())
+                {
+                    missing.extend(p.wanted().iter().chain(p.older()).cloned());
                 }
+                plot
             }
         };
         put(field, &|i| plot.get(i).copied().unwrap_or(f64::NAN));
@@ -905,6 +934,7 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
         series,
         trend: bars[n.saturating_sub(TREND)..].iter().map(|b| b.close).collect(),
         forming,
+        missing,
     })
 }
 
@@ -1025,6 +1055,7 @@ impl App {
         let sc = &mut self.screener;
         sc.run += 1;
         sc.seq_base = (1 << 40) + sc.run * 10_000;
+        sc.extra = Extra::default();
         sc.pending = symbols.len();
         sc.rows = symbols
             .iter()
@@ -1067,19 +1098,47 @@ impl App {
 
     /// Bars for the screener arrived: measure them off the UI thread.
     pub(crate) fn screener_fetched(&mut self, seq: u64, id: &str, result: Result<Vec<Bar>, String>) {
-        let sc = &self.screener;
+        let sc = &mut self.screener;
         if seq < sc.seq_base || seq >= sc.seq_base + 10_000 {
+            return;
+        }
+        if seq >= sc.seq_base + EXTRA {
+            // What scripts read: the symbols that waited for it go on.
+            let Some((key, a)) = sc.extra.asked.iter_mut().find(|(_, a)| a.0 == seq) else {
+                return;
+            };
+            a.1 = true;
+            if let Ok(bars) = result {
+                let mut feeds = sc.extra.feeds.write().unwrap_or_else(|e| e.into_inner());
+                feeds.insert(key.clone(), Arc::new(bars));
+            }
+            let here = |k: &String| sc.extra.asked.get(k).is_none_or(|a| a.1);
+            let ready: Vec<_> = sc
+                .extra
+                .held
+                .extract_if(.., |(_, _, keys)| keys.iter().all(here))
+                .collect();
+            for (symbol, bars, _) in ready {
+                self.screen(symbol, Ok(bars));
+            }
             return;
         }
         let Some(row) = sc.rows.iter().find(|r| r.symbol.id == id) else {
             return;
         };
         let symbol = row.symbol.clone();
+        self.screen(symbol, result.map(Arc::new));
+    }
+
+    /// Measures one symbol on the thread pool.
+    fn screen(&self, symbol: Symbol, result: Result<Arc<Vec<Bar>>, String>) {
+        let sc = &self.screener;
         let tf = Timeframe::parse(&sc.setup.tf).unwrap_or(Timeframe::parse("1D").expect("valid"));
         let jobs = self.screen_jobs(&symbol);
         let (tx, run) = (sc.tx.clone(), sc.run);
         let ctx = self.egui_ctx.clone();
         rayon::spawn(move || {
+            let bars = result.as_ref().map(Arc::clone).unwrap_or_default();
             let (measured, error) = match result.and_then(|bars| {
                 std::panic::catch_unwind(|| measure(&bars, tf, &symbol, &jobs))
                     .unwrap_or_else(|_| Err(nt!("The script crashed.").into()))
@@ -1089,7 +1148,8 @@ impl App {
             };
             let _ = tx.send(Computed {
                 run,
-                id: symbol.id.clone(),
+                symbol,
+                bars,
                 measured,
                 error,
             });
@@ -1113,7 +1173,12 @@ impl App {
                     Ok(src) => Job::Pine(Box::new(PineJob {
                         src,
                         file: file.clone(),
-                        env: self.pine_env_for(symbol),
+                        // Its requests read what this run fetches for
+                        // them, not a chart's feeds.
+                        env: opentern_pine::Env {
+                            feeds: self.screener.extra.feeds.clone(),
+                            ..self.pine_env_for(symbol)
+                        },
                         plot: *plot,
                         inputs: col.inputs.clone(),
                     })),
@@ -1246,16 +1311,51 @@ impl App {
         }
     }
 
+    /// Whether a symbol's scripts read bars that aren't in yet: they're
+    /// asked for, and it's measured again with them. One that couldn't be
+    /// loaded isn't asked for twice in a run.
+    fn screen_waits(&mut self, c: &Computed) -> bool {
+        let Some(tf) = Timeframe::parse(&self.screener.setup.tf) else {
+            return false;
+        };
+        let mut keys = Vec::new();
+        for (text, need) in &c.measured.missing {
+            let key = opentern_pine::feed_key(text, *need);
+            let n = self.screener.extra.asked.len() as u64;
+            match self.screener.extra.asked.get(&key) {
+                Some((_, true)) => continue,
+                Some(_) => {}
+                None if n >= 10_000 - EXTRA => continue,
+                None => {
+                    let seq = self.screener.seq_base + EXTRA + n;
+                    self.screener.extra.asked.insert(key.clone(), (seq, false));
+                    self.hub.send(Request::Fetch {
+                        seq,
+                        symbol: self.feed_symbol(text),
+                        tf: *need,
+                        count: crate::feeds::bars_needed(&c.bars, tf, *need),
+                    });
+                }
+            }
+            keys.push(key);
+        }
+        let waits = !keys.is_empty();
+        if waits {
+            self.screener.extra.held.push((c.symbol.clone(), c.bars.clone(), keys));
+        }
+        waits
+    }
+
     pub(crate) fn poll_screener(&mut self) {
         self.screener_load();
-        let sc = &mut self.screener;
         let mut got = false;
-        while let Ok(c) = sc.rx.try_recv() {
-            if c.run != sc.run {
+        while let Ok(c) = self.screener.rx.try_recv() {
+            if c.run != self.screener.run || self.screen_waits(&c) {
                 continue;
             }
             got = true;
-            if let Some(r) = sc.rows.iter_mut().find(|r| r.symbol.id == c.id && !r.done) {
+            let sc = &mut self.screener;
+            if let Some(r) = sc.rows.iter_mut().find(|r| r.symbol.id == c.symbol.id && !r.done) {
                 r.symbol.tick_size = finer_tick(&r.symbol, &c.measured.trend);
                 r.values = c.measured.values;
                 r.series = c.measured.series;
@@ -1266,6 +1366,7 @@ impl App {
                 sc.pending = sc.pending.saturating_sub(1);
             }
         }
+        let sc = &mut self.screener;
         if got {
             let done = sc.rows.iter().filter(|r| r.done).count();
             let errors = sc.rows.iter().filter(|r| r.error.is_some()).count();
@@ -3038,5 +3139,37 @@ mod tests {
         let got: Vec<String> = d.app.watchlist().iter().map(|s| s.id.clone()).collect();
         assert_eq!(got, want, "the matches, in the table's order");
         assert!(d.app.layout.widget == Some(crate::shell::Widget::Watchlist));
+    }
+
+    /// A Pine column's requests get their bars: another symbol's, and this
+    /// one's longer ones from before the first it has.
+    #[test]
+    fn a_pine_columns_requests_are_loaded() {
+        let mut d = crate::drive::Driver::new("screener-requests");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("both.pine"),
+            "//@version=6\nindicator(\"Both\")\neth = request.security(\"BINANCE:ETHUSDT\", timeframe.period, close)\nw = request.security(syminfo.tickerid, \"1W\", ta.sma(close, 200))\nplot(eth)\nplot(w)\n",
+        )
+        .unwrap();
+        d.frame(vec![]);
+        d.app.screener.setup.tf = "1D".into();
+        d.app.screener.setup.scripts = vec![
+            ScriptCol::new(ScreenScript::Pine("both.pine".into(), 0)),
+            ScriptCol::new(ScreenScript::Pine("both.pine".into(), 1)),
+        ];
+        d.app.run_screener();
+        d.wait(|a| a.screener.pending == 0);
+        let sc = &d.app.screener;
+        assert!(sc.rows.len() > 2);
+        let eth: Vec<f64> = sc.rows.iter().map(|r| r.get(Field::Script(0))).collect();
+        for r in &sc.rows {
+            assert!(r.error.is_none(), "{:?}", r.error);
+            assert!(r.get(Field::Script(0)).is_finite() && r.get(Field::Script(0)) == eth[0]);
+            assert!(r.get(Field::Script(1)).is_finite(), "{}: 200 weeks", r.symbol.id);
+        }
+        assert!(sc.extra.held.is_empty());
+        assert_eq!(d.app.panics, 0);
     }
 }

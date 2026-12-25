@@ -2626,3 +2626,124 @@ plot(a.last() - close)
         assert!(p[4][day].abs() < 1e-9, "day {day}");
     }
 }
+
+/// Issue #161: a longer interval of the chart's own symbol reaches back
+/// past the chart's first bar. Eight weeks of 4h bars, with a year of weekly ones
+/// in the feed: a 20-week average is there from the first bar, and right.
+#[test]
+fn a_longer_interval_reaches_back_before_the_chart() {
+    const HOUR: i64 = 3_600_000;
+    let (h4, w1) = (Timeframe::new(4, Unit::Hour), Timeframe::new(1, Unit::Week));
+    let monday = "2024-01-01T00:00:00Z"
+        .parse::<jiff::Timestamp>()
+        .unwrap()
+        .as_millisecond();
+    // 60 weeks of 4h bars; the chart has them from a Thursday in week 52.
+    let every: Vec<Bar> = (0..60 * 42)
+        .map(|i| {
+            let c = 100.0 + (i as f64 * 0.11).sin() * 30.0 + i as f64 * 0.02;
+            Bar {
+                time: monday + i * 4 * HOUR,
+                open: c - 0.5,
+                high: c + 2.0 + (i % 7) as f64,
+                low: c - 2.0 - (i % 5) as f64,
+                close: c,
+                quote_volume: None,
+                volume: 10.0 + (i % 11) as f64,
+            }
+        })
+        .collect();
+    let weeks: Vec<Bar> = every
+        .chunks(42)
+        .map(|w| Bar {
+            time: w[0].time,
+            open: w[0].open,
+            high: w.iter().map(|b| b.high).fold(f64::MIN, f64::max),
+            low: w.iter().map(|b| b.low).fold(f64::MAX, f64::min),
+            close: w[41].close,
+            quote_volume: None,
+            volume: w.iter().map(|b| b.volume).sum(),
+        })
+        .collect();
+    let from = 52 * 42 + 20;
+    let chart = &every[from..];
+    let env = Env {
+        tickerid: "BINANCE:BTCUSDT".into(),
+        ..Env::default()
+    };
+    let run = |expr: &str, kind: opentern_series::study::ChartKind| {
+        let src = format!("//@version=6\nindicator(\"T\")\nplot(request.security(syminfo.tickerid, \"1W\", {expr}))");
+        let s = compile(&src, "t.pine", env.clone()).unwrap_or_else(|e| panic!("{e}\n{src}"));
+        let mut inst = Instance::with_factory(s.meta(), &s.meta().default_inputs(), s.factory());
+        inst.set_about(opentern_series::study::About {
+            kind,
+            ..Default::default()
+        });
+        inst.recompute_with_last(chart, &vec![false; chart.len()], h4, false);
+        let older = inst
+            .latest_state()
+            .and_then(|a| a.downcast_ref::<crate::PineStudy>())
+            .map(|p| (p.older().to_vec(), p.wanted().to_vec()));
+        (inst.out.plots.remove(0), older.unwrap())
+    };
+    let standard = opentern_series::study::ChartKind::Standard;
+    let sma = |k: usize| weeks[k + 1 - 20..=k].iter().map(|b| b.close).sum::<f64>() / 20.0;
+
+    // Without the feed: as far as the chart's own bars go, and it says which
+    // bars would help. The script doesn't wait for them.
+    let (p, (older, wanted)) = run("ta.sma(close, 20)", standard);
+    assert!(p.iter().all(|v| v.is_nan()));
+    assert_eq!(older, [("BINANCE:BTCUSDT".to_string(), w1)]);
+    assert!(wanted.is_empty());
+
+    env.feeds.write().unwrap().insert(
+        crate::feed_key("BINANCE:BTCUSDT", w1),
+        std::sync::Arc::new(weeks.clone()),
+    );
+    // Finished weeks only: the last one's average, the week that ends on
+    // this bar included.
+    let (p, _) = run("ta.sma(close, 20)", standard);
+    for (i, v) in p.iter().enumerate() {
+        let done = (from + i + 1) / 42 - 1;
+        assert!((v - sma(done)).abs() < 1e-9, "bar {i}: {v} {}", sma(done));
+    }
+    // As the report has it, with lookahead: the week so far counts.
+    let (p, _) = run("ta.sma(close, 20), lookahead = barmerge.lookahead_on", standard);
+    for (i, v) in p.iter().enumerate() {
+        let k = (from + i) / 42;
+        let want = sma(k) + (chart[i].close - weeks[k].close) / 20.0;
+        assert!((v - want).abs() < 1e-9, "bar {i}: {v} {want}");
+    }
+    // The week the chart starts in is whole once it's over, and its high
+    // and low aren't known before.
+    for (f, of) in [
+        ("open", Box::new(|b: &Bar| b.open) as Box<dyn Fn(&Bar) -> f64>),
+        ("high", Box::new(|b: &Bar| b.high)),
+        ("low", Box::new(|b: &Bar| b.low)),
+        ("volume", Box::new(|b: &Bar| b.volume)),
+    ] {
+        let (p, _) = run(f, standard);
+        for (i, v) in p.iter().enumerate() {
+            let done = (from + i + 1) / 42 - 1;
+            assert!((v - of(&weeks[done])).abs() < 1e-9, "{f}, bar {i}: {v}");
+        }
+    }
+    let (p, _) = run("high, lookahead = barmerge.lookahead_on", standard);
+    assert_eq!(p[0], chart[0].high.max(weeks[52].open), "nothing from later that week");
+    // Other kinds of bars aren't continued with the symbol's own.
+    let (p, (older, _)) = run("ta.sma(close, 20)", opentern_series::study::ChartKind::HeikinAshi);
+    assert!(p.iter().all(|v| v.is_nan()) && older.is_empty());
+    // Nor are bars that don't line up.
+    let off: Vec<Bar> = weeks
+        .iter()
+        .map(|b| Bar {
+            time: b.time - 86_400_000,
+            ..*b
+        })
+        .collect();
+    env.feeds
+        .write()
+        .unwrap()
+        .insert(crate::feed_key("BINANCE:BTCUSDT", w1), std::sync::Arc::new(off));
+    assert!(run("ta.sma(close, 20)", standard).0.iter().all(|v| v.is_nan()));
+}

@@ -819,6 +819,12 @@ pub struct About {
     /// at 00:00 UTC. Only for studies that ask ([`Study::reads_next`]).
     pub next: Option<(i64, i64)>,
     pub kind: ChartKind,
+    /// The bars are adjusted for dividends (ADJ), have extended hours (EXT),
+    /// or are a replay's: what the symbol's own longer bars, fetched apart,
+    /// may add to them (`request.security`).
+    pub adjusted: bool,
+    pub extended: bool,
+    pub replay: bool,
 }
 
 /// What a study sees on each bar.
@@ -1388,6 +1394,20 @@ impl Instance {
         forming: bool,
         stop: &std::sync::atomic::AtomicBool,
     ) -> bool {
+        self.recompute_watched(bars, sessions, tf, forming, stop, &mut |_, _| true)
+    }
+
+    /// The same, showing `each` the study as every bar leaves it (a
+    /// debugger); it stops once that says no.
+    pub fn recompute_watched(
+        &mut self,
+        bars: &[Bar],
+        sessions: &[bool],
+        tf: Timeframe,
+        forming: bool,
+        stop: &std::sync::atomic::AtomicBool,
+        each: &mut dyn FnMut(usize, &dyn Study) -> bool,
+    ) -> bool {
         if self.external {
             self.out.resize(bars.len());
             return true;
@@ -1416,7 +1436,7 @@ impl Instance {
         }
         self.out.bg.clear();
         self.out.bar.clear();
-        self.update_until(bars, sessions, tf, forming, Some(stop))
+        self.update_until(bars, sessions, tf, forming, Some(stop), each)
     }
 
     /// Catches up after the forming bar changed or new bars arrived: every
@@ -1428,7 +1448,7 @@ impl Instance {
 
     /// Steps new bars and updates or confirms the newest one.
     pub fn update_with_last(&mut self, bars: &[Bar], sessions: &[bool], tf: Timeframe, forming: bool) {
-        self.update_until(bars, sessions, tf, forming, None);
+        self.update_until(bars, sessions, tf, forming, None, &mut |_, _| true);
     }
 
     fn update_until(
@@ -1438,6 +1458,7 @@ impl Instance {
         tf: Timeframe,
         last_forming: bool,
         stop: Option<&std::sync::atomic::AtomicBool>,
+        each: &mut dyn FnMut(usize, &dyn Study) -> bool,
     ) -> bool {
         let n = bars.len();
         self.out.resize(n);
@@ -1487,6 +1508,9 @@ impl Instance {
             self.committed.step(&c, &mut self.scratch);
             self.out.write(i, &self.scratch);
             self.done += 1;
+            if !each(i, &*self.committed) {
+                return false;
+            }
         }
         let mut last = self.committed.clone_box();
         if self.seen == n
@@ -1516,6 +1540,7 @@ impl Instance {
         };
         last.step(&c, &mut self.scratch);
         self.out.write(n - 1, &self.scratch);
+        each(n - 1, &*last);
         self.drawings = last.drawings().filter(|d| !d.is_empty()).map(std::sync::Arc::new);
         if last_forming {
             self.last_closed = None;
