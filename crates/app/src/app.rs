@@ -318,6 +318,8 @@ pub const DEFAULT_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1D"];
 /// Set once someone stars or unstars an interval: from then on an empty
 /// list means none starred, not the defaults.
 const INTERVALS_SET: &str = "intervals_set";
+/// The intervals typed into the intervals menu, which keep a row there.
+const OWN_INTERVALS: &str = "interval_own";
 
 /// The favourites kind for bars styles starred into the top bar.
 pub const BARS_STYLE_FAVS: &str = "bars_style";
@@ -1737,6 +1739,44 @@ impl App {
         self.intervals_set.set(None);
     }
 
+    /// The intervals of the menu, shortest first in each unit: the standard
+    /// ones, and theirs (typed there: `true`), such as 24 hours or 3 months.
+    pub fn menu_intervals(&self) -> Vec<(Timeframe, bool)> {
+        let own = self.store.favorites(OWN_INTERVALS);
+        let mut v: Vec<(Timeframe, bool)> = Timeframe::STANDARD.iter().map(|t| (*t, false)).collect();
+        for tf in own.iter().filter_map(|s| Timeframe::parse(s)) {
+            if !v.iter().any(|(t, _)| *t == tf) {
+                v.push((tf, true));
+            }
+        }
+        v.sort_by_key(|(t, _)| (t.unit, t.count));
+        v
+    }
+
+    /// Gives an interval typed into the menu a row of its own there.
+    pub fn add_interval(&mut self, tf: Timeframe) {
+        if self.menu_intervals().iter().any(|(t, _)| *t == tf) {
+            return;
+        }
+        let mut own = self.store.favorites(OWN_INTERVALS).to_vec();
+        own.push(tf.label());
+        if let Err(e) = self.store.set_favorites(OWN_INTERVALS, &own) {
+            self.couldnt_save(e);
+        }
+    }
+
+    /// Takes one of their own intervals out of the menu, and off the bar.
+    pub fn remove_interval(&mut self, tf: Timeframe) {
+        if self.intervals().contains(&tf) {
+            self.toggle_interval_favorite(tf);
+        }
+        let mut own = self.store.favorites(OWN_INTERVALS).to_vec();
+        own.retain(|s| Timeframe::parse(s) != Some(tf));
+        if let Err(e) = self.store.set_favorites(OWN_INTERVALS, &own) {
+            self.couldnt_save(e);
+        }
+    }
+
     /// The bars styles starred to sit in the top bar, in the order they
     /// were starred (none until someone stars one: the bar shows just the
     /// style button).
@@ -2648,6 +2688,40 @@ impl App {
             list[4].style.font = 22;
             list[4].style.bold = true;
             list[4].style.angle = -28.0;
+            // Several lines, and text kept to a width.
+            if mode.starts_with("wrap") {
+                let long = "Swept the lows, then closed back above. Watching for a retest before adding.";
+                let mut call = mk(
+                    Tool::Callout,
+                    vec![
+                        Anchor {
+                            t: b(62).time,
+                            p: b(62).low,
+                        },
+                        Anchor {
+                            t: b(44).time,
+                            p: lo + (hi - lo) * 0.1,
+                        },
+                    ],
+                    long,
+                );
+                call.style.wrap = Some(13.0);
+                let mut note = mk(
+                    Tool::Text,
+                    vec![Anchor {
+                        t: b(34).time,
+                        p: lo + (hi - lo) * 0.42,
+                    }],
+                    "Plan\nEntry on the retest\nStop under the low",
+                );
+                note.style.font = 16;
+                let mut line = list.swap_remove(0);
+                line.text = "Support\nheld twice".into();
+                list = vec![line, note, call];
+                if mode == "wrap:text" {
+                    list.swap(1, 2);
+                }
+            }
             for mut d in list {
                 d.id = self.chart.next_drawing_id();
                 self.chart.drawings.push(d);
@@ -2655,7 +2729,7 @@ impl App {
             self.chart.drawings_changed += 1;
             let ids: Vec<u64> = self.chart.drawings.iter().map(|d| d.id).collect();
             match mode.as_str() {
-                "select" => self.chart_ui.draw.select(ids.last().copied()),
+                "select" | "wrap" | "wrap:text" => self.chart_ui.draw.select(ids.last().copied()),
                 "several" => {
                     self.chart_ui.draw.select(Some(ids[0]));
                     self.chart_ui.draw.also = ids[1..3].to_vec();
@@ -3528,10 +3602,10 @@ impl App {
                 let key = match tool {
                     Tool::TrendLine => "drawing-coords-open",
                     Tool::Rectangle => {
-                        // Kept to this interval and above, its panel open.
+                        // Kept to this interval and below, its panel open.
                         let tf = self.chart.tf;
                         if let Some(d) = self.chart.drawings.last_mut() {
-                            d.visible_on = crate::chart::draw::Visibility::and_above(tf).or_all();
+                            d.visible_on = crate::chart::draw::Visibility::and_below(tf).or_all();
                         }
                         ctx.data_mut(|m| m.insert_temp(egui::Id::new("drawing-visibility-tf"), tf));
                         "drawing-visibility-open"

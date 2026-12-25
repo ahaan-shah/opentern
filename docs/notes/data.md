@@ -787,6 +787,10 @@ asked again at once.
   28 Jul 2005, VEDL 13 Oct 2004, L&T 27 Sep 2006, the day before its
   split) that must stay as they are. Checked against every NIFTY 500
   stock's whole Yahoo history: only those five change.
+- **A US half day's closing auction is a bar of its own on Yahoo** (13:00 New York, with
+  the day's volume that evening, none by the next day). `drop_close_prints` drops any US
+  bar that starts at the close; elsewhere only one without volume. Cached ones went once
+  (meta `us_early_closes`).
 - **Yahoo ends intraday replies with a "now" point** (time =
   `regularMarketTime`, flat, no volume, off the grid). `fold_now_point`
   moves the last bar with it when it falls inside it, or right at its end

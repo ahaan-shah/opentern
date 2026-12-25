@@ -8877,6 +8877,9 @@ msgstr "Arbeitsbereiche"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "Arbeitsbereiche funktionieren wie Browser-Tabs: Jeder hat sein eigenes Layout mit eigenen Zeichnungen. Ein neuer beginnt leer, und das automatische Speichern lässt sich im Layout-Menü abschalten."
 
+msgid "Wrap text"
+msgstr "Text umbrechen"
+
 msgid "Write your indicator here"
 msgstr "Schreib hier deinen Indikator"
 
@@ -9447,6 +9450,9 @@ msgstr "{file} wurde importiert. Öffne es im Editor und drücke Ausführen."
 
 msgid "{here} and above"
 msgstr "{here} und höher"
+
+msgid "{here} and below"
+msgstr "{here} und niedriger"
 
 msgid "{h} h {mm} min"
 msgstr "{h} Std. {mm} Min."

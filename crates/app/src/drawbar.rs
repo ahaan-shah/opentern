@@ -74,6 +74,8 @@ impl App {
         let has_coords = !coords.is_empty() && d.tool != Tool::HorizontalLine;
         let mut coords_open = has_coords && ctx.data(|m| m.get_temp::<u64>(coords_key)) == Some(id);
         let mut coords_x = anchor.x;
+        // How tall the text's box in the bar was last drawn.
+        let text_tall = egui::Id::new("drawing-text-tall").with(id);
         // The Visibility panel: which intervals it shows on.
         let vis_key = egui::Id::new("drawing-visibility-open");
         let mut vis_open = ctx.data(|m| m.get_temp::<u64>(vis_key)) == Some(id);
@@ -109,7 +111,10 @@ impl App {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
-                            ui.set_min_height(BTN);
+                            // As tall as the text's box was, so what's left
+                            // of it is centred on the row too.
+                            let tall = ui.data(|m| m.get_temp::<f32>(text_tall)).unwrap_or(BTN);
+                            ui.set_min_height(tall);
                             ui.add_space(6.0);
                             ui.label(
                                 egui::RichText::new(tr(d.tool.name()))
@@ -137,11 +142,21 @@ impl App {
                                 width_and_line(ui, &t, &mut edit.style, BTN);
                             }
                             if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown | Tool::Callout) {
-                                ui.add(
-                                    crate::widgets::field(&mut edit.text)
-                                        .hint_text(tr("Text"))
-                                        .desired_width(140.0),
-                                );
+                                let h = text_box(ui, &mut edit.text, 180.0).rect.height();
+                                let h = h.clamp(BTN, TEXT_BOX_MOST);
+                                if h != tall {
+                                    ui.data_mut(|m| m.insert_temp(text_tall, h));
+                                    ui.ctx().request_repaint();
+                                }
+                            }
+                            if matches!(d.tool, Tool::Text | Tool::Callout) {
+                                let mut wraps = edit.style.wrap.is_some();
+                                toggle(ui, &mut wraps, ph::ARROW_U_DOWN_LEFT, tr("Wrap text"));
+                                if !wraps {
+                                    edit.style.wrap = None;
+                                } else if edit.style.wrap.is_none() {
+                                    edit.style.wrap_at(crate::chart::draw::text_width(&edit));
+                                }
                             }
                             if carries {
                                 let r = w::tool_button(
@@ -664,6 +679,52 @@ pub(crate) fn text_size(ui: &mut egui::Ui, font: &mut u8) {
         });
 }
 
+/// The tallest a drawing's text box gets before it scrolls.
+const TEXT_BOX_MOST: f32 = 122.0;
+
+/// The box a drawing's text is typed in: Shift+Enter starts a new line
+/// (Enter is done), and it grows with its lines, up to six.
+fn text_box(ui: &mut egui::Ui, text: &mut String, width: f32) -> egui::Response {
+    use egui::{Key, KeyboardShortcut, Modifiers};
+    // (Long lines wrap in the box too: about 24 letters in the narrow one.)
+    let fits = (width / 7.5).max(1.0) as usize;
+    let rows: usize = text.split('\n').map(|l| l.chars().count() / fits + 1).sum();
+    let new_line = KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter);
+    let mut add = |ui: &mut egui::Ui| {
+        ui.add(
+            w::area(text)
+                .hint_text(tr("Text"))
+                .desired_rows(1)
+                .desired_width(width)
+                .return_key(new_line),
+        )
+    };
+    let field = if rows > 5 {
+        egui::ScrollArea::vertical()
+            .id_salt("drawing-text-box")
+            .max_height(TEXT_BOX_MOST)
+            .max_width(width + 24.0)
+            .auto_shrink([true, true])
+            .show(ui, add)
+            .inner
+    } else {
+        add(ui)
+    };
+    let done = |e: &egui::Event| match e {
+        egui::Event::Key {
+            key: Key::Enter,
+            pressed: true,
+            modifiers,
+            ..
+        } => !modifiers.shift,
+        _ => false,
+    };
+    if field.has_focus() && ui.input(|i| i.events.iter().any(done)) {
+        field.surrender_focus();
+    }
+    field.tip(crate::tip::keys(tr("New line"), "Shift Enter"))
+}
+
 /// The Text panel under the bar for lines and boxes: the text, its colour, size
 /// and weight, italics and where it sits.
 fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &mut crate::chart::draw::Drawing) {
@@ -679,7 +740,7 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
                 .shadow(ui.visuals().popup_shadow)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(4.0, 8.0);
-                    let field = ui.add(w::field(&mut d.text).hint_text(tr("Text")).desired_width(236.0));
+                    let field = text_box(ui, &mut d.text, 236.0);
                     if ui.memory(|m| m.focused().is_none()) && d.text.is_empty() {
                         field.request_focus();
                     }
@@ -732,7 +793,8 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
 
 /// The Visibility panel: the visual order (to the front or back, or a
 /// step), then which intervals it shows on: only the chart's, the chart's
-/// and longer ones, or all. Every interval on is kept as none.
+/// and shorter ones, the chart's and longer ones, or all. Every interval on
+/// is kept as none.
 fn visibility_panel(
     ctx: &egui::Context,
     t: &theme::Theme,
@@ -745,6 +807,7 @@ fn visibility_panel(
     #[derive(Clone, Copy, PartialEq)]
     enum Shows {
         Only,
+        Below,
         Above,
         All,
         Other,
@@ -753,6 +816,8 @@ fn visibility_panel(
         Shows::All
     } else if v == Visibility::only(tf) {
         Shows::Only
+    } else if v == Visibility::and_below(tf) {
+        Shows::Below
     } else if v == Visibility::and_above(tf) {
         Shows::Above
     } else {
@@ -789,6 +854,7 @@ fn visibility_panel(
                     let (rule, _) = ui.allocate_exact_size(vec2(1.0, 9.0), egui::Sense::hover());
                     let here = tf.label();
                     let only = trf!("Only {here}");
+                    let below = trf!("{here} and below");
                     let above = trf!("{here} and above");
                     w::segmented(
                         ui,
@@ -796,6 +862,7 @@ fn visibility_panel(
                         &mut shows,
                         &[
                             (Shows::Only, only.as_str()),
+                            (Shows::Below, below.as_str()),
                             (Shows::Above, above.as_str()),
                             (Shows::All, tr("All")),
                         ],
@@ -811,6 +878,7 @@ fn visibility_panel(
     if shows != was {
         let v = match shows {
             Shows::Only => Visibility::only(tf),
+            Shows::Below => Visibility::and_below(tf),
             Shows::Above => Visibility::and_above(tf),
             _ => Visibility::default(),
         };
@@ -1400,6 +1468,46 @@ mod tests {
             Some(swing)
         );
         assert!(!d.app.draw_styles.contains_key(&Tool::FibRetracement));
+    }
+
+    /// Shift+Enter starts a new line in a callout's text, Enter is done with
+    /// it, and Wrap text keeps it to a width (issue #160).
+    #[test]
+    fn a_callouts_text_takes_new_lines_and_wraps() {
+        let mut d = Driver::new("drawing-text-lines");
+        d.pick(Tool::Callout);
+        d.click(d.at(0.3, 0.3));
+        d.click(d.at(0.5, 0.6));
+        d.frame(vec![]);
+        let get = |d: &Driver| d.app.chart.drawings.last().unwrap().clone();
+        let id = get(&d).id;
+        d.app.chart_ui.draw.select(Some(id));
+        d.frame(vec![]);
+        d.frame(vec![]);
+        // The bar's box (the bubble on the chart says "Text" too).
+        let field = d
+            .text_rects(tr("Text"))
+            .into_iter()
+            .min_by(|a, b| a.top().total_cmp(&b.top()))
+            .expect("the text's box");
+        d.click(field.center());
+        d.frame(vec![Event::Text("First".into())]);
+        d.key(Key::Enter, Modifiers::SHIFT);
+        d.frame(vec![Event::Text("second".into())]);
+        d.frame(vec![]);
+        assert_eq!(get(&d).text, "First\nsecond");
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(get(&d).text, "First\nsecond", "Enter adds nothing");
+        assert!(d.ctx.memory(|m| m.focused().is_none()), "and lets go of the box");
+        let wrap = d.text_rect(ph::ARROW_U_DOWN_LEFT).expect("Wrap text").center();
+        d.click(wrap);
+        d.frame(vec![]);
+        assert!(get(&d).style.wrap.is_some());
+        d.click(wrap);
+        d.frame(vec![]);
+        assert_eq!(get(&d).style.wrap, None);
+        assert_eq!(d.app.panics, 0);
     }
 
     /// A template keeps the text typed on a drawing when "Keep text" is

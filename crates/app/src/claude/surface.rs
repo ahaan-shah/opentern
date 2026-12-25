@@ -45,7 +45,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "open_symbol",
-        short: "Shows a symbol on the active chart (an id or a ticker).",
+        short: "Shows a symbol on the active chart (id or ticker).",
         from: &["open_symbol"],
     },
     Public {
@@ -76,7 +76,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "check_script",
-        short: "Compiles a script: its errors with line numbers, or what it declares. Run it after editing one.",
+        short: "Compiles a script: errors with line numbers, or what it declares. Run it after an edit.",
         from: &["check_script"],
     },
     Public {
@@ -86,7 +86,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "export",
-        short: "Writes bars, an indicator's values, a strategy's trades or the screener to a CSV file in the scripts folder.",
+        short: "Writes bars, an indicator's values, a strategy's trades or the screener to a CSV in the scripts folder.",
         from: &["export"],
     },
     Public {
@@ -166,7 +166,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "news",
-        short: "The latest headlines about a symbol.",
+        short: "A symbol's latest headlines.",
         from: &["news"],
     },
     Public {

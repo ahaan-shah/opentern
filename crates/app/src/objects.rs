@@ -634,7 +634,7 @@ fn drawing_row(
     let name = if d.text.is_empty() {
         tr(d.tool.name()).to_string()
     } else {
-        format!("{} · {}", tr(d.tool.name()), d.text)
+        format!("{} · {}", tr(d.tool.name()), d.text.replace('\n', " "))
     };
     let (pick, resp) = object_row(
         ui,

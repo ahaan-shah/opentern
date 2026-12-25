@@ -8877,6 +8877,9 @@ msgstr "Espacios"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "Los espacios funcionan como las pestañas de un navegador: cada uno tiene su propio diseño, con sus propios dibujos. Uno nuevo empieza vacío, y el guardado automático se puede desactivar en el menú de diseños."
 
+msgid "Wrap text"
+msgstr "Ajustar texto"
+
 msgid "Write your indicator here"
 msgstr "Escribe aquí tu indicador"
 
@@ -9447,6 +9450,9 @@ msgstr "{file} se importó. Para ejecutarlo, ábrelo en el Editor y pulsa Ejecut
 
 msgid "{here} and above"
 msgstr "{here} y superiores"
+
+msgid "{here} and below"
+msgstr "{here} e inferiores"
 
 msgid "{h} h {mm} min"
 msgstr "{h} h {mm} min"

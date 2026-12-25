@@ -8877,6 +8877,9 @@ msgstr "Arbetsytor"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "Arbetsytor fungerar som flikar i en webbläsare: var och en har sin egen layout, med sina egna ritningar. En ny börjar tom, och automatisk sparning kan stängas av i layoutmenyn."
 
+msgid "Wrap text"
+msgstr "Radbryt text"
+
 msgid "Write your indicator here"
 msgstr "Skriv din indikator här"
 
@@ -9447,6 +9450,9 @@ msgstr "{file} importerades. Öppna det i Redigeraren och tryck på Kör för at
 
 msgid "{here} and above"
 msgstr "{here} och uppåt"
+
+msgid "{here} and below"
+msgstr "{here} och nedåt"
 
 msgid "{h} h {mm} min"
 msgstr "{h} h {mm} min"

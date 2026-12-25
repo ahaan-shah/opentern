@@ -434,9 +434,14 @@ pub fn handle(
     };
     let hover = pointer.and_then(hit_at);
     du.hovered = hover.map(|h| h.0);
-    if let Some((_, part, locked)) = hover {
+    if let Some((id, part, locked)) = hover {
+        let on_side = chart
+            .drawings
+            .iter()
+            .any(|d| d.id == id && d.style.angle == 0.0 && draw::is_wrap_handle(d.tool, part));
         let icon = match (part, locked || tools.lock_all) {
             (_, true) => egui::CursorIcon::Default,
+            (Part::Point(_), _) if on_side => egui::CursorIcon::ResizeHorizontal,
             (Part::Point(_), _) => egui::CursorIcon::Grab,
             (Part::Body, _) => egui::CursorIcon::Move,
         };
@@ -548,8 +553,8 @@ pub fn handle(
                 let snaps = draw::line_angles(&list, &g);
                 for d in list.iter_mut().filter(|d| movers.contains(&d.id) && !d.locked) {
                     match part {
-                        // The Text tool sizes and turns by its handles.
-                        Part::Point(k @ 1..) if d.tool == Tool::Text => draw::drag_text(d, k, p, &g, &snaps),
+                        // Text is sized, turned and wrapped by its handles.
+                        Part::Point(k) if draw::is_text_handle(d.tool, k) => draw::drag_text(d, k, p, &g, &snaps),
                         _ => draw::drag(d, part, from, to, &g.tm),
                     }
                 }

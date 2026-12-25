@@ -158,6 +158,18 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   `draw::paint_handle`: a white dot in a ring of the drawing's colour (dark grey for
   very light colours), a soft shadow, bigger with a halo under the pointer; the
   text's knob is a filled disc with `ARROW_CLOCKWISE`.
+- **Several lines and wrapping** (Dec 2026, issue #160): any drawing's text may hold
+  `\n`; `layout_text` lays it out for all of them. `DrawStyle::wrap` (Text and Callout
+  only) is the width in font sizes, so resizing the text keeps its line breaks; old
+  drawings have none. The bar at the side (`TextBox::handles()[3]`, a Callout's third
+  handle; `is_wrap_handle`) sets it, a Callout's about its middle. `drawbar::text_box`
+  is the field: Shift+Enter a new line, Enter done, it scrolls past `TEXT_BOX_MOST`.
+  Stills: `text:wrap`, `text:wrap:text`.
+- **A scale set by hand outlives an interval change** (issue #158): `reset_series` marks
+  it `PaneScale::kept`, and the first frame with bars settles it (`settle`): the price
+  chart keeps its range, or moves it to the prices when none are inside; an indicator's
+  pane goes back to auto when its values are of another size (volume). Another symbol
+  starts on auto.
 - **Text on lines and boxes** (`Tool::carries_text`): `DrawStyle::text_at`
   (`TextAt { along: Start|Middle|End, side: Above|On|Below }`; none = `TextAt::usual`,
   so old drawings keep their place). `carried_text` places it along the anchors' segment
@@ -798,6 +810,10 @@ the accent), then a caret opening the menu; menus have a fixed id (`interval-men
 `bars-style-menu`) so starring, which changes the buttons before the caret, doesn't close
 them, and every row shows a faint star (`interval_row`, `row_star`). An empty interval list
 means the six defaults only until `intervals_set` is stored (the first star or unstar).
+An interval typed into the menu gets a row of its own (issue #157; favourites kind
+`interval_own`, so it's exported too; `menu_intervals`): Enter adds and opens it, the star in
+the field adds and pins it with the menu still open, the × on its row (on hover) removes and
+unpins it. Whole hours typed as minutes ("240") become hours.
 `top_bar` fits by priority: each item's width as last drawn (`top-bar-widths` in egui data);
 when they don't fit, starred styles other than the current one go first, then starred
 intervals, then redo, undo, Replay, Alert, templates, Indicators, the bars style group and
@@ -935,10 +951,11 @@ as the pointer entered it.
   `DrawUi::place_now`; the next pass places it at the pointer, unselected
   (no drawing bar), and the pencil decides whether the tool stays. Off the
   chart, the tool is only picked (`shell.rs` clears the flag).
-- **Visibility on intervals** shows only Only {tf} / {tf} and above / All
+- **Visibility on intervals** shows only Only {tf} / {tf} and below / {tf} and
+  above / All (below since issue #159, by length across units)
   (the maintainer: the per-unit ranges were too much). `Visibility` keeps
   its ranges, so older drawings with custom ranges still work; none of the
-  three is lit for them.
+  four is lit for them.
 - **Tree**: Shift+click picks the range from the anchor (`DrawUi::selected`)
   in the tree's order (`range`); renaming keeps the caret and folder.
 

@@ -190,6 +190,12 @@ impl Cache {
             c.drop_us_extended_bars()?;
             c.set_meta("us_regular_only", "1")?;
         }
+        // An early close's auction saved as a bar of its own
+        // (`yahoo::drop_close_prints`, Dec 2026): removed once.
+        if c.meta("us_early_closes")?.is_none() {
+            c.drop_us_extended_bars()?;
+            c.set_meta("us_early_closes", "1")?;
+        }
         // Bars saved before turnover was kept (Dec 2026) lack it: the
         // exchanges that report it serve their whole history again, so
         // their bars are fetched once more.

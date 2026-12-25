@@ -8877,6 +8877,9 @@ msgstr "Рабочие области"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "Рабочие области работают как вкладки браузера: у каждой свой макет со своими рисунками. Новая начинается с чистого листа, а автосохранение можно выключить в меню макетов."
 
+msgid "Wrap text"
+msgstr "Переносить текст"
+
 msgid "Write your indicator here"
 msgstr "Напишите здесь свой индикатор"
 
@@ -9447,6 +9450,9 @@ msgstr "{file} импортирован. Чтобы запустить, откр
 
 msgid "{here} and above"
 msgstr "{here} и выше"
+
+msgid "{here} and below"
+msgstr "{here} и ниже"
 
 msgid "{h} h {mm} min"
 msgstr "{h} ч {mm} мин"

@@ -1209,6 +1209,107 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// With auto off, another interval keeps the price scale as it was set;
+    /// another symbol starts on auto (issue #158).
+    #[test]
+    fn an_interval_keeps_the_scale_set_by_hand() {
+        use opentern_core::Timeframe;
+        let mut d = Driver::new("scale-kept");
+        let scale = |d: &Driver| d.app.chart.panes[0].scale.clone();
+        d.scroll(d.at(1.0, 0.5) + vec2(12.0, 0.0), 12.0);
+        // (The wheel's zoom glides to its end.)
+        for _ in 0..40 {
+            d.frame(vec![]);
+        }
+        let was = scale(&d);
+        assert!(!was.auto);
+        let go = |d: &mut Driver, tf: Timeframe| {
+            d.app.set_interval(tf);
+            d.wait(|a| a.chart.tf == tf && a.chart.bars.len() > 100);
+            d.frame(vec![]);
+            d.frame(vec![]);
+        };
+        let tf = d.app.chart.tf;
+        go(&mut d, Timeframe::new(tf.count * 3, tf.unit));
+        let now = scale(&d);
+        assert!(!now.auto && !now.kept, "still off, and settled");
+        assert!(((now.hi - now.lo) - (was.hi - was.lo)).abs() < 1e-6, "{was:?} {now:?}");
+        // The chart isn't left on empty space.
+        let seen = d.app.chart.bars.iter().rev().take(60);
+        assert!(seen.clone().any(|b| b.high > now.lo && b.low < now.hi), "{now:?}");
+        // On auto it stays on auto.
+        d.app.chart.panes[0].scale.auto = true;
+        go(&mut d, tf);
+        assert!(scale(&d).auto);
+        d.app.chart.panes[0].scale.auto = false;
+        let other = opentern_core::starter_watchlist()
+            .into_iter()
+            .find(|s| s.id != d.app.chart.symbol.id)
+            .unwrap();
+        d.app.open_symbol(other);
+        assert!(scale(&d).auto, "another symbol starts on auto");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// An interval typed into the menu keeps a row there: its star pins it
+    /// to the top bar, its × takes it out again (issue #157).
+    #[test]
+    fn a_typed_interval_keeps_a_row_and_a_star() {
+        use opentern_core::Timeframe;
+        let tf = |s: &str| Timeframe::parse(s).unwrap();
+        let mut d = Driver::new("interval-own");
+        let open = |d: &mut Driver| {
+            d.app.still_menu = Some("interval".into());
+            // (A new row takes the list a moment to grow by.)
+            for _ in 0..10 {
+                d.frame(vec![]);
+            }
+        };
+        let typed = |d: &mut Driver, s: &str| {
+            let field = d.text_rect("Custom: 7m, 3h, 2D").expect("the field");
+            d.click(field.center());
+            d.frame(vec![Event::Text(s.into())]);
+            d.frame(vec![]);
+            field
+        };
+        open(&mut d);
+        // The star in the field pins it without leaving the menu.
+        let field = typed(&mut d, "24h");
+        let right = field.left() - 12.0 + 196.0;
+        d.click(egui::pos2(right - 16.0, field.center().y));
+        d.frame(vec![]);
+        assert!(d.app.intervals().contains(&tf("24h")), "{:?}", d.app.intervals());
+        assert_ne!(d.app.chart.tf, tf("24h"), "the chart stays");
+        assert!(d.text_rect("24 hours").is_some(), "its row");
+        // Enter goes there, and keeps a row too.
+        typed(&mut d, "3M");
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.tf, tf("3M"));
+        let own = |d: &Driver| -> Vec<String> {
+            let all = d.app.menu_intervals();
+            all.iter().filter(|x| x.1).map(|x| x.0.label()).collect()
+        };
+        assert_eq!(own(&d), ["24h", "3M"]);
+        assert!(!d.app.intervals().contains(&tf("3M")), "not starred by itself");
+        // Minutes that make whole hours are the hours' row.
+        open(&mut d);
+        typed(&mut d, "240");
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.tf, tf("4h"));
+        assert_eq!(own(&d), ["24h", "3M"]);
+        // The × beside the star, only on their own rows.
+        open(&mut d);
+        let row = d.text_rect("24 hours").expect("its row");
+        d.click(egui::pos2(row.left() - 10.0 + 196.0 - 40.0, row.center().y));
+        d.frame(vec![]);
+        assert_eq!(own(&d), ["3M"]);
+        assert!(!d.app.intervals().contains(&tf("24h")), "off the bar too");
+        assert!(d.text_rect("24 hours").is_none());
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// The interval menu stays open while stars are clicked; with every
     /// interval unstarred, the bar shows the current one beside the menu
     /// button, as the bars styles do.

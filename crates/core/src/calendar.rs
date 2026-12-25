@@ -824,23 +824,34 @@ pub fn closes_at(m: Market, t: i64) -> bool {
 /// and after hours only on days with a regular session, the night only
 /// before one.
 pub fn us_extended(t: i64) -> Option<Extended> {
+    us_hours(t)?.0
+}
+
+/// `us_extended`, and when that changes next (ms): a run of bars asks once
+/// for each stretch, not for every bar.
+pub fn us_hours(t: i64) -> Option<(Option<Extended>, i64)> {
     let ts = jiff::Timestamp::from_millisecond(t).ok()?;
     let z = ts.to_zoned(Market::Us.tz());
     let d = z.date();
+    let at = |d: Date, hour: i8| local_ms(Market::Us, d, Time::constant(hour, 0, 0, 0));
     if z.hour() >= NIGHT_FROM {
-        return session(Market::Us, d.tomorrow().ok()?).map(|_| Extended::Night);
+        let next = d.tomorrow().ok()?;
+        return Some((session(Market::Us, next).map(|_| Extended::Night), at(next, NIGHT_TO)?));
     }
-    let (open, close) = session(Market::Us, d)?;
-    if z.hour() < NIGHT_TO {
-        return Some(Extended::Night);
-    }
-    if t < open {
-        Some(Extended::Pre)
-    } else if t >= close && t < close + 4 * 3_600_000 {
-        Some(Extended::Post)
+    let Some((open, close)) = session(Market::Us, d) else {
+        return Some((None, at(d, NIGHT_FROM)?));
+    };
+    Some(if z.hour() < NIGHT_TO {
+        (Some(Extended::Night), at(d, NIGHT_TO)?)
+    } else if t < open {
+        (Some(Extended::Pre), open)
+    } else if t < close {
+        (None, close)
+    } else if t < close + AFTER_HOURS {
+        (Some(Extended::Post), close + AFTER_HOURS)
     } else {
-        None
-    }
+        (None, at(d, NIGHT_FROM)?)
+    })
 }
 
 /// US stocks' night, on New York's clock.
@@ -1070,6 +1081,28 @@ mod tests {
         // Day after Thanksgiving: closes 13:00, after hours to 17:00.
         assert_eq!(us_extended(ms("2026-11-27T21:59:00Z")), Some(Extended::Post));
         assert_eq!(us_extended(ms("2026-11-27T22:00:00Z")), None);
+        // Each stretch says when it ends (Christmas Eve closes at 13:00 too).
+        let day = ms("2026-12-24T05:00:00Z");
+        let mut t = day;
+        let mut seen = Vec::new();
+        while t < day + 24 * 3_600_000 {
+            let (now, until) = us_hours(t).unwrap();
+            assert!(until > t);
+            assert_eq!(us_extended(until - 1), now, "one stretch");
+            seen.push((now, (until - day) as f64 / 3_600_000.0));
+            t = until;
+        }
+        assert_eq!(
+            seen,
+            [
+                (Some(Extended::Night), 4.0),
+                (Some(Extended::Pre), 9.5),
+                (None, 13.0),
+                (Some(Extended::Post), 17.0),
+                (None, 20.0),
+                (None, 28.0),
+            ]
+        );
         // Saturday and Thanksgiving itself.
         assert_eq!(us_extended(ms("2026-11-14T13:00:00Z")), None);
         assert_eq!(us_extended(ms("2026-11-26T13:00:00Z")), None);

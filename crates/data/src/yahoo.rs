@@ -285,10 +285,14 @@ fn set_close(b: &mut Bar, close: f64) {
 /// The closing print Yahoo's history keeps as a bar of its own on some
 /// days (seen on early closes: 27 Nov 2026, AAPL, a 5-minute bar with no
 /// volume at 13:00): it starts as the session ends, so it isn't the
-/// session's. One with volume stays (nothing traded is lost). Regular-hours
-/// series only (after hours begin there).
+/// session's. A US stock's goes with volume too: that's the closing
+/// auction, which Yahoo sends for a few hours after an early close and then
+/// empties itself (24 Dec 2026: 4.0M shares that evening, none the next
+/// morning). Elsewhere one with volume stays. Regular-hours series only
+/// (after hours begin there).
 fn drop_close_prints(bars: &mut Vec<Bar>, m: opentern_core::calendar::Market) {
-    bars.retain(|b| !(b.volume == 0.0 && opentern_core::calendar::closes_at(m, b.time)));
+    use opentern_core::calendar::{Market, closes_at};
+    bars.retain(|b| !((m == Market::Us || b.volume == 0.0) && closes_at(m, b.time)));
 }
 
 /// Outside regular hours, a wick more than this far beyond the bar's own
@@ -1224,8 +1228,8 @@ mod tests {
         assert_eq!((b[4].high, b[4].low), (80.0, 40.0), "regular hours untouched");
     }
 
-    /// The early close's closing print goes; a real bar at the same time
-    /// (with volume) and the session's own bars stay.
+    /// The early close's closing print goes, its auction's volume or not;
+    /// the session's own bars stay, and outside the US a bar with trades.
     #[test]
     fn close_prints_are_dropped() {
         let ms = |t: &str| t.parse::<jiff::Timestamp>().unwrap().as_millisecond();
@@ -1257,7 +1261,11 @@ mod tests {
             bar("2026-11-27T18:00:00Z", 5.0, 358.7),
         ];
         drop_close_prints(&mut b, us);
-        assert_eq!(b.len(), 2, "a bar with trades isn't a print");
+        assert_eq!(b.len(), 1, "the closing auction isn't the session's");
+        // NSE closes at 15:30 (10:00 UTC).
+        let mut b = vec![bar("2026-11-27T10:00:00Z", 5.0, 358.7)];
+        drop_close_prints(&mut b, opentern_core::calendar::Market::India);
+        assert_eq!(b.len(), 1, "a bar with trades isn't a print there");
         let mut b = vec![flat("2026-11-27T17:00:00Z")];
         drop_close_prints(&mut b, us);
         assert_eq!(b.len(), 1, "flat in the session: a quiet bar");

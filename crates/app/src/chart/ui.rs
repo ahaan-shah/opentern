@@ -645,6 +645,7 @@ fn show_as(
     let mut y = plot_all.top();
     let mut geos: Vec<PaneGeo> = Vec::new();
     let pane_count = chart.panes.len();
+    let mut settled: Vec<(usize, super::PaneScale)> = Vec::new();
     for (k, pane) in chart.panes.iter().enumerate() {
         let h = heights[k];
         let bottom = if k + 1 == pane_count { plot_all.bottom() } else { y + h };
@@ -796,13 +797,20 @@ fn show_as(
             }
         }
         let log = main && chart.log;
+        let mut scale = pane.scale.clone();
+        if scale.kept && n > 0 {
+            scale.settle(main, log, lo, hi);
+            if scale != pane.scale {
+                settled.push((k, scale.clone()));
+            }
+        }
         let held = cui.held_ranges.1.iter().find(|h| h.0 == pane.id).map(|h| (h.1, h.2));
-        let (lo, hi) = if pane.scale.auto
+        let (lo, hi) = if scale.auto
             && only_future
             && let Some(range) = held
         {
             range
-        } else if pane.scale.auto {
+        } else if scale.auto {
             let (lo, hi) = if lo.is_finite() { (lo, hi) } else { (0.0, 1.0) };
             let range = auto_range(&chart.style, lo, hi, log, &reach, rect.height());
             if !only_future {
@@ -811,7 +819,7 @@ fn show_as(
             }
             range
         } else {
-            (pane.scale.lo, pane.scale.hi)
+            (scale.lo, scale.hi)
         };
         let pct_base = (main && chart.percent && n > 0).then(|| chart.bars[first.min(n - 1)].close);
         geos.push(PaneGeo {
@@ -827,6 +835,9 @@ fn show_as(
             format,
             pct_base,
         });
+    }
+    for (k, scale) in settled {
+        chart.panes[k].scale = scale;
     }
     // Keep the auto range in the pane state, so a drag starts from it.
     for (pane, g) in chart.panes.iter_mut().zip(&geos) {
@@ -4194,8 +4205,9 @@ fn draw_corporate(
     }
 }
 
-/// Pre-market (04:00–09:30 New York) and after-hours (16:00–20:00)
-/// bars on a soft background, as on TradingView with EXT on.
+/// Pre-market, after-hours and overnight bars on a soft background, as on
+/// TradingView with EXT on. The hours are the calendar's: after hours run
+/// 13:00 to 17:00 New York when the market closes early (issue #155).
 fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usize, rect: Rect) {
     if !chart.shows_ext() || chart.bars.is_empty() {
         return;
@@ -4203,8 +4215,10 @@ fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
     const PRE: Color32 = Color32::from_rgba_premultiplied(0x14, 0x0C, 0x00, 0x14);
     const POST: Color32 = Color32::from_rgba_premultiplied(0x03, 0x08, 0x14, 0x14);
     const NIGHT: Color32 = Color32::from_rgba_premultiplied(0x0C, 0x08, 0x14, 0x14);
-    let tz = opentern_core::calendar::Market::Us.tz();
+    use opentern_core::calendar::{Extended, us_hours};
     let half = x.bar_w / 2.0;
+    // The stretch the last bar was in, and when it ends.
+    let mut hours: (Option<Extended>, i64) = (None, i64::MIN);
     let mut run: Option<(usize, usize, Color32)> = None;
     let flush = |run: Option<(usize, usize, Color32)>| {
         if let Some((a, b, c)) = run {
@@ -4219,20 +4233,14 @@ fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
         .take(last.min(chart.bars.len() - 1) + 1)
         .skip(first)
     {
-        let Ok(t) = jiff::Timestamp::from_millisecond(bar.time) else {
-            continue;
-        };
-        let z = t.to_zoned(tz.clone());
-        let mins = z.hour() as i32 * 60 + z.minute() as i32;
-        let c = if !(4 * 60..20 * 60).contains(&mins) {
-            Some(NIGHT)
-        } else if mins < 9 * 60 + 30 {
-            Some(PRE)
-        } else if mins >= 16 * 60 {
-            Some(POST)
-        } else {
-            None
-        };
+        if bar.time >= hours.1 {
+            hours = us_hours(bar.time).unwrap_or((None, bar.time));
+        }
+        let c = hours.0.map(|e| match e {
+            Extended::Pre => PRE,
+            Extended::Post => POST,
+            Extended::Night => NIGHT,
+        });
         match (c, run) {
             (Some(c), Some((a, _, rc))) if rc == c => run = Some((a, i, c)),
             (Some(c), r) => {

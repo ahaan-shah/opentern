@@ -8877,6 +8877,9 @@ msgstr ""
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr ""
 
+msgid "Wrap text"
+msgstr ""
+
 msgid "Write your indicator here"
 msgstr ""
 
@@ -9446,6 +9449,9 @@ msgid "{file} was imported. To run it, open it in the Editor and press Run."
 msgstr ""
 
 msgid "{here} and above"
+msgstr ""
+
+msgid "{here} and below"
 msgstr ""
 
 msgid "{h} h {mm} min"

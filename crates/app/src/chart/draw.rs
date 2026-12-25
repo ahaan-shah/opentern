@@ -544,6 +544,11 @@ pub struct DrawStyle {
     /// (`usual_shade`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shade: Option<u8>,
+    /// The Text tool and callouts: how wide the text runs before it wraps,
+    /// in font sizes, so sizing the text keeps its lines. None is as wide
+    /// as its longest line (issue #160).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wrap: Option<f32>,
 }
 
 /// A pitchfork's style, as TradingView's: where its median line starts.
@@ -803,11 +808,24 @@ impl Default for DrawStyle {
             background: false,
             deviation: None,
             shade: None,
+            wrap: None,
         }
     }
 }
 
 impl DrawStyle {
+    /// How wide the text runs on screen before it wraps.
+    fn wrap_width(&self) -> Option<f32> {
+        let w = self.wrap.filter(|w| w.is_finite())?;
+        Some(w.clamp(WRAP.0, WRAP.1) * self.font.max(6) as f32)
+    }
+
+    /// Wrapping on for text this wide now: a short one gets room to type,
+    /// a long one lines of a readable length.
+    pub fn wrap_at(&mut self, width: f32) {
+        self.wrap = Some((width / self.font.max(6) as f32).clamp(8.0, 18.0));
+    }
+
     /// Where this drawing's text sits.
     pub fn text_at(&self, tool: Tool) -> TextAt {
         self.text_at.unwrap_or_else(|| TextAt::usual(tool))
@@ -1109,11 +1127,12 @@ impl Visibility {
     }
 
     /// Whether it shows on `tf`. A range that reaches its unit's top takes
-    /// larger counts too (a 120-minute chart is in "1–59 minutes").
+    /// larger counts too (a 120-minute chart is in "1–59 minutes"); one
+    /// past the top (`and_below`) ends where it says.
     pub fn shows(&self, tf: Timeframe) -> bool {
         let s = self.span(tf.unit);
         let top = Visibility::limits(tf.unit).1;
-        s.on && tf.count >= s.from && (tf.count <= s.to || s.to >= top)
+        s.on && tf.count >= s.from && (tf.count <= s.to || s.to == top)
     }
 
     /// Only on `tf`.
@@ -1134,6 +1153,27 @@ impl Visibility {
             v.span_mut(u).on = u >= tf.unit;
         }
         v.span_mut(tf.unit).from = tf.count;
+        v
+    }
+
+    /// On `tf` and every shorter interval, by length whatever the unit: "1h
+    /// and below" takes 45 and 60 minutes, not 90.
+    pub fn and_below(tf: Timeframe) -> Visibility {
+        // (A month is 31 days here: 4 weeks fit in it, 5 don't.)
+        let length = |u: Unit| match u {
+            Unit::Month => 31 * 86_400_000,
+            u => Timeframe::new(1, u).millis().unwrap_or(i64::MAX),
+        };
+        let most = length(tf.unit) * tf.count as i64;
+        let mut v = Visibility::default();
+        for u in Visibility::UNITS {
+            let count = most / length(u);
+            let s = v.span_mut(u);
+            s.on = count > 0;
+            if s.on {
+                s.to = u32::try_from(count).unwrap_or(u32::MAX);
+            }
+        }
         v
     }
 
@@ -1396,26 +1436,52 @@ fn label(p: &Painter, at: Pos2, align: Align2, text: &str, fg: Color32, bg: Colo
     p.galley(r.min + vec2(6.0, 3.0), g, fg);
 }
 
+/// A text, its size, whether it's bold and the width it wraps to (as bits).
+type SizeKey = (String, u8, bool, u32);
+
 thread_local! {
-    /// Text sizes as last laid out, by (text, size, bold): hit-testing and
-    /// handles have no painter to measure with.
-    static TEXT_SIZES: std::cell::RefCell<std::collections::HashMap<(String, u8, bool), Vec2>> =
-        Default::default();
+    /// Text sizes as last laid out: hit-testing and handles have no painter
+    /// to measure with.
+    static TEXT_SIZES: std::cell::RefCell<std::collections::HashMap<SizeKey, Vec2>> = Default::default();
 }
 
-/// Lays out a drawing's text and remembers its size.
-fn layout_text(p: &Painter, text: &str, style: &DrawStyle, color: Color32) -> std::sync::Arc<egui::Galley> {
-    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), style.text_font(), color);
+/// The narrowest and widest text wraps to, in font sizes.
+const WRAP: (f32, f32) = (3.0, 80.0);
+
+/// What a drawn text's size is remembered by.
+fn size_key(text: &str, style: &DrawStyle) -> SizeKey {
+    let wrap = style.wrap_width().map_or(0, f32::to_bits);
+    (text.to_string(), style.font, style.bold, wrap)
+}
+
+/// Lays out a drawing's text, its lines set to `align`, and remembers its
+/// size. Text that wraps takes the whole width it was given.
+fn layout_text(
+    p: &Painter,
+    text: &str,
+    style: &DrawStyle,
+    color: Color32,
+    align: egui::Align,
+) -> std::sync::Arc<egui::Galley> {
+    let wrap = style.wrap_width();
+    let mut job = egui::text::LayoutJob::simple(
+        text.to_string(),
+        style.text_font(),
+        color,
+        wrap.unwrap_or(f32::INFINITY),
+    );
+    job.halign = align;
     for s in &mut job.sections {
         s.format.italics = style.italic;
     }
     let galley = p.layout_job(job);
+    let size = vec2(wrap.unwrap_or(galley.size().x), galley.size().y);
     TEXT_SIZES.with(|m| {
         let mut m = m.borrow_mut();
         if m.len() > 512 {
             m.clear();
         }
-        m.insert((text.to_string(), style.font, style.bold), galley.size());
+        m.insert(size_key(text, style), size);
     });
     galley
 }
@@ -1423,10 +1489,15 @@ fn layout_text(p: &Painter, text: &str, style: &DrawStyle, color: Color32) -> st
 /// A drawing text's size as last drawn, or a guess before that.
 fn text_size(text: &str, style: &DrawStyle) -> Vec2 {
     TEXT_SIZES
-        .with(|m| m.borrow().get(&(text.to_string(), style.font, style.bold)).copied())
+        .with(|m| m.borrow().get(&size_key(text, style)).copied())
         .unwrap_or_else(|| {
             let f = style.font.max(6) as f32;
-            vec2(text.chars().count().max(1) as f32 * f * 0.6, f * 1.25)
+            let wide = |l: &str| l.chars().count().max(1) as f32 * f * 0.6;
+            let lines = || text.split('\n').map(wide);
+            match style.wrap_width() {
+                Some(w) => vec2(w, lines().map(|l| (l / w).ceil()).sum::<f32>() * f * 1.25),
+                None => vec2(lines().fold(0.0, f32::max), lines().count() as f32 * f * 1.25),
+            }
         })
 }
 
@@ -1446,6 +1517,9 @@ struct TextBox {
 
 /// How far the turning handle sits above the text.
 const TURN_GAP: f32 = 16.0;
+/// How far the width handle sits right of the text, clear of the one that
+/// sizes it.
+const WRAP_GAP: f32 = 13.0;
 
 impl TextBox {
     fn of(d: &Drawing, g: &Geo) -> Option<TextBox> {
@@ -1467,19 +1541,54 @@ impl TextBox {
     }
 
     /// The handles: the anchor (moves it), the right end of the baseline
-    /// (sizes the text) and the knob above it (turns it).
-    fn handles(&self) -> [Pos2; 3] {
+    /// (sizes the text), the knob above it (turns it) and the bar at its
+    /// side (the width it wraps to).
+    fn handles(&self) -> [Pos2; 4] {
         [
             self.anchor,
             self.to_screen(vec2(self.size.x, 0.0)),
             self.to_screen(vec2(self.size.x / 2.0, -self.size.y - TURN_GAP)),
+            self.to_screen(vec2(self.size.x + WRAP_GAP, -self.size.y / 2.0)),
         ]
     }
 }
 
+/// Which handle sets the width a tool's text wraps to.
+fn wrap_handle(tool: Tool) -> Option<usize> {
+    match tool {
+        Tool::Text => Some(3),
+        Tool::Callout => Some(2),
+        _ => None,
+    }
+}
+
+pub fn is_wrap_handle(tool: Tool, part: Part) -> bool {
+    matches!(part, Part::Point(k) if wrap_handle(tool) == Some(k))
+}
+
+/// Handles that aren't one of the drawing's points (`drag_text` moves them):
+/// the Text tool's size, turn and width, and a callout's width.
+pub fn is_text_handle(tool: Tool, k: usize) -> bool {
+    tool == Tool::Text && k >= 1 || wrap_handle(tool) == Some(k)
+}
+
+/// The width of a Text drawing or a callout as its text wraps now, without
+/// the callout's padding.
+pub fn text_width(d: &Drawing) -> f32 {
+    text_size(shown_text(d), &d.style).x
+}
+
 /// A Text drawing's handle dragged to `p`: 1 sizes the text, 2 turns it
-/// (snapping to level, upright, 45° and the angles in `snaps`, in degrees).
+/// (snapping to level, upright, 45° and the angles in `snaps`, in degrees),
+/// 3 sets the width it wraps to, as a callout's 2 does (about its middle).
 pub fn drag_text(d: &mut Drawing, k: usize, p: Pos2, g: &Geo, snaps: &[f32]) {
+    if d.tool == Tool::Callout {
+        if let Some(r) = bubble_rect(d, g, shown_text(d)) {
+            let wide = 2.0 * ((p.x - r.center().x).abs() - BUBBLE_PAD.x);
+            d.style.wrap = Some((wide / d.style.font.max(6) as f32).clamp(WRAP.0, WRAP.1));
+        }
+        return;
+    }
     let Some(b) = TextBox::of(d, g) else { return };
     let v = p - b.anchor;
     match k {
@@ -1510,6 +1619,10 @@ pub fn drag_text(d: &mut Drawing, k: usize, p: Pos2, g: &Geo, snaps: &[f32]) {
                 deg += 360.0;
             }
             d.style.angle = deg;
+        }
+        3 => {
+            let along = (b.rot.inverse() * v).x - WRAP_GAP;
+            d.style.wrap = Some((along / d.style.font.max(6) as f32).clamp(WRAP.0, WRAP.1));
         }
         _ => {}
     }
@@ -1602,7 +1715,12 @@ fn carried_text(d: &Drawing, g: &Geo, size: Vec2) -> Option<(Pos2, f32, bool)> {
 
 /// Paints a line's or a box's text where `carried_text` puts it.
 fn paint_carried_text(p: &Painter, d: &Drawing, g: &Geo, color: Color32, bg: Color32) {
-    let galley = layout_text(p, &d.text, &d.style, color);
+    let align = match d.style.text_at(d.tool).along {
+        Along::Start => egui::Align::Min,
+        Along::Middle => egui::Align::Center,
+        Along::End => egui::Align::Max,
+    };
+    let galley = layout_text(p, &d.text, &d.style, color, align);
     let size = galley.size();
     let Some((centre, angle, on_line)) = carried_text(d, g, size) else {
         return;
@@ -1615,7 +1733,8 @@ fn paint_carried_text(p: &Painter, d: &Drawing, g: &Geo, color: Color32, bg: Col
             .to_vec();
         p.add(Shape::convex_polygon(corners, bg, Stroke::NONE));
     }
-    let top_left = centre - rot * (size / 2.0);
+    // (Centred and right-set lines start left of the galley's origin.)
+    let top_left = centre - rot * (size / 2.0 + vec2(galley.rect.left(), 0.0));
     p.add(egui::epaint::TextShape::new(top_left, galley, color).with_angle(angle));
 }
 
@@ -1857,7 +1976,7 @@ fn stats_text(d: &Drawing, g: &Geo) -> Option<String> {
 /// A box of text in the drawing's colour with white text: a callout's or
 /// a price label's, sized by its font.
 fn bubble_galley(p: &Painter, d: &Drawing, text: &str) -> std::sync::Arc<egui::Galley> {
-    layout_text(p, text, &d.style, Color32::WHITE)
+    layout_text(p, text, &d.style, Color32::WHITE, egui::Align::Min)
 }
 
 /// Its padding around the text.
@@ -2442,10 +2561,10 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
         }
         Text if !pts.is_empty() => {
             let color = c32(d.style.color);
-            let galley = layout_text(p, shown_text(d), &d.style, color);
+            let galley = layout_text(p, shown_text(d), &d.style, color, egui::Align::Min);
             let b = TextBox {
                 anchor: pts[0],
-                size: galley.size(),
+                size: text_size(shown_text(d), &d.style),
                 rot: egui::emath::Rot2::from_angle(d.style.angle.to_radians()),
             };
             if sel {
@@ -2543,29 +2662,53 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
     if sel {
         let hover = p.ctx().pointer_hover_pos();
         for (i, q) in handle_points(d, g).into_iter().enumerate() {
+            let over = hover.is_some_and(|h| h.distance(q) <= 8.0);
+            if wrap_handle(d.tool) == Some(i) {
+                let turn = if d.tool == Text { d.style.angle } else { 0.0 };
+                paint_side_handle(p, q, c32(d.style.color), turn, over);
+                continue;
+            }
             let knob = d.tool == Text && i == 2;
-            paint_handle(
-                p,
-                q,
-                c32(d.style.color),
-                knob,
-                hover.is_some_and(|h| h.distance(q) <= 8.0),
-            );
+            paint_handle(p, q, c32(d.style.color), knob, over);
         }
     }
+}
+
+/// A handle's ring: the drawing's colour, or grey for a very light one,
+/// which would vanish around the white.
+fn handle_ring(color: Color32) -> Color32 {
+    let [r, g, b, _] = color.to_array();
+    if (r as u32 * 299 + g as u32 * 587 + b as u32 * 114) / 1000 > 200 {
+        Color32::from_gray(70)
+    } else {
+        color.to_opaque()
+    }
+}
+
+/// The handle at the side of a text that sets the width it wraps to: an
+/// upright white bar in a ring, turned with the text (degrees).
+fn paint_side_handle(p: &Painter, q: Pos2, color: Color32, turn: f32, hover: bool) {
+    let ring = handle_ring(color);
+    let rot = egui::emath::Rot2::from_angle(turn.to_radians());
+    let bar = |half: f32, width: f32, c: Color32| {
+        let (a, b) = (q - rot * vec2(0.0, half), q + rot * vec2(0.0, half));
+        p.line_segment([a, b], Stroke::new(width, c));
+        p.circle_filled(a, width / 2.0, c);
+        p.circle_filled(b, width / 2.0, c);
+    };
+    let grow = if hover { 1.0 } else { 0.0 };
+    if hover {
+        bar(5.0, 15.0, ring.gamma_multiply(0.22));
+    }
+    bar(4.5, 7.0 + grow, ring);
+    bar(4.5, 3.0 + grow, Color32::WHITE);
 }
 
 /// One of a selected drawing's handles: a small white dot in a ring of the
 /// drawing's colour, a little bigger with a halo
 /// under the pointer. The text's turning knob carries a turn arrow.
 fn paint_handle(p: &Painter, q: Pos2, color: Color32, knob: bool, hover: bool) {
-    // A very light colour would vanish around the white dot.
-    let [r, g, b, _] = color.to_array();
-    let ring = if (r as u32 * 299 + g as u32 * 587 + b as u32 * 114) / 1000 > 200 {
-        Color32::from_gray(70)
-    } else {
-        color.to_opaque()
-    };
+    let ring = handle_ring(color);
     let rad = if knob { 8.5 } else { 5.5 } + if hover { 1.0 } else { 0.0 };
     if hover {
         p.circle_filled(q, rad + 4.0, ring.gamma_multiply(0.22));
@@ -2848,6 +2991,11 @@ pub fn handle_points(d: &Drawing, g: &Geo) -> Vec<Pos2> {
             vec![a, b, pos2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0 + off)]
         }
         Tool::Text => TextBox::of(d, g).map(|b| b.handles().to_vec()).unwrap_or_default(),
+        // Its points, then the middle of its box's right side.
+        Tool::Callout => {
+            let side = bubble_rect(d, g, shown_text(d)).map(|r| r.right_center());
+            d.pts.iter().map(|a| g.pos(*a)).chain(side).collect()
+        }
         // Its two corners first (as drawn), the other two, then the middle
         // of each side: top (first point's price), right, bottom, left.
         Tool::Rectangle if d.pts.len() >= 2 => {
@@ -3191,6 +3339,24 @@ mod tests {
             ["15", "1h", "3h", "4h", "12h", "1D", "1W", "1M"].map(|s| above.shows(tf(s))),
             [false, false, false, true, true, true, true, true]
         );
+        let shows = |of: &str, on: &[&str]| {
+            let v = Visibility::and_below(tf(of));
+            on.iter().map(|s| v.shows(tf(s))).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            shows("1h", &["1s", "1", "45", "60", "90", "120", "1h", "2h", "1D", "1M"]),
+            [true, true, true, true, false, false, true, false, false, false]
+        );
+        assert_eq!(
+            shows("1W", &["15", "4h", "24h", "1D", "7D", "8D", "1W", "2W", "1M"]),
+            [true, true, true, true, true, false, true, false, false]
+        );
+        assert_eq!(
+            shows("90", &["45", "90", "91", "1h", "2h"]),
+            [true, true, false, true, false]
+        );
+        assert_eq!(shows("1M", &["4W", "5W", "1M", "3M"]), [true, false, true, false]);
+        assert_eq!(shows("1", &["30s", "60s", "90s", "2"]), [true, true, false, false]);
         let only = Visibility::only(tf("4h"));
         assert_eq!(
             ["3h", "4h", "6h", "1D"].map(|s| only.shows(tf(s))),
@@ -3430,7 +3596,7 @@ mod tests {
             "Breakout",
         );
         let tb = TextBox::of(&d, &g).unwrap();
-        let [anchor, size_h, turn_h] = tb.handles();
+        let [anchor, size_h, turn_h, _] = tb.handles();
         assert_eq!(anchor, g.pos(d.pts[0]));
         assert_eq!(hit(&d, &g, size_h), Some(Part::Point(1)));
         assert_eq!(hit(&d, &g, turn_h), Some(Part::Point(2)));
@@ -3459,6 +3625,49 @@ mod tests {
         assert_eq!(hit(&d, &g, mid), Some(Part::Body));
         let level = tb.anchor + vec2(tb.size.x * 0.8, -tb.size.y / 2.0);
         assert_eq!(hit(&d, &g, level), None, "not where it would be level");
+    }
+
+    /// Text of several lines is as tall as its lines; the bar at its side
+    /// sets the width it wraps to, which stays in proportion when the text
+    /// is sized. A callout's works about its middle (issue #160).
+    #[test]
+    fn text_wraps_to_the_width_its_side_is_dragged_to() {
+        let b = bars();
+        let g = geo(&b);
+        let at = |i: i64, p: f64| Anchor { t: i * 3_600_000, p };
+        let mut d = text_at(Tool::Text, vec![at(2, 5.0)], "One\nTwo");
+        let one = text_size("One", &d.style);
+        assert_eq!(text_size("One\nTwo", &d.style).y, one.y * 2.0);
+        d.text = "Watching for a retest before adding".into();
+        let tb = TextBox::of(&d, &g).unwrap();
+        let side = tb.handles()[3];
+        assert_eq!(hit(&d, &g, side), Some(Part::Point(3)));
+        assert_eq!(
+            hit(&d, &g, tb.handles()[1]),
+            Some(Part::Point(1)),
+            "clear of the size's handle"
+        );
+        drag_text(&mut d, 3, tb.to_screen(vec2(120.0 + WRAP_GAP, -4.0)), &g, &[]);
+        assert!((text_width(&d) - 120.0).abs() < 0.5, "{}", text_width(&d));
+        assert!(text_size(&d.text, &d.style).y > one.y * 1.5, "it wraps");
+        let tb = TextBox::of(&d, &g).unwrap();
+        drag_text(&mut d, 1, tb.anchor + vec2(240.0, 0.0), &g, &[]);
+        assert_eq!(d.style.font, 28);
+        assert!((text_width(&d) - 240.0).abs() < 0.5, "the same lines, twice the size");
+
+        let mut c = text_at(Tool::Callout, vec![at(1, 5.0), at(3, 6.0)], "Watching for a retest");
+        let q = handle_points(&c, &g);
+        assert_eq!(q.len(), 3);
+        assert!(is_text_handle(Tool::Callout, 2) && !is_text_handle(Tool::Callout, 1));
+        let to = pos2(q[1].x + 60.0, q[1].y);
+        drag_text(&mut c, 2, to, &g, &[]);
+        assert_eq!(handle_points(&c, &g)[2], to, "its side follows the pointer");
+        assert_eq!(c.pts[1], at(3, 6.0), "and its middle stays");
+
+        // Old drawings load without a width, and keep none.
+        let json = serde_json::to_string(&DrawStyle::default()).unwrap();
+        assert!(!json.contains("wrap"));
+        assert_eq!(serde_json::from_str::<DrawStyle>(&json).unwrap().wrap, None);
     }
 
     /// A trend line's text runs along it, above by default, and selects

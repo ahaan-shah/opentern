@@ -805,35 +805,50 @@ impl App {
             });
     }
 
-    /// The intervals menu's rows: every standard interval by unit, a star
-    /// beside each to pin it to the top bar, and a field for a custom one
-    /// ("7m", "3h"). Returns whether one was picked (the menu closes).
+    /// The intervals menu's rows: every interval by unit, a star beside each
+    /// to pin it to the top bar, and a field for one of their own ("7m",
+    /// "24h"), which keeps a row from then on. The star in the field pins
+    /// what's typed; Enter goes to it. Returns whether one was picked (the
+    /// menu closes).
     fn interval_rows(&mut self, ui: &mut Ui, t: &Theme) -> bool {
         ui.set_width(196.0);
         ui.spacing_mut().item_spacing.y = 1.0;
         let favs = self.intervals();
-        let mut last = None;
-        for tf in Timeframe::STANDARD {
-            let unit = match tf.unit {
-                Unit::Second | Unit::Minute => tr("MINUTES"),
-                Unit::Hour => tr("HOURS"),
-                _ => tr("DAYS"),
-            };
-            if last != Some(unit) {
-                if last.is_some() {
-                    w::menu_rule(ui, t);
+        let list = self.menu_intervals();
+        let mut click = None;
+        // Room for the field and the bars above, in the smallest window.
+        let most = (ui.ctx().content_rect().height() - 140.0).max(200.0);
+        egui::ScrollArea::vertical()
+            .max_height(most)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                let mut last = None;
+                for (tf, own) in list {
+                    let unit = match tf.unit {
+                        Unit::Second | Unit::Minute => tr("MINUTES"),
+                        Unit::Hour => tr("HOURS"),
+                        _ => tr("DAYS"),
+                    };
+                    if last != Some(unit) {
+                        if last.is_some() {
+                            w::menu_rule(ui, t);
+                        }
+                        w::menu_heading(ui, t, unit);
+                        last = Some(unit);
+                    }
+                    let c = interval_row(ui, t, tf, self.chart.tf == tf, favs.contains(&tf), own);
+                    click = click.or(c.map(|c| (tf, c)));
                 }
-                w::menu_heading(ui, t, unit);
-                last = Some(unit);
+            });
+        let mut picked = false;
+        match click {
+            Some((tf, RowClick::Star)) => self.toggle_interval_favorite(tf),
+            Some((tf, RowClick::Remove)) => self.remove_interval(tf),
+            Some((tf, RowClick::Pick)) => {
+                self.set_interval_synced(tf);
+                picked = true;
             }
-            let fav = favs.contains(tf);
-            let (pick, star) = interval_row(ui, t, *tf, self.chart.tf == *tf, fav);
-            if star {
-                self.toggle_interval_favorite(*tf);
-            } else if pick {
-                self.set_interval_synced(*tf);
-                return true;
-            }
+            None => {}
         }
         w::menu_rule(ui, t);
         let id = Id::new("custom-interval");
@@ -843,14 +858,24 @@ impl App {
                 .hint_text(tr("Custom: 7m, 3h, 2D"))
                 .desired_width(f32::INFINITY),
         );
-        let mut picked = false;
-        if r.lost_focus()
-            && ui.input(|i| i.key_pressed(egui::Key::Enter))
-            && let Some(tf) = Timeframe::parse(&text)
-        {
-            self.set_interval_synced(tf);
-            text.clear();
-            picked = true;
+        // ("60" and "240" are 1 and 4 hours, not rows of minutes beside them.)
+        let typed = Timeframe::parse(&text)
+            .filter(|_| !text.trim().is_empty())
+            .map(|tf| match (tf.unit, tf.count) {
+                (Unit::Minute, n) if n % 60 == 0 => Timeframe::new(n / 60, Unit::Hour),
+                _ => tf,
+            });
+        if let Some(tf) = typed {
+            if row_star(ui, t, &r, favs.contains(&tf)) {
+                self.add_interval(tf);
+                self.toggle_interval_favorite(tf);
+                text.clear();
+            } else if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                self.add_interval(tf);
+                self.set_interval_synced(tf);
+                text.clear();
+                picked = true;
+            }
         }
         ui.data_mut(|d| d.insert_temp(id, text));
         picked
@@ -1893,14 +1918,22 @@ fn row_star(ui: &mut Ui, t: &Theme, row: &egui::Response, fav: bool) -> bool {
     .clicked()
 }
 
-/// One row of the interval menu. The star sits at the row's right end, a
-/// quiet outline until starred (as the bars style menu's `row_star`).
-/// Returns (picked, star clicked).
-fn interval_row(ui: &mut Ui, t: &Theme, tf: Timeframe, current: bool, fav: bool) -> (bool, bool) {
+/// What was clicked in a row of the intervals menu.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RowClick {
+    Pick,
+    Star,
+    Remove,
+}
+
+/// One row of the intervals menu: its name, the star at its right end, and
+/// for one of their own a × beside the star while it's pointed at.
+fn interval_row(ui: &mut Ui, t: &Theme, tf: Timeframe, current: bool, fav: bool, own: bool) -> Option<RowClick> {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
-    let star_rect = Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), vec2(24.0, 24.0));
-    let star = ui.interact(star_rect, resp.id.with("star"), Sense::click());
-    let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered() || star.hovered(), motion::MICRO);
+    let x_rect = Rect::from_center_size(pos2(rect.right() - 40.0, rect.center().y), vec2(24.0, 24.0));
+    let x = own.then(|| ui.interact(x_rect, resp.id.with("remove"), Sense::click()));
+    let over = resp.contains_pointer();
+    let hover = motion::toggle(ui.ctx(), resp.id, over, motion::MICRO);
     let p = ui.painter();
     if current {
         p.rect_filled(rect, CornerRadius::same(7), t.accent_soft());
@@ -1913,36 +1946,28 @@ fn interval_row(ui: &mut Ui, t: &Theme, tf: Timeframe, current: bool, fav: bool)
         theme::regular(13.5),
         if current { t.accent } else { t.text },
     );
-    // A quiet star on every row (brighter under the pointer), so it's plain
-    // that intervals can be starred; filled once starred.
-    let star_alpha = if fav { 1.0 } else { 0.45 + 0.55 * hover };
-    {
-        let c = if fav {
-            t.warn
-        } else {
-            motion::lerp_color(t.text3, t.text, motion::hover(&star))
-        };
-        if fav {
-            w::filled_star(p, star_rect.center(), 6.5, c);
-        } else {
-            p.text(
-                star_rect.center(),
-                Align2::CENTER_CENTER,
-                ph::STAR,
-                theme::regular(14.0),
-                motion::with_alpha(c, star_alpha),
-            );
-        }
+    let removed = x.is_some_and(|x| {
+        let c = motion::lerp_color(t.text3, t.text, motion::hover(&x));
+        ui.painter().text(
+            x_rect.center(),
+            Align2::CENTER_CENTER,
+            ph::X,
+            theme::regular(12.0),
+            motion::with_alpha(c, hover),
+        );
+        x.tip(tr("Remove"))
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked()
+    });
+    let starred = row_star(ui, t, &resp, fav);
+    let picked = resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+    if starred {
+        Some(RowClick::Star)
+    } else if removed {
+        Some(RowClick::Remove)
+    } else {
+        picked.then_some(RowClick::Pick)
     }
-    let star = star
-        .tip(if fav {
-            tr("Remove from the top bar")
-        } else {
-            tr("Show in the top bar")
-        })
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    (resp.clicked(), star.clicked())
 }
 
 /// Fills the four corners of `r` outside a rounded rect of radius `rad`

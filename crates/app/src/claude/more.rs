@@ -118,6 +118,12 @@ pub fn style_from(tool: Tool, d: &Value, style: &mut DrawStyle) -> Result<(), St
         }
         style.angle = a as f32;
     }
+    if let Some(w) = num(d, "wrap") {
+        if !matches!(tool, Tool::Text | Tool::Callout) {
+            return Err("wrap is for text and callout.".into());
+        }
+        style.wrap = (w > 0.0).then(|| w as f32 / style.font.max(6) as f32);
+    }
     // Where the text of a line or a box sits.
     if let Some(p) = d.get("text_position") {
         if !tool.carries_text() {
@@ -228,6 +234,9 @@ pub fn style_json(d: &Drawing) -> Value {
     }
     if d.tool == Tool::Text && s.angle != 0.0 {
         out["angle"] = json!(s.angle);
+    }
+    if let Some(w) = s.wrap.filter(|_| matches!(d.tool, Tool::Text | Tool::Callout)) {
+        out["wrap"] = json!((w * s.font.max(6) as f32).round());
     }
     if d.tool.carries_text() && !d.text.is_empty() {
         let at = s.text_at(d.tool);

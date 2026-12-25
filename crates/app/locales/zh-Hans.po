@@ -8877,6 +8877,9 @@ msgstr "工作区"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "工作区就像浏览器的标签页：每个都有自己的布局和绘图。新工作区从空白开始，自动保存可在布局菜单中关闭。"
 
+msgid "Wrap text"
+msgstr "文字自动换行"
+
 msgid "Write your indicator here"
 msgstr "在此编写你的指标"
 
@@ -9447,6 +9450,9 @@ msgstr "{file} 已导入。要运行它，请在编辑器中打开并点击“�
 
 msgid "{here} and above"
 msgstr "{here} 及以上"
+
+msgid "{here} and below"
+msgstr "{here} 及以下"
 
 msgid "{h} h {mm} min"
 msgstr "{h}小时{mm}分"

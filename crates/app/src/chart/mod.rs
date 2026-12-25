@@ -257,6 +257,44 @@ pub struct PaneScale {
     pub auto: bool,
     pub lo: f64,
     pub hi: f64,
+    /// Kept through a change of interval, its new bars not seen yet
+    /// (`settle`).
+    #[serde(skip)]
+    pub kept: bool,
+}
+
+/// How many times taller or shorter than its range an indicator's values
+/// may get with a new interval before its scale goes back to auto.
+const KEPT_SPAN: f64 = 8.0;
+
+impl PaneScale {
+    /// The scale set by hand, on the first bars of a new interval; `lo` and
+    /// `hi` are what's on screen. The price chart keeps its range (moved,
+    /// the same height, when the prices on screen are all outside it: a
+    /// chart on old bars starts at the newest again). An indicator whose
+    /// values are of another size now (a day's volume after a minute's)
+    /// is fitted again.
+    pub(crate) fn settle(&mut self, main: bool, log: bool, lo: f64, hi: f64) {
+        if !self.kept || !lo.is_finite() || !hi.is_finite() {
+            return;
+        }
+        self.kept = false;
+        let away = hi < self.lo || lo > self.hi;
+        if !main {
+            let times = (hi - lo) / (self.hi - self.lo);
+            self.auto = away || !(1.0 / KEPT_SPAN..=KEPT_SPAN).contains(&times);
+        } else if away {
+            if log && lo > 0.0 && self.lo > 0.0 {
+                let half = (self.hi / self.lo).sqrt();
+                let mid = (lo * hi).sqrt();
+                (self.lo, self.hi) = (mid / half, mid * half);
+            } else {
+                let half = (self.hi - self.lo) / 2.0;
+                let mid = (lo + hi) / 2.0;
+                (self.lo, self.hi) = (mid - half, mid + half);
+            }
+        }
+    }
 }
 
 impl Default for PaneScale {
@@ -265,6 +303,7 @@ impl Default for PaneScale {
             auto: true,
             lo: 0.0,
             hi: 1.0,
+            kept: false,
         }
     }
 }
@@ -1098,8 +1137,10 @@ impl Chart {
     }
 
     /// Switches symbol and/or interval: the data starts over, the studies
-    /// stay.
+    /// stay. Scales set by hand stay too when only the interval changes
+    /// (issue #158); another symbol's prices start on auto.
     pub fn reset_series(&mut self, symbol: Symbol, tf: Timeframe) {
+        let same = self.symbol.id == symbol.id;
         self.sym_tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
         self.symbol = symbol;
         self.tf = tf;
@@ -1124,7 +1165,8 @@ impl Chart {
             right: self.latest_right(),
         };
         for p in &mut self.panes {
-            p.scale.auto = true;
+            p.scale.auto |= !same;
+            p.scale.kept = !p.scale.auto;
         }
         self.apply_timezone();
         self.recompute_all();
@@ -2609,6 +2651,46 @@ impl Chart {
 mod tests {
     use super::*;
     use opentern_series::builtins::by_id;
+
+    /// A scale set by hand, on a new interval's first bars: the price chart
+    /// keeps its range, or moves it to the prices when they're all outside;
+    /// an indicator of another size is fitted again (issue #158).
+    #[test]
+    fn a_kept_scale_settles_on_the_new_bars() {
+        let kept = |lo: f64, hi: f64| PaneScale {
+            auto: false,
+            lo,
+            hi,
+            kept: true,
+        };
+        let settled = |mut s: PaneScale, main: bool, log: bool, lo: f64, hi: f64| {
+            s.settle(main, log, lo, hi);
+            assert!(!s.kept);
+            (s.auto, s.lo, s.hi)
+        };
+        assert_eq!(
+            settled(kept(90.0, 110.0), true, false, 50.0, 100.0),
+            (false, 90.0, 110.0)
+        );
+        assert_eq!(
+            settled(kept(10.0, 30.0), true, false, 90.0, 110.0),
+            (false, 90.0, 110.0)
+        );
+        let (auto, lo, hi) = settled(kept(1.0, 4.0), true, true, 100.0, 100.0);
+        assert!(
+            !auto && (lo - 50.0).abs() < 1e-9 && (hi - 200.0).abs() < 1e-9,
+            "{lo} {hi}"
+        );
+        assert!(!settled(kept(20.0, 80.0), false, false, 35.0, 60.0).0, "an RSI's stays");
+        assert!(
+            settled(kept(0.0, 1_000.0), false, false, 0.0, 2e6).0,
+            "volume's doesn't"
+        );
+        // Not before there's anything on screen.
+        let mut s = kept(1.0, 2.0);
+        s.settle(true, false, f64::INFINITY, f64::NEG_INFINITY);
+        assert!(s.kept);
+    }
 
     fn bars(n: usize, start: i64) -> Vec<Bar> {
         (0..n)

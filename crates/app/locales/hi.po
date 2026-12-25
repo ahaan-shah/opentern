@@ -8877,6 +8877,9 @@ msgstr "वर्कस्पेस"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "वर्कस्पेस अब ब्राउज़र के टैब की तरह काम करते हैं: हर एक का अपना लेआउट और अपनी ड्रॉइंग होती हैं। नया वर्कस्पेस खाली शुरू होता है, और लेआउट मेन्यू में ऑटोसेव बंद किया जा सकता है।"
 
+msgid "Wrap text"
+msgstr "टेक्स्ट रैप करें"
+
 msgid "Write your indicator here"
 msgstr "अपना संकेतक यहाँ लिखें"
 
@@ -9447,6 +9450,9 @@ msgstr "{file} आयात की गई। चलाने के लिए �
 
 msgid "{here} and above"
 msgstr "{here} और ऊपर"
+
+msgid "{here} and below"
+msgstr "{here} और नीचे"
 
 msgid "{h} h {mm} min"
 msgstr "{h} घं {mm} मि"

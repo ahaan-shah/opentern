@@ -1055,8 +1055,8 @@ fn other_exchanges_quote_live() {
         .filter(|id| seen.get(**id).is_some_and(|v| v.len() >= 3))
         .count();
     assert!(live >= 3, "{seen:?}");
-    // No faster than once a second each.
-    assert!(seen.values().all(|v| v.len() <= 27), "{seen:?}");
+    // No faster than four a second each (`pricefeed::SEND_GAP`).
+    assert!(seen.values().all(|v| v.len() <= 104), "{seen:?}");
 }
 
 /// Every source at once (issue #52): Binance's combined stream, other
