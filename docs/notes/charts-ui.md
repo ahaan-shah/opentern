@@ -72,8 +72,18 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   price (`draw::TimeMap` interpolates between bars and extrapolates past the ends).
   Magnet, lock/hide all, remove menu, Eraser, Zoom (drag a range).
 - Select, move (body or handles), Delete, Esc, undo/redo (Ctrl+Z/Y, top bar buttons),
+  right-click while placing (`DrawUi::right_click_cancels`: at the press, tool back to the
+  cursor, and the whole click is spent, `DrawUi::spent`, so no menu opens on the release),
   floating toolbar (colours, width, style, text, extend, labels, lock, "use this style
   for new drawings" → templates kind `drawing`, name = `Tool::key()`).
+- **What Ctrl+Z covers** (issue #166): one history per chart (`chart::Step`) of drawings,
+  price alerts moved on the chart, and symbols the user changed (`Step::Symbol`, a
+  `Crossing`: the symbol left and the drawing steps made on it, which wait while the chart
+  is elsewhere). Only `multi::open_symbol_by_hand` / `change_symbol_by_hand` record one: the
+  agent, layouts, workspaces and turning sync on don't. Charts moved by one change share its
+  `change` number and go back together (`cross_symbols`); one that has moved on since stays.
+  The watchlist's own undo has Ctrl+Z only while its change is newer than the last symbol
+  change (`undo_waits`). Text fields keep their own.
 - **Fib levels** (retracement and extension) are `DrawStyle::levels` (value, colour, on);
   empty means `FibLevel::standard(tool)`, so older drawings and the standard set store
   nothing. Edited in the bar's Levels panel (`drawbar.rs`, an `Area` under the bar, not a
@@ -146,7 +156,10 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   tool or back to the cursor (`App::back_to_cursor`, store key `after_drawing`,
   applied where `DrawUi::finished` is read in `shell.rs`; Brush keeps its tool), and
   each tool's default look: the same `draw_styles` the drawing bar's star saves
-  (`save_drawing_default`, `reset_drawing_default`). Rows lay their controls from the
+  (`save_drawing_default`, `reset_drawing_default`). A look changed in the drawing's bar
+  becomes its tool's default by itself (`remember_drawing_style`, issue #167; saved half a
+  second after the last change): the look only, and not a text's turn or what's set on
+  several drawings at once. Rows lay their controls from the
   right using last frame's width (`drawing-default-w`), as the bars do.
 - **Text tool** (Nov 2026, from PR #11's ideas): `DrawStyle::font` is its size,
   `bold`, `angle` (degrees on screen). `TextBox` in `draw.rs` is the box (anchor =
@@ -162,14 +175,22 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   `\n`; `layout_text` lays it out for all of them. `DrawStyle::wrap` (Text and Callout
   only) is the width in font sizes, so resizing the text keeps its line breaks; old
   drawings have none. The bar at the side (`TextBox::handles()[3]`, a Callout's third
-  handle; `is_wrap_handle`) sets it, a Callout's about its middle. `drawbar::text_box`
+  handle; `is_wrap_handle`) sets it, a Callout's about its middle. A Callout's whole bubble
+  is its second point (`draw::is_bubble`), so dragging it leaves the anchor; the anchor's
+  handle moves the anchor, the tail both. A text just placed takes the keyboard
+  (`DrawUi::write`). `drawbar::text_box`
   is the field: Shift+Enter a new line, Enter done, it scrolls past `TEXT_BOX_MOST`.
   Stills: `text:wrap`, `text:wrap:text`.
 - **A scale set by hand outlives an interval change** (issue #158): `reset_series` marks
   it `PaneScale::kept`, and the first frame with bars settles it (`settle`): the price
   chart keeps its range, or moves it to the prices when none are inside; an indicator's
-  pane goes back to auto when its values are of another size (volume). Another symbol
-  starts on auto.
+  pane is fitted once when its values are of another size (volume).
+- **Auto off stays off** (the maintainer, issue #170): another symbol, Log or % fits the
+  scale once (`PaneScale::fit`, `Chart::fit_once`; it waits for the bars) and leaves auto as
+  it was. Date ranges and Reset view still turn auto on. Each indicator pane has its own
+  auto and log (`Pane::log`), in its price scale's right-click menu (still:
+  `scale-menu:pane`). A log scale that reaches zero or below is symmetrical about zero
+  (`paint::Curve::Signed`).
 - **Text on lines and boxes** (`Tool::carries_text`): `DrawStyle::text_at`
   (`TextAt { along: Start|Middle|End, side: Above|On|Below }`; none = `TextAt::usual`,
   so old drawings keep their place). `carried_text` places it along the anchors' segment
@@ -177,7 +198,7 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   to the line; On gets a backing. Rectangles: Above/On(inside)/Below × left/middle/right.
   Edited in the bar's Text panel (an `Area`, like Levels). Clicking the text hits the
   drawing (`on_carried_text`). Its colour is `DrawStyle::text_color` (none follows the
-  line's); `italic` is egui's slanted rendering (`TextFormat::italics`), no italic font.
+  line's; changing only the outline's opacity pins it, `Drawing::set_color`); `italic` is egui's slanted rendering (`TextFormat::italics`), no italic font.
 - **Themes come in pairs** (the maintainer, Nov 2026: "no dull themes"): `THEMES` is
   dark, light, dark, light…; `Theme::pair` names the other, and the top bar's moon/sun
   switches to it. Tern Dark/Tern Light, Midnight/Daylight, Tokyo Night/Tokyo Day,

@@ -115,6 +115,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   delete_account. Chart trading:
   `PaperLine::order` tags are drag handles (`Action::PaperMove` →
   `Account::modify`), the × beside a tag cancels it or closes the position.
+  A position's take profit and stop loss tags add the P&L they'd close at
+  (`PaperLine::exit`, for the order's quantity up to the position's; before fees, in the
+  symbol's currency, like the position's tag), in the theme's gain and loss colours.
+  Still: `paper-lines`.
 - **TradingView parity fixes (21 Oct 2026, the maintainer saw different numbers):**
   the report used to include signals from close-only strategies on the *forming*
   bar. Pine execution now uses the current bar phase, and `strategy::closed_broker`

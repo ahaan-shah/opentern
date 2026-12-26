@@ -1263,12 +1263,13 @@ impl App {
     }
 
     /// Ctrl+Z (and the top bar's Undo): the chart's last step back, a
-    /// drawing change or an alert moved on the chart. An alert deleted since
-    /// is skipped, so a press always undoes something if it can.
+    /// drawing change, an alert moved on the chart or a symbol the user
+    /// changed. An alert deleted since is skipped, so a press always undoes something if it can.
     pub(crate) fn undo_step(&mut self) {
         while let Some(step) = self.chart.undo() {
             match step {
                 crate::chart::Undone::Drawings => return,
+                crate::chart::Undone::Symbol(change) => return self.cross_symbols(true, change),
                 crate::chart::Undone::AlertPrice(id, price) => {
                     if let Some(was) = self.set_alert_price(id, price) {
                         self.chart.kept_alert(true, id, was);
@@ -1284,6 +1285,7 @@ impl App {
         while let Some(step) = self.chart.redo() {
             match step {
                 crate::chart::Undone::Drawings => return,
+                crate::chart::Undone::Symbol(change) => return self.cross_symbols(false, change),
                 crate::chart::Undone::AlertPrice(id, price) => {
                     if let Some(was) = self.set_alert_price(id, price) {
                         self.chart.kept_alert(false, id, was);

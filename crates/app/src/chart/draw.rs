@@ -510,7 +510,8 @@ pub struct DrawStyle {
     pub bold: bool,
     /// Italic text, the same way.
     pub italic: bool,
-    /// The colour of a line's or a box's text; none follows the line.
+    /// The colour of a line's or a box's text; none follows the line (a
+    /// callout's is white then).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text_color: Option<Rgba>,
     /// The Text tool's turn on screen, in degrees (clockwise).
@@ -1042,6 +1043,18 @@ impl Drawing {
     pub fn shows_on(&self, tf: Timeframe) -> bool {
         self.visible_on.as_ref().is_none_or(|v| v.shows(tf))
     }
+
+    /// Recolours the line or outline. Its text follows the colour until it
+    /// has one of its own, but not its opacity: an outline made see-through
+    /// leaves the text as it was (issue #167).
+    pub fn set_color(&mut self, c: Rgba) {
+        let was = self.style.color;
+        let texts = self.tool.carries_text() || !self.text.is_empty() && !self.tool.is_text();
+        if texts && self.style.text_color.is_none() && c.a() != was.a() && was.a() > 0 {
+            self.style.text_color = Some(was);
+        }
+        self.style.color = c;
+    }
 }
 
 /// One unit's part of a drawing's visibility: on or off, and the counts
@@ -1560,6 +1573,12 @@ fn wrap_handle(tool: Tool) -> Option<usize> {
         Tool::Callout => Some(2),
         _ => None,
     }
+}
+
+/// A callout's bubble: it moves by itself, from where it's held, while
+/// the point it's about stays.
+pub fn is_bubble(tool: Tool, part: Part) -> bool {
+    tool == Tool::Callout && part == Part::Point(1)
 }
 
 pub fn is_wrap_handle(tool: Tool, part: Part) -> bool {
@@ -2379,7 +2398,8 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                     ));
                 }
                 p.rect_filled(rect, CornerRadius::same(5), col);
-                p.galley(rect.min + BUBBLE_PAD, galley, Color32::WHITE);
+                let ink = d.style.text_color.map_or(Color32::WHITE, c32);
+                p.galley_with_override_text_color(rect.min + BUBBLE_PAD, galley, ink);
             }
         }
         PriceLabel if !pts.is_empty() => {
@@ -2612,7 +2632,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                     Align2::CENTER_CENTER,
                     &d.text,
                     theme::medium(12.0),
-                    s.color,
+                    c32(d.style.text_color()),
                 );
             }
         }
@@ -2656,7 +2676,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
             Align2::LEFT_BOTTOM,
             &d.text,
             theme::medium(d.style.font as f32 * 0.9),
-            s.color,
+            c32(d.style.text_color()),
         );
     }
     if sel {
@@ -2666,6 +2686,10 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
             if wrap_handle(d.tool) == Some(i) {
                 let turn = if d.tool == Text { d.style.angle } else { 0.0 };
                 paint_side_handle(p, q, c32(d.style.color), turn, over);
+                continue;
+            }
+            // A callout's bubble is held anywhere; no dot over its text.
+            if is_bubble(d.tool, Part::Point(i)) {
                 continue;
             }
             let knob = d.tool == Text && i == 2;
@@ -3053,9 +3077,13 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
     }
     const NEAR: f32 = 7.0;
     for (i, h) in handle_points(d, g).into_iter().enumerate() {
-        if h.distance(p) <= NEAR + 1.0 {
+        if h.distance(p) <= NEAR + 1.0 && !is_bubble(d.tool, Part::Point(i)) {
             return Some(Part::Point(i));
         }
+    }
+    // A callout's bubble moves alone; its tail takes the anchor along.
+    if d.tool == Callout && bubble_rect(d, g, shown_text(d)).is_some_and(|b| b.expand(2.0).contains(p)) {
+        return Some(Part::Point(1));
     }
     if on_carried_text(d, g, p) {
         return Some(Part::Body);
@@ -3120,10 +3148,7 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
             flat_parts(&pts).is_some_and(|q| point_in_poly(p, &q) || near_seg(q[0], q[1]) || near_seg(q[2], q[3]))
         }
         FibTimeZone => time_zones(d, g).iter().any(|(_, x)| (p.x - x).abs() <= NEAR),
-        Callout => {
-            bubble_rect(d, g, shown_text(d)).is_some_and(|b| b.expand(2.0).contains(p))
-                || pts.len() >= 2 && near_seg(pts[0], pts[1])
-        }
+        Callout => pts.len() >= 2 && near_seg(pts[0], pts[1]),
         PriceLabel => bubble_rect(d, g, &price_label_text(d, g)).is_some_and(|b| b.expand(2.0).contains(p)),
         Triangle if pts.len() >= 3 => point_in_poly(p, &pts),
         LongPosition | ShortPosition => position_parts(d, g).is_some_and(|(x0, x1, e, t, s)| {
@@ -3161,16 +3186,18 @@ fn point_in_poly(p: Pos2, poly: &[Pos2]) -> bool {
 /// Moves part of a drawing to a new anchor (or the whole drawing by the
 /// difference between `from` and `to`).
 pub fn drag(d: &mut Drawing, part: Part, from: Anchor, to: Anchor, tm: &TimeMap) {
+    let bubble = is_bubble(d.tool, part);
     match part {
-        Part::Body => {
+        _ if part == Part::Body || bubble => {
             let di = tm.index(to.t) - tm.index(from.t);
             let dp = to.p - from.p;
-            for a in &mut d.pts {
+            for a in d.pts.iter_mut().skip(usize::from(bubble)) {
                 let i = tm.index(a.t) + di;
                 a.t = time_at(tm, i);
                 a.p += dp;
             }
         }
+        Part::Body => {}
         Part::Point(k) => match d.tool {
             Tool::LongPosition | Tool::ShortPosition if d.pts.len() >= 3 => match k {
                 0 => {

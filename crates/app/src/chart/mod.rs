@@ -262,10 +262,15 @@ pub struct PaneScale {
     /// (`settle`).
     #[serde(skip)]
     pub kept: bool,
+    /// With auto off: fitted to the screen once more, as soon as what it
+    /// shows is in (another symbol, log or percent turned on or off), and
+    /// left there (issue #170).
+    #[serde(skip)]
+    pub fit: bool,
 }
 
 /// How many times taller or shorter than its range an indicator's values
-/// may get with a new interval before its scale goes back to auto.
+/// may get with a new interval before its scale is fitted again.
 const KEPT_SPAN: f64 = 8.0;
 
 impl PaneScale {
@@ -274,7 +279,7 @@ impl PaneScale {
     /// the same height, when the prices on screen are all outside it: a
     /// chart on old bars starts at the newest again). An indicator whose
     /// values are of another size now (a day's volume after a minute's)
-    /// is fitted again.
+    /// is fitted again (once: auto stays off).
     pub(crate) fn settle(&mut self, main: bool, log: bool, lo: f64, hi: f64) {
         if !self.kept || !lo.is_finite() || !hi.is_finite() {
             return;
@@ -283,7 +288,7 @@ impl PaneScale {
         let away = hi < self.lo || lo > self.hi;
         if !main {
             let times = (hi - lo) / (self.hi - self.lo);
-            self.auto = away || !(1.0 / KEPT_SPAN..=KEPT_SPAN).contains(&times);
+            self.fit = away || !(1.0 / KEPT_SPAN..=KEPT_SPAN).contains(&times);
         } else if away {
             if log && lo > 0.0 && self.lo > 0.0 {
                 let half = (self.hi / self.lo).sqrt();
@@ -296,6 +301,17 @@ impl PaneScale {
             }
         }
     }
+
+    /// Fits it to the screen: at all times on auto, else this once.
+    pub fn fit_once(&mut self) {
+        self.kept = false;
+        self.fit = !self.auto;
+    }
+
+    /// Whether it's fitted to what's on screen this frame.
+    pub fn fitting(&self) -> bool {
+        self.auto || self.fit
+    }
 }
 
 impl Default for PaneScale {
@@ -305,6 +321,7 @@ impl Default for PaneScale {
             lo: 0.0,
             hi: 1.0,
             kept: false,
+            fit: false,
         }
     }
 }
@@ -315,6 +332,9 @@ pub struct Pane {
     pub weight: f32,
     #[serde(default)]
     pub scale: PaneScale,
+    /// An indicator pane's own log scale (the price chart's is `Chart::log`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub log: bool,
 }
 
 /// Horizontal position and zoom.
@@ -486,20 +506,49 @@ pub struct Chart {
     pub replay: Option<replay::Replay>,
 }
 
-/// One step in a chart's undo history: its drawings as they were, or a
-/// price alert's price before it was moved on the chart.
+/// One step in a chart's undo history: its drawings as they were, a
+/// price alert's price before it was moved on the chart, or the symbol
+/// before the user changed it.
 #[derive(Clone, Debug)]
 enum Step {
     Drawings(Vec<draw::Drawing>),
     AlertPrice(i64, f64),
+    Symbol(Box<Crossing>),
+}
+
+/// A symbol change the user made, as undo (or redo) goes back over it. The
+/// steps under it are the other symbol's, those over it this one's.
+#[derive(Clone, Debug)]
+pub struct Crossing {
+    /// Shared by the charts one change moved (symbol sync), so one undo
+    /// takes them all back.
+    change: u64,
+    /// The symbol on the other side, with its drawings as they were left:
+    /// steps on them only hold while they are still so.
+    pub symbol: Symbol,
+    left: Vec<draw::Drawing>,
+    /// Steps on the other side that were there to take the other way.
+    aside: Vec<Step>,
+    at: std::time::Instant,
+}
+
+/// A chart's undo and redo steps, while its symbol changes.
+#[derive(Default)]
+pub struct History {
+    undo: Vec<Step>,
+    redo: Vec<Step>,
 }
 
 /// What an undo or redo step was. An alert's price is for the app to set
-/// (alerts aren't the chart's); drawings are already back.
+/// (alerts aren't the chart's), and so is a symbol; drawings are already
+/// back.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Undone {
     Drawings,
     AlertPrice(i64, f64),
+    /// The symbol change with this id (`App::cross_symbols`), still in the
+    /// history until each chart it moved has crossed it.
+    Symbol(u64),
 }
 
 /// An active price alert drawn on the chart.
@@ -520,6 +569,36 @@ pub struct PaperLine {
     pub position: bool,
     /// The working order this line is (drag it to move the order).
     pub order: Option<u64>,
+    /// A take profit or stop loss: what it closes.
+    pub exit: Option<Exit>,
+}
+
+/// What a take profit or stop loss closes of the position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Exit {
+    pub take_profit: bool,
+    /// The position's average price.
+    pub avg: f64,
+    /// How much of it this closes (+ long, − short).
+    pub qty: f64,
+}
+
+impl Exit {
+    /// The profit or loss if it fills at `price`, in the symbol's money (as
+    /// the position's own line has it).
+    pub fn profit(&self, price: f64) -> f64 {
+        (price - self.avg) * self.qty
+    }
+}
+
+impl PaperLine {
+    /// Its tag with the line at `price` (where it's being dragged to).
+    pub fn text(&self, price: f64) -> String {
+        match self.exit {
+            Some(e) => format!("{}  {}", self.label, crate::paper::signed(e.profit(price))),
+            None => self.label.clone(),
+        }
+    }
 }
 
 /// What a strategy shows on the chart, as on TradingView.
@@ -696,7 +775,7 @@ impl ChartState {
                 .panes
                 .iter()
                 .zip(other.panes.iter())
-                .all(|(a, b)| a.id == b.id && a.weight == b.weight)
+                .all(|(a, b)| a.id == b.id && a.weight == b.weight && a.log == b.log)
             && self.log == other.log
             && self.adj == other.adj
             && self.ext == other.ext
@@ -788,6 +867,7 @@ impl Chart {
                 id: 0,
                 weight: 3.0,
                 scale: PaneScale::default(),
+                log: false,
             }],
             style: ChartStyle::default(),
             view: View::default(),
@@ -883,6 +963,7 @@ impl Chart {
                     id,
                     weight: 1.0,
                     scale: PaneScale::default(),
+                    log: false,
                 });
                 c.compares[k].pane = id;
             }
@@ -1070,6 +1151,7 @@ impl Chart {
                 id,
                 weight: 1.0,
                 scale: PaneScale::default(),
+                log: false,
             });
             self.compares[i].pane = id;
         }
@@ -1144,7 +1226,8 @@ impl Chart {
 
     /// Switches symbol and/or interval: the data starts over, the studies
     /// stay. Scales set by hand stay too when only the interval changes
-    /// (issue #158); another symbol's prices start on auto.
+    /// (issue #158); for another symbol they're fitted once, auto staying
+    /// off (issue #170).
     pub fn reset_series(&mut self, symbol: Symbol, tf: Timeframe) {
         let same = self.symbol.id == symbol.id;
         self.sym_tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
@@ -1172,12 +1255,60 @@ impl Chart {
             right: self.latest_right(),
         };
         for p in &mut self.panes {
-            p.scale.auto |= !same;
-            p.scale.kept = !p.scale.auto;
+            if same {
+                p.scale.kept = !p.scale.fitting();
+            } else {
+                p.scale.fit_once();
+            }
         }
         self.apply_timezone();
         self.recompute_all();
         self.touch();
+    }
+
+    /// Whether nothing the scales are fitted to is still on its way: the
+    /// bars, or an indicator being worked out.
+    fn all_in(&self) -> bool {
+        self.status != Status::Loading && self.jobs.is_empty() && !self.studies_due && !self.rebuild_due
+    }
+
+    /// Log scale on the price chart, on or off (percent goes off). Auto
+    /// stays as it is; with it off the scale is fitted once.
+    pub fn toggle_log(&mut self) {
+        self.log = !self.log;
+        self.percent = false;
+        if let Some(p) = self.panes.first_mut() {
+            p.scale.fit_once();
+        }
+        self.touch();
+    }
+
+    /// Percent scale, the same way (log goes off).
+    pub fn toggle_percent(&mut self) {
+        self.percent = !self.percent;
+        self.log = false;
+        if let Some(p) = self.panes.first_mut() {
+            p.scale.fit_once();
+        }
+        self.touch();
+    }
+
+    /// Auto on one pane's scale.
+    pub fn toggle_auto(&mut self, pane: u64) {
+        if let Some(p) = self.panes.iter_mut().find(|p| p.id == pane) {
+            p.scale.auto = !p.scale.auto;
+            p.scale.fit = false;
+            self.touch();
+        }
+    }
+
+    /// Log on an indicator pane's own scale.
+    pub fn toggle_pane_log(&mut self, pane: u64) {
+        if let Some(p) = self.panes.iter_mut().find(|p| p.id == pane && p.id != 0) {
+            p.log = !p.log;
+            p.scale.fit_once();
+            self.touch();
+        }
     }
 
     fn new_uid(&mut self) -> u64 {
@@ -1245,6 +1376,7 @@ impl Chart {
                     id: p,
                     weight: 1.0,
                     scale: PaneScale::default(),
+                    log: false,
                 });
                 self.next_uid = self.next_uid.max(p + 1);
                 p
@@ -1624,6 +1756,7 @@ impl Chart {
                     id: s.pane,
                     weight: 1.0,
                     scale: PaneScale::default(),
+                    log: false,
                 });
             }
             Some(s.pane)
@@ -1647,6 +1780,7 @@ impl Chart {
             id,
             weight: 1.0,
             scale: PaneScale::default(),
+            log: false,
         });
         id
     }
@@ -1729,6 +1863,7 @@ impl Chart {
                         id,
                         weight: 1.0,
                         scale: PaneScale::default(),
+                        log: false,
                     },
                 );
                 id
@@ -2736,6 +2871,9 @@ impl Chart {
     /// handed to the app, which sets it and calls `kept_alert` with the
     /// price it replaced, for redo.
     pub fn undo(&mut self) -> Option<Undone> {
+        if let Some(Step::Symbol(c)) = self.undo.last() {
+            return Some(Undone::Symbol(c.change));
+        }
         match self.undo.pop()? {
             Step::Drawings(prev) => {
                 self.redo
@@ -2744,11 +2882,15 @@ impl Chart {
                 Some(Undone::Drawings)
             }
             Step::AlertPrice(id, price) => Some(Undone::AlertPrice(id, price)),
+            Step::Symbol(c) => Some(Undone::Symbol(c.change)),
         }
     }
 
     /// One step forward again, the same way as `undo`.
     pub fn redo(&mut self) -> Option<Undone> {
+        if let Some(Step::Symbol(c)) = self.redo.last() {
+            return Some(Undone::Symbol(c.change));
+        }
         match self.redo.pop()? {
             Step::Drawings(next) => {
                 self.undo
@@ -2757,6 +2899,7 @@ impl Chart {
                 Some(Undone::Drawings)
             }
             Step::AlertPrice(id, price) => Some(Undone::AlertPrice(id, price)),
+            Step::Symbol(c) => Some(Undone::Symbol(c.change)),
         }
     }
 
@@ -2779,11 +2922,100 @@ impl Chart {
         !self.redo.is_empty()
     }
 
-    /// Swaps in another symbol's drawings (history doesn't carry over).
+    /// Shows `list` instead (another chart on the symbol changed them, or
+    /// the symbol did). Steps on the drawings that were here are gone;
+    /// symbol changes and what lies beyond them stay.
     pub fn set_drawings(&mut self, list: Vec<draw::Drawing>) {
-        self.drawings = list;
-        self.undo.clear();
-        self.redo.clear();
+        if self.drawings != list {
+            self.drawings = list;
+            self.forget_drawing_steps();
+        }
+    }
+
+    fn forget_drawing_steps(&mut self) {
+        for steps in [&mut self.undo, &mut self.redo] {
+            let here = steps
+                .iter()
+                .rposition(|s| matches!(s, Step::Symbol(_)))
+                .map_or(0, |k| k + 1);
+            let mut k = 0;
+            steps.retain(|s| {
+                k += 1;
+                k <= here || !matches!(s, Step::Drawings(_))
+            });
+        }
+    }
+
+    /// Takes the undo and redo steps out while the symbol changes (they'd
+    /// be about another symbol's drawings otherwise).
+    pub fn take_history(&mut self) -> History {
+        History {
+            undo: std::mem::take(&mut self.undo),
+            redo: std::mem::take(&mut self.redo),
+        }
+    }
+
+    /// The user changed the symbol from `symbol`, whose drawings were
+    /// `left`: its history comes back with that as its last step.
+    pub fn changed_symbol(&mut self, history: History, change: u64, symbol: Symbol, left: Vec<draw::Drawing>) {
+        self.undo = history.undo;
+        self.push_step(Step::Symbol(Box::new(Crossing {
+            change,
+            symbol,
+            left,
+            aside: Vec::new(),
+            at: std::time::Instant::now(),
+        })));
+    }
+
+    /// When the last thing there is to undo is a symbol change: when it was
+    /// made.
+    pub fn symbol_changed_at(&self) -> Option<std::time::Instant> {
+        match self.undo.last()? {
+            Step::Symbol(c) => Some(c.at),
+            _ => None,
+        }
+    }
+
+    /// Going back over symbol change `change` (or forward again): its step
+    /// and the history without it, for `crossed` once the other symbol is
+    /// open. None when this chart isn't on the side to cross from: it
+    /// didn't change then, or has changed since.
+    pub fn cross(&mut self, back: bool, change: u64) -> Option<(Crossing, History)> {
+        let steps = if back { &mut self.undo } else { &mut self.redo };
+        let k = steps.iter().rposition(|s| matches!(s, Step::Symbol(_)))?;
+        if !matches!(&steps[k], Step::Symbol(c) if c.change == change) {
+            return None;
+        }
+        // Another chart was undone: what was done here since waits on this
+        // side of the change, for when it comes back.
+        let over = steps.split_off(k + 1);
+        let Some(Step::Symbol(c)) = steps.pop() else {
+            return None;
+        };
+        let mut c = *c;
+        let here = Crossing {
+            change,
+            symbol: self.symbol.clone(),
+            left: self.drawings.clone(),
+            aside: over,
+            at: c.at,
+        };
+        let mut h = self.take_history();
+        let other = if back { &mut h.redo } else { &mut h.undo };
+        other.push(Step::Symbol(Box::new(here)));
+        other.append(&mut c.aside);
+        Some((c, h))
+    }
+
+    /// The symbol `cross` went to is open, with its drawings.
+    pub fn crossed(&mut self, c: Crossing, h: History) {
+        (self.undo, self.redo) = (h.undo, h.redo);
+        // Changed meanwhile (another chart, another workspace): the steps
+        // on them would bring back something else.
+        if self.drawings != c.left {
+            self.forget_drawing_steps();
+        }
     }
 
     /// Scrolls to the latest bar and puts every scale back on auto.
@@ -2796,6 +3028,12 @@ impl Chart {
     }
 }
 
+#[cfg(test)]
+mod scale_tests;
+#[cfg(test)]
+mod text_tests;
+#[cfg(test)]
+mod undo_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2885,11 +3123,13 @@ mod tests {
             lo,
             hi,
             kept: true,
+            fit: false,
         };
         let settled = |mut s: PaneScale, main: bool, log: bool, lo: f64, hi: f64| {
             s.settle(main, log, lo, hi);
             assert!(!s.kept);
-            (s.auto, s.lo, s.hi)
+            assert!(!s.auto, "off stays off");
+            (s.fit, s.lo, s.hi)
         };
         assert_eq!(
             settled(kept(90.0, 110.0), true, false, 50.0, 100.0),
@@ -2899,9 +3139,9 @@ mod tests {
             settled(kept(10.0, 30.0), true, false, 90.0, 110.0),
             (false, 90.0, 110.0)
         );
-        let (auto, lo, hi) = settled(kept(1.0, 4.0), true, true, 100.0, 100.0);
+        let (fit, lo, hi) = settled(kept(1.0, 4.0), true, true, 100.0, 100.0);
         assert!(
-            !auto && (lo - 50.0).abs() < 1e-9 && (hi - 200.0).abs() < 1e-9,
+            !fit && (lo - 50.0).abs() < 1e-9 && (hi - 200.0).abs() < 1e-9,
             "{lo} {hi}"
         );
         assert!(!settled(kept(20.0, 80.0), false, false, 35.0, 60.0).0, "an RSI's stays");
@@ -4041,6 +4281,7 @@ plot(open, editable=false)
             id,
             weight,
             scale: PaneScale::default(),
+            log: false,
         };
         let mut c = chart();
         add(&mut c, "macd");

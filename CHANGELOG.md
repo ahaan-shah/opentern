@@ -7,9 +7,18 @@
 - **Earnings say whether they came out before the open or after the close** (issue #165), and on intraday charts the mark is on that part of the day: a report after the close is on the day's last candle, or on its own candle with extended hours on. Thanks to JakeHPark for this and the next one.
 - **Rollover marks on the stock index futures** (ES, NQ, YM and RTY): an R where the chart moves on to the next contract, and one for the next time.
 - **Hide the marks above the time axis:** Chart settings → Scales and lines → Time scale turns off dividends, splits, earnings and rollovers for a cleaner chart.
+- **Undo a symbol change** (issue #166): `Ctrl Z` takes the chart back to the symbol before, in order with your drawings and moved alerts, and redo goes forward again. With symbols in sync, one undo brings every chart back.
+- **Right-click cancels a drawing** (issue #166) you've started, on any tool. The menu opens only when nothing is being drawn.
+- **Text on a rectangle has its own colour** (issue #167), apart from the outline, in its Text panel. The outline can be fully transparent with the text still there. A callout's text has one too.
+- **Paper trading's take profit and stop loss show what they'd bring** (issue #167), on their labels on the chart, and take profit is green.
+- **Auto and Log for each indicator pane** (issue #170): right-click the pane's price scale.
 
 ### Changed
 - **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
+- **A new text or callout is typed straight away** (issue #167), without clicking its box first.
+- **Drawing tools remember how you last set them up** (issue #167): colours, line, text size and wrap. **Reset to default** in Settings → Drawings puts one back.
+- **Drag a callout by its bubble** (issue #167) and only the bubble moves. Its point moves the point, and the tail between them moves both.
+- **Auto-scale off stays off** (issue #170) when you open another symbol or turn Log or % on or off: the chart is fitted once, then left alone.
 - **The agent's chat stays with you** when you go to another workspace or desk, new ones too, with what's typed in its box. It used to change to the chat that workspace had open. A new chat starts when you ask for one.
 - **"Steered."** instead of "Stopped." in the agent's chat when you interrupt it with `Ctrl Enter` to send your message at once.
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.

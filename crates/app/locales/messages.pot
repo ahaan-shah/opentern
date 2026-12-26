@@ -7814,6 +7814,9 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
+msgid "Text colour"
+msgstr ""
+
 msgid "Text file"
 msgstr ""
 

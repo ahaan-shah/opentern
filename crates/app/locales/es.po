@@ -7814,6 +7814,9 @@ msgstr "Probando"
 msgid "Text"
 msgstr "Texto"
 
+msgid "Text colour"
+msgstr "Color del texto"
+
 msgid "Text file"
 msgstr "Archivo de texto"
 

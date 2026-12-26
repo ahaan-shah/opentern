@@ -3,7 +3,7 @@
 //! TradingView arranges them.
 
 use super::input_markers::InputMarkers;
-use super::paint::{self, XMap, YMap, band_quad, polyline, rect_mesh, snap, styled_hline, styled_vline};
+use super::paint::{self, Curve, XMap, YMap, band_quad, polyline, rect_mesh, snap, styled_hline, styled_vline};
 use super::scale;
 use super::scripted::Which;
 use super::style::{ChartStyle, Palette, SeriesKind, c32, solid};
@@ -65,9 +65,9 @@ pub enum Action {
     AlertMenu(i64, Pos2),
     /// An alert line was dragged to a new price.
     MoveAlert(i64, f64),
-    /// The main price scale was right-clicked: its menu (auto, price chart
-    /// only, log, percent, scale settings).
-    ScaleMenu(Pos2),
+    /// A pane's price scale was right-clicked: its menu (auto and log; the
+    /// price chart's has price chart only, percent and scale settings too).
+    ScaleMenu(u64, Pos2),
     /// An alert's tag on the price scale was clicked: edit that alert.
     EditAlert(i64),
     /// A pane's legend had no room for all its indicators: its "N more"
@@ -238,16 +238,13 @@ fn plus_rect(pane: Rect, y: f32) -> Rect {
 }
 
 fn zoom_price(scale: &mut PaneScale, log: bool, factor: f64) {
-    let (lo, hi) = if log {
-        (scale.lo.ln(), scale.hi.ln())
-    } else {
-        (scale.lo, scale.hi)
-    };
+    let curve = Curve::of(log, scale.lo, scale.hi);
+    let (lo, hi) = (curve.t(scale.lo), curve.t(scale.hi));
     let mid = (lo + hi) / 2.0;
     let half = (hi - lo) / 2.0 * factor;
     let (lo, hi) = (mid - half, mid + half);
-    scale.auto = false;
-    (scale.lo, scale.hi) = if log { (lo.exp(), hi.exp()) } else { (lo, hi) };
+    (scale.auto, scale.fit) = (false, false);
+    (scale.lo, scale.hi) = (curve.inv(lo), curve.inv(hi));
 }
 
 pub(super) fn value_format(chart: &Chart, f: Format) -> impl Fn(f64) -> String {
@@ -650,6 +647,9 @@ fn show_as(
     let mut geos: Vec<PaneGeo> = Vec::new();
     let pane_count = chart.panes.len();
     let mut settled: Vec<(usize, super::PaneScale)> = Vec::new();
+    // Panes a one-time fit is done for: everything they show is in.
+    let mut fitted: Vec<usize> = Vec::new();
+    let all_in = chart.all_in();
     for (k, pane) in chart.panes.iter().enumerate() {
         let h = heights[k];
         let bottom = if k + 1 == pane_count { plot_all.bottom() } else { y + h };
@@ -800,7 +800,7 @@ fn show_as(
                 }
             }
         }
-        let log = main && chart.log;
+        let log = if main { chart.log } else { pane.log };
         let mut scale = pane.scale.clone();
         if scale.kept && n > 0 {
             scale.settle(main, log, lo, hi);
@@ -809,13 +809,20 @@ fn show_as(
             }
         }
         let held = cui.held_ranges.1.iter().find(|h| h.0 == pane.id).map(|h| (h.1, h.2));
-        let (lo, hi) = if scale.auto
+        if scale.fit && all_in && !only_future && lo.is_finite() {
+            fitted.push(k);
+        }
+        let (lo, hi) = if scale.fitting()
             && only_future
             && let Some(range) = held
         {
             range
-        } else if scale.auto {
-            let (lo, hi) = if lo.is_finite() { (lo, hi) } else { (0.0, 1.0) };
+        } else if scale.fitting() {
+            let (lo, hi) = match (lo.is_finite(), log) {
+                (true, _) => (lo, hi),
+                (false, true) => (1.0, 10.0),
+                (false, false) => (0.0, 1.0),
+            };
             let range = auto_range(&chart.style, lo, hi, log, &reach, rect.height());
             if !only_future {
                 cui.held_ranges.1.retain(|h| h.0 != pane.id);
@@ -844,11 +851,12 @@ fn show_as(
         chart.panes[k].scale = scale;
     }
     // Keep the auto range in the pane state, so a drag starts from it.
-    for (pane, g) in chart.panes.iter_mut().zip(&geos) {
-        if pane.scale.auto {
+    for (k, (pane, g)) in chart.panes.iter_mut().zip(&geos).enumerate() {
+        if pane.scale.fitting() {
             pane.scale.lo = g.y.lo;
             pane.scale.hi = g.y.hi;
         }
+        pane.scale.fit &= !pane.scale.auto && !fitted.contains(&k);
     }
     // Compared symbols' own scales: fitted like the main one unless dragged.
     let mut owns: Vec<(usize, Rect, YMap)> = Vec::new();
@@ -858,11 +866,13 @@ fn show_as(
             let col = Rect::from_min_max(pos2(cx, full.top()), pos2(cx + own_w[k], plot_all.bottom()));
             cx += own_w[k];
             let y = own_ymap(chart, &chart.compares[ci], first, last, geos[0].rect);
+            let done = chart.compares[ci].status != Status::Loading && !only_future;
             let sc = &mut chart.compares[ci].scale;
-            if sc.auto {
+            if sc.fitting() {
                 sc.lo = y.lo;
                 sc.hi = y.hi;
             }
+            sc.fit &= !sc.auto && !done;
             owns.push((ci, col, y));
         }
     }
@@ -882,6 +892,9 @@ fn show_as(
     };
     let plot_resp = ui.interact(plot_all, Id::new(("chart-plot", chart.id)), plot_sense);
     let choosing = chart.replay.as_ref().is_some_and(|r| r.selecting);
+    let spent = cui
+        .draw
+        .right_click_cancels(ui, interactive && ui.rect_contains_pointer(full));
     let markers_used = cui.input_markers.drag(
         ui,
         chart,
@@ -917,7 +930,7 @@ fn show_as(
             if yy < g.rect.top() || yy > g.rect.bottom() {
                 continue;
             }
-            let (_, tag, close) = paper_geom(ui.painter(), l, yy, g.rect);
+            let (_, tag, close) = paper_geom(ui.painter(), l.text(price), yy, g.rect);
             let x = ui.interact(close, Id::new(("paper-x", chart.id, k)), Sense::click());
             if x.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -1083,7 +1096,7 @@ fn show_as(
     {
         cui.input_markers.select(None);
     }
-    if plot_resp.dragged() && !markers_used && !drawing_used && !paper_used && !plus_used && !alert_used {
+    if plot_resp.dragged() && !spent && !markers_used && !drawing_used && !paper_used && !plus_used && !alert_used {
         let d = plot_resp.drag_delta();
         chart.view.right -= (d.x / chart.view.bar_w) as f64;
         // Dragging vertically pans the price only once autoscale is off
@@ -1101,6 +1114,7 @@ fn show_as(
             let (lo, hi) = (dv(pane.scale.lo), dv(pane.scale.hi));
             pane.scale.lo = lo;
             pane.scale.hi = hi;
+            pane.scale.fit = false;
         }
     }
     // A mouse button given to a shortcut; `App::shortcuts` runs it.
@@ -1110,7 +1124,7 @@ fn show_as(
             ui.ctx().request_repaint();
         }
     }
-    if interactive && tools.tool == super::draw::Tool::Measure && plot_resp.secondary_clicked() {
+    if interactive && !spent && tools.tool == super::draw::Tool::Measure && plot_resp.secondary_clicked() {
         // Puts the Measure tool away, measure and all, instead of the menu.
         cui.draw.cancel_measure();
         cui.draw.leave = true;
@@ -1187,12 +1201,12 @@ fn show_as(
     {
         chart.panes[k].scale.auto = true;
     }
-    // Right-click on the main pane's scale: its menu.
+    // Right-click on a pane's scale: its menu.
     if scale_resp.secondary_clicked()
         && let Some(p) = scale_resp.interact_pointer_pos()
-        && geos.first().is_some_and(|g| g.rect.y_range().contains(p.y))
+        && let Some(k) = geos.iter().position(|g| g.rect.y_range().contains(p.y))
     {
-        actions.push(Action::ScaleMenu(p));
+        actions.push(Action::ScaleMenu(chart.panes[k].id, p));
     }
     let scale_resp = scale_resp.on_hover_cursor(egui::CursorIcon::ResizeVertical);
     // An alert's tag on the scale (as last painted): click it to
@@ -1287,24 +1301,9 @@ fn show_as(
             main_on,
             interactive,
         ) {
-            Some(0) => {
-                if let Some(p) = chart.panes.first_mut() {
-                    p.scale.auto = !p.scale.auto;
-                }
-            }
-            Some(1) => {
-                chart.log = !chart.log;
-                chart.percent = false;
-                if let Some(p) = chart.panes.first_mut() {
-                    p.scale.auto = true;
-                }
-                chart.touch();
-            }
-            Some(_) => {
-                chart.percent = !chart.percent;
-                chart.log = false;
-                chart.touch();
-            }
+            Some(0) => chart.toggle_auto(0),
+            Some(1) => chart.toggle_log(),
+            Some(_) => chart.toggle_percent(),
             None => {}
         }
         for (ci, col, _) in &owns {
@@ -1322,12 +1321,15 @@ fn show_as(
             ) {
                 let c = &mut chart.compares[*ci];
                 match k {
-                    0 => c.scale.auto = !c.scale.auto,
+                    0 => (c.scale.auto, c.scale.fit) = (!c.scale.auto, false),
                     1 => {
                         c.log = !c.log;
-                        c.scale.auto = true;
+                        c.scale.fit_once();
                     }
-                    _ => c.pct = !c.pct,
+                    _ => {
+                        c.pct = !c.pct;
+                        c.scale.fit_once();
+                    }
                 }
                 chart.touch();
             }
@@ -1687,7 +1689,7 @@ fn show_as(
             let over = pointer.filter(|h| ui.ctx().layer_id_at(*h).is_none_or(|l| l == p.layer_id()));
             draw_corporate(&p, chart, &x, first, last, g.rect, over);
         }
-        draw_paper(&p, &chart.paper, cui.paper_drag, &g.y, g.rect);
+        draw_paper(&p, t, &chart.paper, cui.paper_drag, &g.y, g.rect);
     }
     // ---- sub panes
     for (k, g) in geos.iter().enumerate().skip(1) {
@@ -2516,6 +2518,19 @@ fn show_as(
         actions.push(Action::ConfirmStudyInputs);
     }
     let _ = scale_resp;
+    if spent {
+        // Not the menu under the pointer either, at the press or the release.
+        actions.retain(|a| {
+            !matches!(
+                a,
+                Action::ChartMenu { .. }
+                    | Action::ScaleMenu(..)
+                    | Action::AlertMenu(..)
+                    | Action::CompareMenu(..)
+                    | Action::StudyMenu(..)
+            )
+        });
+    }
     actions
 }
 
@@ -2692,11 +2707,15 @@ fn auto_range(
     labels: &[(f64, f32, f32)],
     height: f32,
 ) -> (f64, f64) {
-    let (mut lo, mut hi) = if log {
-        (lo.max(1e-12).ln(), hi.max(1e-12).ln())
+    // One value at or below zero has no height on a log scale either.
+    let (lo, hi) = if log && lo <= 0.0 && hi - lo < 1e-12 {
+        let d = if lo == 0.0 { 1.0 } else { lo.abs() * 0.01 };
+        (lo - d, hi + d)
     } else {
         (lo, hi)
     };
+    let curve = Curve::of(log, lo, hi);
+    let (mut lo, mut hi) = (curve.t(lo), curve.t(hi));
     if hi - lo < 1e-12 {
         let d = if log {
             0.01
@@ -2717,7 +2736,7 @@ fn auto_range(
     let h = f64::from(height.max(1.0));
     let cap = 0.1;
     let (mut et, mut eb) = (0.0_f64, 0.0_f64);
-    let t = |v: f64| if log { v.max(1e-12).ln() } else { v };
+    let t = |v: f64| curve.t(v);
     for _ in 0..2 {
         let (mut nt, mut nb) = (0.0_f64, 0.0_f64);
         for &(v, up, down) in labels {
@@ -2737,7 +2756,7 @@ fn auto_range(
     }
     let span = (hi - lo) / (available - et - eb);
     let (lo, hi) = (lo - span * (bottom + eb), hi + span * (top + et));
-    if log { (lo.exp(), hi.exp()) } else { (lo, hi) }
+    (curve.inv(lo), curve.inv(hi))
 }
 
 /// A compared symbol's own scale over the main pane: fitted to what's in
@@ -2800,7 +2819,7 @@ fn own_study_ymap(chart: &Chart, s: &StudyView, x: &XMap, first: usize, last: us
 fn own_ymap(chart: &Chart, c: &super::Compare, first: usize, last: usize, rect: Rect) -> YMap {
     let n = chart.bars.len();
     let log = c.log;
-    let (lo, hi) = if c.scale.auto && n > 0 && first < n {
+    let (lo, hi) = if c.scale.fitting() && n > 0 && first < n {
         let (lo, hi) = (first..=last.min(n - 1))
             .filter_map(|j| c.close_at(chart.bars[j].time))
             .filter(|v| !log || *v > 0.0)
@@ -2920,7 +2939,28 @@ fn draw_compare_candles(p: &Painter, chart: &Chart, c: &super::Compare, y: &YMap
 
 /// Nice ticks for a log scale: a linear step chosen per decade.
 fn log_ticks(lo: f64, hi: f64, height: f32) -> (Vec<f64>, f64) {
-    let lo = lo.max(1e-12);
+    let curve = Curve::of(true, lo, hi);
+    if matches!(curve, Curve::Signed(_)) {
+        // Through zero: zero, then round values from the largest down,
+        // where there's room for them.
+        let most = lo.abs().max(hi.abs());
+        let top = most.log10().floor() as i32;
+        let y = |v: f64| (curve.t(v) - curve.t(lo)) / (curve.t(hi) - curve.t(lo)) * f64::from(height);
+        let mut out = vec![0.0];
+        for by in [1.0, 5.0, 2.0] {
+            for k in (top - 3..=top).rev() {
+                for v in [by * 10f64.powi(k), -by * 10f64.powi(k)] {
+                    if v >= lo && v <= hi && out.iter().all(|o| (y(v) - y(*o)).abs() >= 40.0) {
+                        out.push(v);
+                    }
+                }
+            }
+        }
+        let least = out.iter().filter(|v| **v != 0.0).fold(most, |a, v| a.min(v.abs()));
+        out.retain(|v| (lo..=hi).contains(v));
+        out.sort_by(f64::total_cmp);
+        return (out, least.max(1e-12));
+    }
     let (vals, step) = scale::price_ticks(lo, hi, height, 48.0);
     // Linear ticks crowd at the top on a log scale; thin them by spacing.
     let y = |v: f64| (v.ln() - lo.ln()) / (hi.ln() - lo.ln()) * height as f64;
@@ -4337,8 +4377,8 @@ fn trim_num(v: f64) -> String {
 }
 
 /// A paper line's tag at the left edge, and the × beside it.
-fn paper_geom(p: &Painter, l: &super::PaperLine, yy: f32, rect: Rect) -> (std::sync::Arc<egui::Galley>, Rect, Rect) {
-    let g = p.layout_no_wrap(l.label.clone(), egui::FontId::proportional(11.0), Color32::WHITE);
+fn paper_geom(p: &Painter, text: String, yy: f32, rect: Rect) -> (std::sync::Arc<egui::Galley>, Rect, Rect) {
+    let g = p.layout_no_wrap(text, egui::FontId::proportional(11.0), Color32::PLACEHOLDER);
     let tag = Rect::from_min_size(
         pos2(rect.left() + 8.0, yy - g.size().y / 2.0 - 2.0),
         g.size() + vec2(10.0, 4.0),
@@ -4349,7 +4389,7 @@ fn paper_geom(p: &Painter, l: &super::PaperLine, yy: f32, rect: Rect) -> (std::s
 
 /// The paper account's position (solid) and orders (dashed), with a tag
 /// at the left edge (drag an order's tag to move it; × cancels).
-fn draw_paper(p: &Painter, lines: &[super::PaperLine], drag: Option<(u64, f64)>, y: &YMap, rect: Rect) {
+fn draw_paper(p: &Painter, t: &Theme, lines: &[super::PaperLine], drag: Option<(u64, f64)>, y: &YMap, rect: Rect) {
     const BUY: Color32 = Color32::from_rgb(0x29, 0x62, 0xFF);
     const SELL: Color32 = Color32::from_rgb(0xF2, 0x36, 0x45);
     for l in lines {
@@ -4361,7 +4401,15 @@ fn draw_paper(p: &Painter, lines: &[super::PaperLine], drag: Option<(u64, f64)>,
         if yy < rect.top() || yy > rect.bottom() {
             continue;
         }
-        let c = if l.buy { BUY } else { SELL };
+        // A take profit is a gain and a stop loss a loss, whichever side
+        // the order is.
+        let c = match l.exit {
+            Some(e) if e.take_profit => t.up(),
+            Some(_) => t.down(),
+            None if l.buy => BUY,
+            None => SELL,
+        };
+        let ink = l.exit.map_or(Color32::WHITE, |_| paint::text_on(c));
         if l.position {
             p.hline(rect.x_range(), yy, Stroke::new(1.0, c));
         } else {
@@ -4372,24 +4420,24 @@ fn draw_paper(p: &Painter, lines: &[super::PaperLine], drag: Option<(u64, f64)>,
                 4.0,
             ));
         }
-        let (g, r, close) = paper_geom(p, l, yy, rect);
+        let (g, r, close) = paper_geom(p, l.text(price), yy, rect);
         p.rect_filled(r, CornerRadius::same(3), c);
-        p.galley(r.min + vec2(5.0, 2.0), g, Color32::WHITE);
+        p.galley(r.min + vec2(5.0, 2.0), g, ink);
         p.rect_filled(close, CornerRadius::same(3), c);
         let m = close.center();
         let s = 3.0;
-        let st = Stroke::new(1.4, Color32::WHITE);
+        let st = Stroke::new(1.4, ink);
         p.line_segment([m + vec2(-s, -s), m + vec2(s, s)], st);
         p.line_segment([m + vec2(-s, s), m + vec2(s, -s)], st);
         if drag.is_some_and(|(id, _)| Some(id) == l.order) {
             // The price it will move to, at the right edge.
-            let txt = p.layout_no_wrap(format!("{price}"), egui::FontId::proportional(11.0), Color32::WHITE);
+            let txt = p.layout_no_wrap(format!("{price}"), egui::FontId::proportional(11.0), ink);
             let pr = Rect::from_min_size(
                 pos2(rect.right() - txt.size().x - 14.0, yy - txt.size().y / 2.0 - 2.0),
                 txt.size() + vec2(10.0, 4.0),
             );
             p.rect_filled(pr, CornerRadius::same(3), c);
-            p.galley(pr.min + vec2(5.0, 2.0), txt, Color32::WHITE);
+            p.galley(pr.min + vec2(5.0, 2.0), txt, ink);
         }
     }
 }

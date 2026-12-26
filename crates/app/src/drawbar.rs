@@ -7,7 +7,7 @@ use crate::chart::draw::{
     Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool, Visibility,
 };
 use crate::chart::groups::Order;
-use crate::dialogs::color::color_button;
+use crate::dialogs::color::{color_button, color_button_tip};
 use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{tr, trc, trf};
 use crate::icons::ph;
@@ -95,6 +95,8 @@ impl App {
             .collect();
         let mut template = None;
         let mut order = None;
+        let write = self.chart_ui.draw.write == Some(id);
+        let mut wrote = self.chart_ui.draw.write.is_some() && !write;
         let bar = egui::Area::new(egui::Id::new("drawing-bar"))
             .order(egui::Order::Foreground)
             .pivot(egui::Align2::CENTER_TOP)
@@ -122,10 +124,19 @@ impl App {
                                     .color(t.text2),
                             );
                             w::vdivider(ui, &t);
-                            color_button(ui, &t, &mut edit.style.color);
+                            let mut color = edit.style.color;
+                            if color_button(ui, &t, &mut color) {
+                                edit.set_color(color);
+                            }
                             let fills = d.tool.two_colors();
                             if fills {
                                 color_button(ui, &t, &mut edit.style.fill);
+                            }
+                            if d.tool == Tool::Callout {
+                                let mut ink = edit.style.text_color.unwrap_or(Rgba::hex(0xFFFFFF));
+                                if color_button_tip(ui, &t, &mut ink, tr("Text colour")) {
+                                    edit.style.text_color = Some(ink);
+                                }
                             }
                             // Toggles and buttons as in the drawing toolbar.
                             let toggle = |ui: &mut egui::Ui, on: &mut bool, glyph: &str, tip: &str| {
@@ -142,7 +153,17 @@ impl App {
                                 width_and_line(ui, &t, &mut edit.style, BTN);
                             }
                             if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown | Tool::Callout) {
-                                let h = text_box(ui, &mut edit.text, 180.0).rect.height();
+                                let field = text_box(ui, &mut edit.text, 180.0);
+                                // Just placed: typed straight away. Asked for
+                                // until it has it (the bar's first frame only
+                                // measures it).
+                                if write && !field.has_focus() {
+                                    field.request_focus();
+                                    ui.ctx().request_repaint();
+                                } else if write {
+                                    wrote = true;
+                                }
+                                let h = field.rect.height();
                                 let h = h.clamp(BTN, TEXT_BOX_MOST);
                                 if h != tall {
                                     ui.data_mut(|m| m.insert_temp(text_tall, h));
@@ -381,6 +402,9 @@ impl App {
         } else {
             ctx.data_mut(|m| m.remove_temp::<u64>(vis_key));
         }
+        if wrote {
+            self.chart_ui.draw.write = None;
+        }
         if delete {
             self.delete_selected_drawing();
             return;
@@ -416,6 +440,10 @@ impl App {
                 self.reset_drawing_default(d.tool);
             }
             None => {}
+        }
+        // The next one of this kind starts this way.
+        if edit.style != d.style {
+            self.remember_drawing_style(d.tool, &edit.style);
         }
         if edit != d {
             self.edit_drawing(id, |x| *x = edit);
@@ -527,7 +555,7 @@ impl App {
                 if color != was_color {
                     // The fill keeps its own see-through amount.
                     let alpha = d.style.fill.a() as u32;
-                    d.style.color = color;
+                    d.set_color(color);
                     d.style.fill = Rgba((color.0 & 0xFFFF_FF00) | alpha);
                 }
                 d.locked = locked;
@@ -748,7 +776,7 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
                     let mut place = style.text_at(tool);
                     ui.horizontal(|ui| {
                         let mut color = style.text_color();
-                        if color_button(ui, t, &mut color) {
+                        if color_button_tip(ui, t, &mut color, tr("Text colour")) {
                             style.text_color = Some(color);
                         }
                         text_size(ui, &mut style.font);
