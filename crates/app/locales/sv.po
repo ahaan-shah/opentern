@@ -914,6 +914,9 @@ msgstr "Tillbaka till {home}"
 msgid "Back up automatically"
 msgstr "Säkerhetskopiera automatiskt"
 
+msgid "Back-click"
+msgstr "Bakåtklick"
+
 msgid "Background"
 msgstr "Bakgrund"
 
@@ -3079,6 +3082,9 @@ msgstr "Glöm"
 msgid "Forward one bar"
 msgstr "Framåt en stapel"
 
+msgid "Forward-click"
+msgstr "Framåtklick"
+
 #, message
 msgid "Found files: {0}"
 msgstr "Hittade filer: {0}"
@@ -3764,6 +3770,9 @@ msgstr "Nyckel-ID"
 
 msgid "Keyboard shortcuts"
 msgstr "Kortkommandon"
+
+msgid "Keys or a mouse button"
+msgstr "Tangenter eller en musknapp"
 
 msgid "King's Birthday"
 msgstr "Kungens födelsedag"

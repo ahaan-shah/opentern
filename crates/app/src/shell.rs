@@ -1747,11 +1747,14 @@ impl App {
         self.chart_ui.draw.place_now = false;
         let finished = self.chart_ui.draw.finished;
         // A drawing tool stays picked until another is (or Esc), unless
-        // Settings → Drawings says back to the cursor; zooming and measuring
-        // are always one go, as on TradingView.
+        // Settings → Drawings says back to the cursor; Measure too. Zooming
+        // is always one go, as on TradingView.
         if finished
-            && (matches!(self.layout.tool, Tool::Zoom | Tool::Measure)
-                || (self.back_to_cursor && self.layout.tool.is_drawing() && !self.layout.tool.is_brush()))
+            && (self.layout.tool == Tool::Zoom
+                || (self.back_to_cursor
+                    && (self.layout.tool == Tool::Measure
+                        || (self.layout.tool.is_drawing() && !self.layout.tool.is_brush()))))
+            || std::mem::take(&mut self.chart_ui.draw.leave)
         {
             self.layout.tool = Tool::Cross;
         }

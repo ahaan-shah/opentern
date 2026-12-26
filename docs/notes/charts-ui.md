@@ -730,8 +730,10 @@ needs its greeting in `greeting.py` (a test says so). Stills: `whatsnew:christma
   cross or Esc. The left toolbar's pencil ("Stay in drawing mode", after the
   magnet) is the same switch as Settings → Drawings → After drawing
   (`App::set_after_drawing`): TradingView has it there and people expect it (the
-  maintainer, 30 Nov 2026, bringing it back). Zoom and Measure are always one
-  go (a done measure stays until the next click). They're in no toolbar group
+  maintainer, 30 Nov 2026, bringing it back). Measure follows it too (Dec 2026, issue #163): kept, the
+  next click or drag starts a new measure and a right-click puts it away
+  (`DrawUi::leave`) instead of opening the chart's menu; not kept, a done measure
+  stays until the next click. Zoom is always one go. They're in no toolbar group
   (`Tool::group` is None): counted as Cursors' they took the cross's slot
   (issue #63); `App::group_tool` ignores such saved picks.
 - Both floating bars ask `App::charts_on_screen` before drawing.
@@ -770,6 +772,12 @@ needs its greeting in `greeting.py` (a test says so). Stills: `whatsnew:christma
   "!" whose tooltip names the other; pressing them runs the one the user set
   (`Keymap::action`). Rows have no gaps (lines sit midway); their rule stops at a
   gutter on the right holding the pencil and, once changed, a reset.
+- **Mouse buttons** (Dec 2026, issue #164): `keys::Click` (middle, back, forward, with
+  modifiers) sits beside an action's keys (`Keymap::clicks`, stored as `mouse:<action>`),
+  recorded by the same pencil; Delete and Reset take both off. It only works on the
+  chart (a middle-click closes tabs elsewhere): `chart::ui` leaves it in
+  `ChartUi::click` and `App::shortcuts` runs it next frame. A drag isn't a click, so a
+  middle-drag still pans. Not for the Editor's shortcuts or the hold keys.
 - **Held keys while drawing** (Dec 2026, issue #80, as on TradingView): `keys::Hold`
   (`Magnet`, "Hold for magnet", default Ctrl/Cmd; `Straight`, default Shift), each a single modifier
   (`keys::Mod`) kept with the chords as `hold:magnet` / `hold:straight`. The sheet lists

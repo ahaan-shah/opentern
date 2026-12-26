@@ -914,6 +914,9 @@ msgstr "{home}に戻る"
 msgid "Back up automatically"
 msgstr "自動でバックアップ"
 
+msgid "Back-click"
+msgstr "戻るボタン"
+
 msgid "Background"
 msgstr "背景"
 
@@ -3079,6 +3082,9 @@ msgstr "削除"
 msgid "Forward one bar"
 msgstr "1本進める"
 
+msgid "Forward-click"
+msgstr "進むボタン"
+
 #, message
 msgid "Found files: {0}"
 msgstr "ファイルを検索しました: {0}"
@@ -3764,6 +3770,9 @@ msgstr "キーID"
 
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
+
+msgid "Keys or a mouse button"
+msgstr "キーまたはマウスボタン"
 
 msgid "King's Birthday"
 msgstr "国王誕生日"

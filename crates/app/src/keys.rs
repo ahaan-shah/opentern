@@ -8,6 +8,10 @@
 //! actions here: typing to search, a number for the interval, "/", the
 //! arrows, Delete, Esc, Shift-drag to measure and the agent panel's keys.
 //!
+//! An action can have a mouse button as well (`Click`: middle, back or
+//! forward, modifiers or not), kept beside its keys as `mouse:<action>`. It
+//! works on the chart, as a middle-click closes tabs elsewhere.
+//!
 //! The Editor's (`Ed`) are changed here too, but they're a world of their
 //! own: they work in the Editor only, so they share keys with the app's
 //! without a clash (Ctrl W closes a file there, a workspace elsewhere), and
@@ -15,7 +19,7 @@
 
 use crate::chart::draw::Tool;
 use crate::i18n::nt;
-use egui::{Key, Modifiers};
+use egui::{Key, Modifiers, PointerButton};
 use opentern_core::Store;
 use std::collections::HashMap;
 
@@ -503,24 +507,25 @@ impl Chord {
     }
 
     fn words(self, cmd: &str, key: impl Fn(Key) -> &'static str) -> String {
-        let mut out = Vec::new();
-        if self.ctrl {
-            out.push("Control");
-        }
-        if self.command {
-            out.push(cmd);
-        }
-        if self.alt {
-            out.push("Alt");
-        }
-        if self.shift {
-            out.push("Shift");
-        }
+        let mut out = self.held_words(cmd);
         out.push(key(self.key));
         if let Some(k) = self.then {
             out.extend([cmd, key(k)]);
         }
         out.join(" ")
+    }
+
+    /// The modifiers, in the order they're written.
+    fn held_words(self, cmd: &str) -> Vec<&str> {
+        [
+            (self.ctrl, "Control"),
+            (self.command, cmd),
+            (self.alt, "Alt"),
+            (self.shift, "Shift"),
+        ]
+        .into_iter()
+        .filter_map(|(on, word)| on.then_some(word))
+        .collect()
     }
 
     /// Whether pressing `key` is this (its first part). A sign can need
@@ -571,6 +576,55 @@ impl Chord {
     }
 }
 
+/// A mouse button with modifiers, given to an action. Left and right keep
+/// their jobs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Click {
+    button: PointerButton,
+    /// Only its modifiers count (the key is always the same).
+    held: Chord,
+}
+
+impl Click {
+    const BUTTONS: [(PointerButton, &'static str); 3] = [
+        (PointerButton::Middle, nt!("Middle-click")),
+        (PointerButton::Extra1, nt!("Back-click")),
+        (PointerButton::Extra2, nt!("Forward-click")),
+    ];
+
+    /// `None` for the left and right buttons.
+    pub fn new(button: PointerButton, m: Modifiers) -> Option<Click> {
+        Click::BUTTONS.iter().any(|(b, _)| *b == button).then(|| Click {
+            button,
+            held: Chord::new(Key::A, m),
+        })
+    }
+
+    /// The one clicked this frame (pressed and let go without a drag).
+    pub fn made(i: &egui::InputState) -> Option<Click> {
+        let (b, _) = Click::BUTTONS.iter().find(|(b, _)| i.pointer.button_clicked(*b))?;
+        Click::new(*b, i.modifiers)
+    }
+
+    fn parse(s: &str) -> Option<Click> {
+        let (held, name) = s.rsplit_once(' ').unwrap_or(("", s));
+        let (button, _) = Click::BUTTONS.into_iter().find(|(_, n)| *n == name)?;
+        let held = Chord::parse(&format!("{held} A"))?;
+        Some(Click { button, held })
+    }
+
+    fn words(self, cmd: &str) -> String {
+        let mut out = self.held.held_words(cmd);
+        out.extend(Click::BUTTONS.iter().find(|(b, _)| *b == self.button).map(|(_, n)| *n));
+        out.join(" ")
+    }
+
+    /// As shown, a word for each keycap (each still to translate).
+    pub fn label(self) -> String {
+        self.words(if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" })
+    }
+}
+
 /// The shortcuts in use: the defaults with the user's changes.
 #[derive(Clone, Debug, Default)]
 pub struct Keymap {
@@ -578,24 +632,31 @@ pub struct Keymap {
     changed: HashMap<Action, Option<Chord>>,
     /// Changed hold keys (`None` = taken off).
     holds: HashMap<Hold, Option<Mod>>,
+    /// Mouse buttons, beside the keys (there are none by default).
+    clicks: HashMap<Action, Click>,
 }
 
 impl Keymap {
     pub fn load(store: &Store) -> Keymap {
         let mut changed = HashMap::new();
         let mut holds = HashMap::new();
+        let mut clicks = HashMap::new();
         if let Some(j) = store.value(STORE_KEY)
             && let Ok(map) = serde_json::from_str::<HashMap<String, String>>(&j)
         {
             for (id, chord) in map {
-                if let Some(h) = Hold::ALL.into_iter().find(|h| h.id() == id) {
+                if let Some(id) = id.strip_prefix("mouse:") {
+                    if let (Some(a), Some(c)) = (Action::from_id(id), Click::parse(&chord)) {
+                        clicks.insert(a, c);
+                    }
+                } else if let Some(h) = Hold::ALL.into_iter().find(|h| h.id() == id) {
                     holds.insert(h, Mod::parse(&chord));
                 } else if let Some(a) = Action::from_id(&id) {
                     changed.insert(a, Chord::parse(&chord));
                 }
             }
         }
-        Keymap { changed, holds }
+        Keymap { changed, holds, clicks }
     }
 
     pub fn save(&self, store: &mut Store) {
@@ -607,6 +668,11 @@ impl Keymap {
                 self.holds
                     .iter()
                     .map(|(h, m)| (h.id().to_string(), m.map(|m| m.text().to_string()).unwrap_or_default())),
+            )
+            .chain(
+                self.clicks
+                    .iter()
+                    .map(|(a, c)| (format!("mouse:{}", a.id()), c.words("Ctrl"))),
             )
             .collect();
         if let Ok(j) = serde_json::to_string(&map)
@@ -670,6 +736,30 @@ impl Keymap {
                 .find(|a| !self.is_default(*a))
                 .unwrap_or(first),
         )
+    }
+
+    /// The mouse button an action has, if any.
+    pub fn click(&self, a: Action) -> Option<Click> {
+        self.clicks.get(&a).copied()
+    }
+
+    /// Gives `a` a mouse button (or none); its keys stay.
+    pub fn set_click(&mut self, a: Action, c: Option<Click>) {
+        match c {
+            Some(c) => self.clicks.insert(a, c),
+            None => self.clicks.remove(&a),
+        };
+    }
+
+    /// The action a mouse button does; the replay's only while one runs.
+    pub fn click_action(&self, c: Click, replaying: bool) -> Option<Action> {
+        Action::all().find(|a| self.click(*a) == Some(c) && (replaying || !Action::REPLAY.contains(a)))
+    }
+
+    /// The other actions with the same mouse button as `a`.
+    pub fn click_clashes(&self, a: Action) -> Vec<Action> {
+        let Some(c) = self.click(a) else { return Vec::new() };
+        Action::all().filter(|b| *b != a && self.click(*b) == Some(c)).collect()
     }
 
     /// The other actions with the same keys as `a`.
@@ -755,6 +845,7 @@ impl Keymap {
             return;
         }
         self.set(a, a.default_chord());
+        self.set_click(a, None);
     }
 }
 
@@ -941,9 +1032,71 @@ mod in_the_app {
     fn record(d: &mut Driver, name: &str, key: Key, modifiers: Modifiers) {
         edit(d, name);
         assert!(d.app.settings.as_ref().unwrap().recording.is_some(), "waiting for keys");
-        assert!(d.texts().iter().any(|s| s == tr("Press keys")));
+        let texts = [tr("Keys or a mouse button"), tr("Press keys")];
+        assert!(d.texts().iter().any(|s| texts.contains(&s.as_str())));
         press(d, key, modifiers);
         assert!(d.app.settings.as_ref().unwrap().recording.is_none(), "done");
+    }
+
+    fn mouse(d: &mut Driver, p: egui::Pos2, button: PointerButton, modifiers: Modifiers) {
+        d.move_to(p);
+        for pressed in [true, false] {
+            // (A frame's modifiers are the driver's.)
+            d.mods = modifiers;
+            d.frame(vec![Event::PointerButton {
+                pos: p,
+                button,
+                pressed,
+                modifiers,
+            }]);
+        }
+        d.mods = Modifiers::NONE;
+        d.frame(vec![]);
+    }
+
+    /// Issue #164: a mouse button beside an action's keys.
+    #[test]
+    fn a_mouse_button_works_on_the_chart_beside_the_keys() {
+        let mut d = Driver::new("keys-mouse");
+        let measure = Action::Tool(Tool::Measure);
+        let chart = d.at(0.5, 0.5);
+        d.app.open_settings(Cat::Shortcuts);
+        d.frame(vec![]);
+        let keys = d.app.keys.chord(Action::Snapshot);
+        edit(&mut d, "Save a snapshot");
+        mouse(&mut d, chart, PointerButton::Extra1, Modifiers::ALT);
+        assert!(d.app.settings.as_ref().unwrap().recording.is_none(), "taken");
+        assert_eq!(d.app.keys.chord(Action::Snapshot), keys, "its keys stay");
+        let back = Click::new(PointerButton::Extra1, Modifiers::ALT);
+        assert_eq!(d.app.keys.click(Action::Snapshot), back);
+        assert_eq!(Keymap::load(&d.app.store).click(Action::Snapshot), back, "and kept");
+        assert!(on_row(&mut d, "Save a snapshot", tr("Back-click")).is_some());
+        // Reset takes it off.
+        let reset = on_row(&mut d, "Save a snapshot", crate::icons::ph::ARROW_COUNTER_CLOCKWISE).expect("a reset");
+        d.click(reset);
+        assert_eq!(d.app.keys.click(Action::Snapshot), None);
+
+        let middle = Click::new(PointerButton::Middle, Modifiers::NONE);
+        d.app.keys.set_click(measure, middle);
+        // Settings has the chart's place: nothing happens there.
+        mouse(&mut d, chart, PointerButton::Middle, Modifiers::NONE);
+        d.app.settings = None;
+        d.frame(vec![]);
+        assert_eq!(d.app.layout.tool, Tool::Cross);
+        mouse(&mut d, chart, PointerButton::Middle, Modifiers::SHIFT);
+        assert_eq!(d.app.layout.tool, Tool::Cross, "not with Shift");
+        mouse(&mut d, chart, PointerButton::Middle, Modifiers::NONE);
+        assert_eq!(d.app.layout.tool, Tool::Measure);
+        // Off the chart it's free for what's there.
+        d.app.pick_tool(Tool::Cross);
+        mouse(&mut d, egui::pos2(4.0, 4.0), PointerButton::Middle, Modifiers::NONE);
+        assert_eq!(d.app.layout.tool, Tool::Cross);
+        // Two on one button are both marked; left and right can't be given.
+        d.app.keys.set_click(Action::Alert, middle);
+        assert_eq!(d.app.keys.click_clashes(measure), [Action::Alert]);
+        assert_eq!(Click::new(PointerButton::Primary, Modifiers::NONE), None);
+        assert_eq!(Click::new(PointerButton::Secondary, Modifiers::NONE), None);
+        assert_eq!(d.app.panics, 0);
     }
 
     #[test]

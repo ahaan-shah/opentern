@@ -914,6 +914,9 @@ msgstr "Назад: {home}"
 msgid "Back up automatically"
 msgstr "Резервное копирование"
 
+msgid "Back-click"
+msgstr "Щелчок «Назад»"
+
 msgid "Background"
 msgstr "Фон"
 
@@ -3079,6 +3082,9 @@ msgstr "Забыть"
 msgid "Forward one bar"
 msgstr "Вперёд на один бар"
 
+msgid "Forward-click"
+msgstr "Щелчок «Вперёд»"
+
 #, message
 msgid "Found files: {0}"
 msgstr "Найдены файлы: {0}"
@@ -3764,6 +3770,9 @@ msgstr "ID ключа"
 
 msgid "Keyboard shortcuts"
 msgstr "Горячие клавиши"
+
+msgid "Keys or a mouse button"
+msgstr "Клавиши или кнопка мыши"
 
 msgid "King's Birthday"
 msgstr "День рождения короля"

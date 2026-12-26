@@ -59,6 +59,8 @@ pub struct DrawUi {
     /// A one-point tool's shortcut was pressed: place it at the pointer
     /// now, as TradingView does (Alt+V draws a vertical line there).
     pub place_now: bool,
+    /// A right-click put the Measure tool away: back to the cross.
+    pub leave: bool,
 }
 
 /// A quick measure between two points; `done` once the second is set.
@@ -97,6 +99,10 @@ impl DrawUi {
 
     pub fn measure(&self) -> Option<Measure> {
         self.measure
+    }
+
+    pub fn cancel_measure(&mut self) {
+        self.measure = None;
     }
 
     /// Shows a finished measure (for screenshots).
@@ -212,9 +218,10 @@ pub fn handle(
     let span = (y.hi - y.lo).abs();
 
     // ---- the quick measure: the Measure tool, or Shift with the cross.
-    // Click, then click (or drag); the next click clears it. The Measure
-    // tool is one go, as on TradingView: once a measure is done it hands
-    // back to the cross (`finished`), the measure staying until that click.
+    // Click, then click (or drag). The Measure tool stays while "Stay in
+    // drawing mode" is on (the next click or drag starts a new measure);
+    // else it hands back to the cross (`finished`), the measure staying
+    // until the next click clears it. Shift is always one go.
     let tool_measure = tools.tool == Tool::Measure;
     let shift = ui.input(|i| i.modifiers.shift);
     let active = du.measure.is_some_and(|m| !m.done);
@@ -236,13 +243,13 @@ pub fn handle(
         {
             m.b = anchor_at(chart, p);
         }
-        if resp.drag_started()
+        if resp.drag_started_by(egui::PointerButton::Primary)
             && let Some(p) = origin
         {
             let a = anchor_at(chart, p);
             du.measure = Some(Measure { a, b: a, done: false });
         }
-        if resp.drag_stopped()
+        if resp.drag_stopped_by(egui::PointerButton::Primary)
             && let Some(m) = du.measure.as_mut()
         {
             m.done = true;
@@ -258,11 +265,8 @@ pub fn handle(
                     m.done = true;
                     du.finished = tool_measure;
                 }
-                Some(_) => {
-                    du.measure = None;
-                    du.finished = tool_measure;
-                }
-                None => {
+                Some(_) if !tool_measure => du.measure = None,
+                _ => {
                     du.measure = Some(Measure {
                         a: at,
                         b: at,

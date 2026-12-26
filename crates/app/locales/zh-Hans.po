@@ -914,6 +914,9 @@ msgstr "返回 {home}"
 msgid "Back up automatically"
 msgstr "自动备份"
 
+msgid "Back-click"
+msgstr "后退键单击"
+
 msgid "Background"
 msgstr "背景"
 
@@ -3079,6 +3082,9 @@ msgstr "移除"
 msgid "Forward one bar"
 msgstr "前进一根 K 线"
 
+msgid "Forward-click"
+msgstr "前进键单击"
+
 #, message
 msgid "Found files: {0}"
 msgstr "已查找文件：{0}"
@@ -3764,6 +3770,9 @@ msgstr "密钥 ID"
 
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
+
+msgid "Keys or a mouse button"
+msgstr "按键或鼠标按钮"
 
 msgid "King's Birthday"
 msgstr "国王诞辰"

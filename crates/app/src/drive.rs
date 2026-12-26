@@ -3780,13 +3780,43 @@ mod formula_tests {
         assert!(d.app.chart_ui.draw.measure().is_none());
     }
 
-    /// The Measure tool is one go (issue #63): a measure by drag or by two
+    /// With "Stay in drawing mode" on, Measure stays in hand (issue #163):
+    /// the next click or drag starts afresh, a right-click puts it away.
+    #[test]
+    fn measure_stays_in_drawing_mode_until_a_right_click() {
+        let mut d = Driver::new("measure-stays");
+        d.pick(Tool::Measure);
+        d.drag(d.at(0.3, 0.6), d.at(0.6, 0.3));
+        assert_eq!(d.app.layout.tool, Tool::Measure);
+        let first = d.app.chart_ui.draw.measure().expect("a measure");
+        assert!(first.done);
+        // One click starts the next, a second one ends it.
+        d.click(d.at(0.4, 0.4));
+        let next = d.app.chart_ui.draw.measure().expect("a new measure");
+        assert!(!next.done && next.a.t != first.a.t);
+        d.click(d.at(0.7, 0.6));
+        assert!(d.app.chart_ui.draw.measure().is_some_and(|m| m.done));
+        // So does a drag.
+        d.drag(d.at(0.2, 0.3), d.at(0.5, 0.5));
+        let last = d.app.chart_ui.draw.measure().expect("another");
+        assert!(last.done && last.a.t < next.a.t);
+        d.right_click(d.at(0.5, 0.5));
+        d.frame(vec![]);
+        assert_eq!(d.app.layout.tool, Tool::Cross);
+        assert!(d.app.chart_ui.draw.measure().is_none());
+        assert!(d.app.chart_menu.is_none(), "no menu on the way out");
+        d.right_click(d.at(0.5, 0.5));
+        assert!(d.app.chart_menu.is_some(), "the cross has its menu");
+    }
+
+    /// With it off, Measure is one go (issue #63): a measure by drag or by two
     /// clicks hands back to the cross and stays until the next click. Neither
     /// it nor Zoom takes the cross's place on the toolbar, and a tool from a
     /// group's list (Date and price range) lights that group's button.
     #[test]
     fn measure_is_one_go_and_keeps_the_cross_in_place() {
         let mut d = Driver::new("measure-tool");
+        d.app.back_to_cursor = true;
         for two_clicks in [false, true] {
             d.app.pick_tool(Tool::Measure);
             let (a, b) = (d.at(0.3, 0.6), d.at(0.6, 0.3));

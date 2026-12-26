@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Mouse buttons as shortcuts** (issue #164): in Settings → Keyboard shortcuts, click the pencil and press the middle, back or forward button, with Ctrl, Alt or Shift if you like. It works on the chart, beside the action's keys. Thanks to depaled for this and the next one.
+
+### Changed
+- **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
+
 ## 0.4.1 (2026-12-26)
 
 The Screener can keep itself up to date, one layout can be open in several workspaces, charts and replays go straight to a date, and alerts can be quiet or snoozed. Your own intervals stay in the menu, and Pine scripts see a longer interval's whole history.

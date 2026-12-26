@@ -103,6 +103,8 @@ fn interval_menu_open(ctx: &egui::Context) -> Option<u64> {
 /// Interaction state that isn't worth saving.
 pub struct ChartUi {
     pub draw: super::drawing_ui::DrawUi,
+    /// A mouse button for a shortcut, clicked on the chart (`App::shortcuts`).
+    pub(crate) click: Option<crate::keys::Click>,
     pub(crate) input_markers: InputMarkers,
     /// Where the main pane was last frame (the drawing toolbar sits on it).
     pub main_rect: Rect,
@@ -142,6 +144,7 @@ impl Default for ChartUi {
     fn default() -> Self {
         ChartUi {
             draw: Default::default(),
+            click: None,
             input_markers: Default::default(),
             main_rect: Rect::NOTHING,
             hover_index: None,
@@ -955,6 +958,7 @@ fn show_as(
         && chart.style.alert_lines
         && !paper_used
         && !tools.tool.is_drawing()
+        && tools.tool != super::draw::Tool::Measure
         && !cui.draw.busy()
         && let Some(g) = geos.first()
     {
@@ -1004,6 +1008,7 @@ fn show_as(
         && n > 0
         && !choosing
         && !tools.tool.is_drawing()
+        && tools.tool != super::draw::Tool::Measure
         && !cui.draw.busy()
         && cui.paper_drag.is_none()
         && cui.alert_drag.is_none()
@@ -1098,7 +1103,18 @@ fn show_as(
             pane.scale.hi = hi;
         }
     }
-    if interactive
+    // A mouse button given to a shortcut; `App::shortcuts` runs it.
+    if interactive && !choosing && plot_resp.contains_pointer() {
+        cui.click = ui.input(crate::keys::Click::made).or(cui.click);
+        if cui.click.is_some() {
+            ui.ctx().request_repaint();
+        }
+    }
+    if interactive && tools.tool == super::draw::Tool::Measure && plot_resp.secondary_clicked() {
+        // Puts the Measure tool away, measure and all, instead of the menu.
+        cui.draw.cancel_measure();
+        cui.draw.leave = true;
+    } else if interactive
         && plot_resp.secondary_clicked()
         && !alert_used
         && let Some(p) = plot_resp.interact_pointer_pos()

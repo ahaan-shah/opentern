@@ -914,6 +914,9 @@ msgstr "Zurück zu {home}"
 msgid "Back up automatically"
 msgstr "Automatisch sichern"
 
+msgid "Back-click"
+msgstr "Zurück-Klick"
+
 msgid "Background"
 msgstr "Hintergrund"
 
@@ -3079,6 +3082,9 @@ msgstr "Vergessen"
 msgid "Forward one bar"
 msgstr "Einen Balken vor"
 
+msgid "Forward-click"
+msgstr "Vorwärts-Klick"
+
 #, message
 msgid "Found files: {0}"
 msgstr "Dateien gefunden: {0}"
@@ -3764,6 +3770,9 @@ msgstr "Schlüssel-ID"
 
 msgid "Keyboard shortcuts"
 msgstr "Tastenkürzel"
+
+msgid "Keys or a mouse button"
+msgstr "Tasten oder Maustaste"
 
 msgid "King's Birthday"
 msgstr "King's Birthday"

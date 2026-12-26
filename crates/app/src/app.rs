@@ -3313,6 +3313,18 @@ impl App {
     /// TradingView's keys: start typing for symbol search, `/` for
     /// indicators, Alt+R to reset the chart.
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
+        // A mouse button clicked on the chart (last frame), a text field
+        // with the keyboard or not.
+        if let Some(c) = self.chart_ui.click.take()
+            && self.modal.is_none()
+            && self.settings.is_none()
+            && !self.asks_to_leave()
+            && !self.desks.building
+            && let Some(a) = self.keys.click_action(c, self.chart.replaying())
+        {
+            self.run_shortcut(ctx, a);
+            return;
+        }
         if self.modal.is_none()
             && self.study_menu.is_none()
             && ctx.input(|i| i.key_pressed(egui::Key::Escape))

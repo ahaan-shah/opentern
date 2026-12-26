@@ -914,6 +914,9 @@ msgstr "{home} पर वापस जाएं"
 msgid "Back up automatically"
 msgstr "अपने आप बैकअप लें"
 
+msgid "Back-click"
+msgstr "बैक-क्लिक"
+
 msgid "Background"
 msgstr "पृष्ठभूमि"
 
@@ -3079,6 +3082,9 @@ msgstr "भूल जाएँ"
 msgid "Forward one bar"
 msgstr "एक बार आगे"
 
+msgid "Forward-click"
+msgstr "फ़ॉरवर्ड-क्लिक"
+
 #, message
 msgid "Found files: {0}"
 msgstr "फ़ाइलें मिलीं: {0}"
@@ -3764,6 +3770,9 @@ msgstr "कुंजी आईडी"
 
 msgid "Keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट"
+
+msgid "Keys or a mouse button"
+msgstr "कुंजियाँ या माउस बटन"
 
 msgid "King's Birthday"
 msgstr "राजा का जन्मदिन"

@@ -1273,6 +1273,22 @@ impl App {
             ui.ctx().request_repaint();
             let events = ui.input(|i| i.events.clone());
             for e in events {
+                // A mouse button goes beside the keys (not the Editor's: it
+                // works on the chart).
+                if let egui::Event::PointerButton {
+                    button,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = e
+                    && !matches!(a, Action::Editor(_))
+                    && let Some(c) = crate::keys::Click::new(button, modifiers)
+                {
+                    self.keys.set_click(a, Some(c));
+                    self.keys.save(&mut self.store);
+                    *recording = None;
+                    break;
+                }
                 let egui::Event::Key {
                     key,
                     pressed: true,
@@ -1293,6 +1309,9 @@ impl App {
                     _ => continue,
                 };
                 self.keys.set(a, new);
+                if new.is_none() {
+                    self.keys.set_click(a, None);
+                }
                 self.keys.save(&mut self.store);
                 *recording = None;
                 break;
@@ -1400,7 +1419,10 @@ impl App {
         let waiting = *recording == Some(a);
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::hover());
         let line = row_text(ui, t, r, icon, tr(a.name()));
-        let clashes = self.keys.clashes(a);
+        let key_clashes = self.keys.clashes(a);
+        let click_clashes = self.keys.click_clashes(a);
+        let mut clashes = key_clashes.clone();
+        clashes.extend(click_clashes.iter().filter(|b| !key_clashes.contains(b)));
         let keys_end = line.right() - 4.0;
         let cy = r.center().y;
 
@@ -1422,21 +1444,36 @@ impl App {
             }
             // The modifiers held so far, then a pulsing slot for the key.
             let pulse = 0.5 + 0.5 * ((now * 4.0).sin() as f32);
-            let slot = waiting_slot(ui, t, keys_end, cy, pulse);
+            let mouse = !matches!(a, Action::Hold(_) | Action::Editor(_));
+            let text = if mouse {
+                tr("Keys or a mouse button")
+            } else {
+                tr("Press keys")
+            };
+            let slot = waiting_slot(ui, t, text, keys_end, cy, pulse);
             let left = keycaps(ui, t, slot.left() - CAP_GAP, cy, &words.join(" "), Cap::Lit);
             Rect::from_min_max(pos2(left, slot.top()), slot.max)
         } else {
             let label = self.keys.label(a);
             let end = keys_end - mark_w;
-            if label.is_empty() {
+            let click = self.keys.click(a);
+            if label.is_empty() && click.is_none() {
                 let g = ui.painter().layout_no_wrap("—".into(), theme::regular(14.0), t.text3);
                 let at = pos2(end - g.size().x - 6.0, cy - g.size().y / 2.0);
                 let rect = Rect::from_min_size(at, g.size());
                 ui.painter().galley(at, g, t.text3);
                 rect
             } else {
-                let style = if clashes.is_empty() { Cap::Plain } else { Cap::Clash };
-                let left = keycaps(ui, t, end, cy, &label, style);
+                let style = |c: &[Action]| if c.is_empty() { Cap::Plain } else { Cap::Clash };
+                let mut left = end;
+                // The mouse button last, a wider gap before it.
+                if let Some(c) = click {
+                    left = keycaps(ui, t, left, cy, &c.label(), style(&click_clashes));
+                }
+                if !label.is_empty() {
+                    let right = if click.is_some() { left - 14.0 } else { left };
+                    left = keycaps(ui, t, right, cy, &label, style(&key_clashes));
+                }
                 Rect::from_min_max(pos2(left, cy - CAP_H / 2.0), pos2(end, cy + CAP_H / 2.0))
             }
         };
@@ -1459,7 +1496,7 @@ impl App {
         let edit = ui.interact(edit_r, ui.id().with(("edit", a)), Sense::click());
         let edit = w::tool_button_look(ui, t, edit, ph::PENCIL_SIMPLE, trc("button", "Change"), waiting);
         let mut reset = false;
-        if !self.keys.is_default(a) {
+        if !self.keys.is_default(a) || self.keys.click(a).is_some() {
             let rr = ui.interact(reset_r, ui.id().with(("reset", a)), Sense::click());
             reset = w::tool_button_look(ui, t, rr, ph::ARROW_COUNTER_CLOCKWISE, tr("Reset"), false).clicked();
         }
@@ -1589,10 +1626,10 @@ fn keycaps(ui: &Ui, t: &Theme, right: f32, cy: f32, keys: &str, style: Cap) -> f
 }
 
 /// The slot waiting for a key: an accent-edged keycap that pulses, with
-/// "Press keys" in it. Ends at `right`.
-fn waiting_slot(ui: &Ui, t: &Theme, right: f32, cy: f32, pulse: f32) -> Rect {
+/// `text` in it. Ends at `right`.
+fn waiting_slot(ui: &Ui, t: &Theme, text: &str, right: f32, cy: f32, pulse: f32) -> Rect {
     let p = ui.painter();
-    let g = p.layout_no_wrap(tr("Press keys").to_string(), theme::medium(13.5), t.accent);
+    let g = p.layout_no_wrap(text.to_string(), theme::medium(13.5), t.accent);
     let w = g.size().x + 26.0;
     let cap = Rect::from_min_size(pos2(right - w, cy - CAP_H / 2.0), vec2(w, CAP_H));
     p.rect_filled(
