@@ -249,6 +249,12 @@ impl<K: Clone + PartialEq + Send + Sync + 'static> List<K> {
             }
         }
         let owned = own.as_ref().is_some_and(|o| o.id == id);
+        // Undo the list only claims since this frame went to the app's own
+        // (`claims` runs first): not a second one here.
+        let claim_now = Claim {
+            undo: claim.undo && own.as_ref().is_some_and(|o| o.claim.undo),
+            ..claim
+        };
         if let Some(o) = own.as_mut().filter(|o| o.id == id) {
             o.pass = pass;
             o.claim = claim;
@@ -258,7 +264,7 @@ impl<K: Clone + PartialEq + Send + Sync + 'static> List<K> {
             let events = ui.input_mut(|i| {
                 let mut taken = Vec::new();
                 i.events.retain(|e| {
-                    let mine = wanted(claim, e);
+                    let mine = wanted(claim_now, e);
                     if mine {
                         taken.push(e.clone());
                     }

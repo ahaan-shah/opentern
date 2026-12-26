@@ -882,6 +882,9 @@ fn show_as(
     };
     let plot_resp = ui.interact(plot_all, Id::new(("chart-plot", chart.id)), plot_sense);
     let choosing = chart.replay.as_ref().is_some_and(|r| r.selecting);
+    let spent = cui
+        .draw
+        .right_click_cancels(ui, interactive && ui.rect_contains_pointer(full));
     let markers_used = cui.input_markers.drag(
         ui,
         chart,
@@ -1083,7 +1086,7 @@ fn show_as(
     {
         cui.input_markers.select(None);
     }
-    if plot_resp.dragged() && !markers_used && !drawing_used && !paper_used && !plus_used && !alert_used {
+    if plot_resp.dragged() && !spent && !markers_used && !drawing_used && !paper_used && !plus_used && !alert_used {
         let d = plot_resp.drag_delta();
         chart.view.right -= (d.x / chart.view.bar_w) as f64;
         // Dragging vertically pans the price only once autoscale is off
@@ -1110,7 +1113,7 @@ fn show_as(
             ui.ctx().request_repaint();
         }
     }
-    if interactive && tools.tool == super::draw::Tool::Measure && plot_resp.secondary_clicked() {
+    if interactive && !spent && tools.tool == super::draw::Tool::Measure && plot_resp.secondary_clicked() {
         // Puts the Measure tool away, measure and all, instead of the menu.
         cui.draw.cancel_measure();
         cui.draw.leave = true;
@@ -2516,6 +2519,19 @@ fn show_as(
         actions.push(Action::ConfirmStudyInputs);
     }
     let _ = scale_resp;
+    if spent {
+        // Not the menu under the pointer either, at the press or the release.
+        actions.retain(|a| {
+            !matches!(
+                a,
+                Action::ChartMenu { .. }
+                    | Action::ScaleMenu(..)
+                    | Action::AlertMenu(..)
+                    | Action::CompareMenu(..)
+                    | Action::StudyMenu(..)
+            )
+        });
+    }
     actions
 }
 

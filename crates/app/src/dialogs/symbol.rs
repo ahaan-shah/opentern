@@ -828,7 +828,7 @@ impl SymbolSearch {
             app.remember_symbol(&s);
             match self.purpose {
                 Pick::Chart => {
-                    app.open_symbol_synced(s);
+                    app.open_symbol_by_hand(s);
                     app.show_picked();
                 }
                 Pick::Watchlist => app.add_to_watchlist(s),

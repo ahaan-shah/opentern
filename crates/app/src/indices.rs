@@ -2431,7 +2431,7 @@ impl App {
             if !def.ready() {
                 self.indices.chart_when_ready = Some(t);
             } else if def.id() != self.chart.symbol.id {
-                self.open_symbol_synced(def.symbol());
+                self.open_symbol_by_hand(def.symbol());
             }
         }
     }
@@ -2493,7 +2493,7 @@ impl App {
             .cloned()
         {
             self.indices.chart_when_ready = None;
-            self.open_symbol_synced(def.symbol());
+            self.open_symbol_by_hand(def.symbol());
         }
         let rect = ui.available_rect_before_wrap();
         let list_w = 210.0_f32.min(rect.width() * 0.3);
@@ -2723,7 +2723,7 @@ impl App {
                 .filter(|d| d.ready())
                 .map(IndexDef::symbol);
             match ready {
-                Some(s) => self.open_symbol_synced(s),
+                Some(s) => self.open_symbol_by_hand(s),
                 None => self.indices.chart_when_ready = Some(ticker.clone()),
             }
             self.indices.open = Some(ticker);
@@ -3153,7 +3153,7 @@ impl App {
                 if let Some(d) = self.indices.by_ticker(&ticker).cloned() {
                     self.indices.compare = false;
                     self.indices.open = Some(ticker);
-                    self.open_symbol_synced(d.symbol());
+                    self.open_symbol_by_hand(d.symbol());
                 }
             }
             Some(Click::Toggle(id)) => {

@@ -1461,6 +1461,12 @@ impl App {
     pub fn open_symbol(&mut self, symbol: Symbol) {
         crate::diag::crumb(format!("symbol {}", symbol.id));
         self.save_drawings(true);
+        self.last_style_edit = None;
+        // Undo's steps are about the symbol that goes. (One the user
+        // changed keeps them: `App::change_symbol_by_hand`.)
+        if self.chart.symbol.id != symbol.id {
+            self.chart.take_history();
+        }
         let tf = self.chart.tf;
         self.chart.reset_series(symbol, tf);
         self.chart_ui.draw = Default::default();

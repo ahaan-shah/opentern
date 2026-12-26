@@ -72,8 +72,18 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   price (`draw::TimeMap` interpolates between bars and extrapolates past the ends).
   Magnet, lock/hide all, remove menu, Eraser, Zoom (drag a range).
 - Select, move (body or handles), Delete, Esc, undo/redo (Ctrl+Z/Y, top bar buttons),
+  right-click while placing (`DrawUi::right_click_cancels`: at the press, tool back to the
+  cursor, and the whole click is spent, `DrawUi::spent`, so no menu opens on the release),
   floating toolbar (colours, width, style, text, extend, labels, lock, "use this style
   for new drawings" → templates kind `drawing`, name = `Tool::key()`).
+- **What Ctrl+Z covers** (issue #166): one history per chart (`chart::Step`) of drawings,
+  price alerts moved on the chart, and symbols the user changed (`Step::Symbol`, a
+  `Crossing`: the symbol left and the drawing steps made on it, which wait while the chart
+  is elsewhere). Only `multi::open_symbol_by_hand` / `change_symbol_by_hand` record one: the
+  agent, layouts, workspaces and turning sync on don't. Charts moved by one change share its
+  `change` number and go back together (`cross_symbols`); one that has moved on since stays.
+  The watchlist's own undo has Ctrl+Z only while its change is newer than the last symbol
+  change (`undo_waits`). Text fields keep their own.
 - **Fib levels** (retracement and extension) are `DrawStyle::levels` (value, colour, on);
   empty means `FibLevel::standard(tool)`, so older drawings and the standard set store
   nothing. Edited in the bar's Levels panel (`drawbar.rs`, an `Area` under the bar, not a

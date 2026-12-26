@@ -546,9 +546,12 @@ impl App {
         // reach the other charts on the symbol before this one takes over.
         self.save_drawings_now();
         let Some(mut s) = self.slots[i].take() else { return };
+        // A right-click that brought us here cancelled it (issue #166).
+        let dropped = self.chart_ui.draw.in_hand();
         self.chart_ui.draw.cancel();
         self.study_menu = None;
         self.swap_slot(&mut s);
+        self.chart_ui.draw.dropped_elsewhere = dropped;
         self.slots[self.active] = Some(s);
         self.active = i;
         if self.multi.maximized.is_some() {
@@ -939,8 +942,45 @@ impl App {
         self.layout.overview = false;
         let failed = matches!(self.chart.status, Status::Offline(_) | Status::Error(_));
         if self.chart.symbol.id != symbol.id || failed {
-            self.open_symbol_synced(symbol);
+            self.open_symbol_by_hand(symbol);
         }
+    }
+
+    /// `open_symbol_synced` for a symbol the user picked: a step Ctrl+Z
+    /// goes back over (issue #166), one for all the charts it moves. What
+    /// changes symbols by itself (the agent, a layout, sync being turned
+    /// on) doesn't go through here.
+    pub(crate) fn open_symbol_by_hand(&mut self, symbol: opentern_core::Symbol) {
+        self.layout.overview = false;
+        let change = crate::chart::new_session_id();
+        if self.multi.sync.symbol {
+            self.each_chart(|a| a.change_symbol_by_hand(change, symbol.clone()));
+        } else {
+            self.change_symbol_by_hand(change, symbol);
+        }
+    }
+
+    fn change_symbol_by_hand(&mut self, change: u64, symbol: opentern_core::Symbol) {
+        let from = self.chart.symbol.clone();
+        // (A blank chart has nothing to go back to.)
+        if from.id.is_empty() || from.id == symbol.id {
+            return self.open_symbol(symbol);
+        }
+        let left = self.chart.drawings.clone();
+        let history = self.chart.take_history();
+        self.open_symbol(symbol);
+        self.chart.changed_symbol(history, change, from, left);
+    }
+
+    /// Undo (`back`) or redo of symbol change `change`, on every chart it
+    /// moved that hasn't gone elsewhere since.
+    pub(crate) fn cross_symbols(&mut self, back: bool, change: u64) {
+        self.each_chart(|a| {
+            if let Some((c, history)) = a.chart.cross(back, change) {
+                a.open_symbol(c.symbol.clone());
+                a.chart.crossed(c, history);
+            }
+        });
     }
 
     /// Applies a symbol to the active chart, and to all of them when the

@@ -59,8 +59,14 @@ pub struct DrawUi {
     /// A one-point tool's shortcut was pressed: place it at the pointer
     /// now, as TradingView does (Alt+V draws a vertical line there).
     pub place_now: bool,
-    /// A right-click put the Measure tool away: back to the cross.
+    /// A right-click put the tool away: back to the cross.
     pub leave: bool,
+    /// A right-click cancelled what was in hand; the whole click is spent
+    /// on that (no menu, no pan) until the button is up again. Whether the
+    /// left button was down too, as in the middle of a freehand line.
+    spent: Option<bool>,
+    /// What another chart had in hand was dropped as this one was pressed.
+    pub(crate) dropped_elsewhere: bool,
 }
 
 /// A quick measure between two points; `done` once the second is set.
@@ -120,6 +126,42 @@ impl DrawUi {
         }
         self.zoom_from = None;
         self.boxing = None;
+    }
+
+    /// Something is started and not finished: a drawing, a measure, a
+    /// zoom or a selection box.
+    pub(crate) fn in_hand(&self) -> bool {
+        self.placing.is_some()
+            || self.zoom_from.is_some()
+            || self.boxing.is_some()
+            || self.measure.is_some_and(|m| !m.done)
+    }
+
+    /// A right-click (`on` this chart) cancels what is in hand, at the
+    /// press, and puts the tool away as Esc does (issue #166). Whether the
+    /// click is spent on that: the chart's menus stay shut for all of it.
+    pub(crate) fn right_click_cancels(&mut self, ui: &Ui, on: bool) -> bool {
+        use egui::PointerButton::{Primary, Secondary};
+        let elsewhere = std::mem::take(&mut self.dropped_elsewhere);
+        let (pressed, right, left) = ui.input(|i| {
+            let held = |b| i.pointer.button_down(b) || i.pointer.button_released(b);
+            (i.pointer.button_pressed(Secondary), held(Secondary), held(Primary))
+        });
+        if on && pressed && (elsewhere || self.in_hand()) {
+            self.placing = None;
+            self.clicks = 0;
+            self.zoom_from = None;
+            self.boxing = None;
+            self.measure = self.measure.filter(|m| m.done);
+            self.leave = true;
+            self.spent = Some(left);
+        } else if let Some(with_left) = self.spent
+            && !right
+            && !(with_left && left)
+        {
+            self.spent = None;
+        }
+        self.spent.is_some()
     }
 
     /// Selects just this drawing (or nothing).
@@ -198,6 +240,9 @@ pub fn handle(
     rect: Rect,
 ) -> bool {
     du.finished = false;
+    if du.spent.is_some() {
+        return true;
+    }
     if resp.is_pointer_button_down_on() {
         du.held = None;
     }
@@ -284,10 +329,10 @@ pub fn handle(
 
     // ---- zoom: drag a range
     if tools.tool == Tool::Zoom {
-        if resp.drag_started() {
+        if resp.drag_started_by(egui::PointerButton::Primary) {
             du.zoom_from = origin;
         }
-        if resp.drag_stopped()
+        if resp.drag_stopped_by(egui::PointerButton::Primary)
             && let (Some(a), Some(b)) = (du.zoom_from.take(), resp.interact_pointer_pos())
         {
             let (i0, i1) = (x.index(a.x.min(b.x)), x.index(a.x.max(b.x)));
@@ -301,11 +346,12 @@ pub fn handle(
     }
 
     // ---- placing a new drawing
+    // (With the left button: a right-click cancels, `right_click_cancels`.)
     if tools.tool.is_drawing() {
+        let started = resp.drag_started_by(egui::PointerButton::Primary);
+        let stopped = resp.drag_stopped_by(egui::PointerButton::Primary);
         if tools.tool.is_brush() {
-            if resp.drag_started()
-                && let Some(p) = origin
-            {
+            if started && let Some(p) = origin {
                 let a = anchor_at(chart, p);
                 let mut d = draw::start(
                     chart.next_drawing_id(),
@@ -318,7 +364,7 @@ pub fn handle(
                 d.pts.truncate(1);
                 du.placing = Some(d);
             }
-            if resp.dragged()
+            if resp.dragged_by(egui::PointerButton::Primary)
                 && let (Some(p), Some(d)) = (press, du.placing.as_mut())
             {
                 let a = geo(chart, x, y, rect).anchor(p);
@@ -327,7 +373,7 @@ pub fn handle(
                     d.pts.push(a);
                 }
             }
-            if resp.drag_stopped() {
+            if stopped {
                 finish(chart, du);
             }
             return true;
@@ -367,8 +413,8 @@ pub fn handle(
             }
         }
         // A click (or the start/end of a drag) places a point.
-        let place = resp.clicked() || resp.drag_started() || (resp.drag_stopped() && du.placing.is_some());
-        let at = if resp.drag_started() { origin } else { press.or(pointer) };
+        let place = resp.clicked() || started || (stopped && du.placing.is_some());
+        let at = if started { origin } else { press.or(pointer) };
         if place && let Some(p) = at {
             let a = anchor_at(chart, p);
             match du.placing.as_mut() {
@@ -399,7 +445,7 @@ pub fn handle(
                     );
                     // A drag that ends where it started is just a click.
                     let same = d.pts.len() >= 2 && d.pts[d.pts.len() - 2] == a;
-                    if !(resp.drag_stopped() && same) {
+                    if !(stopped && same) {
                         if let Some(last) = d.pts.last_mut() {
                             *last = a;
                         }

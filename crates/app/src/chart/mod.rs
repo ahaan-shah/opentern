@@ -486,20 +486,49 @@ pub struct Chart {
     pub replay: Option<replay::Replay>,
 }
 
-/// One step in a chart's undo history: its drawings as they were, or a
-/// price alert's price before it was moved on the chart.
+/// One step in a chart's undo history: its drawings as they were, a
+/// price alert's price before it was moved on the chart, or the symbol
+/// before the user changed it.
 #[derive(Clone, Debug)]
 enum Step {
     Drawings(Vec<draw::Drawing>),
     AlertPrice(i64, f64),
+    Symbol(Box<Crossing>),
+}
+
+/// A symbol change the user made, as undo (or redo) goes back over it. The
+/// steps under it are the other symbol's, those over it this one's.
+#[derive(Clone, Debug)]
+pub struct Crossing {
+    /// Shared by the charts one change moved (symbol sync), so one undo
+    /// takes them all back.
+    change: u64,
+    /// The symbol on the other side, with its drawings as they were left:
+    /// steps on them only hold while they are still so.
+    pub symbol: Symbol,
+    left: Vec<draw::Drawing>,
+    /// Steps on the other side that were there to take the other way.
+    aside: Vec<Step>,
+    at: std::time::Instant,
+}
+
+/// A chart's undo and redo steps, while its symbol changes.
+#[derive(Default)]
+pub struct History {
+    undo: Vec<Step>,
+    redo: Vec<Step>,
 }
 
 /// What an undo or redo step was. An alert's price is for the app to set
-/// (alerts aren't the chart's); drawings are already back.
+/// (alerts aren't the chart's), and so is a symbol; drawings are already
+/// back.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Undone {
     Drawings,
     AlertPrice(i64, f64),
+    /// The symbol change with this id (`App::cross_symbols`), still in the
+    /// history until each chart it moved has crossed it.
+    Symbol(u64),
 }
 
 /// An active price alert drawn on the chart.
@@ -2736,6 +2765,9 @@ impl Chart {
     /// handed to the app, which sets it and calls `kept_alert` with the
     /// price it replaced, for redo.
     pub fn undo(&mut self) -> Option<Undone> {
+        if let Some(Step::Symbol(c)) = self.undo.last() {
+            return Some(Undone::Symbol(c.change));
+        }
         match self.undo.pop()? {
             Step::Drawings(prev) => {
                 self.redo
@@ -2744,11 +2776,15 @@ impl Chart {
                 Some(Undone::Drawings)
             }
             Step::AlertPrice(id, price) => Some(Undone::AlertPrice(id, price)),
+            Step::Symbol(c) => Some(Undone::Symbol(c.change)),
         }
     }
 
     /// One step forward again, the same way as `undo`.
     pub fn redo(&mut self) -> Option<Undone> {
+        if let Some(Step::Symbol(c)) = self.redo.last() {
+            return Some(Undone::Symbol(c.change));
+        }
         match self.redo.pop()? {
             Step::Drawings(next) => {
                 self.undo
@@ -2757,6 +2793,7 @@ impl Chart {
                 Some(Undone::Drawings)
             }
             Step::AlertPrice(id, price) => Some(Undone::AlertPrice(id, price)),
+            Step::Symbol(c) => Some(Undone::Symbol(c.change)),
         }
     }
 
@@ -2779,11 +2816,100 @@ impl Chart {
         !self.redo.is_empty()
     }
 
-    /// Swaps in another symbol's drawings (history doesn't carry over).
+    /// Shows `list` instead (another chart on the symbol changed them, or
+    /// the symbol did). Steps on the drawings that were here are gone;
+    /// symbol changes and what lies beyond them stay.
     pub fn set_drawings(&mut self, list: Vec<draw::Drawing>) {
-        self.drawings = list;
-        self.undo.clear();
-        self.redo.clear();
+        if self.drawings != list {
+            self.drawings = list;
+            self.forget_drawing_steps();
+        }
+    }
+
+    fn forget_drawing_steps(&mut self) {
+        for steps in [&mut self.undo, &mut self.redo] {
+            let here = steps
+                .iter()
+                .rposition(|s| matches!(s, Step::Symbol(_)))
+                .map_or(0, |k| k + 1);
+            let mut k = 0;
+            steps.retain(|s| {
+                k += 1;
+                k <= here || !matches!(s, Step::Drawings(_))
+            });
+        }
+    }
+
+    /// Takes the undo and redo steps out while the symbol changes (they'd
+    /// be about another symbol's drawings otherwise).
+    pub fn take_history(&mut self) -> History {
+        History {
+            undo: std::mem::take(&mut self.undo),
+            redo: std::mem::take(&mut self.redo),
+        }
+    }
+
+    /// The user changed the symbol from `symbol`, whose drawings were
+    /// `left`: its history comes back with that as its last step.
+    pub fn changed_symbol(&mut self, history: History, change: u64, symbol: Symbol, left: Vec<draw::Drawing>) {
+        self.undo = history.undo;
+        self.push_step(Step::Symbol(Box::new(Crossing {
+            change,
+            symbol,
+            left,
+            aside: Vec::new(),
+            at: std::time::Instant::now(),
+        })));
+    }
+
+    /// When the last thing there is to undo is a symbol change: when it was
+    /// made.
+    pub fn symbol_changed_at(&self) -> Option<std::time::Instant> {
+        match self.undo.last()? {
+            Step::Symbol(c) => Some(c.at),
+            _ => None,
+        }
+    }
+
+    /// Going back over symbol change `change` (or forward again): its step
+    /// and the history without it, for `crossed` once the other symbol is
+    /// open. None when this chart isn't on the side to cross from: it
+    /// didn't change then, or has changed since.
+    pub fn cross(&mut self, back: bool, change: u64) -> Option<(Crossing, History)> {
+        let steps = if back { &mut self.undo } else { &mut self.redo };
+        let k = steps.iter().rposition(|s| matches!(s, Step::Symbol(_)))?;
+        if !matches!(&steps[k], Step::Symbol(c) if c.change == change) {
+            return None;
+        }
+        // Another chart was undone: what was done here since waits on this
+        // side of the change, for when it comes back.
+        let over = steps.split_off(k + 1);
+        let Some(Step::Symbol(c)) = steps.pop() else {
+            return None;
+        };
+        let mut c = *c;
+        let here = Crossing {
+            change,
+            symbol: self.symbol.clone(),
+            left: self.drawings.clone(),
+            aside: over,
+            at: c.at,
+        };
+        let mut h = self.take_history();
+        let other = if back { &mut h.redo } else { &mut h.undo };
+        other.push(Step::Symbol(Box::new(here)));
+        other.append(&mut c.aside);
+        Some((c, h))
+    }
+
+    /// The symbol `cross` went to is open, with its drawings.
+    pub fn crossed(&mut self, c: Crossing, h: History) {
+        (self.undo, self.redo) = (h.undo, h.redo);
+        // Changed meanwhile (another chart, another workspace): the steps
+        // on them would bring back something else.
+        if self.drawings != c.left {
+            self.forget_drawing_steps();
+        }
     }
 
     /// Scrolls to the latest bar and puts every scale back on auto.
@@ -2796,6 +2922,8 @@ impl Chart {
     }
 }
 
+#[cfg(test)]
+mod undo_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

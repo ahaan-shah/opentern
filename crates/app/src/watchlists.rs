@@ -19,6 +19,7 @@ use crate::tip::Tip;
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::Symbol;
 use serde::{Deserialize, Serialize};
+use std::time::Instant;
 
 /// One row of a list: a section header or a symbol.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -190,8 +191,8 @@ const UNDOS: usize = 50;
 /// Keeps `u` for Ctrl+Z.
 fn keep_undo(ctx: &egui::Context, u: Undo) {
     ctx.data_mut(|d| {
-        let all = d.get_temp_mut_or_default::<Vec<Undo>>(state_id("undo"));
-        all.push(u);
+        let all = d.get_temp_mut_or_default::<Vec<(Undo, Instant)>>(state_id("undo"));
+        all.push((u, Instant::now()));
         if all.len() > UNDOS {
             all.remove(0);
         }
@@ -214,8 +215,16 @@ pub(crate) fn take_keys(ctx: &egui::Context) {
 /// that's open, so a cleared one waits for its own.
 fn take_undo(ui: &Ui, mine: impl Fn(&Undo) -> bool) -> Option<Undo> {
     ui.data_mut(|d| {
-        let all = d.get_temp_mut_or_default::<Vec<Undo>>(state_id("undo"));
-        all.iter().rposition(mine).map(|k| all.remove(k))
+        let all = d.get_temp_mut_or_default::<Vec<(Undo, Instant)>>(state_id("undo"));
+        all.iter().rposition(|(u, _)| mine(u)).map(|k| all.remove(k).0)
+    })
+}
+
+/// When the change `take_undo` would take was made.
+fn undo_waits(ui: &Ui, mine: impl Fn(&Undo) -> bool) -> Option<Instant> {
+    ui.data_mut(|d| {
+        let all = d.get_temp_mut_or_default::<Vec<(Undo, Instant)>>(state_id("undo"));
+        all.iter().rev().find(|(u, _)| mine(u)).map(|(_, at)| *at)
     })
 }
 
@@ -1233,9 +1242,21 @@ impl App {
         };
         // ↑ ↓ walk the symbols (skipping headers), Enter opens one;
         // Delete removes, Ctrl+Z puts it back.
+        // It has the keys right after a click on a symbol: Ctrl+Z is the
+        // list's only for a change of its own, made after the last symbol
+        // change (else the chart goes back to the symbol before).
+        let importing = view.is_none() && self.list_import.as_ref().is_some_and(|i| i.list() == list.id);
+        let flags = self.flags.clone();
+        let own = |u: &Undo| match u {
+            Undo::Removed(id, ..) | Undo::Cleared(id, _) | Undo::Imported(id, _) => view.is_none() && *id == list.id,
+            // A colour's list closes with its last flag.
+            Undo::Unflagged(_, f) => view == Some(*f) || !flags.iter().any(|x| x.flag == *f),
+        };
+        let undo =
+            importing || undo_waits(ui, own).is_some_and(|at| self.chart.symbol_changed_at().is_none_or(|s| at > s));
         let claim = crate::listnav::Claim {
             delete: true,
-            undo: true,
+            undo,
             ..Default::default()
         };
         let (mut keys, nav) =
@@ -1268,17 +1289,10 @@ impl App {
                 keep_undo(ui.ctx(), u);
             }
         }
-        let importing = view.is_none() && self.list_import.as_ref().is_some_and(|i| i.list() == list.id);
         if nav.undo && importing {
             acts.push(Act::StopImport(list.id));
         } else if nav.undo
-            && let Some(u) = take_undo(ui, |u| match u {
-                Undo::Removed(id, ..) | Undo::Cleared(id, _) | Undo::Imported(id, _) => {
-                    view.is_none() && *id == list.id
-                }
-                // A colour's list closes with its last flag.
-                Undo::Unflagged(_, f) => view == Some(*f) || !self.flags.iter().any(|x| x.flag == *f),
-            })
+            && let Some(u) = take_undo(ui, own)
         {
             acts.push(Act::Undo(u));
         }
