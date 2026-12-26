@@ -54,6 +54,9 @@ pub const ROWS_KEY: &str = "workspaces";
 pub struct Rows {
     pub current: usize,
     pub list: Vec<Row>,
+    /// `Workspaces::last_layout`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_layout: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -129,7 +132,11 @@ pub fn migrate(store: &mut opentern_core::Store, open: i64) -> Option<Rows> {
         }
         if id == open {
             let current = list.iter().position(|r| r.layout == id).unwrap_or(0);
-            rows = Some(Rows { current, list });
+            rows = Some(Rows {
+                current,
+                list,
+                last_layout: None,
+            });
         }
     }
     rows
@@ -140,6 +147,9 @@ pub struct Workspaces {
     pub current: usize,
     /// Bumped on any change worth saving (switch, add, close, rename, move).
     pub changed: u64,
+    /// The saved layout last shown in it: what a new workspace opens on,
+    /// also from an Untitled one.
+    pub(crate) last_layout: Option<i64>,
     /// Closed ones, newest last, with where they were.
     closed: Vec<(usize, Ws)>,
     /// The pill being renamed, and its text so far.
@@ -168,6 +178,7 @@ impl Default for Workspaces {
             list: vec![Ws::default()],
             current: 0,
             changed: 0,
+            last_layout: None,
             closed: Vec::new(),
             renaming: None,
             dragging: None,
@@ -188,6 +199,11 @@ impl Workspaces {
         row.list[0].saved = Some(state);
         row.list[0].layout_name = tr("Untitled").to_string();
         row
+    }
+
+    /// The chat that was open with it (`Work::chat`).
+    pub(crate) fn chat(&self) -> Option<u64> {
+        self.list.get(self.current)?.work.as_ref()?.chat
     }
 
     /// Every workspace, the closed ones too.
@@ -262,6 +278,7 @@ impl App {
         Rows {
             current: self.ws.current,
             list,
+            last_layout: self.last_layout(),
         }
     }
 
@@ -332,7 +349,11 @@ impl App {
     /// none is left.
     pub(crate) fn install_rows(&mut self, rows: Rows) -> bool {
         let Some(row) = self.read_rows(rows) else { return false };
+        let chat = row.chat();
         self.show_row(row);
+        if let Some(id) = chat {
+            self.claude.show_chat(id);
+        }
         true
     }
 
@@ -340,6 +361,7 @@ impl App {
     /// Says which ones can't be read, so call it once for a row.
     pub(crate) fn read_rows(&mut self, rows: Rows) -> Option<Workspaces> {
         let mut current = rows.current;
+        let last_layout = rows.last_layout;
         let mut list: Vec<Ws> = Vec::new();
         let mut unreadable = Vec::new();
         for (k, r) in rows.list.into_iter().enumerate() {
@@ -392,6 +414,7 @@ impl App {
         Some(Workspaces {
             current: current.min(list.len() - 1),
             list,
+            last_layout,
             ..Workspaces::default()
         })
     }
@@ -542,28 +565,68 @@ impl App {
     }
 
     /// Ctrl+T: a new workspace at the end of the row, for whatever the desk
-    /// is for: a blank chart (typing picks its symbol) with the files and
-    /// the chat there were, or on a desk without charts, none open yet.
+    /// is for: the layout last used, on the symbols it was last on, with the
+    /// files there were (the maintainer, 26 Dec 2026, issue #168; New layout
+    /// makes it a blank chart), or on a desk without charts, no files open
+    /// yet. The chat stays. A desk with no saved layout gives a blank chart.
     pub fn new_workspace(&mut self) {
-        self.add_blank_workspace();
+        let last = self.last_layout().filter(|_| self.desk_has_charts());
+        match last.and_then(|id| self.another_on(id)) {
+            Some(w) => self.add_workspace_with(w),
+            None => self.add_blank_workspace(),
+        }
+    }
+
+    /// The saved layout last used on this desk: the one shown, else the one
+    /// before it, else (a row saved before this was kept) the last changed.
+    fn last_layout(&self) -> Option<i64> {
+        let all = self.store.layouts();
+        let there = |id: &i64| all.iter().any(|l| l.id == *id);
+        let shown = (!self.untitled()).then_some(self.layout_id);
+        shown.or(self.ws.last_layout).filter(there).or_else(|| {
+            let here = self.layouts_here();
+            here.iter().max_by_key(|l| l.updated).map(|l| l.id)
+        })
+    }
+
+    /// One more workspace on saved layout `id`, as it is now where it's open
+    /// (unsaved changes too), else as it was saved. None: it can't be read.
+    fn another_on(&self, id: i64) -> Option<Ws> {
+        let layout_name = self.store.layouts().iter().find(|l| l.id == id)?.name.clone();
+        let saved = || parse_layout(&self.store.layout_json(id).ok().flatten()?);
+        let (state, clean) = if id == self.layout_id {
+            (self.layout_state().for_another(), self.layout_clean.clone())
+        } else if let Some(l) = self.layout_open_elsewhere(id) {
+            (l, saved().map(|s| crate::layouts::comparable(&s)))
+        } else {
+            (saved()?.for_another(), None)
+        };
+        Some(Ws {
+            name: None,
+            saved: Some(state),
+            layout_id: id,
+            layout_name,
+            clean,
+            work: Some(self.work_now()),
+        })
     }
 
     /// A new workspace at the end of the row with `symbol`'s chart (a
-    /// watchlist row's Open in new workspace); the one shown before keeps
-    /// its charts.
+    /// watchlist row's Open in new workspace, an alert's chart), on the
+    /// layout last used; the one shown before keeps its charts.
     pub fn open_in_new_workspace(&mut self, symbol: opentern_core::Symbol) {
-        self.add_blank_workspace();
-        self.open_symbol(symbol);
+        self.new_workspace();
+        self.open_symbol_synced(symbol);
         self.show_chart();
     }
 
     /// Adds and shows a workspace with the throwaway Untitled layout.
-    fn add_blank_workspace(&mut self) {
+    pub(crate) fn add_blank_workspace(&mut self) {
         let mut layout = self.blank_state();
         // (The panels stay as they are: from here on they're its own.)
         let mut work = Work {
             panels: self.work_now().panels,
-            ..Work::clean()
+            ..Work::default()
         };
         if self.desk_has_charts() {
             work = self.work_now();
@@ -838,7 +901,9 @@ impl App {
         };
         let has = |p| self.desk_tree().is_some_and(|n| n.has(p));
         let file = work.file.filter(|_| has(crate::desk::Piece::Tab(Tab::Editor)));
-        let chat = work.chat.filter(|_| has(crate::desk::Piece::Widget(Widget::Claude)));
+        // (The chat is the window's, whichever workspace is shown.)
+        let chat = self.claude.chat_shown();
+        let chat = chat.filter(|_| has(crate::desk::Piece::Widget(Widget::Claude)));
         let name = match file {
             Some(f) => self.editor.title_of(&f),
             None => self.claude.title_of(chat?)?.to_string(),
@@ -1377,6 +1442,62 @@ mod tests {
         d.app.new_workspace();
         assert_eq!(d.app.ws.list.len(), 4);
         assert_eq!(d.app.ws.current, 3, "the new one, at the end");
+    }
+
+    /// It opens on the layout last used, on the symbols that was on there,
+    /// and from then on on its own; from an Untitled one too, and after a
+    /// restart. New layout makes it a blank one.
+    #[test]
+    fn new_workspaces_open_on_the_last_layout() {
+        let mut d = crate::drive::Driver::new("ws-last-layout");
+        let eth = opentern_core::starter_watchlist().remove(1);
+        let main = d.app.layout_id;
+        d.app.save_layout_now();
+        let state = d.app.layout_state();
+        let (swing, _) = d.app.create_layout_with("Swing".into(), &state).unwrap();
+        d.app.load_layout(swing);
+        d.app.add_study(opentern_series::builtins::by_id("rsi").unwrap());
+        let (first, studies) = (d.app.chart.symbol.id.clone(), d.app.chart.studies.len());
+        assert_ne!(first, eth.id);
+
+        d.app.new_workspace();
+        d.frame(vec![]);
+        assert_eq!((d.app.layout_id, d.app.layout_name.as_str()), (swing, "Swing"));
+        assert_eq!(d.app.chart.symbol.id, first);
+        assert_eq!(d.app.chart.studies.len(), studies);
+        d.app.open_symbol(eth.clone());
+        d.app.switch_workspace(0);
+        assert_eq!(d.app.chart.symbol.id, first, "each on its own symbol");
+
+        // Starting from nothing: New layout, not asked about anything.
+        d.app.new_workspace();
+        d.app.new_layout();
+        assert!(matches!(d.app.modal, Some(crate::dialogs::Modal::Symbol(_))));
+        d.app.modal = None;
+        assert!(d.app.untitled() && d.app.chart.symbol.id.is_empty() && d.app.chart.studies.is_empty());
+        // And from there, the layout before it.
+        d.app.new_workspace();
+        assert_eq!(d.app.layout_id, swing);
+        d.app.switch_workspace(2);
+        assert!(d.app.untitled());
+        d.app.open_symbol(eth.clone());
+
+        d.app.on_exit_for_tests();
+        let dir = d.dir.clone();
+        std::mem::forget(d);
+        let mut d = crate::drive::Driver::open(dir);
+        assert!(d.app.untitled());
+        d.app.load_layout(main);
+        d.app.new_layout();
+        d.app.modal = None;
+        d.app.new_workspace();
+        assert_eq!(d.app.layout_id, main, "the last one shown, not the last one made");
+        // A symbol opened in one of its own has the layout's setup.
+        d.app.load_layout(swing);
+        d.app.open_in_new_workspace(eth.clone());
+        assert_eq!((d.app.layout_id, &d.app.chart.symbol.id), (swing, &eth.id));
+        assert_eq!(d.app.chart.studies.len(), studies);
+        assert_eq!(d.app.panics, 0);
     }
 
     #[test]

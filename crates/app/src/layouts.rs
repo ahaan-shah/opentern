@@ -347,7 +347,8 @@ impl App {
         let others = self.layouts_here();
         let mut open = None;
         let mut delete = None;
-        if others.len() > 1 {
+        // (Only the one that's open: nothing to pick.)
+        if others.iter().any(|l| l.id != self.layout_id) {
             w::menu_rule(ui, t);
             w::menu_heading(ui, t, tr("OPEN LAYOUT"));
             for l in others.iter() {
@@ -444,6 +445,38 @@ mod step_tests {
         d.app.step_layout(-1);
         assert_eq!(d.app.layout_id, second);
     }
+    /// The menu lists the saved layouts when there's one to go to: from an
+    /// Untitled one, even the only one (issue #168).
+    #[test]
+    fn the_only_saved_layout_can_be_opened_again() {
+        let mut d = crate::drive::Driver::new("layout-only-one");
+        let main = d.app.layout_id;
+        d.app.rename_layout("Main one");
+        assert_eq!(d.app.layouts_here().len(), 1);
+        let heading = crate::i18n::tr("OPEN LAYOUT");
+        let open_menu = |d: &mut crate::drive::Driver, name: &str| {
+            d.frame(vec![]);
+            let bar = d.text_rects(&format!("{name}  {}", super::ph::CARET_DOWN));
+            d.click(bar.first().expect("the layout button").center());
+            d.frame(vec![]);
+        };
+        open_menu(&mut d, "Main one");
+        assert!(d.text_rect("THIS LAYOUT").is_some(), "the menu");
+        assert!(d.text_rect(heading).is_none(), "it's the one that's open");
+        d.key(egui::Key::Escape, egui::Modifiers::NONE);
+        d.frame(vec![]);
+
+        d.app.new_layout();
+        d.app.modal = None;
+        assert!(d.app.untitled());
+        open_menu(&mut d, "Untitled");
+        assert!(d.text_rect(heading).is_some());
+        let row = d.text_rect("Main one").expect("its row").center();
+        d.click(row);
+        d.frame(vec![]);
+        assert_eq!(d.app.layout_id, main);
+    }
+
     /// With Autosave off, a change is kept only by Save layout: leaving
     /// the layout drops it.
     #[test]
@@ -515,17 +548,16 @@ mod step_tests {
         assert_eq!(again.app.chart.drawings.len(), 2);
     }
 
-    /// A new workspace has the throwaway Untitled layout: what's put on it
+    /// A blank workspace has the throwaway Untitled layout: what's put on it
     /// stays with the workspace (also after a restart) without making a
     /// layout, until it's saved as one.
     #[test]
-    fn new_workspaces_are_untitled_until_saved() {
+    fn blank_workspaces_are_untitled_until_saved() {
         let mut d = crate::drive::Driver::new("layout-untitled");
         let first = d.app.layout_id;
         line(&mut d, 0.5);
         let layouts = d.app.store.layouts().len();
-        d.app.new_workspace();
-        d.app.modal = None;
+        d.app.add_blank_workspace();
         assert!(d.app.untitled());
         assert!(d.app.chart.drawings.is_empty());
         let eth = opentern_core::starter_watchlist().remove(1);
@@ -725,11 +757,11 @@ mod step_tests {
         assert!(!d.app.layout_unsaved(), "saved");
     }
 
-    /// New workspaces start in the app's look (Settings → Chart), EXT
+    /// New layouts start in the app's look (Settings → Chart), EXT
     /// included; a template starred in an older version stands in until
     /// that page is changed.
     #[test]
-    fn new_workspaces_take_the_settings_look() {
+    fn new_layouts_take_the_settings_look() {
         let mut d = crate::drive::Driver::new("layout-look");
         let mut tpl = d.app.chart.style.clone();
         tpl.show_grid_horz = false;
@@ -738,14 +770,14 @@ mod step_tests {
             .save_template("chart", "Plain", &serde_json::to_string(&tpl).unwrap())
             .unwrap();
         d.app.store.set_default_template("chart", Some("Plain")).unwrap();
-        d.app.new_workspace();
+        d.app.new_layout();
         assert!(!d.app.chart.style.show_grid_horz, "the starred template");
         let mut look = d.app.chart.style.clone();
         look.show_grid_horz = true;
         look.show_grid_vert = false;
         d.app.set_app_chart_look(&look);
         d.app.set_app_chart_ext(true);
-        d.app.new_workspace();
+        d.app.new_layout();
         assert!(
             !d.app.chart.style.show_grid_vert && d.app.chart.style.show_grid_horz,
             "the look from Settings"

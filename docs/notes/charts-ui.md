@@ -194,7 +194,8 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
 - **The app's look and a workspace's** (the maintainer, 13 Dec 2026). Settings → Chart
   (`ChartSettings::app_wide`) edits the app's chart look, not the active chart's: saved
   under `new_chart_look` (with EXT under `new_chart_ext`; `app::app_chart_look`), and
-  every new workspace, and a first launch, starts with it. Its "Apply to all charts"
+  every new layout, and a first launch, starts with it (a new workspace on a saved
+  layout has that layout's look, since 26 Dec 2026). Its "Apply to all charts"
   (`chart_settings_all`) also puts it on every chart in every workspace
   (`App::style_everywhere`, at each change). The chart's right-click Settings dialog
   changes the shown workspace only: this chart, or with "Apply to all charts in current
@@ -296,9 +297,9 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   the big one). The shown pill is accent-soft with a filled number square; the
   others muted. Drag to reorder (`drop_index`), middle-click closes, the menu has
   Rename, Duplicate, Close, Close others. Keys (`keys::Action::WORKSPACES`, all
-  changeable): Ctrl+Tab / Ctrl+Shift+Tab, Alt+1…9, Ctrl+T (new, on the active
-  chart's symbol, interval and indicators), Ctrl+W (never the last), Ctrl+Shift+T
-  (the last 10 closed, this run only). A new workspace is a blank chart
+  changeable): Ctrl+Tab / Ctrl+Shift+Tab, Alt+1…9, Ctrl+T (new), Ctrl+W (never the last), Ctrl+Shift+T
+  (the last 10 closed, this run only). A new workspace opens on the layout last used
+  (see "Untitled" below); a blank one is a blank chart
   (`Symbol::bare("")`: `open_chart` loads nothing, no legend or watermark, a "Pick a
   symbol" empty state) with symbol search open. The app's buttons
   (`shell::app_buttons`: overview, multi-chart view, layout menu, full screen,
@@ -1051,13 +1052,22 @@ TradingView.
 - Layout menu: picking a layout opens it here (see above); layouts open
   anywhere can't be deleted from the menu.
 - **Untitled** (the maintainer, 12 Dec 2026: a new layout per workspace was
-  annoying): new workspaces and New layout get layout id
+  annoying): blank workspaces and New layout get layout id
   `workspaces::UNTITLED` (0) and `blank_state()` (the app's chart look from
   Settings → Chart, no studies, no drawings). Its charts are kept in the row
   (`Row::state`, rewritten by `autosave` when they change), never as a
   layout; it never asks to save. Save layout / Rename / Make a copy make it
   a layout (`save_as_layout`). New workspaces no longer copy workspace 1's
   look (`follow_first_style` is gone).
+- **A new workspace opens on the layout last used** (the maintainer, 26 Dec 2026, issue
+  #168; it was always a blank Untitled one before): `new_workspace` → `last_layout`, the
+  one shown, else the last one shown on that desk (`Workspaces::last_layout`, set by
+  `share_layout` and saved with the row), else the last changed. It starts as picking
+  that layout in the menu would: on the symbols, intervals and zoom it has where it's open,
+  unsaved changes too. Open in new workspace and an alert's chart go the same way, on
+  their symbol. Still blank: a desk with no saved layout, one without charts, and
+  `add_blank_workspace`. New layout in the menu turns the new one into a blank chart.
+- The menu's OPEN LAYOUT shows whenever there's a saved layout other than the open one.
 - Autosave off (`layouts::AUTOSAVE`): Open/New on a layout with changes
   asks first (`Modal::SaveChanges`). `layout_unsaved` needs a difference
   from both the saved copy and `layout_clean` (the state just after opening
@@ -1171,9 +1181,10 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   `Chart::key`; a desk not visited yet is read into `Desks::parked` for it. A script sent
   to one waits in `Desks::to_run` until that chart is polled (`sync_scripts`), at once if
   it's on screen. Run keeps to the picked chart until Opentern closes.
-- **Workspaces are independent** (`work.rs`): each holds the Editor's files, the agent's
-  chat and `Panels` (what's open, in front or folded, and what each panel shows: market,
-  Screener setup, watchlist, tabs). **State a panel shows and the user picks goes in
+- **Workspaces are independent** (`work.rs`): each holds the Editor's files and
+  `Panels` (what's open, in front or folded, and what each panel shows: market,
+  Screener setup, watchlist, tabs). The agent's chat is the window's instead
+  (`docs/notes/agents.md` → Desks). **State a panel shows and the user picks goes in
   `Panels`**, or two workspaces mirror each other. A new one starts as a copy of the
   panels in sight. A file is open once, whoever shows it: those only other workspaces have
   wait in `Editor::aside` with their unsaved changes, and everything that asks about

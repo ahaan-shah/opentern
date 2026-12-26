@@ -5349,14 +5349,18 @@ mod formula_tests {
 
         // Workspace 1's own changes stay there.
         d.app.chart.style.show_grid_vert = false;
-        // Ctrl+T: a new, blank one, shown, asking nothing, on the
-        // throwaway Untitled layout: the default chart settings, nothing on
-        // it, and no layout made.
+        // Ctrl+T: a new one, shown, asking nothing, on the layout last used.
+        // New layout makes it blank, on the throwaway Untitled layout: the
+        // default chart settings, nothing on it, and no layout made.
         let layouts = d.app.store.layouts().len();
+        let first = d.app.layout_id;
         d.key(Key::T, ctrl);
         assert_eq!((d.app.ws.list.len(), d.app.ws.current), (2, 1));
-        assert!(d.app.chart.symbol.id.is_empty(), "blank until a symbol is picked");
         assert!(d.app.modal.is_none());
+        assert_eq!((d.app.layout_id, &d.app.chart.symbol.id), (first, &btc_id));
+        d.app.new_layout();
+        d.app.modal = None;
+        assert!(d.app.chart.symbol.id.is_empty(), "blank until a symbol is picked");
         assert_eq!(d.app.ws_title(1), tr("New"));
         assert!(d.app.untitled());
         assert_eq!(d.app.store.layouts().len(), layouts, "no layout made");

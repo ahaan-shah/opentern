@@ -35,6 +35,8 @@ pub(crate) struct Visit {
     there: (u64, u64),
     /// The chart as it came: what changes on it goes home too.
     came: Vec<Kept>,
+    /// The chat the user was in, and how much they had said in the agent's.
+    was: (Option<u64>, usize),
     /// When the agent was done.
     over: Option<Instant>,
 }
@@ -899,6 +901,7 @@ impl App {
         let home = (self.desks.now().id, self.chart.key);
         let there = self.desks.list[k].id;
         let came = self.chart_kept(self.chart.key);
+        let was = (self.claude.chat_shown(), self.claude.said_in(chat));
         let mut chart = self.chart.state();
         // A chart of its own, not the same one twice.
         chart.key = 0;
@@ -923,6 +926,7 @@ impl App {
             home,
             there: (there, self.chart.key),
             came,
+            was,
             over: None,
         });
         Ok(format!(
@@ -955,6 +959,14 @@ impl App {
         };
         self.switch_desk(k);
         if self.desks.current == k {
+            // An agent that worked in the background brought its chat up:
+            // the user's own is back, unless they went on in this one.
+            if let (Some(id), said) = v.was
+                && self.claude.chat_shown() == Some(v.chat)
+                && self.claude.said_in(v.chat) == said
+            {
+                self.claude.show_chat(id);
+            }
             self.chart_took(&v.came, &now, v.home.1);
         }
     }

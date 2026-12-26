@@ -7508,6 +7508,9 @@ msgstr "ड्रॉइंग मोड में रहें, मैग्न�
 msgid "StdDev"
 msgstr "मानक विचलन"
 
+msgid "Steered."
+msgstr "दिशा बदली।"
+
 msgid "Step line"
 msgstr "स्टेप लाइन"
 

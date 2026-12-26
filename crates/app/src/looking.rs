@@ -208,9 +208,12 @@ impl App {
 
     /// The layout on screen, changes and all, goes to every other workspace
     /// that has it open. `saved`: just saved, so none of them has anything
-    /// unsaved.
+    /// unsaved. It's also the one last used from here on (`last_layout`).
     pub(crate) fn share_layout(&mut self, saved: bool) {
         let id = self.layout_id;
+        if !self.untitled() {
+            self.ws.last_layout = Some(id);
+        }
         if self.untitled() || !self.away().any(|w| w.layout_id == id && w.saved.is_some()) {
             return;
         }

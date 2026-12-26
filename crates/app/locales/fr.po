@@ -7508,6 +7508,9 @@ msgstr "Rester en mode dessin, sous l'aimant, garde un outil de dessin choisi ap
 msgid "StdDev"
 msgstr "Écart-type"
 
+msgid "Steered."
+msgstr "Réorienté."
+
 msgid "Step line"
 msgstr "Ligne en escalier"
 

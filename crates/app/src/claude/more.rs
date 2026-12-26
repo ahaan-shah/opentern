@@ -999,12 +999,18 @@ impl App {
             },
             "new" => {
                 self.new_workspace();
-                // The agent picks the symbol itself (open_symbol).
-                self.modal = None;
-                text(format!(
-                    "Workspace {} is new and shown, with a blank chart: use open_symbol to put a symbol on it.",
-                    self.ws.current + 1
-                ))
+                let n = self.ws.current + 1;
+                text(if self.untitled() {
+                    format!(
+                        "Workspace {n} is new and shown, with a blank chart: use open_symbol to put a symbol on it."
+                    )
+                } else {
+                    format!(
+                        "Workspace {n} is new and shown, on the layout \"{}\" (changes to its setup show wherever that's \
+                         open) with {}: use open_symbol for another symbol, or layouts new for a blank chart.",
+                        self.layout_name, self.chart.symbol.id
+                    )
+                })
             }
             "close" => match pick("number").or(a.get("number").is_none().then_some(self.ws.current)) {
                 Some(_) if n == 1 => error("The last workspace can't be closed."),

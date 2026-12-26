@@ -7508,6 +7508,9 @@ msgstr "«Оставаться в режиме рисования» под ма�
 msgid "StdDev"
 msgstr "Ст. откл."
 
+msgid "Steered."
+msgstr "Перенаправлено."
+
 msgid "Step line"
 msgstr "Ступенчатая линия"
 

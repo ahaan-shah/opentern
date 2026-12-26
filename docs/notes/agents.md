@@ -64,6 +64,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   takes them back into it to edit (`claude_unqueue`); Ctrl+Enter sends now
   (`claude_send_now`): while the agent works it queues the box and
   interrupts, and the `Done` that follows sends the queue (Dec 2026).
+- **"Steered." or "Stopped."** (the maintainer, 26 Dec 2026): every client reports an
+  interrupted turn as `process::STOPPED` (Claude Code's `error_during_execution`, Codex's
+  `interrupted`, ACP's `cancelled`, or `process::stopped` before the CLI has started). The
+  notice says "Steered." when Ctrl+Enter interrupted it (`Chat::steered`) and its message
+  is still queued; the Stop button, also after Ctrl+Enter, leaves "Stopped.". Chats saved
+  before keep their words.
 - **Tables in replies** never get wider than the pane (`md_table`): a wider
   one widened the whole message column, so every message after it was cut
   off at the pane's edge. Columns shrink to their longest word; when even
@@ -902,6 +908,15 @@ inside the agent's desktop app (`Places::desktop`):
 ## Desks (Dec 2026, `desk/agent.rs`)
 The maintainer (23 Dec 2026): the agent knows which desk it's on, works inside it, and
 never takes it off screen for a job.
+- **The chat is the window's, not the workspace's** (the maintainer, 26 Dec 2026: "the
+  agent is supposed to be universal in the app"). Going to another workspace or desk, new
+  ones too, keeps the open chat, its draft and attachments; only the user starts a new one
+  (or picks another). In 0.4.0 and 0.4.1 each workspace brought its own back. A desk window
+  opens on the chat that was open and then keeps its own. `Work::chat` is still saved, and
+  read only at launch: each window gets the chat it had. On a desk without charts, a
+  workspace with no file open is named after the open chat, so all of those say the same.
+- **A visit from a chat in the background** brings that chat up, and the user's own comes
+  back with them, unless they wrote in the visiting one (`Visit::was`).
 - **`desk` tool:** get, add, move, remove, resize, fold, unfold, maximize, restore, switch,
   visit, back, new, rename, duplicate, delete (with `confirm`), window. Panels go by name
   (`piece_named`), places by left/right/top/bottom/tab and `beside`. A change to panels can

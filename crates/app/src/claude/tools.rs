@@ -187,7 +187,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "workspaces",
-            "The workspaces: numbered pills above the top bar, each its own charts (symbol, interval, indicators, grid); only the shown one is live, and every other tool acts on it. Actions: list (number, name, symbol, interval, charts, shown); switch {number}; new (a blank one, shown: then open_symbol); close {number?} (the shown one without number; never the last); reopen (the last closed); rename {number?, name} (empty name: named after its symbol again); duplicate {number?}; move {number, to}. Numbers are 1-based, as on the pills.",
+            "The workspaces: numbered pills above the top bar, each its own charts (symbol, interval, indicators, grid); only the shown one is live, and every other tool acts on it. Actions: list (number, name, symbol, interval, charts, shown); switch {number}; new (on the layout last used, shown: then open_symbol; layouts new there for a blank chart); close {number?} (the shown one without number; never the last); reopen (the last closed); rename {number?, name} (empty name: named after its symbol again); duplicate {number?}; move {number, to}. Numbers are 1-based, as on the pills.",
             json!({
                 "action": s("list, switch, new, close, reopen, rename, duplicate or move."),
                 "number": t("integer"), "to": t("integer"), "name": t("string"),

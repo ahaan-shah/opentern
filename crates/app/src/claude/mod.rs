@@ -155,6 +155,10 @@ pub struct Chat {
     /// once the turn ends (as in Claude Code).
     #[serde(skip)]
     pub queued: Vec<Queued>,
+    /// Ctrl+Enter interrupted the turn under way: it ends as "Steered.",
+    /// not "Stopped.".
+    #[serde(skip)]
+    pub steered: bool,
     /// Alerts the agent made that report here when they fire.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alerts: Vec<i64>,
@@ -200,6 +204,7 @@ impl Chat {
             thinking: false,
             since: None,
             queued: Vec::new(),
+            steered: false,
             alerts: Vec::new(),
             fired: Vec::new(),
             helped: Default::default(),
@@ -506,7 +511,7 @@ pub struct Claude {
     /// Each agent's sign-in, checked when its panel first shows.
     auth: HashMap<Agent, auth::Auth>,
     loaded: bool,
-    /// The chat to show once they're read (`Work::chat`).
+    /// The chat to show once they're read (the one last open).
     to_show: Option<u64>,
     dirty: bool,
 }
@@ -595,9 +600,11 @@ impl Claude {
         self.chats.iter().any(|c| c.busy) || !self.waiting.is_empty() || !self.leads.is_empty()
     }
 
+    /// For a new window: it goes on with the chat that's open.
     pub(crate) fn another_panel(&self) -> Panel {
         Panel {
             agent: self.agent,
+            to_show: self.chat_shown(),
             ..Default::default()
         }
     }
@@ -633,7 +640,19 @@ impl Claude {
         }
     }
 
-    /// The open chat for a workspace to keep (`Work::chat`).
+    /// How many messages the user has sent or queued in chat `id`.
+    pub(crate) fn said_in(&self, id: u64) -> usize {
+        let chat = self.chats.iter().find(|c| c.id == id);
+        chat.map_or(0, |c| {
+            let sent = c
+                .items
+                .iter()
+                .filter(|i| matches!(i, Item::User(_) | Item::Attached(_)));
+            sent.count() + c.queued.len()
+        })
+    }
+
+    /// The open chat, to be saved (`Work::chat`).
     pub(crate) fn chat_shown(&self) -> Option<u64> {
         if self.loaded {
             Some(self.active.unwrap_or(0))
@@ -653,7 +672,7 @@ impl Claude {
         self.chats.iter_mut().filter(|c| c.id == 1).for_each(|c| c.busy = on);
     }
 
-    /// Shows the chat a workspace had open; one that's gone, a new one's box.
+    /// Shows chat `id`; 0 or one that's gone, a new one's box.
     pub(crate) fn show_chat(&mut self, id: u64) {
         if !self.loaded {
             self.to_show = Some(id);
@@ -1299,6 +1318,14 @@ impl App {
         id
     }
 
+    /// A new chat called `title`, shown.
+    #[cfg(test)]
+    pub(crate) fn claude_add_chat(&mut self, title: &str) -> u64 {
+        let id = self.new_chat();
+        self.claude.chat_mut(id).expect("just made").title = title.into();
+        id
+    }
+
     fn delete_chat(&mut self, id: u64) {
         self.claude.clients.remove(&id);
         self.claude.chats.retain(|c| c.id != id);
@@ -1498,6 +1525,9 @@ impl App {
             && let Some(c) = self.claude.clients.get_mut(&id)
         {
             c.interrupt();
+            if let Some(chat) = self.claude.chat_mut(id) {
+                chat.steered = true;
+            }
         }
     }
 
@@ -1606,6 +1636,7 @@ impl App {
             chat.items.push(Item::User(text));
         }
         chat.busy = true;
+        chat.steered = false;
         chat.thinking = true;
         chat.since = Some(std::time::Instant::now());
         chat.updated = now_ms();
@@ -1961,6 +1992,12 @@ impl App {
                 chat.updated = now_ms();
                 // agy stays up when it finds it isn't signed in.
                 signed_out = error && message.starts_with(&acp::signed_out(agent));
+                // Interrupted for the message that goes next.
+                let steered = std::mem::take(&mut chat.steered) && !chat.queued.is_empty();
+                let message = match message.as_str() {
+                    process::STOPPED if steered => nt!("Steered.").to_string(),
+                    _ => message,
+                };
                 if error {
                     chat.items.push(Item::Note {
                         text: message,
@@ -2079,6 +2116,9 @@ impl App {
         if let Some(id) = self.claude.active {
             // Stopping holds back what was queued: it goes back in the box.
             self.claude_unqueue(id);
+            if let Some(c) = self.claude.chat_mut(id) {
+                c.steered = false;
+            }
             if let Some(c) = self.claude.clients.get_mut(&id) {
                 c.interrupt();
             }
@@ -6976,9 +7016,6 @@ mod tests {
         assert_eq!(sent, ["one+two", "/compact", "/review main", "three"]);
     }
 
-    /// While the agent works: Up takes queued messages back into the box,
-    /// and Ctrl+Enter stops the turn and sends what's queued at once.
-    #[cfg(unix)]
     /// A long chat has a bar to grab: in sight, and dragging it scrolls.
     #[test]
     fn a_long_chat_has_a_scrollbar() {
@@ -7034,6 +7071,9 @@ mod tests {
         assert!(after.top() < at.top() - 100.0, "{at:?} {after:?}");
     }
 
+    /// While the agent works: Up takes queued messages back into the box,
+    /// and Ctrl+Enter stops the turn and sends what's queued at once. The
+    /// chat says "Steered." there, and "Stopped." after a plain Stop.
     #[test]
     #[cfg(unix)]
     fn up_edits_the_queue_and_ctrl_enter_sends_now() {
@@ -7053,14 +7093,14 @@ turn = 0
 for line in sys.stdin:
     d = json.loads(line)
     if d.get("type") == "control_request" and d["request"].get("subtype") == "interrupt":
-        out({"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": 0.0, "usage": {}})
+        out({"type": "result", "subtype": "error_during_execution", "is_error": True, "total_cost_usd": 0.0, "usage": {}})
         continue
     if d.get("type") != "user":
         continue
     turn += 1
     out({"type": "system", "subtype": "init", "session_id": "s", "model": "m"})
-    if turn > 1:
-        text = d["message"]["content"][-1]["text"]
+    text = d["message"]["content"][-1]["text"]
+    if turn > 1 and text != "Work":
         out({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
         out({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "got " + text}}})
         out({"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": 0.0, "usage": {}})
@@ -7114,11 +7154,26 @@ for line in sys.stdin:
         });
         let c = d.app.claude.chat().unwrap();
         assert!(c.queued.is_empty());
-        assert!(
-            c.items
-                .iter()
-                .any(|i| matches!(i, Item::User(t) if t == "Then this instead"))
-        );
+        let at = |c: &Chat, s: &str| c.items.iter().position(|i| matches!(i, Item::User(t) if t == s));
+        let k = at(c, "Then this instead").expect("sent");
+        assert!(matches!(&c.items[k - 1], Item::Note { text, .. } if text == "Steered."));
+
+        // Stop alone, and Stop after Ctrl+Enter, which takes it back.
+        for steer in [false, true] {
+            d.app.claude.input = "Work".into();
+            d.app.claude_send();
+            assert!(d.app.claude.chat().unwrap().busy);
+            if steer {
+                d.app.claude.input = "Never mind".into();
+                d.app.claude_send_now();
+            }
+            d.app.claude_stop();
+            d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
+            let c = d.app.claude.chat().unwrap();
+            assert!(matches!(c.items.last(), Some(Item::Note { text, .. }) if text == "Stopped."));
+            assert!(at(c, "Never mind").is_none());
+        }
+        assert_eq!(d.app.claude.input, "Never mind");
     }
 
     /// The whole loop against a stand-in CLI: a turn that uses the app's

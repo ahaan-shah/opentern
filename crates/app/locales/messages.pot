@@ -7508,6 +7508,9 @@ msgstr ""
 msgid "StdDev"
 msgstr ""
 
+msgid "Steered."
+msgstr ""
+
 msgid "Step line"
 msgstr ""
 

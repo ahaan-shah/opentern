@@ -1586,6 +1586,23 @@ mod agent {
         settle(&mut d, 5);
         assert_eq!(d.app.ws.list.len(), 1, "and its workspace there is gone");
 
+        // From a chat in the background: the user's own is back after it,
+        // unless they went on in the agent's.
+        for reply in [false, true] {
+            d.app.switch_desk(d.app.desks.list.len() - 1);
+            let own = d.app.claude_add_chat("Mine");
+            busy(&mut d, true);
+            ok(&mut d, json!({"action": "visit", "desk": "Mine"}));
+            assert_eq!(d.app.claude.chat_shown(), Some(1), "the agent's is in sight");
+            if reply {
+                let c = d.app.claude.chat_mut(1).unwrap();
+                c.items.push(crate::claude::Item::User("Go on".into()));
+            }
+            busy(&mut d, false);
+            d.wait(|a| !a.visiting());
+            assert_eq!(d.app.claude.chat_shown(), Some(if reply { 1 } else { own }));
+        }
+
         // Gone somewhere else meanwhile: nobody is taken back.
         d.app.switch_desk(d.app.desks.list.len() - 1);
         busy(&mut d, true);

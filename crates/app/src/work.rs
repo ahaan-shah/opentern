@@ -1,9 +1,10 @@
-//! What a workspace has open besides its charts: the Editor's files, the
-//! agent's chat, and its panels: which are in front, folded or maximized,
-//! and what each one shows. Each workspace keeps its own, so one can be a
-//! script and another the screener, with or without charts on the desk. Where
-//! the panels are, and how big, is the desk's. The files themselves
-//! are open once (`Editor::docs`); those only other workspaces show wait in
+//! What a workspace has open besides its charts: the Editor's files, and its
+//! panels: which are in front, folded or maximized, and what each one shows.
+//! Each workspace keeps its own, so one can be a script and another the
+//! screener, with or without charts on the desk. Where the panels are, and
+//! how big, is the desk's. The agent's chat is the window's: it stays as the
+//! user goes from one workspace or desk to another. The files themselves are
+//! open once (`Editor::docs`); those only other workspaces show wait in
 //! `Editor::aside`, unsaved changes and all.
 
 use crate::analysis::Chart;
@@ -23,8 +24,9 @@ pub struct Work {
     pub files: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
-    /// The chat (0: none, a new one's box). None before the chats were
-    /// first read: whichever is open then stays.
+    /// The chat its window had open (0: none, a new one's box), to open the
+    /// window with after a restart; going to a workspace leaves the chat as
+    /// it is. None before the chats were first read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat: Option<u64>,
     /// None, as saved before 0.4: the panels stay as they are.
@@ -75,14 +77,6 @@ const HOT_MARKETS: [HotMarket; 3] = [HotMarket::Crypto, HotMarket::UsStocks, Hot
 const HOT_KINDS: [HotKind; 3] = [HotKind::Gainers, HotKind::Losers, HotKind::Volume];
 
 impl Work {
-    /// Nothing open yet.
-    pub(crate) fn clean() -> Work {
-        Work {
-            chat: Some(0),
-            ..Default::default()
-        }
-    }
-
     pub(crate) fn is_clean(&self) -> bool {
         self.files.is_empty() && self.chat.unwrap_or(0) == 0
     }
@@ -163,15 +157,13 @@ impl App {
         self.strategies.tab = p.report;
     }
 
-    /// Opens what a workspace had open. Files that are gone are left out.
+    /// Opens what a workspace had open, but not its chat: the one the user is
+    /// in goes along with them. Files that are gone are left out.
     pub(crate) fn show_work(&mut self, w: &Work) {
         if self.work_now() == *w {
             return;
         }
         self.show_files(&w.files, w.file.as_deref());
-        if let Some(id) = w.chat {
-            self.claude.show_chat(id);
-        }
         if let Some(p) = &w.panels {
             self.show_panels(p);
         }
@@ -223,6 +215,70 @@ mod tests {
         std::fs::remove_file(root.join("one.pine")).unwrap();
         d.app.switch_workspace(0);
         assert_eq!(open(&d), ["two.pine"], "the one that's gone is left out");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The agent's chat stays as the user goes to other workspaces and
+    /// desks, new ones too, with what's typed in its box and while it works.
+    /// After a restart it's the one last open, whatever a workspace had.
+    #[test]
+    fn the_chat_goes_along() {
+        let mut d = Driver::new("ws-chat");
+        d.app.claude_load();
+        d.app.claude.at_work(true);
+        d.app.claude.show_chat(1);
+        let shown = |d: &Driver| d.app.claude.chat_shown();
+        d.app.claude.input = "half a thought".into();
+        d.app.claude.attached = vec!["notes.txt".into()];
+        d.app.new_workspace();
+        d.frame(vec![]);
+        assert_eq!(shown(&d), Some(1), "a new workspace goes on in it");
+        d.app.switch_workspace(0);
+        d.frame(vec![]);
+        assert_eq!(shown(&d), Some(1));
+        assert!(d.app.claude.chat().unwrap().busy, "still at work");
+        assert_eq!(d.app.claude.input, "half a thought");
+        assert_eq!(d.app.claude.attached, ["notes.txt"]);
+
+        // A new chat, asked for here, is the one there too.
+        let two = d.app.claude_add_chat("Two");
+        d.app.switch_workspace(1);
+        d.frame(vec![]);
+        assert_eq!(shown(&d), Some(two), "not the one it had before");
+        // Another desk, and a new one.
+        let agent = crate::desk::Piece::Widget(crate::shell::Widget::Claude);
+        d.app.add_desk("Agent", crate::desk::Node::one(agent));
+        d.frame(vec![]);
+        assert_eq!(shown(&d), Some(two));
+        // No charts and no file: the workspaces say the chat they show.
+        d.app.new_workspace();
+        d.frame(vec![]);
+        assert_eq!(shown(&d), Some(two));
+        assert_eq!((d.app.ws_title(0), d.app.ws_title(1)), ("Two".into(), "Two".into()));
+        let three = d.app.claude_add_chat("Three");
+        d.app.switch_desk(0);
+        d.frame(vec![]);
+        assert_eq!(shown(&d), Some(three));
+
+        // One in its own window starts in it, then keeps its own.
+        d.app.open_desk_window(1);
+        assert_eq!(d.app.with_window(0, |a| a.claude.chat_shown()), Some(three));
+        d.app.with_window(0, |a| a.claude.show_chat(two));
+        assert_eq!(shown(&d), Some(three));
+        d.app.claude.at_work(false);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+
+        d.app.on_exit_for_tests();
+        let dir = d.dir.clone();
+        std::mem::forget(d);
+        let mut d = Driver::open(dir);
+        d.app.claude_load();
+        assert_eq!(shown(&d), Some(three), "the last one open");
+        assert_eq!(d.app.with_window(0, |a| a.claude.chat_shown()), Some(two));
+        d.app.switch_workspace(0);
+        assert_eq!(shown(&d), Some(three));
         assert_eq!(d.app.panics, 0);
     }
 
