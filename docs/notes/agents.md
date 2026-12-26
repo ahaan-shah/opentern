@@ -718,6 +718,15 @@ listed as you type, "exactly like the CLIs", in the panel's own look.
   `codex::tests::slash_commands_become_codex_requests`,
   `acp::tests::modes_map_to_each_agents_own`.
 
+## Redraws while an agent works (Dec 2026)
+What moves for as long as the agent works (the turning logo, the status word,
+the ring by a running step, the list of chats) asks for its next frame with
+`motion::while_working`, ~30 a second, and takes its place from the time. With
+`request_repaint()` the whole app redrew at `FRAME_CAP` all along. Short
+one-off motion (fades, the cursor, typing) stays at full speed. egui takes
+1/60 s off every `request_repaint_after`; `while_working` adds it back.
+Test: `a_working_agent_redraws_gently`.
+
 ## The agent at work (Dec 2026)
 After a TradingView-style "AI marks up the chart" video. Settings →
 General → "Agent animations" (`App::agent_anim`, store key

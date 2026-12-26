@@ -25,6 +25,8 @@ pub struct Driver {
     pub copied: Option<String>,
     /// What the app told its window to do (move, maximize, close ...).
     pub window_cmds: Vec<egui::ViewportCommand>,
+    /// How long the last `frame` would let pass before the next one.
+    pub next_frame: Duration,
 }
 
 impl Driver {
@@ -65,6 +67,7 @@ impl Driver {
             cursor: egui::CursorIcon::Default,
             copied: None,
             window_cmds: Vec::new(),
+            next_frame: Duration::ZERO,
         };
         d.wait(|a| !a.chart.bars.is_empty());
         d
@@ -99,6 +102,7 @@ impl Driver {
         }
         if let Some(v) = out.viewport_output.remove(&egui::ViewportId::ROOT) {
             self.window_cmds.extend(v.commands);
+            self.next_frame = v.repaint_delay;
         }
     }
 

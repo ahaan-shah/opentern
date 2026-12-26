@@ -168,7 +168,6 @@ impl AddAgent {
                     title(ui, a);
                     ui.add_space(14.0);
                     agent::spinner(ui, 22.0, a, a.tint(t));
-                    ui.ctx().request_repaint();
                 }
                 Status::Missing => {
                     title(ui, a);

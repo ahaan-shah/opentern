@@ -349,7 +349,7 @@ pub fn spinner(ui: &mut Ui, size: f32, agent: Agent, color: Color32) -> Response
     let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
     let t = ui.input(|i| i.time) as f32;
     paint(ui, rect, agent, color, t * 2.2);
-    ui.ctx().request_repaint();
+    crate::motion::while_working(ui.ctx());
     resp
 }
 

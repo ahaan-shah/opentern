@@ -2420,7 +2420,6 @@ impl App {
             Status::Checking => {
                 ui.add_space(96.0);
                 ui.vertical_centered(|ui| agent::spinner(ui, 26.0, agent, agent.tint(t)));
-                ui.ctx().request_repaint();
                 return false;
             }
             Status::Out(command) => command,
@@ -3090,7 +3089,7 @@ impl App {
                     p.circle_filled(badge.center(), 16.0, crate::motion::with_alpha(t.bg, 0.7));
                     let asks = c.busy && c.items.iter().any(is_waiting);
                     let angle = if c.busy && !asks {
-                        ui.ctx().request_repaint();
+                        crate::motion::while_working(ui.ctx());
                         ui.input(|i| i.time) as f32 * 2.2
                     } else {
                         0.0
@@ -5470,7 +5469,7 @@ fn step_row(ui: &mut Ui, t: &Theme, icon: &str, label: &str, done: bool, error: 
             })
             .collect();
         p.add(egui::Shape::line(pts, Stroke::new(1.6, t.text3)));
-        ui.ctx().request_repaint();
+        crate::motion::while_working(ui.ctx());
     } else if error {
         p.text(
             right,
@@ -6758,7 +6757,7 @@ fn shimmer(ui: &mut Ui, t: &Theme, word: &str) {
         );
     }
     ui.label(job);
-    ui.ctx().request_repaint();
+    crate::motion::while_working(ui.ctx());
 }
 
 /// An agent's logo on a soft halo of its colour.
@@ -7880,6 +7879,52 @@ for line in sys.stdin:
             d.frame(vec![]);
             assert_eq!(title(&d), want);
             assert!(d.app.claude.renaming.is_none());
+        }
+    }
+
+    /// While an agent works, its turning logo and the ring by its step ask
+    /// for ~30 frames a second, in the chat and in the list of chats, not
+    /// for the next one at once (that kept a whole core busy).
+    #[test]
+    fn a_working_agent_redraws_gently() {
+        let mut d = crate::drive::Driver::new("agent-gentle");
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = vec![Agent::Claude];
+        d.app.claude.cli = Some(Some(d.dir.join("no-such-agent")));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        let id = d.app.new_chat();
+        let c = d.app.claude.chat_mut(id).unwrap();
+        c.busy = true;
+        c.items.push(Item::User("Look at my chart".into()));
+        c.items.push(Item::Tool {
+            id: "t".into(),
+            tool: "Bash".into(),
+            label: "Slow step".into(),
+            result: None,
+            error: false,
+        });
+        for (view, shown) in [(View::Chat, "Slow step"), (View::Chats, "Look at my chart")] {
+            d.app.claude.view = view;
+            // Openings and fades run at full speed; let them end.
+            for _ in 0..120 {
+                d.frame(vec![]);
+            }
+            assert!(d.text_rect(shown).is_some(), "{shown} is on screen");
+            // The demo's prices ask for frames of their own now and then, so
+            // the longest wait is the animations'.
+            let longest = (0..60)
+                .map(|_| {
+                    d.frame(vec![]);
+                    d.next_frame
+                })
+                .max()
+                .unwrap();
+            let ms = longest.as_millis();
+            assert!((30..=40).contains(&ms), "{shown}: the next frame in {ms} ms");
         }
     }
 

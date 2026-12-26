@@ -7,6 +7,17 @@
 
 use egui::{Color32, Context, Id};
 
+/// The next frame for an animation that lasts as long as some work does (a
+/// logo turning while an agent works): ~30 a second. `request_repaint()`
+/// there would redraw the whole app at `FRAME_CAP` for minutes. Take its
+/// place from the time, never from a count of frames.
+pub fn while_working(ctx: &Context) {
+    // egui takes its guess at a frame's length off every wait: put it back,
+    // or half the wait is gone.
+    let guess = std::time::Duration::try_from_secs_f32(ctx.input(|i| i.predicted_dt)).unwrap_or_default();
+    ctx.request_repaint_after(crate::app::STREAM_FRAME + guess);
+}
+
 /// Hovers and small state changes: long enough to be seen easing.
 pub const MICRO: f32 = 0.2;
 pub const STANDARD: f32 = 0.22;
