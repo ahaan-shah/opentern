@@ -333,16 +333,6 @@ pub(crate) fn stream_frame(ctx: &egui::Context) {
     ctx.request_repaint_after_for(STREAM_FRAME + GUESS, egui::ViewportId::ROOT);
 }
 
-/// What an event is a new price of: a chart's or feed's session, or a
-/// watched symbol.
-fn priced(e: &Event) -> Option<(u64, &str)> {
-    match e {
-        Event::Tick { chart, .. } => Some((*chart, "")),
-        Event::Quote { id, .. } => Some((0, id)),
-        _ => None,
-    }
-}
-
 /// Intervals shown in the top bar until someone stars their own.
 pub const DEFAULT_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1D"];
 
@@ -3281,15 +3271,10 @@ impl App {
         // alerts see each, not only the newest (that one, once the batch is
         // in, in `run_logic`).
         let watched = self.watches_prices();
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = crate::watcher::Priced::default();
         for e in events {
-            if watched && let Some((n, id)) = priced(&e) {
-                let key = (n, id.to_string());
-                if seen.contains(&key) {
-                    self.feed_prices();
-                    seen.clear();
-                }
-                seen.insert(key);
+            if watched && seen.again(&e) {
+                self.feed_prices();
             }
             // Sessions the alert watcher opened for itself.
             let Some(e) = self.alerts.watcher.apply(e) else {

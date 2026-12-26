@@ -12,8 +12,9 @@
 //! no alert is active.
 
 use crate::alerts::Alerts;
+use crate::watcher::Priced;
 use opentern_core::Store;
-use opentern_data::Hub;
+use opentern_data::{Event, Hub};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -194,7 +195,6 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
         "alerts: watching {} in the background",
         alerts.list.iter().filter(|(a, _)| a.active).count()
     ));
-    let mut fired_away: u64 = store.value(FIRED_AWAY).and_then(|v| v.parse().ok()).unwrap_or(0);
     let mut last_app_check = Instant::now();
     let mut quoted = Vec::new();
     // What a bare ticker in a script means, as in the app.
@@ -212,9 +212,7 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
             }
         }
         alerts.take_reports(&mut store);
-        for e in hub.poll() {
-            let _ = alerts.watcher.apply(e);
-        }
+        take(&mut alerts, &mut store, hub.poll());
         let active: Vec<_> = alerts
             .list
             .iter()
@@ -242,23 +240,41 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
             quoted = symbols.clone();
             hub.send(opentern_data::Request::Quotes { symbols });
         }
-        let fire = alerts.evaluate(&mut store, |a, w, now| w.probe(a, now));
-        for h in fire {
-            let symbol = h.symbol.clone().unwrap_or_else(|| alerts.list[h.i].0.symbol.clone());
-            let w = &alerts.watcher;
-            let price = w
-                .price_beside(&alerts.list[h.i].0, &symbol)
-                .or_else(|| w.price(&symbol))
-                .unwrap_or(f64::NAN);
-            alerts.fire(&mut store, h.i, price, None, h.message, h.symbol.as_deref());
-            fired_away += 1;
-            let _ = store.set_value(FIRED_AWAY, &fired_away.to_string());
-        }
+        check(&mut alerts, &mut store, false);
     }
     alerts.flush();
     alerts.take_reports(&mut store);
     drop(lock);
     0
+}
+
+/// Takes in a batch of events. Price alerts see each price of it, as in the
+/// app (`App::take_events`); the newest is left for the look after the batch.
+fn take(alerts: &mut Alerts, store: &mut Store, events: Vec<Event>) {
+    let watched = alerts.goes_by_price();
+    let mut seen = Priced::default();
+    for e in events {
+        if watched && seen.again(&e) {
+            check(alerts, store, true);
+        }
+        let _ = alerts.watcher.apply(e);
+    }
+}
+
+/// Fires what's due; `prices`: only the alerts on the price itself.
+fn check(alerts: &mut Alerts, store: &mut Store, prices: bool) {
+    for h in alerts.evaluate_some(store, prices, |a, w, now| w.probe(a, now)) {
+        let a = &alerts.list[h.i].0;
+        let symbol = h.symbol.as_deref().unwrap_or(&a.symbol);
+        let w = &alerts.watcher;
+        let price = w
+            .price_beside(a, symbol)
+            .or_else(|| w.price(a, symbol))
+            .unwrap_or(f64::NAN);
+        alerts.fire(store, h.i, price, None, h.message, h.symbol.as_deref());
+        let away: u64 = store.value(FIRED_AWAY).and_then(|v| v.parse().ok()).unwrap_or(0);
+        let _ = store.set_value(FIRED_AWAY, &(away + 1).to_string());
+    }
 }
 
 // ------------------------------------------------------------ at login
@@ -518,6 +534,90 @@ mod tests {
         assert!(take_app_lock(&dir).is_none());
         drop(lock);
         assert!(!held(&dir, APP_LOCK));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A spike in the middle of a batch fires, once, with its price in the
+    /// message; prices that never get there fire nothing.
+    #[test]
+    fn every_price_of_a_batch_counts_in_the_background() {
+        use opentern_data::{Request, hub::Status};
+        use opentern_engine::alerts::{Alert, Condition, Freq, Op};
+        let dir = std::env::temp_dir().join(format!("opentern-daemon-batch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = Store::open(&dir).unwrap();
+        let mut alerts = Alerts::load(&store, dir.join("scripts"));
+        let sym = opentern_core::starter_watchlist().remove(0);
+        // Says nothing outside the log.
+        let mut add = |tf: &str, op, value, freq| {
+            let a = Alert {
+                symbol: sym.id.clone(),
+                sym: Some(sym.clone()),
+                tf: tf.into(),
+                condition: Condition::Price { op, value },
+                freq,
+                message: "at {{close}}".into(),
+                notify: false,
+                sound: false,
+                ..Alert::default()
+            };
+            alerts.save(&mut store, a).unwrap();
+        };
+        add("1h", Op::CrossingUp, 10.0, Freq::Once);
+        add("1h", Op::CrossingUp, 20.0, Freq::OncePerBar);
+        // Another interval of the symbol, its bar a newer one.
+        add("5m", Op::CrossingUp, 1000.0, Freq::Once);
+        let sent = std::cell::RefCell::new(Vec::new());
+        let list: Vec<Alert> = alerts.list.iter().map(|(a, _)| a.clone()).collect();
+        alerts.watcher.sync(list.iter(), &|r| sent.borrow_mut().push(r));
+        let hour = 3_600_000;
+        let bar = |time: i64, c: f64| opentern_core::Bar {
+            time,
+            open: c,
+            high: c,
+            low: c,
+            close: c,
+            quote_volume: None,
+            volume: 1.0,
+        };
+        let mut feeds = Vec::new();
+        for r in sent.borrow().iter() {
+            if let Request::Open { chart, tf, .. } = r {
+                let time = if tf.label() == "1h" { hour } else { hour + 300_000 };
+                feeds.push((*chart, time));
+            }
+        }
+        assert_eq!(feeds.len(), 2, "a feed per interval");
+        feeds.sort_by_key(|f| f.1);
+        for &(chart, time) in &feeds {
+            let (bars, complete) = (vec![bar(time, 9.0)], true);
+            take(&mut alerts, &mut store, vec![Event::Bars { chart, bars, complete }]);
+            let status = Status::Live;
+            take(&mut alerts, &mut store, vec![Event::Status { chart, status }]);
+        }
+        check(&mut alerts, &mut store, false);
+        // The other interval stays at 9 throughout.
+        let mut batch = |prices: &[f64]| -> Vec<String> {
+            let before = store.alert_log(50).len();
+            let mut events = vec![Event::Tick {
+                chart: feeds[1].0,
+                bar: bar(feeds[1].1, 9.0),
+            }];
+            events.extend(prices.iter().map(|&p| Event::Tick {
+                chart: feeds[0].0,
+                bar: bar(feeds[0].1, p),
+            }));
+            take(&mut alerts, &mut store, events);
+            check(&mut alerts, &mut store, false);
+            assert_eq!(alerts.log.len(), store.alert_log(50).len());
+            let new = alerts.log.len() - before;
+            alerts.log[..new].iter().map(|f| f.message.clone()).collect()
+        };
+        assert!(batch(&[9.0, 9.5, 9.0]).is_empty(), "never crossed");
+        assert_eq!(batch(&[9.0, 12.0, 9.0]), ["at 12"]);
+        assert!(batch(&[9.0, 12.0, 9.0]).is_empty(), "only once");
+        assert_eq!(batch(&[9.0, 21.0, 9.0, 22.0, 9.0]), ["at 21"], "once per bar");
+        assert_eq!(store.value(FIRED_AWAY).as_deref(), Some("2"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

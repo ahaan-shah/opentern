@@ -1591,7 +1591,7 @@ impl App {
             .price_beside(a, &symbol)
             .or_else(on_chart)
             .or_else(|| self.chart_price(&symbol))
-            .or_else(|| self.alerts.watcher.price(&symbol))
+            .or_else(|| self.alerts.watcher.price(a, &symbol))
             .or_else(|| self.quote(&symbol).map(|q| q.0))
             .unwrap_or(f64::NAN);
         // The day's change, when the symbol's quote is in (watchlists).

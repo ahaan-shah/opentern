@@ -26,6 +26,31 @@ pub enum Probe {
     Nothing,
 }
 
+/// What a batch of events has brought a price of since the last look at the
+/// alerts, so each price can be seen before the next one takes its place.
+#[derive(Default)]
+pub struct Priced(std::collections::HashSet<(u64, String)>);
+
+impl Priced {
+    /// Whether `e` is another price of something that has one already: look
+    /// at the prices so far before applying it.
+    pub fn again(&mut self, e: &Event) -> bool {
+        // By chart or feed session, or by symbol.
+        let key = match e {
+            Event::Tick { chart, .. } => (*chart, String::new()),
+            Event::Quote { id, .. } => (0, id.clone()),
+            Event::Extended { id, .. } => (1, id.clone()),
+            _ => return false,
+        };
+        let again = self.0.contains(&key);
+        if again {
+            self.0.clear();
+        }
+        self.0.insert(key);
+        again
+    }
+}
+
 /// One alert a script raised.
 pub struct Raised {
     /// Its bar's time: a longer interval's, for a script that runs on one.
@@ -444,13 +469,18 @@ impl Watcher {
         beside(self.extended.get(symbol).copied(), last, f.tf, now).map(|p| p.0)
     }
 
-    /// The latest price of a symbol it follows, on any interval.
-    pub fn price(&self, symbol: &str) -> Option<f64> {
-        self.feeds
-            .values()
-            .filter(|f| f.symbol.id == symbol && f.live)
-            .filter_map(|f| f.bars.last())
-            .max_by_key(|b| b.time)
+    /// The latest price of a symbol: the alert's own bars' (what it fired
+    /// on; another interval's may be a price ahead or behind), else any's.
+    pub fn price(&self, a: &Alert, symbol: &str) -> Option<f64> {
+        let own = self.feeds.get(&feed_key(a, symbol)).filter(|f| f.live);
+        own.and_then(|f| f.bars.last())
+            .or_else(|| {
+                self.feeds
+                    .values()
+                    .filter(|f| f.symbol.id == symbol && f.live)
+                    .filter_map(|f| f.bars.last())
+                    .max_by_key(|b| b.time)
+            })
             .map(|b| b.close)
     }
 
@@ -762,6 +792,30 @@ mod tests {
         // Dropping the alert closes the session.
         w.sync(std::iter::empty(), &|r| sent.borrow_mut().push(r));
         assert!(matches!(sent.borrow().last(), Some(Request::Close { .. })));
+    }
+
+    /// Only a second price of the same thing calls for a look in between.
+    #[test]
+    fn a_second_price_calls_for_a_look() {
+        let tick = |chart| Event::Tick {
+            chart,
+            bar: bar(0, 1.0),
+        };
+        let quote = || Event::Quote {
+            id: "TEST:X".into(),
+            last: 1.0,
+            prev: 1.0,
+        };
+        let night = || Event::Extended {
+            id: "TEST:X".into(),
+            ext: None,
+        };
+        let mut p = Priced::default();
+        assert!(!p.again(&tick(7)) && !p.again(&tick(8)) && !p.again(&quote()) && !p.again(&night()));
+        assert!(p.again(&tick(7)));
+        // Everything so far was looked at with it.
+        assert!(!p.again(&tick(8)) && !p.again(&night()));
+        assert!(p.again(&night()));
     }
 
     fn sma_alert() -> Alert {

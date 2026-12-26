@@ -162,6 +162,12 @@ nothing, nothing is followed, and the background process doesn't start; waking c
   ticks since (Dec 2026). Alerts are checked in `App::run_logic`, so they
   fire while the window is minimized too.
   `Alerts::{evaluate, fire, save}` are shared by both.
+- **Every price counts, in the app and in the daemon** (Dec 2026): when a batch of
+  events holds several prices of one thing, price and line alerts are checked before
+  the next one is applied (`watcher::Priced`, used by `App::take_events` and
+  `daemon::take`). Plot, script and change-in-% alerts are checked once per batch, on
+  the newest price. The price in the message is the alert's own feed's
+  (`Watcher::price`): another interval's can be a price ahead or behind.
 - **When a script's alert is news** (Dec 2026): `Alerts::since` holds the bar
   that was forming at the last look, and only what the script raised on it
   or later fires (`Raised::at`, the chart's bar it came on). A script runs over
