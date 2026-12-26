@@ -18,13 +18,51 @@ pub struct YMap {
     pub invert: bool,
 }
 
+/// How values spread along a scale showing `lo` to `hi`.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Curve {
+    Linear,
+    Log,
+    /// A log scale that reaches zero or below it: the same both ways from
+    /// zero, straight within about this much of it.
+    Signed(f64),
+}
+
+impl Curve {
+    pub(super) fn of(log: bool, lo: f64, hi: f64) -> Curve {
+        if !log {
+            Curve::Linear
+        } else if lo > 0.0 {
+            Curve::Log
+        } else {
+            Curve::Signed((lo.abs().max(hi.abs()) / 1000.0).max(1e-12))
+        }
+    }
+
+    pub(super) fn t(self, v: f64) -> f64 {
+        match self {
+            Curve::Linear => v,
+            Curve::Log => v.max(1e-12).ln(),
+            Curve::Signed(c) => v.signum() * (v.abs() / c).ln_1p(),
+        }
+    }
+
+    pub(super) fn inv(self, v: f64) -> f64 {
+        match self {
+            Curve::Linear => v,
+            Curve::Log => v.exp(),
+            Curve::Signed(c) => v.signum() * c * v.abs().exp_m1(),
+        }
+    }
+}
+
 impl YMap {
     fn t(&self, v: f64) -> f64 {
-        if self.log { v.max(1e-12).ln() } else { v }
+        Curve::of(self.log, self.lo, self.hi).t(v)
     }
 
     fn inv(&self, v: f64) -> f64 {
-        if self.log { v.exp() } else { v }
+        Curve::of(self.log, self.lo, self.hi).inv(v)
     }
 
     pub fn y(&self, v: f64) -> f32 {
@@ -514,5 +552,26 @@ mod tests {
         let mut mesh = Mesh::default();
         band_quad(&mut mesh, 0.0, 10.0, 20.0, 10.0, 20.0, 10.0, c, 2.0);
         assert!(mesh.vertices.iter().all(|v| v.pos.x >= 0.0 && v.pos.x <= 10.0));
+    }
+
+    /// A log scale through zero (an indicator's pane): every value has its
+    /// place, in order, and back; one above zero is as it always was.
+    #[test]
+    fn a_log_scale_takes_values_below_zero() {
+        let m = YMap {
+            top: 0.0,
+            bottom: 200.0,
+            lo: -50.0,
+            hi: 100.0,
+            log: true,
+            invert: false,
+        };
+        let vals = [-50.0, -3.0, -0.01, 0.0, 0.01, 3.0, 100.0];
+        assert!(vals.windows(2).all(|w| m.y(w[0]) > m.y(w[1])));
+        for v in vals {
+            assert!((m.value(m.y(v)) - v).abs() < 0.02 + v.abs() * 0.01, "{v}");
+        }
+        let plain = YMap { lo: 1.0, ..m };
+        assert!((plain.y(10.0) - 100.0).abs() < 1e-3, "half way from 1 to 100");
     }
 }

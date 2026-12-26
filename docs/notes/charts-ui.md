@@ -184,8 +184,13 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
 - **A scale set by hand outlives an interval change** (issue #158): `reset_series` marks
   it `PaneScale::kept`, and the first frame with bars settles it (`settle`): the price
   chart keeps its range, or moves it to the prices when none are inside; an indicator's
-  pane goes back to auto when its values are of another size (volume). Another symbol
-  starts on auto.
+  pane is fitted once when its values are of another size (volume).
+- **Auto off stays off** (the maintainer, issue #170): another symbol, Log or % fits the
+  scale once (`PaneScale::fit`, `Chart::fit_once`; it waits for the bars) and leaves auto as
+  it was. Date ranges and Reset view still turn auto on. Each indicator pane has its own
+  auto and log (`Pane::log`), in its price scale's right-click menu (still:
+  `scale-menu:pane`). A log scale that reaches zero or below is symmetrical about zero
+  (`paint::Curve::Signed`).
 - **Text on lines and boxes** (`Tool::carries_text`): `DrawStyle::text_at`
   (`TextAt { along: Start|Middle|End, side: Above|On|Below }`; none = `TextAt::usual`,
   so old drawings keep their place). `carried_text` places it along the anchors' segment

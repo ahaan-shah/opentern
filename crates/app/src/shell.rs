@@ -1475,19 +1475,12 @@ impl App {
 
     /// Auto scale on the main pane (Alt U).
     pub(crate) fn toggle_auto_scale(&mut self) {
-        if let Some(p) = self.chart.panes.first_mut() {
-            p.scale.auto = !p.scale.auto;
-        }
+        self.chart.toggle_auto(0);
     }
 
     /// Log scale (Alt L, as on TradingView).
     pub(crate) fn toggle_log_scale(&mut self) {
-        self.chart.log = !self.chart.log;
-        self.chart.percent = false;
-        if let Some(p) = self.chart.panes.first_mut() {
-            p.scale.auto = true;
-        }
-        self.chart.touch();
+        self.chart.toggle_log();
     }
 
     /// Upside down: high at the bottom (Alt I, as on TradingView).
@@ -1498,8 +1491,7 @@ impl App {
 
     /// Percent scale (Alt P, as on TradingView).
     pub(crate) fn toggle_percent_scale(&mut self) {
-        self.chart.percent = !self.chart.percent;
-        self.chart.log = false;
+        self.chart.toggle_percent();
     }
 
     /// Date ranges, and what they count in: adjusted, extended hours, the

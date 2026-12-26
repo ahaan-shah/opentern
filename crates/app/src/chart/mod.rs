@@ -262,10 +262,15 @@ pub struct PaneScale {
     /// (`settle`).
     #[serde(skip)]
     pub kept: bool,
+    /// With auto off: fitted to the screen once more, as soon as what it
+    /// shows is in (another symbol, log or percent turned on or off), and
+    /// left there (issue #170).
+    #[serde(skip)]
+    pub fit: bool,
 }
 
 /// How many times taller or shorter than its range an indicator's values
-/// may get with a new interval before its scale goes back to auto.
+/// may get with a new interval before its scale is fitted again.
 const KEPT_SPAN: f64 = 8.0;
 
 impl PaneScale {
@@ -274,7 +279,7 @@ impl PaneScale {
     /// the same height, when the prices on screen are all outside it: a
     /// chart on old bars starts at the newest again). An indicator whose
     /// values are of another size now (a day's volume after a minute's)
-    /// is fitted again.
+    /// is fitted again (once: auto stays off).
     pub(crate) fn settle(&mut self, main: bool, log: bool, lo: f64, hi: f64) {
         if !self.kept || !lo.is_finite() || !hi.is_finite() {
             return;
@@ -283,7 +288,7 @@ impl PaneScale {
         let away = hi < self.lo || lo > self.hi;
         if !main {
             let times = (hi - lo) / (self.hi - self.lo);
-            self.auto = away || !(1.0 / KEPT_SPAN..=KEPT_SPAN).contains(&times);
+            self.fit = away || !(1.0 / KEPT_SPAN..=KEPT_SPAN).contains(&times);
         } else if away {
             if log && lo > 0.0 && self.lo > 0.0 {
                 let half = (self.hi / self.lo).sqrt();
@@ -296,6 +301,17 @@ impl PaneScale {
             }
         }
     }
+
+    /// Fits it to the screen: at all times on auto, else this once.
+    pub fn fit_once(&mut self) {
+        self.kept = false;
+        self.fit = !self.auto;
+    }
+
+    /// Whether it's fitted to what's on screen this frame.
+    pub fn fitting(&self) -> bool {
+        self.auto || self.fit
+    }
 }
 
 impl Default for PaneScale {
@@ -305,6 +321,7 @@ impl Default for PaneScale {
             lo: 0.0,
             hi: 1.0,
             kept: false,
+            fit: false,
         }
     }
 }
@@ -315,6 +332,9 @@ pub struct Pane {
     pub weight: f32,
     #[serde(default)]
     pub scale: PaneScale,
+    /// An indicator pane's own log scale (the price chart's is `Chart::log`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub log: bool,
 }
 
 /// Horizontal position and zoom.
@@ -755,7 +775,7 @@ impl ChartState {
                 .panes
                 .iter()
                 .zip(other.panes.iter())
-                .all(|(a, b)| a.id == b.id && a.weight == b.weight)
+                .all(|(a, b)| a.id == b.id && a.weight == b.weight && a.log == b.log)
             && self.log == other.log
             && self.adj == other.adj
             && self.ext == other.ext
@@ -847,6 +867,7 @@ impl Chart {
                 id: 0,
                 weight: 3.0,
                 scale: PaneScale::default(),
+                log: false,
             }],
             style: ChartStyle::default(),
             view: View::default(),
@@ -942,6 +963,7 @@ impl Chart {
                     id,
                     weight: 1.0,
                     scale: PaneScale::default(),
+                    log: false,
                 });
                 c.compares[k].pane = id;
             }
@@ -1129,6 +1151,7 @@ impl Chart {
                 id,
                 weight: 1.0,
                 scale: PaneScale::default(),
+                log: false,
             });
             self.compares[i].pane = id;
         }
@@ -1203,7 +1226,8 @@ impl Chart {
 
     /// Switches symbol and/or interval: the data starts over, the studies
     /// stay. Scales set by hand stay too when only the interval changes
-    /// (issue #158); another symbol's prices start on auto.
+    /// (issue #158); for another symbol they're fitted once, auto staying
+    /// off (issue #170).
     pub fn reset_series(&mut self, symbol: Symbol, tf: Timeframe) {
         let same = self.symbol.id == symbol.id;
         self.sym_tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
@@ -1231,12 +1255,60 @@ impl Chart {
             right: self.latest_right(),
         };
         for p in &mut self.panes {
-            p.scale.auto |= !same;
-            p.scale.kept = !p.scale.auto;
+            if same {
+                p.scale.kept = !p.scale.fitting();
+            } else {
+                p.scale.fit_once();
+            }
         }
         self.apply_timezone();
         self.recompute_all();
         self.touch();
+    }
+
+    /// Whether nothing the scales are fitted to is still on its way: the
+    /// bars, or an indicator being worked out.
+    fn all_in(&self) -> bool {
+        self.status != Status::Loading && self.jobs.is_empty() && !self.studies_due && !self.rebuild_due
+    }
+
+    /// Log scale on the price chart, on or off (percent goes off). Auto
+    /// stays as it is; with it off the scale is fitted once.
+    pub fn toggle_log(&mut self) {
+        self.log = !self.log;
+        self.percent = false;
+        if let Some(p) = self.panes.first_mut() {
+            p.scale.fit_once();
+        }
+        self.touch();
+    }
+
+    /// Percent scale, the same way (log goes off).
+    pub fn toggle_percent(&mut self) {
+        self.percent = !self.percent;
+        self.log = false;
+        if let Some(p) = self.panes.first_mut() {
+            p.scale.fit_once();
+        }
+        self.touch();
+    }
+
+    /// Auto on one pane's scale.
+    pub fn toggle_auto(&mut self, pane: u64) {
+        if let Some(p) = self.panes.iter_mut().find(|p| p.id == pane) {
+            p.scale.auto = !p.scale.auto;
+            p.scale.fit = false;
+            self.touch();
+        }
+    }
+
+    /// Log on an indicator pane's own scale.
+    pub fn toggle_pane_log(&mut self, pane: u64) {
+        if let Some(p) = self.panes.iter_mut().find(|p| p.id == pane && p.id != 0) {
+            p.log = !p.log;
+            p.scale.fit_once();
+            self.touch();
+        }
     }
 
     fn new_uid(&mut self) -> u64 {
@@ -1304,6 +1376,7 @@ impl Chart {
                     id: p,
                     weight: 1.0,
                     scale: PaneScale::default(),
+                    log: false,
                 });
                 self.next_uid = self.next_uid.max(p + 1);
                 p
@@ -1683,6 +1756,7 @@ impl Chart {
                     id: s.pane,
                     weight: 1.0,
                     scale: PaneScale::default(),
+                    log: false,
                 });
             }
             Some(s.pane)
@@ -1706,6 +1780,7 @@ impl Chart {
             id,
             weight: 1.0,
             scale: PaneScale::default(),
+            log: false,
         });
         id
     }
@@ -1788,6 +1863,7 @@ impl Chart {
                         id,
                         weight: 1.0,
                         scale: PaneScale::default(),
+                        log: false,
                     },
                 );
                 id
@@ -2953,6 +3029,8 @@ impl Chart {
 }
 
 #[cfg(test)]
+mod scale_tests;
+#[cfg(test)]
 mod text_tests;
 #[cfg(test)]
 mod undo_tests;
@@ -3045,11 +3123,13 @@ mod tests {
             lo,
             hi,
             kept: true,
+            fit: false,
         };
         let settled = |mut s: PaneScale, main: bool, log: bool, lo: f64, hi: f64| {
             s.settle(main, log, lo, hi);
             assert!(!s.kept);
-            (s.auto, s.lo, s.hi)
+            assert!(!s.auto, "off stays off");
+            (s.fit, s.lo, s.hi)
         };
         assert_eq!(
             settled(kept(90.0, 110.0), true, false, 50.0, 100.0),
@@ -3059,9 +3139,9 @@ mod tests {
             settled(kept(10.0, 30.0), true, false, 90.0, 110.0),
             (false, 90.0, 110.0)
         );
-        let (auto, lo, hi) = settled(kept(1.0, 4.0), true, true, 100.0, 100.0);
+        let (fit, lo, hi) = settled(kept(1.0, 4.0), true, true, 100.0, 100.0);
         assert!(
-            !auto && (lo - 50.0).abs() < 1e-9 && (hi - 200.0).abs() < 1e-9,
+            !fit && (lo - 50.0).abs() < 1e-9 && (hi - 200.0).abs() < 1e-9,
             "{lo} {hi}"
         );
         assert!(!settled(kept(20.0, 80.0), false, false, 35.0, 60.0).0, "an RSI's stays");
@@ -4201,6 +4281,7 @@ plot(open, editable=false)
             id,
             weight,
             scale: PaneScale::default(),
+            log: false,
         };
         let mut c = chart();
         add(&mut c, "macd");

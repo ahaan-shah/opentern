@@ -127,7 +127,7 @@ pub struct App {
     /// The chart's right-click menu: (chart, where, the price there).
     pub chart_menu: Option<(u64, egui::Pos2, Option<f64>)>,
     /// The price scale's right-click menu: on which chart, where.
-    pub scale_menu: Option<(u64, egui::Pos2)>,
+    pub scale_menu: Option<(u64, u64, egui::Pos2)>,
     /// The intervals menu from the legend's interval: on which chart, and
     /// the interval's rect it hangs under.
     pub interval_menu: Option<(u64, egui::Rect)>,
@@ -221,7 +221,7 @@ pub struct App {
     /// `chart-menu`: the chart's right-click menu, once bars are in.
     still_chart_menu: bool,
     /// `scale-menu`: the price scale's right-click menu.
-    still_scale_menu: bool,
+    still_scale_menu: Option<bool>,
     still_paper: bool,
     /// `legend-interval`: the legend's intervals menu, once bars are in.
     still_legend_interval: bool,
@@ -508,7 +508,7 @@ impl App {
             still_select: None,
             still_alert_menu: false,
             still_chart_menu: false,
-            still_scale_menu: false,
+            still_scale_menu: None,
             still_paper: false,
             still_legend_interval: false,
             still_workspaces: None,
@@ -883,8 +883,8 @@ impl App {
                 self.still_chart_menu = true;
             } else if let Some(id) = part.strip_prefix("select:") {
                 self.still_select = Some(id.to_string());
-            } else if part == "scale-menu" {
-                self.still_scale_menu = true;
+            } else if matches!(part, "scale-menu" | "scale-menu:pane") {
+                self.still_scale_menu = Some(part.ends_with(":pane"));
             } else if part == "paper-lines" {
                 self.still_paper = true;
             } else if part == "legend-fold" {
@@ -2063,7 +2063,7 @@ impl App {
                     self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
                 }
                 Action::ChartMenu { pos, price } => self.chart_menu = Some((self.chart.id, pos, price)),
-                Action::ScaleMenu(pos) => self.scale_menu = Some((self.chart.id, pos)),
+                Action::ScaleMenu(pane, pos) => self.scale_menu = Some((self.chart.id, pane, pos)),
                 Action::MoveAlert(id, price) => self.move_alert(id, price),
                 Action::EditAlert(id) => {
                     if let Some((a, _)) = self.alerts.list.iter().find(|(a, _)| a.id == id) {
@@ -2146,21 +2146,26 @@ impl App {
     /// there's no undo for those), and Chart settings.
     /// The price scale's right-click menu, as on TradingView: auto, scale
     /// the price chart only, log and percent (the A, L and % under the
-    /// scale), then Scale settings. Toggles keep it open.
+    /// scale), then Scale settings. An indicator pane's has its own auto
+    /// and log (issue #170). Toggles keep it open.
     fn scale_menu(&mut self, ctx: &egui::Context) {
-        let Some((chart, pos)) = self.scale_menu else {
+        let Some((chart, pane, pos)) = self.scale_menu else {
             return;
         };
-        if chart != self.chart.id {
+        let shown = self.chart.panes.iter().find(|p| p.id == pane);
+        let Some(shown) = shown.filter(|_| chart == self.chart.id) else {
             self.scale_menu = None;
             return;
-        }
+        };
+        let main = pane == 0;
+        let was_auto = shown.scale.auto;
+        let was_log = if main { self.chart.log } else { shown.log };
         use crate::icons::ph;
         use crate::widgets as w;
         let t = self.t();
-        let mut auto = self.chart.panes.first().is_some_and(|p| p.scale.auto);
+        let mut auto = was_auto;
         let mut price_only = self.chart.style.price_only;
-        let mut log = self.chart.log;
+        let mut log = was_log;
         let mut percent = self.chart.percent;
         let mut invert = self.chart.invert;
         let mut settings = false;
@@ -2188,14 +2193,18 @@ impl App {
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.set_width(w::menu_row_width(ui, true, tr("Auto (fits data to screen)"), "", 0.0).max(220.0));
                     w::checkbox(ui, &mut auto, tr("Auto (fits data to screen)"));
-                    w::checkbox(ui, &mut price_only, tr("Scale price chart only"))
-                        .tip(tr("Auto fits the candles; indicators far from the price go off screen"));
+                    if main {
+                        w::checkbox(ui, &mut price_only, tr("Scale price chart only"))
+                            .tip(tr("Auto fits the candles; indicators far from the price go off screen"));
+                    }
                     w::checkbox(ui, &mut log, tr("Log scale"));
-                    w::checkbox(ui, &mut percent, tr("Percent scale"));
-                    w::checkbox(ui, &mut invert, tr("Invert scale"));
-                    w::menu_rule(ui, &t);
-                    if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Scale settings"), "", false).clicked() {
-                        settings = true;
+                    if main {
+                        w::checkbox(ui, &mut percent, tr("Percent scale"));
+                        w::checkbox(ui, &mut invert, tr("Invert scale"));
+                        w::menu_rule(ui, &t);
+                        if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Scale settings"), "", false).clicked() {
+                            settings = true;
+                        }
                     }
                     let inside = ui.min_rect().expand(6.0);
                     crate::dialogs::sheen(ui, &t, &slots[..slots.len() - 1], inside, 11);
@@ -2212,8 +2221,8 @@ impl App {
                     );
                 });
             });
-        if auto != self.chart.panes.first().is_some_and(|p| p.scale.auto) {
-            self.toggle_auto_scale();
+        if auto != was_auto {
+            self.chart.toggle_auto(pane);
         }
         if price_only != self.chart.style.price_only {
             let mut s = self.chart.style.clone();
@@ -2224,8 +2233,10 @@ impl App {
             }
             self.set_chart_style(s);
         }
-        if log != self.chart.log {
+        if log != was_log && main {
             self.toggle_log_scale();
+        } else if log != was_log {
+            self.chart.toggle_pane_log(pane);
         }
         if percent != self.chart.percent {
             self.toggle_percent_scale();
@@ -2894,10 +2905,19 @@ impl App {
                 _ => {}
             }
         }
-        if self.still_scale_menu && !self.chart.bars.is_empty() {
-            self.still_scale_menu = false;
-            let at = egui::pos2(self.grid_rect.right() - 30.0, self.grid_rect.top() + 160.0);
-            self.scale_menu = Some((self.chart.id, at));
+        if let Some(own) = self.still_scale_menu
+            && !self.chart.bars.is_empty()
+            && let Some(pane) = self.chart.panes.get(usize::from(own)).map(|p| p.id)
+        {
+            self.still_scale_menu = None;
+            // (An indicator's, already on log.)
+            let y = if own {
+                self.chart.toggle_pane_log(pane);
+                self.chart_ui.main_rect.bottom() + 20.0
+            } else {
+                self.grid_rect.top() + 160.0
+            };
+            self.scale_menu = Some((self.chart.id, pane, egui::pos2(self.grid_rect.right() - 30.0, y)));
         }
         if self.still_paper && self.last_price(&self.chart.symbol.id.clone()).is_some() && !self.chart.bars.is_empty() {
             self.still_paper = false;

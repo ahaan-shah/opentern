@@ -1209,8 +1209,8 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
-    /// With auto off, another interval keeps the price scale as it was set;
-    /// another symbol starts on auto (issue #158).
+    /// With auto off, another interval keeps the price scale as it was set
+    /// (issue #158).
     #[test]
     fn an_interval_keeps_the_scale_set_by_hand() {
         use opentern_core::Timeframe;
@@ -1247,7 +1247,7 @@ mod tests {
             .find(|s| s.id != d.app.chart.symbol.id)
             .unwrap();
         d.app.open_symbol(other);
-        assert!(scale(&d).auto, "another symbol starts on auto");
+        assert!(!scale(&d).auto, "another symbol leaves it off too (issue #170)");
         assert_eq!(d.app.panics, 0);
     }
 
