@@ -7484,6 +7484,9 @@ msgstr "Seguir en modo dibujo, bajo el imán, mantiene una herramienta de dibujo
 msgid "StdDev"
 msgstr "Desv. est."
 
+msgid "Steered."
+msgstr "Redirigido."
+
 msgid "Step line"
 msgstr "Línea escalonada"
 

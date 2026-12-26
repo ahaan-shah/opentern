@@ -7484,6 +7484,9 @@ msgstr "Im Zeichenmodus bleiben, unter dem Magneten, lässt ein Zeichenwerkzeug 
 msgid "StdDev"
 msgstr "StdAbw."
 
+msgid "Steered."
+msgstr "Umgelenkt."
+
 msgid "Step line"
 msgstr "Stufenlinie"
 

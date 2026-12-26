@@ -422,7 +422,15 @@ impl App {
         self.desks.windows.push(DeskWindow { at, live });
         let last = self.desks.windows.len() - 1;
         if k != self.desks.current {
-            self.with_desk(last, |a| a.bring_desk(k));
+            // Back after a restart, it has the chat it had; a new one goes on
+            // with the one that's open.
+            let chat = saved.and_then(|_| self.parked_row(k)?.chat());
+            self.with_desk(last, |a| {
+                a.bring_desk(k);
+                if let Some(id) = chat {
+                    a.claude.show_chat(id);
+                }
+            });
             return;
         }
         // The one on screen goes over as it is, live, and another takes its

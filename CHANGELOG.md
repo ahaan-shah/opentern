@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **The agent's chat stays with you** when you go to another workspace or desk, new ones too, with what's typed in its box. It used to change to the chat that workspace had open. A new chat starts when you ask for one.
+- **"Steered."** instead of "Stopped." in the agent's chat when you interrupt it with `Ctrl Enter` to send your message at once.
+- **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
+
+### Fixed
+- **The layout menu lists your saved layout even when it's the only one** (issue #168). From a new, unsaved layout there was no way back to it.
+
 ## 0.4.1 (2026-12-26)
 
 The Screener can keep itself up to date, one layout can be open in several workspaces, charts and replays go straight to a date, and alerts can be quiet or snoozed. Your own intervals stay in the menu, and Pine scripts see a longer interval's whole history.

@@ -1062,7 +1062,7 @@ fn handle(v: &Value, stdin: &Mutex<Pipe>, st: &mut State) -> Vec<Event> {
                 let name = st.agent.name();
                 let (error, message) = match (res, r["stopReason"].as_str()) {
                     (Some(e), _) => (true, st.error.take().unwrap_or(e)),
-                    (None, Some("cancelled")) => (true, "Stopped.".to_string()),
+                    (None, Some("cancelled")) => (true, super::process::STOPPED.to_string()),
                     (None, Some("refusal")) => (true, format!("{name} declined to answer.")),
                     (None, Some("max_tokens")) => (true, format!("{name} reached its output limit.")),
                     (None, Some("max_turn_requests")) => (true, format!("{name} reached its step limit for one turn.")),

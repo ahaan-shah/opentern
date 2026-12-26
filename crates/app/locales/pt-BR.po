@@ -7484,6 +7484,9 @@ msgstr "Continuar no modo desenho, abaixo do ímã, mantém uma ferramenta de de
 msgid "StdDev"
 msgstr "Desv. pad."
 
+msgid "Steered."
+msgstr "Redirecionado."
+
 msgid "Step line"
 msgstr "Linha em degraus"
 

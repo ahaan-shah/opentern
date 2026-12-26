@@ -7484,6 +7484,9 @@ msgstr "Stanna i ritläge, under magneten, håller ett ritverktyg valt efter var
 msgid "StdDev"
 msgstr "Std.avv."
 
+msgid "Steered."
+msgstr "Omdirigerat."
+
 msgid "Step line"
 msgstr "Trappstegslinje"
 

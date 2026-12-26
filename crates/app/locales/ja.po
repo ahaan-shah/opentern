@@ -7484,6 +7484,9 @@ msgstr "マグネットの下の「描画モードを維持」で、描画のた
 msgid "StdDev"
 msgstr "標準偏差"
 
+msgid "Steered."
+msgstr "方向を変えました。"
+
 msgid "Step line"
 msgstr "ステップライン"
 

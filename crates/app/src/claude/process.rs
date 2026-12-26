@@ -333,13 +333,16 @@ impl Client {
     }
 }
 
+/// How every agent's client reports a turn that was interrupted.
+pub(super) const STOPPED: &str = nt!("Stopped.");
+
 /// The end of a message that was stopped before the agent got it.
 pub(super) fn stopped() -> Event {
     Event::Done {
         usage: Usage::default(),
         cost: 0.0,
         error: true,
-        message: nt!("Stopped.").to_string(),
+        message: STOPPED.to_string(),
     }
 }
 
@@ -881,7 +884,7 @@ pub fn parse(v: &Value) -> Vec<Event> {
             let message = if !error {
                 String::new()
             } else if s("subtype") == "error_during_execution" {
-                nt!("Stopped.").to_string()
+                STOPPED.to_string()
             } else {
                 let r = s("result");
                 if r.is_empty() {

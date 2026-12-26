@@ -7484,6 +7484,9 @@ msgstr "磁铁下方的「保持绘图模式」会在每次绘图后保持绘图
 msgid "StdDev"
 msgstr "标准差"
 
+msgid "Steered."
+msgstr "已调整方向。"
+
 msgid "Step line"
 msgstr "阶梯线"
 

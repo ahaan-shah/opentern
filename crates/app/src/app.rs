@@ -2830,10 +2830,7 @@ impl App {
             match mode.as_str() {
                 "rename" => self.start_rename(0),
                 "new" => self.new_workspace(),
-                "blank" => {
-                    self.new_workspace();
-                    self.modal = None;
-                }
+                "blank" => self.add_blank_workspace(),
                 _ => {}
             }
         }

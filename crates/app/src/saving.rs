@@ -362,7 +362,7 @@ mod tests {
         d.app.rename_layout("Other");
         assert_ne!(d.app.layout_name, "Other", "not renamed");
         // Another workspace: its charts are kept, and saved later.
-        d.app.new_workspace();
+        d.app.add_blank_workspace();
         assert!(d.app.is_unsaved(Unsaved::OtherLayouts));
         d.app.close_workspace(0);
         assert_eq!(d.app.ws.list.len(), 2, "not closed before it's saved");

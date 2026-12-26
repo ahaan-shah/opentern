@@ -1061,11 +1061,10 @@ mod tests {
         assert_eq!(d.app.chart.style.kind, before, "open charts keep theirs");
         assert_eq!(d.app.app_chart_look().unwrap().kind, SeriesKind::LineBreak);
 
-        // A new workspace with two charts: both in the app's look.
-        d.app.new_workspace();
-        d.app.modal = None;
+        // A blank workspace with two charts: both in the app's look.
+        d.app.add_blank_workspace();
         d.frame(vec![]);
-        assert_eq!(d.app.chart.style.kind, SeriesKind::LineBreak, "a new workspace");
+        assert_eq!(d.app.chart.style.kind, SeriesKind::LineBreak, "a blank workspace");
         d.app.set_grid(Grid::TwoCols);
         d.frame(vec![]);
 

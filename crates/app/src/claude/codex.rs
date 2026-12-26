@@ -1033,7 +1033,7 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
             let turn = &p["turn"];
             st.turn = None;
             let (error, message) = match turn["status"].as_str() {
-                Some("interrupted") => (true, "Stopped.".to_string()),
+                Some("interrupted") => (true, super::process::STOPPED.to_string()),
                 Some("failed") => (
                     true,
                     turn["error"]["message"]
