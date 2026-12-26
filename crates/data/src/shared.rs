@@ -186,6 +186,11 @@ impl Shared {
         st.viewers.is_empty()
     }
 
+    /// Whether any chart still shows this.
+    pub fn watched(&self) -> bool {
+        !self.lock().viewers.is_empty()
+    }
+
     /// Everyone out (the session stops); who they were.
     pub fn empty(&self) -> Vec<u64> {
         std::mem::take(&mut self.lock().viewers)

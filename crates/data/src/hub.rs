@@ -1499,19 +1499,25 @@ struct Session {
 /// charts (and a switch back to it).
 const CORPORATE_FOR: i64 = 60 * 60_000;
 
+/// How long after an answer with something missing it's asked for again.
+const CORPORATE_AGAIN: i64 = 50_000;
+/// When a session asks again, in seconds after the last time.
+const CORPORATE_RETRIES: [u64; 5] = [60, 120, 300, 900, 1800];
+
 /// A symbol's dividends, splits and earnings, asked for once however many
 /// charts show it (issue #137: three charts of one symbol on three
 /// intervals asked three times on every switch, four requests each, and
 /// Yahoo blocked after a few switches). A chart that asks while another is
-/// fetching waits for that answer. `fetch` says whether the source
-/// answered: only an answer is kept (a block mustn't leave a symbol with
-/// no events for an hour); until one comes, the last kept is used.
+/// fetching waits for that answer. `fetch` says whether every source
+/// answered: a whole answer serves for an hour, one with something missing
+/// (a block) for under a minute, with what's known from before in place of
+/// what's missing. Returns whether it's whole.
 fn shared_corporate(
     id: &str,
     now: i64,
     fetch: impl FnOnce() -> (crate::yahoo::Corporate, bool),
-) -> crate::yahoo::Corporate {
-    type Slot = Arc<Mutex<Option<(i64, crate::yahoo::Corporate)>>>;
+) -> (crate::yahoo::Corporate, bool) {
+    type Slot = Arc<Mutex<Option<(i64, crate::yahoo::Corporate, bool)>>>;
     static KEPT: OnceLock<Mutex<HashMap<String, Slot>>> = OnceLock::new();
     let slot = KEPT
         .get_or_init(Default::default)
@@ -1521,26 +1527,75 @@ fn shared_corporate(
         .or_default()
         .clone();
     let mut kept = slot.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((at, c)) = kept.as_ref()
-        && now - at < CORPORATE_FOR
+    if let Some((at, c, whole)) = kept.as_ref()
+        && now - at < if *whole { CORPORATE_FOR } else { CORPORATE_AGAIN }
     {
-        return c.clone();
+        return (c.clone(), *whole);
     }
-    let (c, answered) = fetch();
-    if answered {
-        *kept = Some((now, c.clone()));
-        return c;
-    }
-    match kept.as_ref() {
-        Some((_, last)) if c.dividends.is_empty() && c.splits.is_empty() => {
-            let mut last = last.clone();
-            if !c.earnings.is_empty() {
-                last.earnings = c.earnings;
-            }
-            last
+    let (mut c, whole) = fetch();
+    if !whole && let Some((_, last, _)) = kept.take() {
+        if c.dividends.is_empty() && c.splits.is_empty() {
+            (c.dividends, c.splits) = (last.dividends, last.splits);
         }
-        _ => c,
+        if c.earnings.len() < last.earnings.len() {
+            c.earnings = last.earnings;
+        }
     }
+    *kept = Some((now, c.clone(), whole));
+    (c, whole)
+}
+
+/// The symbol's events from Yahoo, or from another chart of it.
+fn ask_corporate(symbol: &Symbol, cache: Option<&Cache>) -> (crate::yahoo::Corporate, bool) {
+    shared_corporate(&symbol.id, crate::provider::now_ms(), || {
+        let events = Yahoo::default().corporate(symbol);
+        let mut whole = events.is_ok();
+        let mut c = events.unwrap_or_default();
+        if crate::earnings::applies(symbol) {
+            let (earnings, all) = crate::earnings::fetch(symbol, cache);
+            c.earnings = earnings;
+            whole &= all;
+        }
+        (c, whole)
+    })
+}
+
+/// Gives the charts of `symbol` its events, bars adjusted for the splits.
+fn give_corporate(shared: &Shared, symbol: &Symbol, c: crate::yahoo::Corporate) {
+    if !c.splits.is_empty() {
+        let mut st = shared.lock();
+        st.splits = c.splits.clone();
+        let tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
+        if crate::yahoo::split_adjust(&st.bars, &st.splits, &tz).is_some() {
+            shared.publish(&mut st);
+        }
+    }
+    if !c.dividends.is_empty() || !c.splits.is_empty() || !c.earnings.is_empty() {
+        shared.corporate(c);
+    }
+}
+
+/// Asks again, on a thread of its own, until everything came or the charts
+/// are gone. It used to wait for another interval or symbol (issue #165).
+fn retry_corporate(shared: Arc<Shared>, symbol: Symbol, cache: Option<Cache>, mut had: crate::yahoo::Corporate) {
+    std::thread::spawn(move || {
+        for secs in CORPORATE_RETRIES {
+            for _ in 0..secs {
+                std::thread::sleep(Duration::from_secs(1));
+                if !shared.watched() {
+                    return;
+                }
+            }
+            let (c, whole) = ask_corporate(&symbol, cache.as_ref());
+            if c != had {
+                give_corporate(&shared, &symbol, c.clone());
+                had = c;
+            }
+            if whole {
+                return;
+            }
+        }
+    });
 }
 
 impl Session {
@@ -1822,40 +1877,21 @@ impl Session {
         if !stocky {
             return;
         }
-        let earns = crate::earnings::applies(&self.symbol);
-        let c = if demo {
-            crate::yahoo::Corporate {
-                earnings: if earns {
-                    crate::earnings::made_up(&self.symbol, crate::provider::now_ms())
-                } else {
-                    Vec::new()
-                },
-                ..Default::default()
+        if demo {
+            if crate::earnings::applies(&self.symbol) {
+                self.shared.corporate(crate::yahoo::Corporate {
+                    earnings: crate::earnings::made_up(&self.symbol, crate::provider::now_ms()),
+                    ..Default::default()
+                });
             }
-        } else {
-            let symbol = self.symbol.clone();
-            let cache = self.cache.as_ref();
-            shared_corporate(&self.symbol.id, crate::provider::now_ms(), move || {
-                let events = Yahoo::default().corporate(&symbol);
-                let answered = events.is_ok();
-                let mut c = events.unwrap_or_default();
-                if earns {
-                    c.earnings = crate::earnings::fetch(&symbol, cache).unwrap_or_default();
-                }
-                (c, answered)
-            })
-        };
-        if !c.splits.is_empty() {
-            let mut st = self.state();
-            st.splits = c.splits.clone();
-            let tz = TimeZone::get(&self.symbol.timezone).unwrap_or(TimeZone::UTC);
-            if crate::yahoo::split_adjust(&st.bars, &st.splits, &tz).is_some() {
-                self.shared.publish(&mut st);
-            }
+            return;
         }
-        if !c.dividends.is_empty() || !c.splits.is_empty() || !c.earnings.is_empty() {
-            self.shared.corporate(c);
+        let (c, whole) = ask_corporate(&self.symbol, self.cache.as_ref());
+        if !whole {
+            let cache = self.cache.as_ref().and_then(Cache::again);
+            retry_corporate(self.shared.clone(), self.symbol.clone(), cache, c.clone());
         }
+        give_corporate(&self.shared, &self.symbol, c);
     }
 
     fn main(&mut self) {
@@ -3368,7 +3404,7 @@ mod tests {
             })
             .collect();
         for c in charts {
-            assert_eq!(c.join().unwrap(), some());
+            assert_eq!(c.join().unwrap(), (some(), true));
         }
         assert_eq!(asked.load(Ordering::SeqCst), 1);
         // Within the hour: kept. After it: asked again.
@@ -3379,20 +3415,28 @@ mod tests {
                 answer
             })
         };
-        assert_eq!(again(1_000 + CORPORATE_FOR - 1, (Corporate::default(), true)), some());
+        assert_eq!(
+            again(1_000 + CORPORATE_FOR - 1, (Corporate::default(), true)),
+            (some(), true)
+        );
         assert_eq!(asked.load(Ordering::SeqCst), 1);
         // Refused (a block): the last answer stays, and isn't replaced.
-        assert_eq!(again(1_000 + CORPORATE_FOR, (Corporate::default(), false)), some());
+        let later = 1_000 + CORPORATE_FOR;
+        assert_eq!(again(later, (Corporate::default(), false)), (some(), false));
         assert_eq!(asked.load(Ordering::SeqCst), 2);
-        assert_eq!(
-            again(1_000 + CORPORATE_FOR + 1, (Corporate::default(), true)),
-            Corporate::default()
-        );
-        assert_eq!(asked.load(Ordering::SeqCst), 3);
-        // A refusal with nothing kept isn't kept either.
-        let first = shared_corporate("TEST:REFUSED", 0, || (Corporate::default(), false));
-        assert_eq!(first, Corporate::default());
-        assert_eq!(shared_corporate("TEST:REFUSED", 1, || (some(), true)), some());
+        // The other charts don't ask at once again, but soon.
+        assert_eq!(again(later + 1, (Corporate::default(), true)), (some(), false));
+        assert_eq!(asked.load(Ordering::SeqCst), 2);
+        // Dividends came, earnings didn't (issue #165): not kept as whole.
+        let more = Corporate {
+            dividends: vec![(1, 0.5), (2, 0.6)],
+            ..Default::default()
+        };
+        let soon = later + CORPORATE_AGAIN;
+        assert_eq!(again(soon, (more.clone(), false)), (more, false));
+        let none = (Corporate::default(), true);
+        assert_eq!(again(soon + CORPORATE_AGAIN, none.clone()), none);
+        assert_eq!(asked.load(Ordering::SeqCst), 4);
     }
 
     fn pair(id: &str) -> Symbol {

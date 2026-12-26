@@ -462,6 +462,9 @@ msgstr "Efter ritning"
 msgid "After hours"
 msgstr "Efterhandel"
 
+msgid "After the close"
+msgstr "Efter stängning"
+
 msgid "After trade {0}"
 msgstr "Efter affär {0}"
 
@@ -1033,6 +1036,9 @@ msgstr "Bayesiansk"
 
 msgid "Beep"
 msgstr "Pip"
+
+msgid "Before the open"
+msgstr "Före öppning"
 
 msgid "Begin"
 msgstr "Börja"
@@ -2435,6 +2441,9 @@ msgstr "Utdelning"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "Utdelning {0} {1}\nX-dag {2}"
 
+msgid "Dividends, splits, earnings and rollovers"
+msgstr "Utdelningar, splittar, rapporter och kontraktsbyten"
+
 msgid "Divisor"
 msgstr "Divisor"
 
@@ -2560,6 +2569,9 @@ msgstr "Dublin"
 
 msgid "Duplicate"
 msgstr "Duplicera"
+
+msgid "During market hours"
+msgstr "Under handelstid"
 
 msgid "Dussehra"
 msgstr ""
@@ -6618,6 +6630,9 @@ msgstr "Risk: {0} · Vinst: {1}"
 msgid "Riyadh"
 msgstr "Riyadh"
 
+msgid "Rollover {0}"
+msgstr "Kontraktsbyte {0}"
+
 msgid "Rome"
 msgstr "Rom"
 
@@ -8120,6 +8135,9 @@ msgstr "Tid"
 
 msgid "Time Weighted Average Price"
 msgstr "Tidsviktat snittpris"
+
+msgid "Time scale"
+msgstr "Tidsskala"
 
 msgid "Timed out"
 msgstr "Tidsgränsen nåddes"

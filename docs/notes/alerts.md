@@ -191,8 +191,26 @@ nothing, nothing is followed, and the background process doesn't start; waking c
   table, left alone by Clear cache), as those between the calendar's end
   and the last 4 can't be had again: AAPL's of July and October 2025 are
   missing for that reason. Nasdaq's site is no longer asked (Dec 2026: it
-  drops our requests, and held up dividends and ADJ for 20 s); carried in `Corporate::earnings`, drawn as E markers (upcoming
-  ones placed past the last bar by time). Demo stocks get made-up ones.
+  drops our requests, and held up dividends and ADJ for 20 s); carried in `Corporate::earnings`, drawn as E markers.
+  Demo stocks get made-up ones. Yahoo gives the moment too (`Earning::at`,
+  kept in the cache; midnight means only the day is known, as 20 years
+  ago), so `Earning::when` says before, during or after the session
+  (issue #165, Dec 2026).
+- **Where a mark goes** (`Chart::event_index`, issue #165): the bar its day
+  is in; intraday, the bar of its moment, held to that day's bars; one to
+  come, where the time axis has its date. Daily and longer bars' dates are
+  read in UTC (in New York's zone every US mark was a bar late).
+- `ChartStyle::event_marks` (Chart settings → Scales and lines → Time scale) hides
+  every mark on the chart; the Calendar still lists them.
+- **An answer with something missing** (`hub::shared_corporate`) serves for
+  50 s, not an hour, and the session asks again after 1, 2, 5, 15 and 30
+  minutes (`retry_corporate`, its own thread).
+- **Rollovers** (`opentern_core::rollover`, R marks): ES, NQ, YM and RTY only,
+  the Monday after the third Friday of March, June, September and December. Yahoo's
+  `ES=F`, `NQ=F`, `YM=F` and `RTY=F` closes equal the March contracts' from 21 Dec
+  2026 on. Commodities each have their own schedule; seen the same way in 2026: gold
+  30 Nov, corn 15 Dec, WTI 22 Dec. Yahoo drops expired contracts, so older
+  switches can't be checked.
 - **EXT**: `Request::Open { ext }`; the source that serves the symbol
   gives the extended bars (`hub::extended_provider`, issue #15, Nov 2026):
   Yahoo `includePrePost=true`, IBKR `outsideRth=true`

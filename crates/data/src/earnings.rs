@@ -8,19 +8,43 @@ use crate::cache::Cache;
 use crate::fundamentals::{SUMMARY, new_session, session, text};
 use crate::provider::{Error, Result};
 use crate::resample::to_utc_midnight;
-use opentern_core::{AssetKind, Symbol};
+use opentern_core::{AssetKind, Symbol, calendar};
 
 /// One earnings report, dated like daily bars (00:00 UTC of the
 /// exchange-local date).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Earning {
     pub time: i64,
+    /// The moment it came out (or is expected), when the source knows it.
+    pub at: Option<i64>,
     /// Reported EPS (`None` for an upcoming report).
     pub eps: Option<f64>,
     /// The consensus estimate.
     pub estimate: Option<f64>,
     /// Surprise, in percent of the estimate.
     pub surprise: Option<f64>,
+}
+
+/// When in the trading day a report comes out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum When {
+    Before,
+    During,
+    After,
+}
+
+impl Earning {
+    /// Before, during or after its day's session (`None`: not known).
+    pub fn when(&self, sym: &Symbol) -> Option<When> {
+        let day = jiff::Timestamp::from_millisecond(self.time).ok()?;
+        let day = day.to_zoned(jiff::tz::TimeZone::UTC).date();
+        let (open, close) = calendar::session_times(calendar::Market::of(sym), day)?;
+        Some(match self.at? {
+            t if t < open => When::Before,
+            t if t < close => When::During,
+            _ => When::After,
+        })
+    }
 }
 
 const VISUALIZATION: &str = "https://query1.finance.yahoo.com/v1/finance/visualization";
@@ -31,42 +55,32 @@ pub fn applies(sym: &Symbol) -> bool {
 }
 
 /// Every earnings date found for `sym`, oldest first, with those in the
-/// `cache` from before. Sources that fail are skipped; an error only when
-/// none answered and none are kept.
-pub fn fetch(sym: &Symbol, cache: Option<&Cache>) -> Result<Vec<Earning>> {
+/// `cache` from before, and whether every source answered (if not, it's
+/// worth asking again).
+pub fn fetch(sym: &Symbol, cache: Option<&Cache>) -> (Vec<Earning>, bool) {
     let kept = cache.and_then(|c| c.earnings(&sym.id).ok()).unwrap_or_default();
-    let fresh = match fetch_fresh(sym) {
-        Err(e) if kept.is_empty() => return Err(e),
-        r => r.unwrap_or_default(),
-    };
+    let (fresh, whole) = fetch_fresh(sym);
     let all = with_kept(fresh, kept.clone());
     let reported: Vec<Earning> = all.iter().filter(|e| e.eps.is_some()).cloned().collect();
     if let Some(c) = cache.filter(|_| reported != kept) {
         let _ = c.save_earnings(&sym.id, &reported);
     }
-    Ok(all)
+    (all, whole)
 }
 
-fn fetch_fresh(sym: &Symbol) -> Result<Vec<Earning>> {
+fn fetch_fresh(sym: &Symbol) -> (Vec<Earning>, bool) {
     let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
     let agent = crate::provider::agent();
     let ticker = crate::yahoo::ticker(&sym.id);
     let mut all = Vec::new();
-    let mut answered = false;
-    let mut last_err = None;
+    let mut whole = true;
     for part in [history(&agent, &ticker, &tz), summary(&agent, &ticker, &tz)] {
         match part {
-            Ok(v) => {
-                answered = true;
-                all.extend(v);
-            }
-            Err(e) => last_err = Some(e),
+            Ok(v) => all.extend(v),
+            Err(_) => whole = false,
         }
     }
-    if !answered && let Some(e) = last_err {
-        return Err(e);
-    }
-    Ok(merge(all))
+    (merge(all), whole)
 }
 
 /// Same report from two sources (dates a few days apart at most): one
@@ -80,6 +94,9 @@ pub(crate) fn merge(mut all: Vec<Earning>) -> Vec<Earning> {
                 // A reported figure fixes the date.
                 if prev.eps.is_none() && e.eps.is_some() {
                     prev.time = e.time;
+                    prev.at = e.at;
+                } else if prev.time == e.time {
+                    prev.at = prev.at.or(e.at);
                 }
                 prev.eps = prev.eps.or(e.eps);
                 prev.estimate = prev.estimate.or(e.estimate);
@@ -118,6 +135,7 @@ fn with_crumb(agent: &ureq::Agent, call: impl Fn(&str, &str) -> Result<(u16, Str
         match status {
             401 | 403 if attempt == 0 => continue,
             429 => return Err(Error::Bad("Yahoo is limiting requests; try again in a minute.".into())),
+            401 | 403 | 500.. => return Err(Error::Bad(format!("Yahoo answered with an error ({status})."))),
             _ => {}
         }
         return serde_json::from_str(&body)
@@ -126,8 +144,13 @@ fn with_crumb(agent: &ureq::Agent, call: impl Fn(&str, &str) -> Result<(u16, Str
     Err(Error::Bad("Yahoo didn't start a session.".into()))
 }
 
-fn day_of(secs: i64, tz: &jiff::tz::TimeZone) -> i64 {
-    to_utc_midnight(crate::provider::secs_ms(secs).unwrap_or(0), tz)
+/// A report's day, and its moment. Midnight means only the day is known
+/// (Yahoo's reports of 20 years ago).
+fn moment(secs: i64, tz: &jiff::tz::TimeZone) -> (i64, Option<i64>) {
+    let t = crate::provider::secs_ms(secs).unwrap_or(0);
+    let midnight = jiff::Timestamp::from_millisecond(t)
+        .is_ok_and(|x| x.to_zoned(tz.clone()).time() == jiff::civil::Time::midnight());
+    (to_utc_midnight(t, tz), (!midnight).then_some(t))
 }
 
 /// Yahoo's earnings calendar for the ticker (newest 100 reports).
@@ -176,8 +199,10 @@ pub(crate) fn parse_history(v: &serde_json::Value, tz: &jiff::tz::TimeZone) -> V
                 return None;
             }
             let t: jiff::Timestamp = r[1].as_str()?.parse().ok()?;
+            let (time, at) = moment(t.as_second(), tz);
             Some(Earning {
-                time: day_of(t.as_second(), tz),
+                time,
+                at,
                 estimate: r[2].as_f64(),
                 eps: r[3].as_f64(),
                 surprise: r[4].as_f64(),
@@ -207,13 +232,14 @@ pub(crate) fn parse_next(v: &serde_json::Value, tz: &jiff::tz::TimeZone, now: i6
     let Some(t) = e["earningsDate"][0]["raw"].as_i64() else {
         return Vec::new();
     };
-    let time = day_of(t, tz);
+    let (time, at) = moment(t, tz);
     // Yahoo keeps last quarter's date until the new one is set.
     if time + 86_400_000 < now {
         return Vec::new();
     }
     vec![Earning {
         time,
+        at,
         estimate: e["earningsAverage"]["raw"].as_f64(),
         ..Earning::default()
     }]
@@ -228,8 +254,10 @@ pub(crate) fn parse_recent(v: &serde_json::Value, tz: &jiff::tz::TimeZone) -> Ve
         .iter()
         .filter_map(|q| {
             let pct = &q["surprisePct"];
+            let (time, at) = moment(q["reportedDate"]["raw"].as_i64()?, tz);
             Some(Earning {
-                time: day_of(q["reportedDate"]["raw"].as_i64()?, tz),
+                time,
+                at,
                 eps: Some(q["actual"]["raw"].as_f64()?),
                 estimate: q["estimate"]["raw"].as_f64(),
                 surprise: pct.as_f64().or_else(|| pct.as_str()?.trim().parse().ok()),
@@ -269,18 +297,26 @@ pub fn made_up(sym: &Symbol, now: i64) -> Vec<Earning> {
     let mut out: Vec<Earning> = (0..24)
         .map(|k| {
             let time = first - k * 91 * day;
+            // A few minutes after the close.
+            let at = jiff::Timestamp::from_millisecond(time)
+                .ok()
+                .map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).date())
+                .and_then(|d| calendar::session_times(calendar::Market::of(sym), d))
+                .map(|(_, close)| close + 5 * 60_000);
             let estimate = (eps * 100.0).round() / 100.0;
             let actual = ((eps * (0.94 + rnd() * 0.14)) * 100.0).round() / 100.0;
             eps *= 0.97 + rnd() * 0.03;
             if k == 0 {
                 Earning {
                     time,
+                    at,
                     estimate: Some(estimate),
                     ..Earning::default()
                 }
             } else {
                 Earning {
                     time,
+                    at,
                     eps: Some(actual),
                     estimate: Some(estimate),
                     surprise: None,
@@ -313,6 +349,20 @@ mod tests {
         // After the close in New York is still that day there.
         let may1 = jiff::civil::date(2025, 5, 1).to_zoned(jiff::tz::TimeZone::UTC).unwrap();
         assert_eq!(h[0].time, may1.timestamp().as_millisecond());
+
+        // Yahoo's moment says which side of the session it came out.
+        let aapl = Symbol {
+            id: "NASDAQ:AAPL".into(),
+            ..opentern_core::starter_watchlist()[0].clone()
+        };
+        assert_eq!(h[0].when(&aapl), Some(When::After));
+        let early = Earning {
+            at: h[0].at.map(|t| t - 9 * 3_600_000),
+            ..h[0].clone()
+        };
+        assert_eq!(early.when(&aapl), Some(When::Before));
+        // Midnight in New York: only the day is known.
+        assert_eq!(moment(995_428_800, &ny()).1, None);
 
         // (The last one has no date yet.)
         let recent = serde_json::json!({"quoteSummary": {"result": [{"earnings": {"earningsChart": {"quarterly": [
@@ -350,6 +400,7 @@ mod tests {
         const DAY: i64 = 86_400_000;
         let at = |day: i64, eps: f64| Earning {
             time: day * DAY,
+            at: Some(day * DAY + 73_000_000),
             eps: Some(eps),
             estimate: Some(1.0),
             surprise: Some((eps - 1.0) * 100.0),

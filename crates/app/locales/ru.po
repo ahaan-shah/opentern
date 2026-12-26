@@ -462,6 +462,9 @@ msgstr "После рисования"
 msgid "After hours"
 msgstr "После закрытия"
 
+msgid "After the close"
+msgstr "После закрытия"
+
 msgid "After trade {0}"
 msgstr "После сделки {0}"
 
@@ -1033,6 +1036,9 @@ msgstr "Байесовский"
 
 msgid "Beep"
 msgstr "Сигнал"
+
+msgid "Before the open"
+msgstr "До открытия"
 
 msgid "Begin"
 msgstr "Начать"
@@ -2435,6 +2441,9 @@ msgstr "Дивиденд"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "Дивиденд {0} {1}\nЭкс-дата {2}"
 
+msgid "Dividends, splits, earnings and rollovers"
+msgstr "Дивиденды, сплиты, отчёты и смена контракта"
+
 msgid "Divisor"
 msgstr "Делитель"
 
@@ -2560,6 +2569,9 @@ msgstr "Дублин"
 
 msgid "Duplicate"
 msgstr "Дублировать"
+
+msgid "During market hours"
+msgstr "Во время торгов"
 
 msgid "Dussehra"
 msgstr "Дуссехра"
@@ -6618,6 +6630,9 @@ msgstr "Риск: {0} · Прибыль: {1}"
 msgid "Riyadh"
 msgstr "Эр-Рияд"
 
+msgid "Rollover {0}"
+msgstr "Смена контракта {0}"
+
 msgid "Rome"
 msgstr "Рим"
 
@@ -8120,6 +8135,9 @@ msgstr "Время"
 
 msgid "Time Weighted Average Price"
 msgstr "Средневзвешенная по времени цена"
+
+msgid "Time scale"
+msgstr "Шкала времени"
 
 msgid "Timed out"
 msgstr "Время ожидания истекло"

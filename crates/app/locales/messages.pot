@@ -462,6 +462,9 @@ msgstr ""
 msgid "After hours"
 msgstr ""
 
+msgid "After the close"
+msgstr ""
+
 msgid "After trade {0}"
 msgstr ""
 
@@ -1032,6 +1035,9 @@ msgid "Bayesian"
 msgstr ""
 
 msgid "Beep"
+msgstr ""
+
+msgid "Before the open"
 msgstr ""
 
 msgid "Begin"
@@ -2435,6 +2441,9 @@ msgstr ""
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr ""
 
+msgid "Dividends, splits, earnings and rollovers"
+msgstr ""
+
 msgid "Divisor"
 msgstr ""
 
@@ -2559,6 +2568,9 @@ msgid "Dublin"
 msgstr ""
 
 msgid "Duplicate"
+msgstr ""
+
+msgid "During market hours"
 msgstr ""
 
 msgid "Dussehra"
@@ -6618,6 +6630,9 @@ msgstr ""
 msgid "Riyadh"
 msgstr ""
 
+msgid "Rollover {0}"
+msgstr ""
+
 msgid "Rome"
 msgstr ""
 
@@ -8119,6 +8134,9 @@ msgid "Time"
 msgstr ""
 
 msgid "Time Weighted Average Price"
+msgstr ""
+
+msgid "Time scale"
 msgstr ""
 
 msgid "Timed out"

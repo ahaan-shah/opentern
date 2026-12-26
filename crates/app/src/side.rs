@@ -859,7 +859,10 @@ impl App {
                 (Some(eps), Some(_)) => ('E', trf!("EPS {}", eps2(eps)), t.up()),
                 (Some(eps), None) => ('E', trf!("EPS {}", eps2(eps)), t.text),
             };
-            let mut tip = e.estimate.map(|x| trf!("Estimate {}", eps2(x))).unwrap_or_default();
+            let when = e.when(&self.chart.symbol).map(crate::chart::ui::earnings_when);
+            let estimate = e.estimate.map(|x| trf!("Estimate {}", eps2(x)));
+            let lines: Vec<String> = when.map(String::from).into_iter().chain(estimate).collect();
+            let mut tip = lines.join("\n");
             if let Some(sp) = e.surprise {
                 tip.push_str(&trf!("\nSurprise {}{:.2}%", if sp >= 0.0 { "+" } else { "" }, sp));
             }
@@ -1474,12 +1477,14 @@ mod calendar_tests {
             splits: Vec::new(),
             earnings: vec![
                 opentern_data::earnings::Earning {
+                    at: None,
                     time: now - 90 * day,
                     eps: Some(0.26),
                     estimate: Some(0.30),
                     surprise: Some(-13.3),
                 },
                 opentern_data::earnings::Earning {
+                    at: None,
                     time: now + 40 * day,
                     eps: None,
                     estimate: Some(0.8212),

@@ -1682,10 +1682,10 @@ fn show_as(
         if let Some(m) = &chart.marks {
             draw_trades(&p, m, &chart.bars, &g.y, &x, first, last, g.rect);
         }
-        if let Some(c) = &chart.corporate {
+        if chart.style.event_marks {
             // Not through a dialog or anything else lying over the chart.
             let over = pointer.filter(|h| ui.ctx().layer_id_at(*h).is_none_or(|l| l == p.layer_id()));
-            draw_corporate(&p, c, chart, &x, first, last, g.rect, over);
+            draw_corporate(&p, chart, &x, first, last, g.rect, over);
         }
         draw_paper(&p, &chart.paper, cui.paper_drag, &g.y, g.rect);
     }
@@ -4089,12 +4089,23 @@ fn draw_execution_marks(
     }
 }
 
-/// One dividend (`D`), split (`S`) or earnings (`E` beat, `m` missed, `e`
+/// When in the day a report came out, or is expected.
+pub(crate) fn earnings_when(w: opentern_data::earnings::When) -> &'static str {
+    use opentern_data::earnings::When;
+    match w {
+        When::Before => tr("Before the open"),
+        When::During => tr("During market hours"),
+        When::After => tr("After the close"),
+    }
+}
+
+/// One dividend (`D`), split (`S`), rollover (`R`) or earnings (`E` beat, `m` missed, `e`
 /// to come) disc, as on TradingView; the Calendar draws the same.
 pub(crate) fn corporate_mark(p: &Painter, center: Pos2, r: f32, kind: char) {
     let col = match kind {
         'D' => Color32::from_rgb(0x00, 0x89, 0x7B),
         'S' => Color32::from_rgb(0xFF, 0x98, 0x00),
+        'R' => Color32::from_rgb(0x29, 0x62, 0xFF),
         'E' => Color32::from_rgb(0x08, 0x99, 0x81),
         'm' => Color32::from_rgb(0xF2, 0x36, 0x45),
         _ => Color32::from_rgb(0x78, 0x7B, 0x86),
@@ -4110,31 +4121,20 @@ pub(crate) fn corporate_mark(p: &Painter, center: Pos2, r: f32, kind: char) {
     );
 }
 
-/// Dividends (D), splits (S) and earnings (E) along the bottom of the
-/// price pane, as on TradingView, with the details on hover.
+/// Dividends (D), splits (S), earnings (E) and a future's move to its next
+/// contract (R) along the bottom of the price pane, as on TradingView, with the details on hover.
 #[allow(clippy::too_many_arguments)]
-fn draw_corporate(
-    p: &Painter,
-    c: &opentern_data::yahoo::Corporate,
-    chart: &Chart,
-    x: &XMap,
-    first: usize,
-    last: usize,
-    rect: Rect,
-    hover: Option<Pos2>,
-) {
-    if chart.bars.is_empty() {
+fn draw_corporate(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usize, rect: Rect, hover: Option<Pos2>) {
+    let (Some(oldest), Some(newest)) = (chart.bars.first(), chart.bars.last()) else {
         return;
-    }
-    let tz = &chart.sym_tz;
-    let day = |i: usize| opentern_data::resample::to_utc_midnight(chart.bars[i].time, tz);
-    // The first bar on or after a date.
-    let bar_of = |date: i64| -> Option<usize> {
-        let i = chart
-            .bars
-            .partition_point(|b| opentern_data::resample::to_utc_midnight(b.time, tz) < date);
-        (i < chart.bars.len() && day(i) - date < 7 * 86_400_000).then_some(i)
     };
+    let none = opentern_data::yahoo::Corporate::default();
+    let c = chart.corporate.as_ref().unwrap_or(&none);
+    // Those past, and the next one.
+    const QUARTER: i64 = 100 * 86_400_000;
+    let mut rolls = opentern_core::rollover::rollovers(&chart.symbol.id, oldest.time, newest.time + QUARTER);
+    let ahead = rolls.partition_point(|r| r.time <= newest.time);
+    rolls.truncate(ahead + 1);
     let mut tip: Option<String> = None;
     let r = 7.0;
     let y = rect.bottom() - r - 6.0;
@@ -4171,7 +4171,12 @@ fn draw_corporate(
                 trf!("Reverse split 1:{}", trim_num(1.0 / ratio))
             };
             (*d, 'S', trf!("{text}\n{}\nEarlier prices adjusted", fmt_day(*d)))
-        }));
+        }))
+        .chain(rolls.iter().map(|r| {
+            let text = trf!("Rollover {}", fmt_day(r.time));
+            (r.time, 'R', format!("{text}\n{} → {}", r.from, r.to))
+        }))
+        .map(|(d, kind, text)| (d, None, kind, text));
     // Earnings: green when they beat the estimate, red when they missed,
     // grey when still to come.
     let earnings = c.earnings.iter().map(|e| {
@@ -4191,26 +4196,27 @@ fn draw_corporate(
             }
             None => trf!("Next earnings {}\nEstimate {}", fmt_day(e.time), num(e.estimate)),
         };
+        // When it came out, below the date.
+        let text = match e.when(&chart.symbol) {
+            Some(when) => text.replacen('\n', &format!("\n{}\n", earnings_when(when)), 1),
+            None => text,
+        };
         let kind = match (e.eps, e.estimate) {
             (None, _) => 'e',
             (Some(a), Some(est)) if a < est => 'm',
             _ => 'E',
         };
-        (e.time, kind, text)
+        (e.time, e.at, kind, text)
     });
-    let n = chart.bars.len();
-    let bar_ms = chart.tf.millis().unwrap_or(86_400_000) as f64;
-    // Daily and longer bars of a stock skip weekends: about 5 a week.
-    let per_day = if chart.tf.is_intraday() { 1.0 } else { 5.0 / 7.0 };
-    let last_time = chart.bars[n - 1].time;
-    for (date, kind, text) in items.chain(earnings) {
-        // Past the last bar (an upcoming report): placed by time.
-        let at = match bar_of(date) {
-            Some(i) if i >= first && i <= last => i as f64,
-            Some(_) => continue,
-            None if date > last_time => (n - 1) as f64 + (date - last_time) as f64 / bar_ms * per_day,
-            None => continue,
+    let (n, from, to) = (chart.bars.len(), first as f64, last as f64);
+    for (day, moment, kind, text) in items.chain(earnings) {
+        let Some(at) = chart.event_index(day, moment) else {
+            continue;
         };
+        // (Past the newest bar, the pane's edge decides below.)
+        if at < from || (at > to && at < n as f64) {
+            continue;
+        }
         let center = pos2(x.x(at), y);
         if center.x < rect.left() || center.x > rect.right() {
             continue;

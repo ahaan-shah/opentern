@@ -462,6 +462,9 @@ msgstr "ड्रॉ करने के बाद"
 msgid "After hours"
 msgstr "बाज़ार के बाद"
 
+msgid "After the close"
+msgstr "बाज़ार बंद होने के बाद"
+
 msgid "After trade {0}"
 msgstr "ट्रेड {0} के बाद"
 
@@ -1033,6 +1036,9 @@ msgstr "बेज़ियन"
 
 msgid "Beep"
 msgstr "बीप"
+
+msgid "Before the open"
+msgstr "बाज़ार खुलने से पहले"
 
 msgid "Begin"
 msgstr "शुरू करें"
@@ -2435,6 +2441,9 @@ msgstr "लाभांश"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "लाभांश {0} {1}\nएक्स-तारीख {2}"
 
+msgid "Dividends, splits, earnings and rollovers"
+msgstr "डिविडेंड, स्प्लिट, नतीजे और रोलओवर"
+
 msgid "Divisor"
 msgstr "भाजक"
 
@@ -2560,6 +2569,9 @@ msgstr "डबलिन"
 
 msgid "Duplicate"
 msgstr "प्रतिलिपि"
+
+msgid "During market hours"
+msgstr "बाज़ार के समय में"
 
 msgid "Dussehra"
 msgstr "दशहरा"
@@ -6618,6 +6630,9 @@ msgstr "जोखिम: {0} · लाभ: {1}"
 msgid "Riyadh"
 msgstr "रियाद"
 
+msgid "Rollover {0}"
+msgstr "रोलओवर {0}"
+
 msgid "Rome"
 msgstr "रोम"
 
@@ -8120,6 +8135,9 @@ msgstr "समय"
 
 msgid "Time Weighted Average Price"
 msgstr "समय भारित औसत भाव"
+
+msgid "Time scale"
+msgstr "समय स्केल"
 
 msgid "Timed out"
 msgstr "समय समाप्त"

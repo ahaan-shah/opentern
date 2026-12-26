@@ -939,7 +939,11 @@ fn earnings_for_stocks() {
         }
         .into();
         let at = Instant::now();
-        let e = opentern_data::earnings::fetch(&s, Some(&cache)).expect("earnings");
+        let (e, whole) = opentern_data::earnings::fetch(&s, Some(&cache));
+        assert!(whole, "every source answered");
+        // Which side of the session the recent ones came out.
+        let timed = e.iter().rev().take(5).filter(|x| x.when(&s).is_some()).count();
+        assert!(timed >= 4, "{timed}");
         let reported = e.iter().filter(|x| x.eps.is_some()).count();
         println!(
             "{id}: {} reports, {reported} with EPS, in {:?}; latest: {:?}",

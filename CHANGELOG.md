@@ -4,9 +4,16 @@
 
 ### Added
 - **Mouse buttons as shortcuts** (issue #164): in Settings → Keyboard shortcuts, click the pencil and press the middle, back or forward button, with Ctrl, Alt or Shift if you like. It works on the chart, beside the action's keys. Thanks to depaled for this and the next one.
+- **Earnings say whether they came out before the open or after the close** (issue #165), and on intraday charts the mark is on that part of the day: a report after the close is on the day's last candle, or on its own candle with extended hours on. Thanks to JakeHPark for this and the next one.
+- **Rollover marks on the stock index futures** (ES, NQ, YM and RTY): an R where the chart moves on to the next contract, and one for the next time.
+- **Hide the marks above the time axis:** Chart settings → Scales and lines → Time scale turns off dividends, splits, earnings and rollovers for a cleaner chart.
 
 ### Changed
 - **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
+
+### Fixed
+- **Earnings, dividend and split marks sit on the right candle** (issue #165): they could be a candle late on daily and longer charts of US stocks, missing on monthly ones, and the next earnings years too far ahead.
+- **Earnings that didn't load come by themselves.** When Yahoo turned the request down, they stayed away until you changed the interval.
 
 ## 0.4.1 (2026-12-26)
 

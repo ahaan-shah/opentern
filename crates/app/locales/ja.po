@@ -462,6 +462,9 @@ msgstr "描画後"
 msgid "After hours"
 msgstr "時間外"
 
+msgid "After the close"
+msgstr "取引終了後"
+
 msgid "After trade {0}"
 msgstr "{0}回目の取引後"
 
@@ -1033,6 +1036,9 @@ msgstr "ベイズ"
 
 msgid "Beep"
 msgstr "ビープ"
+
+msgid "Before the open"
+msgstr "取引開始前"
 
 msgid "Begin"
 msgstr "始める"
@@ -2435,6 +2441,9 @@ msgstr "配当"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "配当 {0} {1}\n権利落ち日 {2}"
 
+msgid "Dividends, splits, earnings and rollovers"
+msgstr "配当、分割、決算、限月交代"
+
 msgid "Divisor"
 msgstr "除数"
 
@@ -2560,6 +2569,9 @@ msgstr "ダブリン"
 
 msgid "Duplicate"
 msgstr "複製"
+
+msgid "During market hours"
+msgstr "取引時間中"
 
 msgid "Dussehra"
 msgstr "ダシェラー"
@@ -6618,6 +6630,9 @@ msgstr "リスク: {0} · リワード: {1}"
 msgid "Riyadh"
 msgstr "リヤド"
 
+msgid "Rollover {0}"
+msgstr "限月交代 {0}"
+
 msgid "Rome"
 msgstr "ローマ"
 
@@ -8120,6 +8135,9 @@ msgstr "時刻"
 
 msgid "Time Weighted Average Price"
 msgstr "時間加重平均価格"
+
+msgid "Time scale"
+msgstr "時間軸"
 
 msgid "Timed out"
 msgstr "タイムアウトしました"

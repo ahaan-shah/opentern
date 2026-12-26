@@ -153,6 +153,15 @@ impl App {
                         .collect::<Vec<_>>()
                 );
                 let now = jiff::Timestamp::now().as_millisecond();
+                let symbol = &self.chart.symbol;
+                let when = |e: &opentern_data::earnings::Earning| {
+                    use opentern_data::earnings::When;
+                    e.when(symbol).map(|w| match w {
+                        When::Before => "before the open",
+                        When::During => "during market hours",
+                        When::After => "after the close",
+                    })
+                };
                 let earnings: Vec<Value> = c
                     .earnings
                     .iter()
@@ -160,11 +169,11 @@ impl App {
                     .take(9)
                     .map(|e| match e.eps {
                         Some(eps) => json!({
-                            "date": day(e.time), "reported_eps": eps,
+                            "date": day(e.time), "when": when(e), "reported_eps": eps,
                             "estimate": e.estimate, "surprise_pct": e.surprise.map(|s| (s * 100.0).round() / 100.0),
                         }),
                         None => json!({
-                            "date": day(e.time), "upcoming": e.time >= now, "estimate": e.estimate,
+                            "date": day(e.time), "when": when(e), "upcoming": e.time >= now, "estimate": e.estimate,
                         }),
                     })
                     .collect();

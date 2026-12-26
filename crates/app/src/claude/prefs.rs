@@ -55,6 +55,10 @@ const CHART: &[(&str, &str)] = &[
     ("alert_lines", "bool"),
     ("alert_width", "1-4"),
     ("alert_style", "solid, dashed or dotted"),
+    (
+        "event_marks",
+        "bool: dividends, splits, earnings and rollovers above the time axis",
+    ),
     ("scale_font", "px"),
     ("top_margin", "%"),
     ("bottom_margin", "%"),

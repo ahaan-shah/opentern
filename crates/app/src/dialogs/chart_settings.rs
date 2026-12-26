@@ -733,6 +733,9 @@ fn scales_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle) -> bool {
     ] {
         changed |= crate::widgets::checkbox(ui, v, label).changed();
     }
+    section(ui, t, tr("Time scale"));
+    let marks = tr("Dividends, splits, earnings and rollovers");
+    changed |= crate::widgets::checkbox(ui, &mut s.event_marks, marks).changed();
     section(ui, t, tr("Text"));
     form_row(ui, t, tr("Scales text"), |ui| {
         changed |= theme_color(ui, t, &mut s.scale_text, t.text2);
@@ -809,6 +812,42 @@ mod tests {
     use crate::i18n::{tr, trf};
     use crate::icons::ph;
     use egui::{Event, Key, Modifiers, pos2, vec2};
+
+    /// The marks above the time axis can be turned off, in Scales and lines.
+    #[test]
+    fn event_marks_can_be_hidden() {
+        let mut d = Driver::new("event-marks");
+        d.app.chart.style.event_marks = true;
+        d.app.chart.style.watermark = false;
+        // A dividend on a bar in view.
+        let n = d.app.chart.bars.len();
+        d.app.chart.tf = opentern_core::Timeframe::parse("1D").unwrap();
+        for (k, b) in d.app.chart.bars.iter_mut().enumerate() {
+            b.time = (20_000 + k as i64) * 86_400_000;
+        }
+        let day = d.app.chart.bars[n - 5].time;
+        d.app.chart.corporate = Some(opentern_data::yahoo::Corporate {
+            dividends: vec![(day, 0.5)],
+            ..Default::default()
+        });
+        d.frame(vec![]);
+        let main = d.app.chart_ui.main_rect;
+        let shown = |d: &mut Driver| {
+            d.text_rects("D")
+                .iter()
+                .any(|r| main.contains(r.center()) && r.center().y > main.bottom() - 20.0)
+        };
+        assert!(shown(&mut d), "the mark");
+        let mut settings = super::ChartSettings::new(&d.app);
+        settings.tab = super::Tab::Scales;
+        d.app.modal = Some(super::super::Modal::ChartSettings(settings));
+        d.frame(vec![]);
+        pick_option(&mut d, tr("Dividends, splits, earnings and rollovers"));
+        assert!(!d.app.chart.style.event_marks);
+        pick_option(&mut d, tr("Ok"));
+        d.frame(vec![]);
+        assert!(!shown(&mut d), "gone");
+    }
 
     /// Finds a settings row by its text, scrolling if need be, and clicks it.
     fn pick_option(d: &mut Driver, label: &str) {

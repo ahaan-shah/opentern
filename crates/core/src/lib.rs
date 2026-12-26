@@ -15,6 +15,7 @@ pub mod model;
 pub mod nearby;
 pub mod net;
 pub mod relay;
+pub mod rollover;
 pub mod secrets;
 pub mod store;
 pub mod transfer;

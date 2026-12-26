@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS earnings (
     eps      REAL NOT NULL,
     estimate REAL,
     surprise REAL,
+    at       INTEGER,
     PRIMARY KEY (sym, t)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (
@@ -136,16 +137,22 @@ pub fn clear(dir: &Path) -> Result<()> {
 }
 
 impl Cache {
+    /// The same cache on a connection of its own, for another thread.
+    pub fn again(&self) -> Option<Cache> {
+        Cache::open(Path::new(self.conn.path()?).parent()?).ok()
+    }
+
     /// The earnings reports kept for a symbol, oldest first.
     pub fn earnings(&self, sym: &str) -> Result<Vec<crate::earnings::Earning>> {
         self.conn
-            .prepare("SELECT t, eps, estimate, surprise FROM earnings WHERE sym = ?1 ORDER BY t")?
+            .prepare("SELECT t, eps, estimate, surprise, at FROM earnings WHERE sym = ?1 ORDER BY t")?
             .query_map([sym], |r| {
                 Ok(crate::earnings::Earning {
                     time: r.get(0)?,
                     eps: r.get(1)?,
                     estimate: r.get(2)?,
                     surprise: r.get(3)?,
+                    at: r.get(4)?,
                 })
             })?
             .collect()
@@ -157,8 +164,8 @@ impl Cache {
         tx.execute("DELETE FROM earnings WHERE sym = ?1", [sym])?;
         for e in all.iter().filter(|e| e.eps.is_some()) {
             tx.execute(
-                "INSERT OR REPLACE INTO earnings (sym, t, eps, estimate, surprise) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![sym, e.time, e.eps, e.estimate, e.surprise],
+                "INSERT OR REPLACE INTO earnings (sym, t, eps, estimate, surprise, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![sym, e.time, e.eps, e.estimate, e.surprise, e.at],
             )?;
         }
         tx.commit()
@@ -187,6 +194,16 @@ impl Cache {
         if !has_quote_volume {
             // As for `lot` below: another thread may have added it since.
             match conn.execute_batch("ALTER TABLE bars ADD COLUMN qv REAL") {
+                Err(e) if e.to_string().contains("duplicate column") => {}
+                r => r?,
+            }
+        }
+        // Added later: the moment a report came out.
+        let has_at: bool = conn
+            .prepare("SELECT 1 FROM pragma_table_info('earnings') WHERE name = 'at'")?
+            .exists([])?;
+        if !has_at {
+            match conn.execute_batch("ALTER TABLE earnings ADD COLUMN at INTEGER") {
                 Err(e) if e.to_string().contains("duplicate column") => {}
                 r => r?,
             }

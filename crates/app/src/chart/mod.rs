@@ -2045,6 +2045,59 @@ impl Chart {
         }
     }
 
+    /// Where an event of `day` (00:00 UTC of the exchange's date) belongs:
+    /// the bar of its day, week or month, and within an intraday day the bar
+    /// of the moment `at` (the day's last once it's past the close, its first
+    /// when that isn't known). One still to come goes past the newest bar,
+    /// where the time axis has its date. `None` before the first bar.
+    pub fn event_index(&self, day: i64, at: Option<i64>) -> Option<f64> {
+        use opentern_data::resample::{forex_date, to_utc_midnight};
+        const DAY: i64 = 86_400_000;
+        let intraday = self.tf.is_intraday();
+        let evening = opentern_core::calendar::Market::of(&self.symbol) == opentern_core::calendar::Market::Forex;
+        // Daily and longer bars are stamped at 00:00 UTC of their date.
+        let date = |b: &Bar| match (intraday, evening) {
+            (false, _) => b.time - b.time.rem_euclid(DAY),
+            (true, true) => forex_date(b.time),
+            (true, false) => to_utc_midnight(b.time, &self.sym_tz),
+        };
+        let n = self.bars.len();
+        let next = self.bars.partition_point(|b| date(b) <= day);
+        let i = next.checked_sub(1)?;
+        if intraday {
+            let first = self.bars.partition_point(|b| date(b) < day);
+            if first < next {
+                let k = at.map_or(first, |t| self.bars.partition_point(|b| b.time <= t).saturating_sub(1));
+                return Some(k.clamp(first, i) as f64);
+            }
+            if next == n {
+                // (A day with no moment: its start there.)
+                let start = jiff::Timestamp::from_millisecond(day)
+                    .ok()
+                    .and_then(|t| t.to_zoned(TimeZone::UTC).date().to_zoned(self.sym_tz.clone()).ok())
+                    .map(|z| z.timestamp().as_millisecond());
+                return self.crosshair_index(at.or(start)?.max(self.bars[i].time));
+            }
+        } else {
+            // Past the newest bar's own week or month: ahead of it.
+            if next == n {
+                return self.crosshair_index(day);
+            }
+            let end = match self.tf.millis() {
+                Some(ms) => self.bars[i].time + ms,
+                // Months follow each other without a gap.
+                None => self.bars[next].time,
+            };
+            if day < end {
+                return Some(i as f64);
+            }
+        }
+        // Nothing traded that day (or bricks, which skip days): the next bar.
+        use style::SeriesKind::{Kagi, LineBreak, PointFigure, Renko};
+        let bricks = matches!(self.style.kind, Renko | LineBreak | Kagi | PointFigure);
+        (bricks || date(&self.bars[next]) - day < 7 * DAY).then_some(next as f64)
+    }
+
     /// The bar containing a foreign crosshair time, not the nearest bar.
     /// Months must use calendar slots, especially inside the latest 3M bar.
     pub fn crosshair_index(&self, time: i64) -> Option<f64> {
@@ -2747,6 +2800,80 @@ impl Chart {
 mod tests {
     use super::*;
     use opentern_series::builtins::by_id;
+
+    /// Issue #165: an earnings, dividend or rollover mark sits on the bar
+    /// of its day, week or month, and within a day on its moment's.
+    #[test]
+    fn events_sit_on_their_own_bar() {
+        let stamp = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let day = |s: &str| stamp(&format!("{s}T00:00:00Z"));
+        let chart = |id: &str, tf: &str, opens: &[&str]| {
+            let list = opentern_core::starter_watchlist();
+            let mut sym = list.iter().find(|s| s.id == "NASDAQ:AAPL").unwrap().clone();
+            if id != sym.id {
+                sym = opentern_core::futures().into_iter().find(|s| s.id == id).unwrap();
+            }
+            let mut c = Chart::new(1, sym, Timeframe::parse(tf).unwrap());
+            let bar = |time| Bar {
+                time,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 1.0,
+                quote_volume: None,
+            };
+            c.bars = opens.iter().map(|s| bar(stamp(s))).collect();
+            c
+        };
+        let aapl = "NASDAQ:AAPL";
+        // Daily: its own day (a US bar used to count as the day before).
+        let d = ["2026-11-03T00:00:00Z", "2026-11-04T00:00:00Z", "2026-11-06T00:00:00Z"];
+        let c = chart(aapl, "1D", &d);
+        assert_eq!(c.event_index(day("2026-11-04"), None), Some(1.0));
+        // No bar that day: the next one. Before the history: nowhere.
+        assert_eq!(c.event_index(day("2026-11-05"), None), Some(2.0));
+        assert_eq!(c.event_index(day("2026-11-02"), None), None);
+        assert_eq!(c.event_index(day("2026-11-09"), None), Some(5.0));
+        // Weekly and monthly: the bar the day is in, the newest too.
+        let c = chart(aapl, "1W", &["2026-10-26T00:00:00Z", "2026-11-02T00:00:00Z"]);
+        assert_eq!(c.event_index(day("2026-10-28"), None), Some(0.0));
+        assert_eq!(c.event_index(day("2026-11-04"), None), Some(1.0));
+        assert_eq!(c.event_index(day("2026-11-09"), None), Some(2.0));
+        let m = ["2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"];
+        let c = chart(aapl, "1M", &m);
+        assert_eq!(c.event_index(day("2026-10-05"), None), Some(0.0));
+        assert_eq!(c.event_index(day("2026-12-30"), None), Some(2.0));
+        // Ahead: February is two months on, not 60 (the report's picture).
+        assert_eq!(c.event_index(day("2027-02-03"), None), Some(4.0));
+        // Within the day, regular hours: before the open is the first bar,
+        // after the close the last.
+        let h = [
+            "2026-11-03T20:30:00Z",
+            "2026-11-04T14:30:00Z",
+            "2026-11-04T15:30:00Z",
+            "2026-11-04T20:30:00Z",
+            "2026-11-05T14:30:00Z",
+        ];
+        let c = chart(aapl, "1h", &h);
+        let nov4 = day("2026-11-04");
+        for (at, i) in [("11:32", 1.0), ("15:40", 2.0), ("21:03", 3.0)] {
+            let at = stamp(&format!("2026-11-04T{at}:00Z"));
+            assert_eq!(c.event_index(nov4, Some(at)), Some(i));
+        }
+        assert_eq!(c.event_index(nov4, None), Some(1.0));
+        // With extended hours, the bar it came out in.
+        let c = chart(
+            aapl,
+            "1h",
+            &["2026-11-04T20:00:00Z", "2026-11-04T21:00:00Z", "2026-11-04T22:00:00Z"],
+        );
+        assert_eq!(c.event_index(nov4, Some(stamp("2026-11-04T21:03:00Z"))), Some(1.0));
+        // A future's Monday opens on Sunday evening.
+        let e = ["2026-12-18T21:00:00Z", "2026-12-20T23:00:00Z", "2026-12-21T00:00:00Z"];
+        let c = chart(opentern_core::ES_FUTURES, "1h", &e);
+        assert_eq!(c.event_index(day("2026-12-21"), None), Some(1.0));
+    }
 
     /// A scale set by hand, on a new interval's first bars: the price chart
     /// keeps its range, or moves it to the prices when they're all outside;

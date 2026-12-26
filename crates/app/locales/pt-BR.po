@@ -462,6 +462,9 @@ msgstr "Depois de desenhar"
 msgid "After hours"
 msgstr "Após o pregão"
 
+msgid "After the close"
+msgstr "Após o fechamento"
+
 msgid "After trade {0}"
 msgstr "Após a operação {0}"
 
@@ -1033,6 +1036,9 @@ msgstr "Bayesiana"
 
 msgid "Beep"
 msgstr "Bipe"
+
+msgid "Before the open"
+msgstr "Antes da abertura"
 
 msgid "Begin"
 msgstr "Começar"
@@ -2435,6 +2441,9 @@ msgstr "Dividendo"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "Dividendo {0} {1}\nData ex {2}"
 
+msgid "Dividends, splits, earnings and rollovers"
+msgstr "Dividendos, desdobramentos, resultados e rolagens"
+
 msgid "Divisor"
 msgstr "Divisor"
 
@@ -2560,6 +2569,9 @@ msgstr "Dublin"
 
 msgid "Duplicate"
 msgstr "Duplicar"
+
+msgid "During market hours"
+msgstr "Durante o pregão"
 
 msgid "Dussehra"
 msgstr ""
@@ -6618,6 +6630,9 @@ msgstr "Risco: {0} · Retorno: {1}"
 msgid "Riyadh"
 msgstr "Riad"
 
+msgid "Rollover {0}"
+msgstr "Rolagem de contrato {0}"
+
 msgid "Rome"
 msgstr "Roma"
 
@@ -8120,6 +8135,9 @@ msgstr "Hora"
 
 msgid "Time Weighted Average Price"
 msgstr "Preço médio ponderado pelo tempo"
+
+msgid "Time scale"
+msgstr "Escala de tempo"
 
 msgid "Timed out"
 msgstr "Tempo esgotado"

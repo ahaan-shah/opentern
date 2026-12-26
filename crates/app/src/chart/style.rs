@@ -233,6 +233,9 @@ pub struct ChartStyle {
     pub alert_color: Rgba,
     pub alert_width: u8,
     pub alert_style: LineStyle,
+    /// The marks above the time axis: dividends, splits, earnings and
+    /// rollovers.
+    pub event_marks: bool,
     // Canvas
     pub top_margin: u32,
     pub bottom_margin: u32,
@@ -370,6 +373,7 @@ impl Default for ChartStyle {
             alert_color: Rgba::hex(0xFF9800),
             alert_width: 1,
             alert_style: LineStyle::Dashed,
+            event_marks: true,
             background: None,
             gradient: false,
             background2: None,
