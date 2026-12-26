@@ -144,7 +144,7 @@ pub fn banner(scene: &mut Option<Scene>, ui: &mut Ui, t: &Theme, margin: f32, ra
     // It moves only while the window is in front.
     let time = ui.input(|i| i.time) as f32;
     if ui.input(|i| i.focused) {
-        ui.ctx().request_repaint_after(crate::app::STREAM_FRAME);
+        crate::motion::while_working(ui.ctx());
     }
     let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
 

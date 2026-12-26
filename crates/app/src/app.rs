@@ -313,8 +313,32 @@ const FRAME_CAP: f32 = 144.0;
 
 /// How long streamed updates (prices, order books, an agent's reply) wait
 /// for their redraw: ~30 a second however fast they arrive. Each one
-/// still reaches the app's logic at once; the frames they ask for merge.
+/// is kept and seen by the app's logic; only the frames they ask for merge.
 pub(crate) const STREAM_FRAME: Duration = Duration::from_millis(33);
+
+/// Asks for a frame in `STREAM_FRAME`, from any thread: what woke the app
+/// is drawn by then, with whatever else came meanwhile. The earliest ask
+/// stands, so a steady stream never puts it off, and one that comes while a
+/// frame is being drawn gets the next.
+pub(crate) fn stream_frame(ctx: &egui::Context) {
+    // egui takes its guess at a frame's length (always 1/60 s with eframe)
+    // off every wait: it's put back, or updates redraw at twice the pace.
+    const GUESS: Duration = Duration::from_nanos(16_666_667);
+    // The main window by name: from another thread, "the current one" is
+    // whichever is being drawn at that moment, and only the main one's
+    // frame reads what came in (it draws the others too).
+    ctx.request_repaint_after_for(STREAM_FRAME + GUESS, egui::ViewportId::ROOT);
+}
+
+/// What an event is a new price of: a chart's or feed's session, or a
+/// watched symbol.
+fn priced(e: &Event) -> Option<(u64, &str)> {
+    match e {
+        Event::Tick { chart, .. } => Some((*chart, "")),
+        Event::Quote { id, .. } => Some((0, id)),
+        _ => None,
+    }
+}
 
 /// Intervals shown in the top bar until someone stars their own.
 pub const DEFAULT_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1D"];
@@ -366,7 +390,7 @@ impl App {
             store.dir().join("cache"),
             demo,
             // Streamed data: at most ~30 frames a second (see `STREAM_FRAME`).
-            std::sync::Arc::new(move || wake_ctx.request_repaint_after(STREAM_FRAME)),
+            std::sync::Arc::new(move || stream_frame(&wake_ctx)),
         );
         let folders = crate::settings::Folders::load(&store);
         let backup = crate::backup::Routine::load(&store);
@@ -3128,6 +3152,24 @@ impl App {
         }
     }
 
+    /// Whether a paper order, a position or an alert goes by prices.
+    fn watches_prices(&self) -> bool {
+        let paper = std::iter::once(&self.paper.account).chain(&self.paper.others);
+        self.alerts.goes_by_price()
+            || paper
+                .into_iter()
+                .any(|a| !a.orders.is_empty() || !a.positions.is_empty())
+    }
+
+    /// The prices so far, to the paper accounts and the price alerts.
+    fn feed_prices(&mut self) {
+        let symbols = self.paper_symbols();
+        if self.feed_paper(&symbols) {
+            self.save_paper();
+        }
+        self.check_alerts(true);
+    }
+
     /// A symbol's latest price and previous close from the quote feed.
     pub(crate) fn on_quote(&mut self, id: String, last: f64, prev: f64) {
         self.quote_at.insert(id.clone(), std::time::Instant::now());
@@ -3146,7 +3188,25 @@ impl App {
     }
 
     fn poll_events(&mut self) {
-        for e in self.hub.poll() {
+        let events = self.hub.poll();
+        self.take_events(events);
+    }
+
+    fn take_events(&mut self, events: Vec<Event>) {
+        // Several prices of one symbol in a batch: paper orders and price
+        // alerts see each, not only the newest (that one, once the batch is
+        // in, in `run_logic`).
+        let watched = self.watches_prices();
+        let mut seen = std::collections::HashSet::new();
+        for e in events {
+            if watched && let Some((n, id)) = priced(&e) {
+                let key = (n, id.to_string());
+                if seen.contains(&key) {
+                    self.feed_prices();
+                    seen.clear();
+                }
+                seen.insert(key);
+            }
             // Sessions the alert watcher opened for itself.
             let Some(e) = self.alerts.watcher.apply(e) else {
                 continue;
@@ -4246,5 +4306,158 @@ mod link_tests {
         ] {
             assert!(!may_open(bad), "{bad}");
         }
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    type Asked = Arc<Mutex<Vec<(egui::ViewportId, u128)>>>;
+
+    fn ms(d: Duration) -> u128 {
+        (d + Duration::from_micros(500)).as_millis()
+    }
+
+    /// A context that notes each frame asked of the window system.
+    fn noted() -> (egui::Context, Asked) {
+        let ctx = egui::Context::default();
+        let asked = Asked::default();
+        let to = asked.clone();
+        ctx.set_request_repaint_callback(move |r| to.lock().unwrap().push((r.viewport_id, ms(r.delay))));
+        // egui's first frames ask for more by themselves.
+        for _ in 0..4 {
+            draw(&ctx, |_| {});
+        }
+        asked.lock().unwrap().clear();
+        (ctx, asked)
+    }
+
+    fn draw(ctx: &egui::Context, f: impl FnMut(&mut egui::Ui)) -> Duration {
+        let mut out = ctx.run_ui(Default::default(), f);
+        out.textures_delta.clear();
+        out.viewport_output[&egui::ViewportId::ROOT].repaint_delay
+    }
+
+    /// From the data's threads.
+    fn ticks(ctx: &egui::Context, n: usize) {
+        let ctx = ctx.clone();
+        std::thread::spawn(move || (0..n).for_each(|_| stream_frame(&ctx)))
+            .join()
+            .unwrap();
+    }
+
+    fn take(asked: &Asked) -> Vec<(egui::ViewportId, u128)> {
+        std::mem::take(&mut *asked.lock().unwrap())
+    }
+
+    const ROOT: egui::ViewportId = egui::ViewportId::ROOT;
+
+    /// The first tick's frame stands however many follow, something quicker
+    /// (the mouse, a key) goes first, and after a frame the next tick gets
+    /// its own.
+    #[test]
+    fn a_stream_never_puts_its_frame_off() {
+        let (ctx, asked) = noted();
+        ticks(&ctx, 100);
+        assert_eq!(take(&asked), [(ROOT, 33)]);
+        ctx.request_repaint();
+        assert_eq!(take(&asked), [(ROOT, 0)]);
+        draw(&ctx, |_| {});
+        draw(&ctx, |_| {});
+        take(&asked);
+        // Something due later doesn't hold it up either.
+        ctx.request_repaint_after(Duration::from_secs(1));
+        take(&asked);
+        ticks(&ctx, 3);
+        assert_eq!(take(&asked), [(ROOT, 33)]);
+    }
+
+    /// A tick that comes while a frame is drawn, after that frame read the
+    /// data, gets a frame of its own; nor does its thread wait for the one
+    /// being drawn. The same while another window of ours is drawn: the
+    /// frame is still the main window's, which reads the data.
+    #[test]
+    fn a_tick_during_a_frame_gets_the_next_one() {
+        let (ctx, asked) = noted();
+        let next = draw(&ctx, |ui| ticks(ui.ctx(), 5));
+        assert_eq!((ms(next), take(&asked)), (33, vec![(ROOT, 33)]));
+
+        ctx.set_embed_viewports(false);
+        egui::Context::set_immediate_viewport_renderer(|ctx, mut vp| {
+            let mut raw = egui::RawInput {
+                viewport_id: vp.ids.this,
+                ..Default::default()
+            };
+            for id in [vp.ids.parent, vp.ids.this] {
+                raw.viewports.insert(id, Default::default());
+            }
+            let mut out = ctx.run_ui(raw, |ui| (vp.viewport_ui_cb)(ui));
+            out.textures_delta.clear();
+        });
+        let child = egui::ViewportId::from_hash_of("desk");
+        let next = draw(&ctx, |ui| {
+            take(&asked);
+            ui.ctx().show_viewport_immediate(child, Default::default(), |ui, _| {
+                assert_eq!(ui.ctx().viewport_id(), child);
+                ticks(ui.ctx(), 5);
+            });
+        });
+        assert_eq!(ms(next), 33);
+        assert!(take(&asked).contains(&(ROOT, 33)));
+    }
+
+    /// Prices that come between two frames: the newest is what's on the
+    /// chart, and a paper order and an alert only one before it reached
+    /// still go off.
+    #[test]
+    fn every_price_of_a_batch_counts() {
+        use opentern_engine::alerts::{Alert, Condition, Op};
+        use opentern_engine::paper::{Kind, Ticket};
+        let mut d = crate::drive::Driver::new("price-batch");
+        d.wait(|a| a.chart.status == opentern_data::hub::Status::Live);
+        let sym = d.app.chart.symbol.id.clone();
+        let now = d.app.chart.bars.last().copied().unwrap();
+        let (last, top) = (now.close, now.close * 1.2);
+        let ticket = Ticket {
+            currency: String::new(),
+            symbol: sym.clone(),
+            buy: false,
+            qty: 0.01,
+            kind: Kind::Limit(last * 1.1),
+            take_profit: None,
+            stop_loss: None,
+        };
+        d.app.paper.account.place(ticket, Some(last), 0).unwrap();
+        d.app.save_alert(Alert {
+            symbol: sym.clone(),
+            condition: Condition::Price {
+                op: Op::Crossing,
+                value: last * 1.1,
+            },
+            sound: false,
+            notify: false,
+            ..Default::default()
+        });
+        d.frame(vec![]);
+        assert_eq!(d.app.alerts.list[0].0.fired, 0);
+        let chart = d.app.chart.id;
+        let tick = |close: f64, volume: f64| Event::Tick {
+            chart,
+            bar: opentern_core::Bar {
+                close,
+                volume,
+                high: now.high.max(top),
+                ..now
+            },
+        };
+        d.app
+            .take_events(vec![tick(last, 1.0), tick(top, 2.0), tick(last * 1.001, 3.0)]);
+        let b = d.app.chart.bars.last().unwrap();
+        assert_eq!((b.close, b.volume, b.high), (last * 1.001, 3.0, now.high.max(top)));
+        assert!(d.app.paper.account.orders.is_empty(), "the order filled");
+        assert!(d.app.paper.account.position(&sym).is_some_and(|p| p.qty < 0.0));
+        assert_eq!(d.app.alerts.list[0].0.fired, 1);
     }
 }

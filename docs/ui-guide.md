@@ -29,6 +29,7 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
 | An icon button that changes state where it is (pause/play, sound on/off) | `w::live_button` (gives way when pressed, the icon turns into the other) |
 | A date | a field plus `w::date_picker` beside it (see `dialogs::time_input`) |
 | A menu | `w::menu_item`, `w::menu_rule`, `w::menu_heading`, `w::menu_danger` |
+| Something on its way | `w::spinner(ui, size, colour)` (`w::paint_spinner` in a place already made): 11–14 beside text in `t.text3`, 32 in an empty panel. Never `egui::Spinner`, which redraws the whole app at full speed |
 | Nothing to show yet | `w::empty_state(ui, t, icon, title)` (an icon and a title only) |
 | Something that opens and folds | `w::unfold(ui, id, open, \|ui\| ..)`; for rows in a list `w::drawer(ui, id, open)` … `.end(ui)`; its caret `w::caret` |
 | A button that hides a side panel | `desk::fold_button(ui, t, id, centre, side, open, tip)`, never a sidebar icon from the font |

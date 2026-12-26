@@ -1594,7 +1594,7 @@ impl Review {
             // What it's doing, from the first press to the restart.
             if staging {
                 ui.add_space(6.0);
-                ui.add(egui::Spinner::new().size(13.0).color(t.text3));
+                widgets::spinner(ui, 13.0, t.text3);
                 let what = if r.restarting {
                     tr("Restarting")
                 } else {
@@ -1982,7 +1982,7 @@ pub(crate) fn link(ui: &mut Ui, t: &Theme, from: (&str, &str), to: (&str, &str),
     }
     if state == Link::Waiting {
         // Only while this shows: idle screens cost nothing.
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+        motion::while_working(ui.ctx());
     }
 }
 
@@ -2120,7 +2120,7 @@ fn radar(ui: &mut Ui, t: &Theme, devices: &[Nearby], enabled: bool) -> Option<us
         }
     }
     // Only while this shows: idle screens cost nothing.
-    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+    motion::while_working(ui.ctx());
     picked
 }
 

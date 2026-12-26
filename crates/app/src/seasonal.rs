@@ -264,7 +264,7 @@ impl App {
         let s = &self.seasonal;
         if s.loading {
             ui.add_space(40.0);
-            ui.vertical_centered(|ui| ui.spinner());
+            ui.vertical_centered(|ui| crate::widgets::spinner(ui, 32.0, t.text));
             return;
         }
         if let Some(e) = &s.error {
@@ -297,7 +297,7 @@ impl App {
             match &self.seasonal.daily {
                 None => {
                     ui.add_space(40.0);
-                    ui.vertical_centered(|ui| ui.spinner());
+                    ui.vertical_centered(|ui| crate::widgets::spinner(ui, 32.0, t.text));
                 }
                 Some(Err(e)) => crate::widgets::empty_state(ui, t, ph::CALENDAR_X, &trm(e)),
                 Some(Ok(all)) => {

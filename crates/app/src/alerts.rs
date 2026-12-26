@@ -759,6 +759,21 @@ impl Alerts {
     pub fn evaluate(
         &mut self,
         store: &mut opentern_core::Store,
+        probe: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64) -> crate::watcher::Probe,
+    ) -> Vec<Hit> {
+        self.evaluate_some(store, false, probe)
+    }
+
+    /// Whether an alert that goes by the price itself is on.
+    pub fn goes_by_price(&self) -> bool {
+        !self.snoozed && self.list.iter().any(|(a, _)| a.active && a.condition.on_price())
+    }
+
+    /// [`Alerts::evaluate`]; `prices`: only the alerts on the price itself.
+    pub fn evaluate_some(
+        &mut self,
+        store: &mut opentern_core::Store,
+        prices: bool,
         mut probe: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64) -> crate::watcher::Probe,
     ) -> Vec<Hit> {
         use crate::watcher::Probe;
@@ -770,7 +785,7 @@ impl Alerts {
         let mut expired = Vec::new();
         for i in 0..self.list.len() {
             let a = &self.list[i].0;
-            if !a.active {
+            if !a.active || (prices && !a.condition.on_price()) {
                 continue;
             }
             if a.expired(now) {
@@ -1530,17 +1545,26 @@ impl App {
                 let _ = hub.send(r);
             },
         );
+        self.check_alerts(false);
+    }
+
+    /// Looks at the alerts and fires what's due; `prices`: only those that
+    /// go by the price itself (between two prices of one batch, when the
+    /// studies haven't been stepped yet).
+    pub(crate) fn check_alerts(&mut self, prices: bool) {
         let now = now_ms();
         let mut probes: HashMap<i64, crate::watcher::Probe> = self
             .alerts
             .list
             .iter()
-            .filter(|(a, _)| a.active && !self.alerts.snoozed && self.on_chart(a))
+            .filter(|(a, _)| {
+                a.active && !self.alerts.snoozed && (!prices || a.condition.on_price()) && self.on_chart(a)
+            })
             .map(|(a, _)| (a.id, self.chart_probe(a, now)))
             .collect();
         let fire = self
             .alerts
-            .evaluate(&mut self.store, |a, w, now| match probes.remove(&a.id) {
+            .evaluate_some(&mut self.store, prices, |a, w, now| match probes.remove(&a.id) {
                 Some(p) => p,
                 None => w.probe(a, now),
             });

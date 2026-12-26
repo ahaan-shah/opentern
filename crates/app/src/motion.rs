@@ -12,10 +12,7 @@ use egui::{Color32, Context, Id};
 /// there would redraw the whole app at `FRAME_CAP` for minutes. Take its
 /// place from the time, never from a count of frames.
 pub fn while_working(ctx: &Context) {
-    // egui takes its guess at a frame's length off every wait: put it back,
-    // or half the wait is gone.
-    let guess = std::time::Duration::try_from_secs_f32(ctx.input(|i| i.predicted_dt)).unwrap_or_default();
-    ctx.request_repaint_after(crate::app::STREAM_FRAME + guess);
+    crate::app::stream_frame(ctx);
 }
 
 /// Hovers and small state changes: long enough to be seen easing.

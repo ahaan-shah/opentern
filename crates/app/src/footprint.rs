@@ -3,7 +3,7 @@
 //! (`opentern_data::footprint`) per chart and row size, asked only for the
 //! bars from the left of the screen on, and gone with the chart or script.
 
-use crate::app::{App, STREAM_FRAME};
+use crate::app::{App, stream_frame};
 use crate::chart::style::SeriesKind;
 use crate::i18n::nt;
 use opentern_core::bartime::{close_in, market_of};
@@ -136,7 +136,7 @@ impl App {
             let id = (me, what.clone());
             let w = self.prints.works.entry(id.clone()).or_insert_with(|| {
                 let ctx = self.egui_ctx.clone();
-                let wake = Arc::new(move || ctx.request_repaint_after(STREAM_FRAME));
+                let wake = Arc::new(move || stream_frame(&ctx));
                 Work {
                     feed: Footprints::start(&sym, self.store.dir().join("cache"), self.demo, wake),
                     given: None,

@@ -328,7 +328,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   by `block_sig`: its texts' lengths, width, folds, what's expanded) and
   isn't laid out. 200 rounds went from ~5 ms to ~0.6 ms a frame
   (`long_chat_frame_times`). Code blocks use `editor::highlight_cached`.
-  The client wakes the UI at most every `app::STREAM_FRAME`.
+  The client wakes the UI with `app::stream_frame`.
 
 ## Antigravity (Dec 2026, `claude/acp.rs`, `claude/agy.rs`)
 - **Terms first** (the maintainer: "exactly how Google allows it"). Google's
@@ -723,8 +723,7 @@ What moves for as long as the agent works (the turning logo, the status word,
 the ring by a running step, the list of chats) asks for its next frame with
 `motion::while_working`, ~30 a second, and takes its place from the time. With
 `request_repaint()` the whole app redrew at `FRAME_CAP` all along. Short
-one-off motion (fades, the cursor, typing) stays at full speed. egui takes
-1/60 s off every `request_repaint_after`; `while_working` adds it back.
+one-off motion (fades, the cursor, typing) stays at full speed.
 Test: `a_working_agent_redraws_gently`.
 
 ## The agent at work (Dec 2026)

@@ -154,7 +154,7 @@ impl App {
         self.save_paper();
     }
 
-    fn save_paper(&mut self) {
+    pub(crate) fn save_paper(&mut self) {
         let mut accounts = vec![self.paper.account.clone()];
         accounts.extend(self.paper.others.iter().cloned());
         match serde_json::to_string(&Saved { accounts, active: 0 }) {
@@ -245,15 +245,51 @@ impl App {
     /// Every frame: feeds new prices to the account, keeps quotes coming
     /// for its symbols, and puts its lines on the chart.
     pub(crate) fn poll_paper(&mut self) {
+        let symbols = self.paper_symbols();
+        let pairs = self.feed_rates();
+        let mut changed = self.feed_paper(&symbols);
+        // Orders refused when they triggered, margin calls.
+        let many = !self.paper.others.is_empty();
+        let mut notes = Vec::new();
+        for acc in std::iter::once(&mut self.paper.account).chain(self.paper.others.iter_mut()) {
+            for n in acc.notices.drain(..) {
+                notes.push(if many { format!("{}: {n}", acc.name) } else { n });
+            }
+        }
+        for n in notes {
+            self.paper.status = n.clone();
+            self.notify(crate::icons::ph::WALLET, nt!("Paper trading"), &n, None);
+            changed = true;
+        }
+        if changed {
+            self.save_paper();
+        }
+        let mut want: Vec<String> = symbols;
+        want.extend(pairs);
+        want.sort();
+        want.dedup();
+        if want != self.paper.subscribed {
+            self.paper.subscribed = want;
+        }
+        self.paper_lines();
+    }
+
+    /// What the accounts hold or have orders on.
+    pub(crate) fn paper_symbols(&self) -> Vec<String> {
         let mut symbols = self.paper.account.symbols();
         for a in &self.paper.others {
             symbols.extend(a.symbols());
         }
         symbols.sort();
         symbols.dedup();
-        let pairs = self.feed_rates();
+        symbols
+    }
+
+    /// Gives the accounts these symbols' prices, where they're new. Whether
+    /// an order filled.
+    pub(crate) fn feed_paper(&mut self, symbols: &[String]) -> bool {
         let mut changed = false;
-        for s in &symbols {
+        for s in symbols {
             let Some(p) = self.last_price(s) else { continue };
             if self.paper.fed.get(s) == Some(&p) {
                 continue;
@@ -283,30 +319,7 @@ impl App {
                 changed |= !fills.is_empty();
             }
         }
-        // Orders refused when they triggered, margin calls.
-        let many = !self.paper.others.is_empty();
-        let mut notes = Vec::new();
-        for acc in std::iter::once(&mut self.paper.account).chain(self.paper.others.iter_mut()) {
-            for n in acc.notices.drain(..) {
-                notes.push(if many { format!("{}: {n}", acc.name) } else { n });
-            }
-        }
-        for n in notes {
-            self.paper.status = n.clone();
-            self.notify(crate::icons::ph::WALLET, nt!("Paper trading"), &n, None);
-            changed = true;
-        }
-        if changed {
-            self.save_paper();
-        }
-        let mut want: Vec<String> = symbols;
-        want.extend(pairs);
-        want.sort();
-        want.dedup();
-        if want != self.paper.subscribed {
-            self.paper.subscribed = want;
-        }
-        self.paper_lines();
+        changed
     }
 
     /// The paper position and orders on the chart's symbol, as lines.

@@ -5358,10 +5358,7 @@ fn legend(
             }
             if chart.computing_for(uid).is_some_and(|t| t >= SPIN_AFTER) {
                 let r = Rect::from_min_size(pos2(xx, y + 2.0), vec2(11.0, 11.0));
-                egui::Spinner::new()
-                    .size(11.0)
-                    .color(motion::with_alpha(pal.text, 0.5 * dim))
-                    .paint_at(ui, r);
+                crate::widgets::paint_spinner(ui, r, motion::with_alpha(pal.text, 0.5 * dim));
                 xx = r.right() + 8.0;
                 right = right.max(r.right());
             }

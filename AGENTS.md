@@ -222,9 +222,9 @@ Key decisions:
   immutable snapshots (`arc-swap`) and frames never block or query the DB, as in Magpie's
   `Memo`-on-`version()` rule.
 - **Repaint policy:** idle costs 0% CPU. While streaming, repaints run at ≤ 30 fps, driven
-  by new ticks (wakers use `request_repaint_after(app::STREAM_FRAME)`, not
-  `request_repaint()`). Animations run at 144 fps (Magpie's `FRAME_CAP`) with vsync off;
-  one that lasts as long as some work does (a spinner) asks with `motion::while_working` (~30).
+  by new ticks (wakers call `app::stream_frame(ctx)`, never `request_repaint()` or their own
+  delay: egui shortens every delay by 1/60 s). Animations run at 144 fps (Magpie's `FRAME_CAP`) with vsync off;
+  one that lasts as long as some work does (a spinner: `widgets::spinner`) asks with `motion::while_working` (~30).
 - **Logic and drawing are apart:** work that doesn't draw (polling data, scripts, alerts,
   saves) goes in `App::run_logic`, eframe's `logic` hook, which also runs while the window
   is minimized or hidden (eframe then runs no frame at all). `App::frame` only draws;

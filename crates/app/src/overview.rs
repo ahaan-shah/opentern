@@ -752,7 +752,7 @@ impl App {
                     });
                 }
                 _ => {
-                    c.vertical_centered(|ui| ui.add(egui::Spinner::new().size(22.0).color(t.text3)));
+                    c.vertical_centered(|ui| w::spinner(ui, 22.0, t.text3));
                 }
             }
             return;
@@ -957,7 +957,7 @@ impl App {
                 (e, o) => e.or(o),
             };
             if busy {
-                ui.add(egui::Spinner::new().size(13.0).color(t.text3));
+                w::spinner(ui, 13.0, t.text3);
             } else if let Some(w) = warning {
                 ui.label(
                     egui::RichText::new(ph::WARNING_CIRCLE)

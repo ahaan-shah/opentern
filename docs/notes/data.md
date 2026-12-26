@@ -7,7 +7,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 the one that's already there (below): cache →
 publish → network tail → publish → stream (Binance WS / Yahoo poll / demo / formula legs),
 reconnecting with backoff; `More` loads older history (cache first). Events come back over
-a channel and wake the UI (at most ~30 times a second, `app::STREAM_FRAME`); they're
+a channel and wake the UI (at most ~30 times a second, `app::stream_frame`: a frame within
+33 ms of the first one waiting, never put off by the next; egui takes 1/60 s off any delay, so
+it's added back). Only drawing is paced: every tick reaches the bars, and paper orders and price
+alerts see each price of a batch in turn (`App::take_events` → `feed_prices`). They're
 drained in `App::run_logic`, eframe's `logic` hook, which runs while the window is hidden
 too, so no backlog builds up (PR #42 found the freeze; Renko and the other built-from-all-bars
 chart types now rebuild once per batch in `Chart::settle`, not per tick). **Each (re)open gets a new chart id** (`App::open_chart`);

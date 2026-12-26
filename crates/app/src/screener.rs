@@ -1981,7 +1981,7 @@ impl App {
                 if low { mid } else { card.bottom() - 32.0 },
             );
             let spot = egui::Rect::from_center_size(c, vec2(16.0, 16.0));
-            egui::Spinner::new().size(14.0).color(t.text3).paint_at(ui, spot);
+            crate::widgets::paint_spinner(ui, spot, t.text3);
         } else {
             let (v, ch) = (r.get(Field::Last), r.get(Field::Change));
             let at = if low {

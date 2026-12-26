@@ -1648,6 +1648,36 @@ pub fn filled_star(p: &egui::Painter, c: egui::Pos2, r: f32, color: Color32) {
     );
 }
 
+/// Something is on its way: an arc that turns, `size` across. egui's own
+/// looks the same but redraws the whole app at full speed.
+pub fn spinner(ui: &mut Ui, size: f32, color: Color32) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
+    resp.widget_info(|| egui::WidgetInfo::new(egui::WidgetType::ProgressIndicator));
+    paint_spinner(ui, rect, color);
+    resp
+}
+
+/// A [`spinner`] in a place already made for it.
+pub fn paint_spinner(ui: &Ui, rect: Rect, color: Color32) {
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    motion::while_working(ui.ctx());
+    let radius = rect.width().min(rect.height()) / 2.0 - 2.0;
+    let time = ui.input(|i| i.time);
+    // Turns once a second while its length swings.
+    let start = time * std::f64::consts::TAU;
+    let sweep = 240f64.to_radians() * time.sin();
+    let n = (radius.round() as u32).clamp(8, 128);
+    let points = (0..n)
+        .map(|k| {
+            let (sin, cos) = (start + sweep * k as f64 / n as f64).sin_cos();
+            rect.center() + radius * vec2(cos as f32, sin as f32)
+        })
+        .collect();
+    ui.painter().add(egui::Shape::line(points, Stroke::new(3.0, color)));
+}
+
 /// An icon button like `tool_button` whose icon turns while
 /// `spinning`.
 pub fn spin_button(ui: &mut Ui, t: &Theme, glyph: &str, tip: &str, spinning: bool) -> egui::Response {
@@ -1663,7 +1693,7 @@ pub fn spin_button(ui: &mut Ui, t: &Theme, glyph: &str, tip: &str, spinning: boo
     };
     let galley = p.layout_no_wrap(glyph.to_string(), theme::regular(size * 0.56), color);
     let angle = if spinning {
-        ui.ctx().request_repaint();
+        motion::while_working(ui.ctx());
         (ui.input(|i| i.time) * 5.0) as f32
     } else {
         0.0
@@ -1913,6 +1943,35 @@ mod tests {
         let mut out = ctx.run_ui(raw, |ui| f(ui));
         out.textures_delta.clear();
         out.shapes.into_iter().map(|s| s.shape).collect()
+    }
+
+    /// It looks as egui's own did, at any moment.
+    #[test]
+    fn the_spinner_looks_like_eguis() {
+        let ctx = egui::Context::default();
+        for time in [0.0, 0.4, 1.7, 5.2] {
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, 200.0))),
+                time: Some(time),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                for size in [11.0, 32.0] {
+                    let r = Rect::from_min_size(pos2(20.0, 20.0), vec2(size, size));
+                    paint_spinner(ui, r, Color32::RED);
+                    egui::Spinner::new().color(Color32::RED).paint_at(ui, r);
+                }
+            });
+            out.textures_delta.clear();
+            let lines: Vec<_> = out
+                .shapes
+                .iter()
+                .filter(|s| matches!(s.shape, egui::Shape::Path(_)))
+                .map(|s| format!("{:.2?}", s.shape))
+                .collect();
+            assert_eq!(lines.len(), 4);
+            assert_eq!((&lines[0], &lines[2]), (&lines[1], &lines[3]), "at {time} s");
+        }
     }
 
     /// At either end, and between, the handle covers the end of the green.

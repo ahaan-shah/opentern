@@ -330,7 +330,7 @@ fn waiting(ui: &mut Ui, t: &Theme, text: &str) {
             + 20.0;
         ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
         ui.spacing_mut().item_spacing.x = 6.0;
-        ui.add(egui::Spinner::new().size(12.0).color(t.text3));
+        w::spinner(ui, 12.0, t.text3);
         ui.label(RichText::new(text).color(t.text3).size(12.0));
     });
 }
@@ -750,11 +750,11 @@ impl App {
             return None;
         }
         let ctx = self.egui_ctx.clone();
-        let v = self.claude.versions.entry(a).or_insert_with(|| {
-            Version::Asking(auth::version(a, exe, move || {
-                ctx.request_repaint_after(crate::app::STREAM_FRAME)
-            }))
-        });
+        let v = self
+            .claude
+            .versions
+            .entry(a)
+            .or_insert_with(|| Version::Asking(auth::version(a, exe, move || crate::app::stream_frame(&ctx))));
         if let Version::Asking(rx) = v {
             match rx.try_recv() {
                 Ok(found) => *v = Version::Known(found),

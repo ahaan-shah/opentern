@@ -17,6 +17,7 @@
 ### Fixed
 - **The layout menu lists your saved layout even when it's the only one** (issue #168). From a new, unsaved layout there was no way back to it.
 - **Earnings, dividend and split marks sit on the right candle** (issue #165): they could be a candle late on daily and longer charts of US stocks, missing on monthly ones, and the next earnings years too far ahead.
+- **Streaming prices and loading spinners take less of the processor.** A new price still shows within a thirtieth of a second, and paper orders and price alerts now see every price that comes in, also a short spike between two redraws.
 - **Opentern stays light while an agent works.** The small animations in its chat kept a whole processor core busy for as long as it took.
 - **Earnings that didn't load come by themselves.** When Yahoo turned the request down, they stayed away until you changed the interval.
 

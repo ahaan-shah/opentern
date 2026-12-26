@@ -2815,7 +2815,7 @@ impl App {
                         change_pill(ui.painter(), t, r.left_center(), ch);
                     }
                     None if board.waiting > 0 || def.pending => {
-                        ui.add(egui::Spinner::new().size(13.0).color(t.text3));
+                        w::spinner(ui, 13.0, t.text3);
                     }
                     None => {}
                 }
@@ -2941,7 +2941,7 @@ impl App {
                         crate::overview::legend(ui, t, self.indices.period, None);
                     }
                     if mb.waiting {
-                        ui.add(egui::Spinner::new().size(13.0).color(t.text3));
+                        w::spinner(ui, 13.0, t.text3);
                     }
                 });
             }
@@ -2953,7 +2953,7 @@ impl App {
         }
         if mb.board.members.is_empty() {
             if mb.waiting {
-                ui.put(area, egui::Spinner::new());
+                ui.put(area, |ui: &mut Ui| w::spinner(ui, 32.0, t.text));
             }
             return;
         }
@@ -4209,7 +4209,7 @@ fn treemap(
     items.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     if items.is_empty() {
         if waiting {
-            ui.put(area, egui::Spinner::new());
+            ui.put(area, |ui: &mut Ui| w::spinner(ui, 32.0, t.text));
         }
         return None;
     }

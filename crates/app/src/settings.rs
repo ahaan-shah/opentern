@@ -1001,7 +1001,7 @@ impl App {
                     if matches!(step, Step::Downloading(_) | Step::Retrying) {
                         ui.label(subtle(format!("{:.0}%", self.updater.progress * 100.0)));
                     } else {
-                        ui.add(egui::Spinner::new().size(13.0).color(t.text3));
+                        crate::widgets::spinner(ui, 13.0, t.text3);
                     }
                 }
                 Phase::Retry(_, why) => {

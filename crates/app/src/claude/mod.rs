@@ -1785,10 +1785,7 @@ impl App {
         };
         let _ = std::fs::create_dir_all(&launch.cwd);
         let ctx = self.egui_ctx.clone();
-        match Client::start(
-            &launch,
-            std::sync::Arc::new(move || ctx.request_repaint_after(crate::app::STREAM_FRAME)),
-        ) {
+        match Client::start(&launch, std::sync::Arc::new(move || crate::app::stream_frame(&ctx))) {
             Ok(c) => {
                 self.claude.clients.insert(id, c);
             }
@@ -2391,7 +2388,7 @@ impl App {
             return Status::Missing;
         };
         let ctx = self.egui_ctx.clone();
-        let wake = move || ctx.request_repaint_after(crate::app::STREAM_FRAME);
+        let wake = move || crate::app::stream_frame(&ctx);
         let cwd = self.scripts_dir();
         let state = self
             .claude
@@ -3932,7 +3929,7 @@ impl App {
                                     ui.add_space(4.0);
                                     ui.horizontal(|ui| {
                                         ui.add_space(12.0);
-                                        ui.add(egui::Spinner::new().size(11.0).color(t.text3));
+                                        w::spinner(ui, 11.0, t.text3);
                                         ui.add_space(4.0);
                                         ui.label(RichText::new(tr("Loading models")).color(t.text3).size(12.0));
                                     });
