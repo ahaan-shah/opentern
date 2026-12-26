@@ -326,12 +326,23 @@ impl App {
                 buy: p.qty > 0.0,
                 position: true,
                 order: None,
+                exit: None,
             });
         }
+        let held = self.paper.account.position(&id).map(|p| (p.avg, p.qty));
         for o in self.paper.account.orders.iter().filter(|o| o.symbol == id) {
             if let Some(price) = o.kind.price(o.buy) {
+                let take_profit = matches!(o.kind, Kind::Limit(_));
+                // It closes what it's for, or what's left of the position.
+                let exit = held
+                    .filter(|&(_, q)| o.reduce_only && (q > 0.0) != o.buy)
+                    .map(|(avg, q)| crate::chart::Exit {
+                        take_profit,
+                        avg,
+                        qty: o.qty.min(q.abs()) * q.signum(),
+                    });
                 let what = if o.reduce_only {
-                    if matches!(o.kind, Kind::Limit(_)) { "TP" } else { "SL" }
+                    if take_profit { "TP" } else { "SL" }
                 } else {
                     o.kind.name()
                 };
@@ -346,10 +357,32 @@ impl App {
                     buy: o.buy,
                     position: false,
                     order: Some(o.id),
+                    exit,
                 });
             }
         }
         self.chart.paper = lines;
+    }
+
+    /// `OPENTERN_STILL=paper-lines`: a sample position with a take profit
+    /// and a stop loss (not saved).
+    pub(crate) fn still_paper_lines(&mut self) {
+        let id = self.chart.symbol.id.clone();
+        let Some(last) = self.last_price(&id) else { return };
+        let reach = last * 0.02;
+        // Room above for the take profit, clear of the legend.
+        let s = &mut self.chart.panes[0].scale;
+        (s.auto, s.lo, s.hi) = (false, last * 0.9, last * 1.05);
+        let ticket = Ticket {
+            currency: self.currency_of(&id),
+            symbol: id,
+            buy: true,
+            qty: 0.1,
+            kind: Kind::Market,
+            take_profit: Some(last + reach),
+            stop_loss: Some(last - reach),
+        };
+        let _ = self.paper.account.place(ticket, Some(last), now());
     }
 
     /// Chart trading: an order's line was dragged.
@@ -1190,7 +1223,7 @@ fn num_plain(v: f64) -> String {
     }
 }
 
-fn signed(v: f64) -> String {
+pub(crate) fn signed(v: f64) -> String {
     if v > 0.0 {
         format!("+{}", num(v))
     } else if v < 0.0 {

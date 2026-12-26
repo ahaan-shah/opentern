@@ -7814,6 +7814,9 @@ msgstr "जाँच रहे हैं"
 msgid "Text"
 msgstr "टेक्स्ट"
 
+msgid "Text colour"
+msgstr "टेक्स्ट का रंग"
+
 msgid "Text file"
 msgstr "टेक्स्ट फ़ाइल"
 

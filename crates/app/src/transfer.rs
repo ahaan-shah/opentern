@@ -1614,6 +1614,7 @@ impl App {
             a.save_layout_now();
         });
         self.all_charts(|a| a.save_drawings(true));
+        self.save_drawing_styles(true);
         self.save_watchlists();
         self.save_paper_now();
         self.refresh_alert_context();

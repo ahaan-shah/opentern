@@ -920,7 +920,7 @@ fn show_as(
             if yy < g.rect.top() || yy > g.rect.bottom() {
                 continue;
             }
-            let (_, tag, close) = paper_geom(ui.painter(), l, yy, g.rect);
+            let (_, tag, close) = paper_geom(ui.painter(), l.text(price), yy, g.rect);
             let x = ui.interact(close, Id::new(("paper-x", chart.id, k)), Sense::click());
             if x.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -1690,7 +1690,7 @@ fn show_as(
             let over = pointer.filter(|h| ui.ctx().layer_id_at(*h).is_none_or(|l| l == p.layer_id()));
             draw_corporate(&p, chart, &x, first, last, g.rect, over);
         }
-        draw_paper(&p, &chart.paper, cui.paper_drag, &g.y, g.rect);
+        draw_paper(&p, t, &chart.paper, cui.paper_drag, &g.y, g.rect);
     }
     // ---- sub panes
     for (k, g) in geos.iter().enumerate().skip(1) {
@@ -4353,8 +4353,8 @@ fn trim_num(v: f64) -> String {
 }
 
 /// A paper line's tag at the left edge, and the × beside it.
-fn paper_geom(p: &Painter, l: &super::PaperLine, yy: f32, rect: Rect) -> (std::sync::Arc<egui::Galley>, Rect, Rect) {
-    let g = p.layout_no_wrap(l.label.clone(), egui::FontId::proportional(11.0), Color32::WHITE);
+fn paper_geom(p: &Painter, text: String, yy: f32, rect: Rect) -> (std::sync::Arc<egui::Galley>, Rect, Rect) {
+    let g = p.layout_no_wrap(text, egui::FontId::proportional(11.0), Color32::PLACEHOLDER);
     let tag = Rect::from_min_size(
         pos2(rect.left() + 8.0, yy - g.size().y / 2.0 - 2.0),
         g.size() + vec2(10.0, 4.0),
@@ -4365,7 +4365,7 @@ fn paper_geom(p: &Painter, l: &super::PaperLine, yy: f32, rect: Rect) -> (std::s
 
 /// The paper account's position (solid) and orders (dashed), with a tag
 /// at the left edge (drag an order's tag to move it; × cancels).
-fn draw_paper(p: &Painter, lines: &[super::PaperLine], drag: Option<(u64, f64)>, y: &YMap, rect: Rect) {
+fn draw_paper(p: &Painter, t: &Theme, lines: &[super::PaperLine], drag: Option<(u64, f64)>, y: &YMap, rect: Rect) {
     const BUY: Color32 = Color32::from_rgb(0x29, 0x62, 0xFF);
     const SELL: Color32 = Color32::from_rgb(0xF2, 0x36, 0x45);
     for l in lines {
@@ -4377,7 +4377,15 @@ fn draw_paper(p: &Painter, lines: &[super::PaperLine], drag: Option<(u64, f64)>,
         if yy < rect.top() || yy > rect.bottom() {
             continue;
         }
-        let c = if l.buy { BUY } else { SELL };
+        // A take profit is a gain and a stop loss a loss, whichever side
+        // the order is.
+        let c = match l.exit {
+            Some(e) if e.take_profit => t.up(),
+            Some(_) => t.down(),
+            None if l.buy => BUY,
+            None => SELL,
+        };
+        let ink = l.exit.map_or(Color32::WHITE, |_| paint::text_on(c));
         if l.position {
             p.hline(rect.x_range(), yy, Stroke::new(1.0, c));
         } else {
@@ -4388,24 +4396,24 @@ fn draw_paper(p: &Painter, lines: &[super::PaperLine], drag: Option<(u64, f64)>,
                 4.0,
             ));
         }
-        let (g, r, close) = paper_geom(p, l, yy, rect);
+        let (g, r, close) = paper_geom(p, l.text(price), yy, rect);
         p.rect_filled(r, CornerRadius::same(3), c);
-        p.galley(r.min + vec2(5.0, 2.0), g, Color32::WHITE);
+        p.galley(r.min + vec2(5.0, 2.0), g, ink);
         p.rect_filled(close, CornerRadius::same(3), c);
         let m = close.center();
         let s = 3.0;
-        let st = Stroke::new(1.4, Color32::WHITE);
+        let st = Stroke::new(1.4, ink);
         p.line_segment([m + vec2(-s, -s), m + vec2(s, s)], st);
         p.line_segment([m + vec2(-s, s), m + vec2(s, -s)], st);
         if drag.is_some_and(|(id, _)| Some(id) == l.order) {
             // The price it will move to, at the right edge.
-            let txt = p.layout_no_wrap(format!("{price}"), egui::FontId::proportional(11.0), Color32::WHITE);
+            let txt = p.layout_no_wrap(format!("{price}"), egui::FontId::proportional(11.0), ink);
             let pr = Rect::from_min_size(
                 pos2(rect.right() - txt.size().x - 14.0, yy - txt.size().y / 2.0 - 2.0),
                 txt.size() + vec2(10.0, 4.0),
             );
             p.rect_filled(pr, CornerRadius::same(3), c);
-            p.galley(pr.min + vec2(5.0, 2.0), txt, Color32::WHITE);
+            p.galley(pr.min + vec2(5.0, 2.0), txt, ink);
         }
     }
 }

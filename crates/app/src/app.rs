@@ -222,6 +222,7 @@ pub struct App {
     still_chart_menu: bool,
     /// `scale-menu`: the price scale's right-click menu.
     still_scale_menu: bool,
+    still_paper: bool,
     /// `legend-interval`: the legend's intervals menu, once bars are in.
     still_legend_interval: bool,
     /// `workspaces`: three more workspaces in the row (one renamed).
@@ -269,6 +270,8 @@ pub struct App {
     pub(crate) proxy_down: Option<crate::proxywatch::Down>,
     /// Per-tool default drawing styles ("Save as default" on the drawing bar).
     pub(crate) draw_styles: HashMap<Tool, DrawStyle>,
+    /// Those that changed and aren't saved yet, and when.
+    styles_unsaved: HashMap<Tool, Instant>,
     /// Settings → Drawings: after each drawing, back to the cursor (else
     /// the tool stays picked until another is, or Esc).
     pub(crate) back_to_cursor: bool,
@@ -506,6 +509,7 @@ impl App {
             still_alert_menu: false,
             still_chart_menu: false,
             still_scale_menu: false,
+            still_paper: false,
             still_legend_interval: false,
             still_workspaces: None,
             still_fib: None,
@@ -527,6 +531,7 @@ impl App {
             proxy_down: None,
             egui_ctx: ctx.clone(),
             draw_styles: HashMap::new(),
+            styles_unsaved: HashMap::new(),
             back_to_cursor: false,
             agent_anim: true,
             cursor: Default::default(),
@@ -880,6 +885,8 @@ impl App {
                 self.still_select = Some(id.to_string());
             } else if part == "scale-menu" {
                 self.still_scale_menu = true;
+            } else if part == "paper-lines" {
+                self.still_paper = true;
             } else if part == "legend-fold" {
                 self.chart.legend_collapsed = true;
             } else if part == "legend-interval" {
@@ -1482,6 +1489,47 @@ impl App {
         {
             self.draw_styles.insert(tool, style.clone());
         }
+        self.styles_unsaved.remove(&tool);
+    }
+
+    /// A drawing of this tool was set up like this: the next one starts so
+    /// too (issue #167). The look only, so not how far a text is turned.
+    /// Dragging in the colour picker changes it every frame: it's saved
+    /// once that rests (`save_drawing_styles`).
+    pub(crate) fn remember_drawing_style(&mut self, tool: Tool, style: &DrawStyle) {
+        let was = self
+            .draw_styles
+            .get(&tool)
+            .cloned()
+            .unwrap_or_else(|| DrawStyle::for_tool(tool));
+        let style = DrawStyle {
+            angle: was.angle,
+            ..style.clone()
+        };
+        if style == was {
+            return;
+        }
+        if style == DrawStyle::for_tool(tool) {
+            self.reset_drawing_default(tool);
+        } else {
+            self.draw_styles.insert(tool, style);
+            self.styles_unsaved.insert(tool, Instant::now());
+        }
+    }
+
+    pub(crate) fn save_drawing_styles(&mut self, force: bool) {
+        let rested = |at: &Instant| force || at.elapsed() > Duration::from_millis(500);
+        let ready: Vec<Tool> = self
+            .styles_unsaved
+            .iter()
+            .filter_map(|(tool, at)| rested(at).then_some(*tool))
+            .collect();
+        for tool in ready {
+            self.styles_unsaved.remove(&tool);
+            if let Some(style) = self.draw_styles.get(&tool).cloned() {
+                self.save_drawing_default(tool, &style);
+            }
+        }
     }
 
     /// The selected drawing of this tool, which a template of it is saved from.
@@ -1525,8 +1573,9 @@ impl App {
     }
 
     /// Back to TradingView's style for this tool: new drawings forget the
-    /// starred style. Named templates are kept.
+    /// last one's look. Named templates are kept.
     pub(crate) fn reset_drawing_default(&mut self, tool: Tool) {
+        self.styles_unsaved.remove(&tool);
         if self.draw_styles.remove(&tool).is_some() {
             let _ = self.store.delete_template("drawing", &tool.key());
         }
@@ -2776,10 +2825,15 @@ impl App {
                     self.chart_ui.draw.select(Some(ids[0]));
                     self.chart_ui.draw.also = ids[1..3].to_vec();
                 }
-                "panel" => {
-                    self.chart_ui.draw.select(Some(ids[0]));
+                "panel" | "box" => {
+                    let k = if mode == "box" { 3 } else { 0 };
+                    if mode == "box" {
+                        let d = &mut self.chart.drawings[k];
+                        d.set_color(d.style.color.transp(100));
+                    }
+                    self.chart_ui.draw.select(Some(ids[k]));
                     self.egui_ctx
-                        .data_mut(|m| m.insert_temp(egui::Id::new("drawing-text-open"), ids[0]));
+                        .data_mut(|m| m.insert_temp(egui::Id::new("drawing-text-open"), ids[k]));
                 }
                 _ => {}
             }
@@ -2844,6 +2898,10 @@ impl App {
             self.still_scale_menu = false;
             let at = egui::pos2(self.grid_rect.right() - 30.0, self.grid_rect.top() + 160.0);
             self.scale_menu = Some((self.chart.id, at));
+        }
+        if self.still_paper && self.last_price(&self.chart.symbol.id.clone()).is_some() && !self.chart.bars.is_empty() {
+            self.still_paper = false;
+            self.still_paper_lines();
         }
         if self.still_legend_interval
             && !self.chart.bars.is_empty()
@@ -3987,11 +4045,13 @@ impl App {
         self.tend_quotes();
         self.autosave(false);
         self.save_drawings(false);
+        self.save_drawing_styles(false);
     }
 
     /// Everything unsaved, in every window, on the way out.
     pub(crate) fn save_all_desks(&mut self) {
         self.back_from_asking();
+        self.save_drawing_styles(true);
         self.each_desk(|a| {
             a.autosave(true);
             a.each_chart(|a| a.save_drawings(true));

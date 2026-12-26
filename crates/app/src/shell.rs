@@ -1758,6 +1758,12 @@ impl App {
         {
             self.layout.tool = Tool::Cross;
         }
+        if let Some(id) = self.chart_ui.draw.restyled.take()
+            && let Some(d) = self.chart.drawings.iter().find(|d| d.id == id)
+        {
+            let (tool, style) = (d.tool, d.style.clone());
+            self.remember_drawing_style(tool, &style);
+        }
         self.chart_actions(actions);
     }
 }

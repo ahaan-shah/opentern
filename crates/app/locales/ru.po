@@ -7814,6 +7814,9 @@ msgstr "Проверка"
 msgid "Text"
 msgstr "Текст"
 
+msgid "Text colour"
+msgstr "Цвет текста"
+
 msgid "Text file"
 msgstr "Текстовый файл"
 

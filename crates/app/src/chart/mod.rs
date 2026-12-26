@@ -549,6 +549,36 @@ pub struct PaperLine {
     pub position: bool,
     /// The working order this line is (drag it to move the order).
     pub order: Option<u64>,
+    /// A take profit or stop loss: what it closes.
+    pub exit: Option<Exit>,
+}
+
+/// What a take profit or stop loss closes of the position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Exit {
+    pub take_profit: bool,
+    /// The position's average price.
+    pub avg: f64,
+    /// How much of it this closes (+ long, − short).
+    pub qty: f64,
+}
+
+impl Exit {
+    /// The profit or loss if it fills at `price`, in the symbol's money (as
+    /// the position's own line has it).
+    pub fn profit(&self, price: f64) -> f64 {
+        (price - self.avg) * self.qty
+    }
+}
+
+impl PaperLine {
+    /// Its tag with the line at `price` (where it's being dragged to).
+    pub fn text(&self, price: f64) -> String {
+        match self.exit {
+            Some(e) => format!("{}  {}", self.label, crate::paper::signed(e.profit(price))),
+            None => self.label.clone(),
+        }
+    }
 }
 
 /// What a strategy shows on the chart, as on TradingView.
@@ -2922,6 +2952,8 @@ impl Chart {
     }
 }
 
+#[cfg(test)]
+mod text_tests;
 #[cfg(test)]
 mod undo_tests;
 #[cfg(test)]

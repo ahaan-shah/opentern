@@ -7814,6 +7814,9 @@ msgstr "Testar"
 msgid "Text"
 msgstr "Text"
 
+msgid "Text colour"
+msgstr "Textfärg"
+
 msgid "Text file"
 msgstr "Textfil"
 

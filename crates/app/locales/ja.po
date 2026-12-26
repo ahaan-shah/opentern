@@ -7814,6 +7814,9 @@ msgstr "テスト中"
 msgid "Text"
 msgstr "テキスト"
 
+msgid "Text colour"
+msgstr "テキストの色"
+
 msgid "Text file"
 msgstr "テキストファイル"
 

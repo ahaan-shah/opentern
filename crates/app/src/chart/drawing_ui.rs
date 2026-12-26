@@ -42,6 +42,12 @@ pub struct DrawUi {
     boxing: Option<(Pos2, Pos2)>,
     /// The drag moves every selected drawing.
     group_drag: bool,
+    /// The drag moves a callout's bubble (`draw::is_bubble`).
+    bubble_drag: bool,
+    /// A text was just placed: the bar's box takes the keyboard for it.
+    pub(crate) write: Option<u64>,
+    /// A handle changed this drawing's look (a text's size or width).
+    pub(crate) restyled: Option<u64>,
     pub hovered: Option<u64>,
     placing: Option<Drawing>,
     clicks: usize,
@@ -95,7 +101,7 @@ impl DrawUi {
 
     /// One of a drawing's points is being dragged.
     pub fn dragging_point(&self) -> bool {
-        self.drag.is_some_and(|(_, part, _)| part != Part::Body)
+        !self.bubble_drag && self.drag.is_some_and(|(_, part, _)| part != Part::Body)
     }
 
     /// A drawing is being placed or dragged, or a measure is under way.
@@ -394,8 +400,11 @@ pub fn handle(
             );
             du.placing = Some(d);
             finish(chart, du);
-            // Not picked: its bar shows once it's clicked.
-            du.select(None);
+            // Not picked: its bar shows once it's clicked. (A text is, to
+            // be typed.)
+            if du.write.is_none() {
+                du.select(None);
+            }
             return true;
         }
         // Follow the pointer with the point being placed.
@@ -485,10 +494,13 @@ pub fn handle(
     let hover = pointer.and_then(hit_at);
     du.hovered = hover.map(|h| h.0);
     if let Some((id, part, locked)) = hover {
-        let on_side = chart
-            .drawings
-            .iter()
-            .any(|d| d.id == id && d.style.angle == 0.0 && draw::is_wrap_handle(d.tool, part));
+        let held = chart.drawings.iter().find(|d| d.id == id);
+        let on_side = held.is_some_and(|d| d.style.angle == 0.0 && draw::is_wrap_handle(d.tool, part));
+        let part = if held.is_some_and(|d| draw::is_bubble(d.tool, part)) {
+            Part::Body
+        } else {
+            part
+        };
         let icon = match (part, locked || tools.lock_all) {
             (_, true) => egui::CursorIcon::Default,
             (Part::Point(_), _) if on_side => egui::CursorIcon::ResizeHorizontal,
@@ -562,6 +574,17 @@ pub fn handle(
         if !du.is_selected(id) {
             with_group(du, chart, id);
         }
+        let bubble = chart
+            .drawings
+            .iter()
+            .any(|d| d.id == id && draw::is_bubble(d.tool, part));
+        // With others it goes whole, as they do.
+        let part = if bubble && !du.also.is_empty() {
+            Part::Body
+        } else {
+            part
+        };
+        du.bubble_drag = bubble && part != Part::Body;
         du.group_drag = part == Part::Body && !du.also.is_empty();
         if !du.group_drag && !du.also.is_empty() {
             du.select(Some(id));
@@ -573,13 +596,15 @@ pub fn handle(
         if resp.dragged()
             && let Some(p) = press
         {
-            // Whole drawings move freely; points snap with the magnet.
-            let mut to = anchor_at_raw(chart, x, y, rect, p, tools.magnet && part != Part::Body);
+            // Whole drawings (and bubbles) move freely; points snap with the
+            // magnet.
+            let freely = part == Part::Body || du.bubble_drag;
+            let mut to = anchor_at_raw(chart, x, y, rect, p, tools.magnet && !freely);
             if tools.straight {
                 let g = geo(chart, x, y, rect);
                 match part {
                     // Straight across or straight up and down from where it began.
-                    Part::Body => {
+                    _ if freely => {
                         if let Some(s) = du.drag_start {
                             let d = p - g.pos(s);
                             if d.x.abs() >= d.y.abs() {
@@ -594,6 +619,7 @@ pub fn handle(
                             to = aim(d, k, to, true, &g);
                         }
                     }
+                    Part::Body => {}
                 }
             }
             let movers = if du.group_drag { du.all_selected() } else { vec![id] };
@@ -614,9 +640,16 @@ pub fn handle(
             du.drag = Some((id, part, to));
         }
         if resp.drag_stopped() {
+            // A text's size or width; its turn is its place, not its look.
+            let sized = |d: &Drawing| match part {
+                Part::Point(k) => draw::is_text_handle(d.tool, k) && !(d.tool == Tool::Text && k == 2),
+                Part::Body => false,
+            };
+            du.restyled = chart.drawings.iter().any(|d| d.id == id && sized(d)).then_some(id);
             du.drag = None;
             du.drag_start = None;
             du.group_drag = false;
+            du.bubble_drag = false;
         }
         return true;
     }
@@ -678,6 +711,8 @@ fn finish(chart: &mut Chart, du: &mut DrawUi) {
     if let Some(d) = du.placing.take() {
         chart.push_undo();
         du.select(Some(d.id));
+        // A text is typed straight away.
+        du.write = matches!(d.tool, Tool::Text | Tool::Callout).then_some(d.id);
         chart.drawings.push(d);
         chart.drawings_changed += 1;
         du.finished = true;
