@@ -441,9 +441,6 @@ footer a { color: var(--text2); }
 }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 12%, var(--line)); }
 
-/* The agent, one wide shot. */
-.solo-shot { max-width: 980px; margin: 0 auto; }
-
 /* The Strategy Report and the Lab, side by side. */
 .pair-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 

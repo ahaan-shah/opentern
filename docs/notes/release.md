@@ -81,7 +81,7 @@ with `grim -T`, then `magick -strip -resize 1880x1175 -quality 86` to WebP. Stil
   maintainer, 24 Dec 2026; the rest stay on TernDesk): `script:trend_rider.pine,desk:write,open:trend_rider.pine`
   (`editor`), `script:trend_rider.pine,desk:lab,lab:heatmap` (`lab`),
   `symbol:NASDAQ:AMD,desk:screen,screener-run:BIGTECH` (`screener`) and `desk:markets`
-  (`overview`). No Hotlists in a picture: their demo prices don't match the rest.
+  (`overview`). `overview:us:1Y,analysis:all` on TernDesk is `overview-charts`. No Hotlists in a picture: their demo prices don't match the rest.
 - desks: `script:trend_rider.pine,desk:trade` (`desks`), `script:trend_rider.pine,desk:hold`
   (`desk-builder`), and `desk:agent,open:trend_rider.pine` with Claude's turn below
   (`desk-research`).
