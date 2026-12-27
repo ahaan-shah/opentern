@@ -417,7 +417,7 @@ fn search_and_quotes() {
                     assert_eq!(results[0].id, "BINANCE:ETHUSDT");
                     found = true;
                 }
-                Event::Quote { id, last, prev } if quotes.insert(id.clone()) => {
+                Event::Quote { id, last, prev, .. } if quotes.insert(id.clone()) => {
                     println!("quote {id}: {last} (prev {prev})");
                 }
                 _ => {}
@@ -1129,7 +1129,7 @@ fn yahoo_quotes_are_batched_shared_and_live() {
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(75) {
         for e in hub.poll() {
-            if let Event::Quote { id, last, prev } = e {
+            if let Event::Quote { id, last, prev, .. } = e {
                 match first.get(&id) {
                     None => {
                         first.insert(id, (last, prev, Instant::now()));
@@ -1226,7 +1226,7 @@ fn other_exchanges_quote_live() {
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(25) {
         for e in hub.poll() {
-            if let Event::Quote { id, last, prev } = e {
+            if let Event::Quote { id, last, prev, .. } = e {
                 assert!(last > 0.0 && prev > 0.0, "{id}: {last} {prev}");
                 seen.entry(id).or_default().push(last);
             }
@@ -1271,7 +1271,7 @@ fn every_source_quotes_together() {
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(40) {
         for e in hub.poll() {
-            if let Event::Quote { id, last, prev } = e {
+            if let Event::Quote { id, last, prev, .. } = e {
                 assert!(last > 0.0 && prev > 0.0, "{id}: {last} {prev}");
                 seen.entry(id).or_default().push((Instant::now(), last));
             }
@@ -1371,7 +1371,7 @@ fn exchange_quote_streams_follow_list_changes() {
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(secs) {
             for e in hub.poll() {
-                if let Event::Quote { id, last, prev } = e {
+                if let Event::Quote { id, last, prev, .. } = e {
                     seen.entry(id).or_default().push((last, prev));
                 }
             }

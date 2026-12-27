@@ -791,6 +791,9 @@ msgstr "Vendas"
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "Ofertas de venda adicionadas (+) ou retiradas (−) nos últimos {win}"
 
+msgid "At the open"
+msgstr "Na abertura"
+
 msgid "Athens"
 msgstr "Atenas"
 
@@ -4414,6 +4417,14 @@ msgstr "março"
 
 msgid "Margin"
 msgstr "Margem"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open."
+msgstr "Chamada de margem: o patrimônio caiu abaixo da metade da margem em uso, então todas as posições são fechadas; em mercados fechados, quando abrirem."
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position was closed."
+msgstr "Chamada de margem: o patrimônio caiu abaixo da metade da margem em uso, então todas as posições foram fechadas."
 
 msgid "Margin calls"
 msgstr "Chamadas de margem"
@@ -8821,6 +8832,9 @@ msgstr "Aguardando para vender"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "Aguardando para vender. Clique numa linha aqui para vender nesse preço."
 
+msgid "Waits for the market to open."
+msgstr "Aguarda a abertura do mercado."
+
 msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
 msgstr "Percorra a lista, o rastreador e qualquer menu com ↑ ↓, abra um símbolo com Enter e tire um da lista com Delete."
 
@@ -9233,6 +9247,9 @@ msgstr "visão do gráfico"
 
 msgid "close"
 msgstr "fechamento"
+
+msgid "closes at the open"
+msgstr "fecha na abertura"
 
 msgid "crossed above"
 msgstr "cruzou acima"

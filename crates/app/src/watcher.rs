@@ -835,6 +835,7 @@ mod tests {
             id: "TEST:X".into(),
             last: 1.0,
             prev: 1.0,
+            traded: None,
         };
         let night = || Event::Extended {
             id: "TEST:X".into(),

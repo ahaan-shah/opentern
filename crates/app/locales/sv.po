@@ -791,6 +791,9 @@ msgstr "Säljbud"
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "Säljbud tillagda (+) eller borttagna (−) de senaste {win}"
 
+msgid "At the open"
+msgstr "Vid öppning"
+
 msgid "Athens"
 msgstr "Aten"
 
@@ -4414,6 +4417,14 @@ msgstr "mars"
 
 msgid "Margin"
 msgstr "Marginal"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open."
+msgstr "Marginalkrav: det egna kapitalet föll under hälften av den använda marginalen, så alla positioner stängs, på stängda marknader när de öppnar."
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position was closed."
+msgstr "Marginalkrav: det egna kapitalet föll under hälften av den använda marginalen, så alla positioner stängdes."
 
 msgid "Margin calls"
 msgstr "Marginalkrav"
@@ -8821,6 +8832,9 @@ msgstr "Väntar på sälj"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "Väntar på sälj. Klicka på en rad här för att sälja till det priset."
 
+msgid "Waits for the market to open."
+msgstr "Väntar på att marknaden öppnar."
+
 msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
 msgstr "Gå igenom bevakningslistan, aktiefiltret och alla menyer med ↑ ↓, öppna en symbol med Enter och ta bort en från bevakningslistan med Delete."
 
@@ -9233,6 +9247,9 @@ msgstr "diagramvy"
 
 msgid "close"
 msgstr "stängning"
+
+msgid "closes at the open"
+msgstr "stängs vid öppning"
 
 msgid "crossed above"
 msgstr "korsade uppåt"

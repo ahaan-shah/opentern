@@ -2044,7 +2044,6 @@ impl App {
 
     pub(crate) fn tool_paper(&mut self, a: &Value) -> Value {
         use opentern_engine::paper::{Kind, Ticket};
-        let now = crate::alerts::now_ms();
         let r = match st(a, "action") {
             "order" => {
                 let symbol = self.symbol_named(st(a, "symbol"));
@@ -2068,8 +2067,7 @@ impl App {
                     },
                     other => return error(format!("No order type \"{other}\".")),
                 };
-                let last = self.last_price(&symbol);
-                if matches!(kind, Kind::Market) && last.is_none() {
+                if matches!(kind, Kind::Market) && self.last_price(&symbol).is_none() {
                     return error(format!(
                         "No price for {symbol} yet. Open it on the chart (open_symbol) first, then order."
                     ));
@@ -2083,14 +2081,15 @@ impl App {
                     take_profit: num(a, "take_profit"),
                     stop_loss: num(a, "stop_loss"),
                 };
-                self.paper.account.place(ticket, last, now).map(|oid| {
+                self.paper_place(ticket).map(|(oid, waits)| {
                     format!(
                         "Paper {} order {oid} for {qty} {symbol} {}.",
                         if buy { "buy" } else { "sell" },
-                        if matches!(kind, Kind::Market) {
-                            "filled"
-                        } else {
-                            "placed"
+                        match kind {
+                            Kind::Market if waits =>
+                                "waits for the market to open, and fills at the first price then (not filled yet)",
+                            Kind::Market => "filled",
+                            _ => "placed",
                         }
                     )
                 })
@@ -2112,9 +2111,12 @@ impl App {
                 match (self.paper.account.position(&symbol).is_some(), self.last_price(&symbol)) {
                     (false, _) => Err(format!("No open position in {symbol}.")),
                     (true, None) => Err(format!("No price for {symbol} yet.")),
-                    (true, Some(p)) => (self.paper.account)
-                        .close_position(&symbol, p, now)
-                        .map(|()| format!("Closed {symbol} at {p}.")),
+                    (true, Some(_)) => self.paper_flatten(&symbol).map(|at| match at {
+                        Some(p) => format!("Closed {symbol} at {p}."),
+                        None => format!(
+                            "{symbol} closes at the first price once its market opens (still open; cancel the order to keep it)."
+                        ),
+                    }),
                 }
             }
             "create_account" | "account_settings" => {
@@ -2223,6 +2225,7 @@ impl App {
                         "order_id": o.id, "symbol": o.symbol, "side": if o.buy { "buy" } else { "sell" },
                         "qty": o.qty, "type": o.kind.name(), "price": o.kind.price(o.buy),
                         "take_profit": o.take_profit, "stop_loss": o.stop_loss,
+                        "waits_for_open": o.kind == opentern_engine::paper::Kind::Market,
                     })).collect::<Vec<_>>(),
                     "recent_fills": acc.fills.iter().rev().take(20).map(|f| json!({
                         "symbol": f.symbol, "side": if f.buy { "buy" } else { "sell" }, "qty": f.qty,

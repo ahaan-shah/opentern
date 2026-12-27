@@ -119,6 +119,35 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`PaperLine::exit`, for the order's quantity up to the position's; before fees, in the
   symbol's currency, like the position's tag), in the theme's gain and loss colours.
   Still: `paper-lines`.
+- **Paper orders keep market hours** (Dec 2026, `app/src/paper/hours.rs`; the backtester's
+  broker is separate and unchanged).
+  - **One rule, no setting: regular hours only.** Before, a US stock's order filled on
+    pre-market prices if some chart of it happened to have EXT on, else at the last close.
+    TradingView's paper trading keeps market and stop orders to the regular session too, and
+    fills only limit orders outside it, with "Outside RTH" ticked.
+  - **One door:** everything that places or closes goes through `App::paper_place` /
+    `paper_flatten`, everything that fills through `feed_paper`; all three ask
+    `App::paper_price` which price is good for what (`When::Now`, `Closing`, `Waits`). Never call
+    `Account::place` from the app directly.
+  - **Hours** are `calendar::stretch` (the unbroken trading a moment is in). A formula or index
+    needs all its legs open. All-crypto symbols skip all of this.
+  - **A price must be from after the open.** `Event::Quote` carries `traded`, the earliest its
+    price can have traded (the open of the source's newest daily bar, or the trade's own time);
+    a chart's price goes by its last bar (flat bars without volume don't count: some sources
+    start one on yesterday's price). Where neither tells (after a lunch break, a futures
+    evening), the first price that differs from the last one before the open counts
+    (`hours::Seen`), for late futures only once the delay has passed since the open.
+  - **After the close**, for a minute plus the source's delay, the last prices still fill
+    orders placed before the close (`Account::on_closing_price`), not later ones.
+  - **Engine:** the app marks a symbol with `Account::wait`. A waiting market order is an
+    ordinary `Kind::Market` in `orders`, so nothing changed in what's saved. A waiting close
+    keeps the position's bracket until it fills. A margin call closes what trades and leaves
+    the rest a waiting close. Buying power is checked when placed and again when filled.
+  - Opentern closed over the open: the order fills at the first good price once it runs again
+    in market hours, not at the missed opening price.
+  - Not covered: Yahoo's own tickers without a listed exchange (`YAHOO:BMW.DE`) count as open
+    on weekdays, as everywhere (`Market::Other`).
+  - Still: `paper-waits` (add `tab:paper`). Tests set the time with `Paper::clock`.
 - **TradingView parity fixes (21 Oct 2026, the maintainer saw different numbers):**
   the report used to include signals from close-only strategies on the *forming*
   bar. Pine execution now uses the current bar phase, and `strategy::closed_broker`

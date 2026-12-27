@@ -28,6 +28,7 @@
 - **"Steered."** instead of "Stopped." in the agent's chat when you interrupt it with `Ctrl Enter` to send your message at once.
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
 - **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
+- **Paper orders keep market hours.** Placed while the market is shut, a market order, or closing a position, now waits for the open and fills at the first price then, gap included, instead of at once at the last price. It's with your other orders until then, so you can cancel it. Limits, stops, take profits and stop losses wait for the open too. US stocks fill in the regular session only, not on pre-market, after-hours or overnight prices. Crypto never shuts, so nothing changes there.
 
 ### Fixed
 - **A new day on futures and currencies starts in the evening** on intraday charts (issue #171): 18:00 New York on ES, 17:00 on EURUSD, as on TradingView. Session VWAP and everything else that restarts daily did so at midnight.
@@ -61,6 +62,8 @@
 - **Go to date leaves the chart alone when it can't get there** (issue #169): too far back for the interval, or no connection. It used to jump to the oldest candle loaded, or start the replay there.
 - **Today in the calendars is your chart's timezone's** (issue #169), not the computer's.
 - **Clear list while an import is running** (issue #169) ends the import, and `Ctrl Z` brings the list back.
+- **Sharpe and Sortino count a backtest's first month**, from the initial capital, in the Strategy Report and the Strategy Lab. It was left out, so a strategy that lost 30% in its first month could still show a high ratio and come out first in Optimize. Thanks to the author of pull request #173.
+- **Security update for notifications on Linux** (RUSTSEC-2026-0724): another program on the same computer could stop Opentern's desktop notifications until it was restarted.
 
 ## 0.4.1 (2026-12-26)
 

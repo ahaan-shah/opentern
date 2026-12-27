@@ -791,6 +791,9 @@ msgstr ""
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr ""
 
+msgid "At the open"
+msgstr ""
+
 msgid "Athens"
 msgstr ""
 
@@ -4413,6 +4416,14 @@ msgid "March"
 msgstr ""
 
 msgid "Margin"
+msgstr ""
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open."
+msgstr ""
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position was closed."
 msgstr ""
 
 msgid "Margin calls"
@@ -8821,6 +8832,9 @@ msgstr ""
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr ""
 
+msgid "Waits for the market to open."
+msgstr ""
+
 msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
 msgstr ""
 
@@ -9232,6 +9246,9 @@ msgid "chart view"
 msgstr ""
 
 msgid "close"
+msgstr ""
+
+msgid "closes at the open"
 msgstr ""
 
 msgid "crossed above"

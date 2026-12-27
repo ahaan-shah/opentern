@@ -959,10 +959,12 @@ impl App {
             .filter(|o| o.symbol == sym.id)
             .filter_map(|o| o.kind.price(o.buy).map(|p| (o.id, p, o.buy, o.qty)))
             .collect();
+        // (A market order waiting for the open has no row of its own.)
+        let working = self.paper.account.orders.iter().filter(|o| o.symbol == sym.id).count();
         let position = self.paper.account.position(&sym.id).cloned();
-        let foot_h = if position.is_none() && orders.is_empty() {
+        let foot_h = if position.is_none() && working == 0 {
             0.0
-        } else if footer_fits(ui, t, position.as_ref(), orders.len(), last) {
+        } else if footer_fits(ui, t, position.as_ref(), working, last) {
             40.0
         } else {
             70.0
@@ -1263,7 +1265,7 @@ impl App {
             ui.label(egui::RichText::new(trm(text)).color(t.text3).size(11.5));
         }
         if foot_h > 0.0 {
-            self.dom_footer(ui, t, &sym, position.as_ref(), orders.len(), last);
+            self.dom_footer(ui, t, &sym, position.as_ref(), working, last);
         }
     }
 
@@ -1380,10 +1382,10 @@ impl App {
 
     fn dom_order(&mut self, buy: bool, price: f64, kind: Kind, qty: f64) {
         let sym = self.chart.symbol.id.clone();
-        let Some(last) = self.last_price(&sym) else {
+        if self.last_price(&sym).is_none() {
             self.dom.note = Some((nt!("No price yet for this symbol.").into(), Instant::now()));
             return;
-        };
+        }
         let ticket = Ticket {
             currency: self.currency_of(&sym),
             symbol: sym,
@@ -1400,15 +1402,9 @@ impl App {
             amount(qty),
             crate::format::price(price, self.chart.symbol.precision())
         );
-        let note = match self
-            .paper
-            .account
-            .place(ticket, Some(last), jiff::Timestamp::now().as_millisecond())
-        {
-            Ok(_) => {
-                self.save_paper_now();
-                crate::i18n::msg!("{what} placed.")
-            }
+        let note = match self.paper_place(ticket) {
+            Ok((_, true)) => nt!("Waits for the market to open.").into(),
+            Ok(_) => crate::i18n::msg!("{what} placed."),
             Err(e) => e,
         };
         self.dom.note = Some((note, Instant::now()));
@@ -1506,7 +1502,9 @@ impl App {
         }
         if do_close {
             self.paper_close(&sym.id);
-            self.save_paper_now();
+            if self.paper.account.closes_later(&sym.id) {
+                self.dom.note = Some((self.paper.status.clone(), Instant::now()));
+            }
         }
         if do_cancel {
             let ids: Vec<u64> = self

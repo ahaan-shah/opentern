@@ -2287,6 +2287,11 @@ impl Chart {
         (!self.replaying()).then(|| self.raw.last().map(|b| b.close)).flatten()
     }
 
+    /// Its own bars, as they came from the source; none in a replay.
+    pub(crate) fn live_bars(&self) -> &[Bar] {
+        if self.replaying() { &[] } else { &self.raw }
+    }
+
     /// How long a live chart's prices have gone without moving while its
     /// market is open, once that's long enough to mention (5 minutes).
     /// Quiet symbols can go that long without a trade, so it's said as a

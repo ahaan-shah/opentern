@@ -791,6 +791,9 @@ msgstr "卖盘"
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "最近{win}内新增 (+) 或撤销 (−) 的卖单"
 
+msgid "At the open"
+msgstr "开盘时"
+
 msgid "Athens"
 msgstr "雅典"
 
@@ -4414,6 +4417,14 @@ msgstr "三月"
 
 msgid "Margin"
 msgstr "保证金"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open."
+msgstr "追加保证金：权益低于已用保证金的一半，因此所有持仓都将平仓，休市的市场在开盘后平仓。"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position was closed."
+msgstr "追加保证金：权益低于已用保证金的一半，因此所有持仓已平仓。"
 
 msgid "Margin calls"
 msgstr "追加保证金次数"
@@ -8821,6 +8832,9 @@ msgstr "等待卖出"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "等待卖出。点击此处一行即在该价卖出。"
 
+msgid "Waits for the market to open."
+msgstr "等待开盘。"
+
 msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
 msgstr "用 ↑ ↓ 浏览自选、筛选器和所有菜单，按 Enter 打开品种，按 Delete 将其移出自选。"
 
@@ -9233,6 +9247,9 @@ msgstr "图表视图"
 
 msgid "close"
 msgstr "收盘"
+
+msgid "closes at the open"
+msgstr "开盘时平仓"
 
 msgid "crossed above"
 msgstr "上穿"

@@ -791,6 +791,9 @@ msgstr "आस्क"
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "पिछले {win} में जोड़े (+) या हटाए (−) गए आस्क"
 
+msgid "At the open"
+msgstr "खुलने पर"
+
 msgid "Athens"
 msgstr "एथेंस"
 
@@ -4414,6 +4417,14 @@ msgstr "मार्च"
 
 msgid "Margin"
 msgstr "मार्जिन"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open."
+msgstr "मार्जिन कॉल: इक्विटी इस्तेमाल हो रहे मार्जिन के आधे से नीचे चली गई, इसलिए सभी पोज़िशन बंद होंगी, बंद बाज़ारों में उनके खुलने पर।"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position was closed."
+msgstr "मार्जिन कॉल: इक्विटी इस्तेमाल हो रहे मार्जिन के आधे से नीचे चली गई, इसलिए सभी पोज़िशन बंद कर दी गईं।"
 
 msgid "Margin calls"
 msgstr "मार्जिन कॉल"
@@ -8821,6 +8832,9 @@ msgstr "बेचने का इंतज़ार"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "बेचने का इंतज़ार। उस भाव पर बेचने के लिए यहाँ किसी पंक्ति पर क्लिक करें।"
 
+msgid "Waits for the market to open."
+msgstr "बाज़ार खुलने का इंतज़ार है।"
+
 msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
 msgstr "वॉचलिस्ट, स्क्रीनर और हर मेन्यू में ↑ ↓ से चलें, Enter से सिंबल खोलें, और Delete से उसे वॉचलिस्ट से हटाएँ।"
 
@@ -9233,6 +9247,9 @@ msgstr "चार्ट दृश्य"
 
 msgid "close"
 msgstr "बंद"
+
+msgid "closes at the open"
+msgstr "खुलने पर बंद होगी"
 
 msgid "crossed above"
 msgstr "ऊपर पार किया"

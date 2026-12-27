@@ -1082,9 +1082,16 @@ impl Yahoo {
 
     /// Last price and previous close.
     pub fn quote(&self, sym: &Symbol) -> Result<(f64, f64)> {
+        self.quote_at(sym).map(|(last, prev, _)| (last, prev))
+    }
+
+    /// The same, and when that price traded (ms).
+    pub(crate) fn quote_at(&self, sym: &Symbol) -> Result<(f64, f64, Option<i64>)> {
         let day = Timeframe::parse("1D").ok_or_else(|| Error::Bad("No daily interval".into()))?;
         let (bars, meta) = self.chart(sym, day, "5d")?;
-        quote_from(&bars, &meta, indian(sym))
+        let (last, prev) = quote_from(&bars, &meta, indian(sym))?;
+        let traded = meta["regularMarketTime"].as_i64().and_then(provider::secs_ms);
+        Ok((last, prev, traded))
     }
 }
 

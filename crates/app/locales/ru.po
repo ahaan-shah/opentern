@@ -791,6 +791,9 @@ msgstr "Аски"
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "Аски, добавленные (+) или снятые (−) за последние {win}"
 
+msgid "At the open"
+msgstr "На открытии"
+
 msgid "Athens"
 msgstr "Афины"
 
@@ -4414,6 +4417,14 @@ msgstr "март"
 
 msgid "Margin"
 msgstr "Маржа"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open."
+msgstr "Маржин-колл: капитал упал ниже половины используемой маржи, поэтому все позиции закрываются, на закрытых рынках — после открытия."
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position was closed."
+msgstr "Маржин-колл: капитал упал ниже половины используемой маржи, поэтому все позиции закрыты."
 
 msgid "Margin calls"
 msgstr "Маржин-коллы"
@@ -8821,6 +8832,9 @@ msgstr "Ждёт продажи"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "Ждёт продажи. Щёлкните по строке здесь, чтобы продать по этой цене."
 
+msgid "Waits for the market to open."
+msgstr "Ждёт открытия рынка."
+
 msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
 msgstr "Ходите по списку, скринеру и любому меню клавишами ↑ ↓, открывайте символ клавишей Enter и убирайте его из списка клавишей Delete."
 
@@ -9233,6 +9247,9 @@ msgstr "вид графика"
 
 msgid "close"
 msgstr "закрытие"
+
+msgid "closes at the open"
+msgstr "закроется на открытии"
 
 msgid "crossed above"
 msgstr "пересёк вверх"
