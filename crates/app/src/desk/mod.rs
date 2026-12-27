@@ -13,6 +13,7 @@ mod agent;
 mod build;
 mod dock;
 mod glance;
+mod kept;
 mod pen;
 pub(crate) use pen::Pen;
 mod reach;
@@ -23,6 +24,7 @@ mod window;
 pub(crate) use agent::Visit;
 pub(crate) use build::Builder;
 pub(crate) use dock::fold_button;
+pub(crate) use kept::{kind, rows_kinds};
 pub(crate) use reach::ChartAt;
 pub(crate) use tree::Side;
 pub use tree::{Node, Piece};
@@ -241,7 +243,7 @@ pub struct Desks {
     to_open: Vec<window::SavedWindow>,
     /// The agent took the user somewhere for a job (`agent.rs`).
     pub(crate) visit: Option<Visit>,
-    /// The saved ones couldn't be read (they're kept aside).
+    /// Some saved ones couldn't be read (they're kept aside, `kept.rs`).
     pub(crate) unreadable: bool,
     /// The chart is over the desk, which has none (`glance.rs`).
     pub(crate) glance: bool,
@@ -260,19 +262,10 @@ impl Desks {
         self.list.iter().any(|d| d.layouts.contains(&id))
     }
 
-    pub fn load(store: &mut Store) -> Desks {
+    pub fn load(store: &Store) -> Desks {
         let raw = store.value(KEY).filter(|j| !j.is_empty());
-        let mut unreadable = false;
-        let saved: Saved = match raw.as_deref().map(serde_json::from_str) {
-            Some(Ok(s)) => s,
-            Some(Err(_)) => {
-                // From a newer Opentern, perhaps: kept, not written over.
-                let _ = store.set_value("desks_unreadable", raw.as_deref().unwrap_or_default());
-                unreadable = true;
-                Saved::default()
-            }
-            None => Saved::default(),
-        };
+        // (One that doesn't read was kept aside: `crate::kept`.)
+        let saved: Saved = raw.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
         let mut list = saved.list;
         // Nothing but the main one may be without a tree, and one from a
         // file (an import) can hold anything.
@@ -318,7 +311,7 @@ impl Desks {
             visit: None,
             glance: false,
             to_run: Vec::new(),
-            unreadable,
+            unreadable: false,
         }
     }
 
@@ -528,7 +521,7 @@ impl App {
         if !self.leave_desk() {
             return;
         }
-        let id = self.desks.list.iter().map(|d| d.id).max().unwrap_or(MAIN) + 1;
+        let id = self.free_desk_id();
         self.desks.list.push(Desk {
             id,
             name: name.to_string(),

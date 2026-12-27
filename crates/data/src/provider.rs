@@ -189,8 +189,13 @@ enum Fail {
 /// A GET with an optional time limit of its own, in its turn at the
 /// service (`limits`).
 fn fetch_json(agent: &ureq::Agent, url: &str, limit: Option<Duration>) -> std::result::Result<serde_json::Value, Fail> {
+    limits::wait(limits::service(url)).map_err(|e| Fail::Limited(e.to_string()))?;
+    send_json(agent, url, limit)
+}
+
+/// `fetch_json` once its turn has come.
+fn send_json(agent: &ureq::Agent, url: &str, limit: Option<Duration>) -> std::result::Result<serde_json::Value, Fail> {
     let svc = limits::service(url);
-    limits::wait(svc).map_err(|e| Fail::Limited(e.to_string()))?;
     let mut req = agent.get(url).config().http_status_as_error(false);
     if let Some(d) = limit {
         req = req.timeout_global(Some(d));
@@ -328,6 +333,12 @@ pub(crate) fn get_json(agent: &ureq::Agent, url: &str) -> Result<serde_json::Val
         return yahoo_get(agent, &YAHOO, &YAHOO_AT, YAHOO_FIRST, path);
     }
     get_json_refusal(agent, url).map_err(|(e, _)| e)
+}
+
+/// `get_json` for a request that waited for its turn itself
+/// (`limits::wait_for`).
+pub(crate) fn get_json_in_turn(agent: &ureq::Agent, url: &str) -> Result<serde_json::Value> {
+    send_json(agent, url, None).map_err(fail_error)
 }
 
 /// Whether a service is pausing its requests now (`limits`): a stream
@@ -580,8 +591,17 @@ pub(crate) fn num(v: &serde_json::Value) -> Option<f64> {
 
 /// GET with extra headers (API keys, bearer tokens).
 pub(crate) fn get_json_with(agent: &ureq::Agent, url: &str, headers: &[(&str, &str)]) -> Result<serde_json::Value> {
+    limits::wait(limits::service(url))?;
+    get_json_with_in_turn(agent, url, headers)
+}
+
+/// `get_json_with` for a request that waited for its turn itself.
+pub(crate) fn get_json_with_in_turn(
+    agent: &ureq::Agent,
+    url: &str,
+    headers: &[(&str, &str)],
+) -> Result<serde_json::Value> {
     let svc = limits::service(url);
-    limits::wait(svc)?;
     // These carry the user's keys (some in headers of the service's own
     // naming, which a redirect would pass on): never follow one elsewhere.
     let mut req = agent

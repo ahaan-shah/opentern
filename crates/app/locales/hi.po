@@ -3672,6 +3672,9 @@ msgstr "कोड {n} के साथ समाप्त हुआ।"
 msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
 msgstr "यह इंडिकेटर की सेटिंग्स में सब कुछ सेट करता है, किसी भी सिंबल के बार और वैल्यू पढ़ता है, उन्हें CSV फ़ाइलों में लिखता है और आपके लिए अलर्ट लगाता है।"
 
+msgid "It's damaged, or saved by a newer Opentern. A copy is kept."
+msgstr "यह खराब है या Opentern के नए संस्करण में सहेजा गया है। एक कॉपी रखी गई है।"
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "यह चार्ट पर है। हटाने से यह चार्ट से भी हट जाएगा।"
 
@@ -7372,6 +7375,9 @@ msgstr "ठोस"
 msgid "Some are on the chart. Deleting them takes them off the chart too."
 msgstr "कुछ चार्ट पर हैं। उन्हें हटाने से वे चार्ट से भी हट जाएँगे।"
 
+msgid "Some of your saved data couldn't be read"
+msgstr "आपका कुछ सहेजा गया डेटा पढ़ा नहीं जा सका"
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "कुछ शेयरों में 1 जनवरी को अचानक गिरावट या उछाल दिखता था, जहाँ Yahoo ने स्प्लिट या बोनस को केवल आंशिक रूप से समायोजित किया था। वे चार्ट अब फिर से सही हैं।"
 
@@ -8570,10 +8576,6 @@ msgstr "Upstox ने टोकन अस्वीकार कर दिया�
 #, message
 msgid "Upstox: couldn't read the instrument list."
 msgstr "Upstox: सिंबल सूची नहीं पढ़ी जा सकी।"
-
-#, message
-msgid "Upstox: no quote for this symbol."
-msgstr "Upstox: इस सिंबल का भाव नहीं है।"
 
 msgid "Uptrend Highlighter"
 msgstr "अपट्रेंड हाइलाइटर"

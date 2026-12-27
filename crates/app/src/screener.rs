@@ -1483,12 +1483,13 @@ impl App {
 
     pub(crate) fn poll_screener(&mut self) {
         self.screener_load();
-        let (mut got, mut back) = (false, 0);
+        let mut got = false;
+        // (Before reading: what it sent is all in by then.)
+        self.screener_worked();
         while let Ok(c) = self.screener.rx.try_recv() {
             if c.run != self.screener.run {
                 continue;
             }
-            back += 1;
             if self.screen_waits(&c) {
                 continue;
             }
@@ -1509,9 +1510,6 @@ impl App {
             if !std::mem::replace(&mut r.done, true) {
                 sc.pending = sc.pending.saturating_sub(1);
             }
-        }
-        if back > 0 {
-            self.screener_worked(back);
         }
         let sc = &mut self.screener;
         if got {

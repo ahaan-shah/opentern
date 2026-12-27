@@ -1723,7 +1723,10 @@ impl App {
                 {
                     self.alerts.history = true;
                 }
-                if !self.alerts.list.is_empty() {
+                // (One that's on can be turned off with no alerts left, before
+                // the next one is made.)
+                let any = !self.alerts.list.is_empty();
+                if any || self.alerts.quiet || self.alerts.snoozed {
                     let switch = |ui: &mut Ui, id: &str| {
                         let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
                         ui.interact(r, ui.id().with(id), Sense::click())
@@ -1733,17 +1736,21 @@ impl App {
                         true => (ph::MOON_STARS, tr("Resume all")),
                         false => (ph::MOON, tr("Snooze all")),
                     };
-                    let r = switch(ui, "snooze-all");
-                    if crate::widgets::live_button(ui, t, r, glyph, tip, snoozed, 1.0).clicked() {
-                        self.alerts.set_snoozed(&mut self.store, !snoozed);
+                    if any || snoozed {
+                        let r = switch(ui, "snooze-all");
+                        if crate::widgets::live_button(ui, t, r, glyph, tip, snoozed, 1.0).clicked() {
+                            self.alerts.set_snoozed(&mut self.store, !snoozed);
+                        }
                     }
                     let (glyph, tip) = match quiet {
                         true => (ph::SPEAKER_SLASH, tr("Turn sounds back on")),
                         false => (ph::SPEAKER_HIGH, tr("Quiet: alerts fire without a sound")),
                     };
-                    let r = switch(ui, "quiet-all");
-                    if crate::widgets::live_button(ui, t, r, glyph, tip, quiet, 1.0).clicked() {
-                        self.alerts.set_quiet(&mut self.store, !quiet);
+                    if any || quiet {
+                        let r = switch(ui, "quiet-all");
+                        if crate::widgets::live_button(ui, t, r, glyph, tip, quiet, 1.0).clicked() {
+                            self.alerts.set_quiet(&mut self.store, !quiet);
+                        }
                     }
                 }
             });
@@ -1880,6 +1887,11 @@ impl App {
                         snooze,
                         sounds,
                     ] {
+                        // (While they're all snoozed, only the switch above
+                        // wakes them: this one would change nothing to see.)
+                        if what == 0 && self.alerts.snoozed {
+                            continue;
+                        }
                         let br = egui::Rect::from_center_size(pos2(x - 13.0, y1), vec2(26.0, 26.0));
                         x -= 28.0;
                         let b = ui.interact(br, ui.id().with((a.id, what)), Sense::click());
@@ -2206,6 +2218,38 @@ mod tests {
         press(&mut d, moon);
         assert!(!d.app.alerts.list[0].0.active);
         assert!(d.texts().iter().any(|s| s.contains("Snoozed")));
+        // All snoozed: the row has no moon of its own, and what's where it
+        // was (Quiet now) leaves the alert on.
+        d.app.alerts.list[0].0.active = true;
+        d.app.alerts.set_snoozed(&mut d.app.store, true);
+        d.move_to(moon + vec2(-90.0, 0.0));
+        for _ in 0..40 {
+            d.frame(vec![]);
+        }
+        let list = |d: &mut crate::drive::Driver, s: &str| {
+            d.text_rects(s)
+                .into_iter()
+                .filter(|r| r.center().x > history.x - 3.0 * step)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(list(&mut d, ph::PENCIL_SIMPLE).len(), 1, "the row's buttons show");
+        assert!(list(&mut d, ph::MOON).is_empty());
+        press(&mut d, moon);
+        assert!(d.app.alerts.list[0].0.active);
+        // Issue #169: with no alerts left the switches that are on stay, to
+        // turn off; once off they go.
+        d.app.alerts.set_quiet(&mut d.app.store, true);
+        d.app.alerts.list.clear();
+        for _ in 0..12 {
+            d.frame(vec![]);
+        }
+        let on = list(&mut d, ph::MOON_STARS)[0].center();
+        press(&mut d, on);
+        assert!(!d.app.alerts.snoozed && d.app.alerts.quiet);
+        assert!(list(&mut d, ph::MOON).is_empty());
+        let on = list(&mut d, ph::SPEAKER_SLASH)[0].center();
+        press(&mut d, on);
+        assert!(!d.app.alerts.quiet && list(&mut d, ph::SPEAKER_HIGH).is_empty());
         assert_eq!(d.app.panics, 0);
     }
 

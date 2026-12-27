@@ -1778,15 +1778,16 @@ pub fn copy_button_tip(ui: &mut Ui, t: &Theme, text: &str, rect: Rect, id: egui:
 
 /// A calendar button that opens a month to pick a day from: the month and
 /// year with arrows, the weekdays, then the days (Monday first). The day
-/// shown as picked is `value`; returns the day clicked.
+/// shown as picked is `value`, and today is `tz`'s; returns the day clicked.
 pub fn date_picker(
     ui: &mut Ui,
     t: &Theme,
     id: egui::Id,
     value: Option<jiff::civil::Date>,
+    tz: &jiff::tz::TimeZone,
 ) -> Option<jiff::civil::Date> {
     use jiff::civil::Date;
-    let today = jiff::Zoned::now().date();
+    let today = jiff::Zoned::now().with_time_zone(tz.clone()).date();
     let r = tool_button(ui, t, ph::CALENDAR_BLANK, crate::i18n::tr("Pick a date"), false, 32.0);
     let month_key = id.with("month");
     if r.clicked() {
@@ -1808,7 +1809,7 @@ pub fn date_picker(
             let mut month: Date = ui
                 .data(|d| d.get_temp(month_key))
                 .unwrap_or_else(|| value.unwrap_or(today).first_of_month());
-            if let Some(day) = month_grid(ui, t, &mut month, (value, None), None) {
+            if let Some(day) = month_grid(ui, t, &mut month, (value, None), today, true) {
                 picked = Some(day);
                 ui.close();
             }
@@ -1819,16 +1820,18 @@ pub fn date_picker(
 
 /// A month to pick a day from: arrows for the month and the year, the
 /// weekdays, then six weeks (Monday first). `picked` is the day chosen, or
-/// a range's two ends; days after `last` can't be. The day clicked.
+/// a range's two ends; days after `today` can't be unless `later`. (Which
+/// day it is depends on the zone the dates are in, so the caller says.) The
+/// day clicked.
 pub fn month_grid(
     ui: &mut Ui,
     t: &Theme,
     shown: &mut jiff::civil::Date,
     picked: (Option<jiff::civil::Date>, Option<jiff::civil::Date>),
-    last: Option<jiff::civil::Date>,
+    today: jiff::civil::Date,
+    later: bool,
 ) -> Option<jiff::civil::Date> {
     use jiff::ToSpan;
-    let today = jiff::Zoned::now().date();
     let (mut clicked, mut month) = (None, *shown);
     const CELL: egui::Vec2 = vec2(34.0, 30.0);
     ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
@@ -1884,7 +1887,7 @@ pub fn month_grid(
                 let radius = CornerRadius::same(7);
                 let chosen = picked.0 == Some(day) || picked.1 == Some(day);
                 let between = picked.0.is_some_and(|a| day > a) && picked.1.is_some_and(|b| day < b);
-                let off = last.is_some_and(|l| day > l);
+                let off = !later && day > today;
                 if between {
                     p.rect_filled(
                         cell.shrink2(vec2(0.0, 1.0)),
@@ -1932,6 +1935,52 @@ pub fn month_grid(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #169: today in the month is the chart's (or the study's), not
+    /// the computer's, and it's the last day that can be picked.
+    #[test]
+    fn the_month_marks_the_today_its_given() {
+        let t = crate::theme::Theme::by_name("Tern Dark");
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx, "Inter");
+        let today: jiff::civil::Date = "2019-05-15".parse().unwrap();
+        let mut colors = std::collections::HashMap::new();
+        let mut time = 0.0;
+        for later in [false, true] {
+            let mut out = Vec::new();
+            for _ in 0..3 {
+                time += 1.0;
+                let raw = egui::RawInput {
+                    time: Some(time),
+                    ..Default::default()
+                };
+                let mut month = today.first_of_month();
+                let mut o = ctx.run_ui(raw, |ui| {
+                    month_grid(ui, &t, &mut month, (None, None), today, later);
+                });
+                o.textures_delta.clear();
+                out = o.shapes;
+            }
+            for s in out {
+                if let egui::Shape::Text(x) = s.shape {
+                    let color = x.galley.job.sections[0].format.color;
+                    let color = if color == Color32::PLACEHOLDER {
+                        x.fallback_color
+                    } else {
+                        color
+                    };
+                    colors.insert(
+                        (later, x.galley.text().to_string()),
+                        x.override_text_color.unwrap_or(color),
+                    );
+                }
+            }
+        }
+        let of = |later: bool, day: &str| colors[&(later, day.to_string())];
+        assert_eq!((of(false, "15"), of(true, "15")), (t.accent, t.accent));
+        assert_eq!((of(false, "14"), of(true, "16")), (t.text, t.text));
+        assert_ne!(of(false, "16"), t.text, "tomorrow is off");
+    }
     use crate::theme::THEMES;
 
     fn shapes(mut f: impl FnMut(&mut Ui), events: Vec<egui::Event>, ctx: &egui::Context) -> Vec<egui::Shape> {

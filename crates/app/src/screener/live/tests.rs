@@ -521,3 +521,56 @@ fn a_real_screen_stays_right() {
         assert_eq!(off, 0);
     }
 }
+
+/// Issue #169: a batch of live rows is over when its own work is, however
+/// many other results come in meanwhile and however long it takes.
+#[test]
+fn one_batch_of_live_rows_at_a_time() {
+    let mut d = screener("screen-batches");
+    d.wait(|a| a.screener.run == 1 && !a.screener.busy());
+    d.wait(|a| a.screener.live.busy.is_none());
+    let work = Arc::new(());
+    let long_ago = Instant::now().checked_sub(Duration::from_secs(90)).unwrap();
+    d.app.screener.live.busy = Some((work.clone(), long_ago));
+    d.app.screener.live.next = None;
+    d.app.screener.live.feeds = true;
+    // The run's own rows, come in late.
+    let rows: Vec<_> = d
+        .app
+        .screener
+        .rows
+        .iter()
+        .map(|r| (r.symbol.clone(), r.bars.clone(), r.stamp))
+        .collect();
+    for (symbol, bars, stamp) in rows {
+        let r = Err("late".to_string());
+        let c = super::super::Computed::new(1, symbol, bars.unwrap_or_default(), stamp, r);
+        d.app.screener.tx.send(c).unwrap();
+    }
+    for _ in 0..5 {
+        d.frame(vec![]);
+        d.app.screener.live.next = None;
+    }
+    let busy = |a: &App| {
+        a.screener
+            .live
+            .busy
+            .as_ref()
+            .is_some_and(|(w, _)| Arc::ptr_eq(w, &work))
+    };
+    assert!(busy(&d.app), "still the first batch");
+    assert!(d.app.screener.live.feeds, "nothing started over it");
+    // It's done: a rest as long as it took asks for, then the next.
+    d.app.screener.live.next = None;
+    let w = Arc::downgrade(&work);
+    drop(work);
+    d.app.poll_screener();
+    assert!(w.upgrade().is_none() && d.app.screener.live.busy.is_none());
+    assert!(
+        d.app
+            .screener
+            .live
+            .next
+            .is_some_and(|t| t > Instant::now() + Duration::from_secs(60))
+    );
+}
