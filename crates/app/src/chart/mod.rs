@@ -1471,8 +1471,7 @@ impl Chart {
     /// new and forming ones, with the plots it reads as they stand.
     fn run_study(&mut self, i: usize, full: bool) {
         let uid = self.studies[i].uid;
-        let last_forming = !crate::strategy::is_pine_strategy(&self.studies[i].inst)
-            || crate::strategy::last_bar_forming(&self.symbol, self.tf, &self.bars, self.replaying());
+        let last_forming = !crate::strategy::is_pine_strategy(&self.studies[i].inst) || self.last_forming();
         if full {
             self.crashed.remove(&uid);
             // A newer run replaces (and so cancels) one under way.
@@ -2080,14 +2079,7 @@ impl Chart {
                     // must not run twice, `varip` counts runs).
                     let inst = &self.studies[i].inst;
                     if *ran_on != self.bars
-                        || (crate::strategy::is_pine_strategy(inst)
-                            && inst.last_is_closed()
-                                == crate::strategy::last_bar_forming(
-                                    &self.symbol,
-                                    self.tf,
-                                    &self.bars,
-                                    self.replaying(),
-                                ))
+                        || (crate::strategy::is_pine_strategy(inst) && inst.last_is_closed() == self.last_forming())
                     {
                         self.run_study(i, false);
                     }
@@ -2275,6 +2267,16 @@ impl Chart {
     pub fn raw_closes(&self, n: usize) -> Vec<f64> {
         let k = self.raw.len().saturating_sub(n);
         self.raw[k..].iter().map(|b| b.close).collect()
+    }
+
+    /// Whether the newest bar can still change: not once its market has
+    /// closed on it, nor in a replay. (A brick goes by the traded bar it's
+    /// made from.)
+    pub(crate) fn last_forming(&self) -> bool {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let t = self.raw_time().or(self.bars.last().map(|b| b.time));
+        !self.replaying()
+            && t.is_some_and(|t| crate::strategy::forming_at(&self.symbol, self.tf, t, self.shows_ext(), now))
     }
 
     /// The time of the last bar as it traded.
@@ -2523,10 +2525,7 @@ impl Chart {
             })
             .map(|s| s.uid)
             .collect();
-        if waiting.is_empty()
-            || self.bars.is_empty()
-            || crate::strategy::last_bar_forming(&self.symbol, self.tf, &self.bars, self.replaying())
-        {
+        if waiting.is_empty() || self.bars.is_empty() || self.last_forming() {
             return;
         }
         let mut due = Vec::new();

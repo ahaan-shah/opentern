@@ -707,14 +707,11 @@ impl App {
             },
             tf: self.chart.tf,
             tz: self.chart.sym_tz.clone(),
-            forming_at: crate::strategy::last_bar_forming(
-                &self.chart.symbol,
-                self.chart.tf,
-                &self.chart.bars,
-                self.chart.replay.is_some(),
-            )
-            .then(|| self.chart.bars.last().map(|b| b.time))
-            .flatten(),
+            forming_at: self
+                .chart
+                .last_forming()
+                .then(|| self.chart.bars.last().map(|b| b.time))
+                .flatten(),
         })
     }
 

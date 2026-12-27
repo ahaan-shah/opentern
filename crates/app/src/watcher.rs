@@ -590,7 +590,7 @@ impl Watcher {
         let r = self.runs.get_mut(&rk)?;
         let inst = r.inst.as_mut()?;
         let last_forming = !crate::strategy::is_pine_strategy(inst)
-            || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, false);
+            || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, f.ext);
         // A whole-history run that's back: kept if the bars it ran on are
         // still there (then stepped over the ticks since, below).
         if let Some(job) = &r.job {

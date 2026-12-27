@@ -112,27 +112,16 @@ pub(crate) fn is_pine_strategy(inst: &Instance) -> bool {
         .is_some()
 }
 
-/// Whether the last of `bars` is still forming: the market is open and its
-/// period hasn't ended. (A daily stock bar after 16:00, or any bar while
-/// replaying, is finished.)
-pub(crate) fn last_bar_forming(symbol: &Symbol, tf: Timeframe, bars: &[Bar], replaying: bool) -> bool {
+/// Whether the last of `bars` can still change (`bar_end`). A daily stock bar
+/// after 16:00 is finished; one with extended hours (`ext`) goes on until
+/// those end. A chart asks `Chart::last_forming`, which knows of a replay.
+pub(crate) fn last_bar_forming(symbol: &Symbol, tf: Timeframe, bars: &[Bar], ext: bool) -> bool {
     let now = jiff::Timestamp::now().as_millisecond();
-    !replaying && bars.last().is_some_and(|b| forming_at(symbol, tf, b.time, false, now))
+    bars.last().is_some_and(|b| forming_at(symbol, tf, b.time, ext, now))
 }
 
-fn forming_at(symbol: &Symbol, tf: Timeframe, t: i64, _ext: bool, now: i64) -> bool {
-    use opentern_core::calendar::{self, Market, State};
-    let m = Market::of(symbol);
-    if calendar::state(m, now) != State::Open {
-        return false;
-    }
-    let end = match tf.millis() {
-        Some(ms) if tf.is_intraday() => t + ms,
-        Some(ms) => calendar::last_close_in(m, t, t + ms).unwrap_or(t + ms),
-        // Months: the latest one is still running while the market is open.
-        None => return true,
-    };
-    now < end
+pub(crate) fn forming_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64) -> bool {
+    now < bar_end(symbol, tf, t, ext)
 }
 
 /// When `symbol`'s `tf` bar stamped `t` stops changing for good
@@ -290,12 +279,7 @@ impl App {
     /// result changed (never every frame), and the chart's trade marks.
     pub(crate) fn refresh_strategies(&mut self) {
         let py: u64 = self.scripts.iter().map(|r| r.out_seq).sum();
-        let forming = last_bar_forming(
-            &self.chart.symbol,
-            self.chart.tf,
-            &self.chart.bars,
-            self.chart.replay.is_some(),
-        );
+        let forming = self.chart.last_forming();
         let key = (self.chart.data_version, self.chart.changed, py, forming);
         if key == self.strategies.key {
             return;
@@ -1515,6 +1499,108 @@ mod tests {
                 left(btc, "1h", "2026-12-25T10:00:00Z", false, "2026-12-25T13:01:00Z"),
                 None,
                 "gone",
+            ),
+        ]);
+    }
+
+    /// Whether the newest candle can still change.
+    #[test]
+    fn a_candle_is_finished_when_its_market_is() {
+        let forming = |id: &str, tf: &str, bar: &str, ext: bool, now: &str| {
+            Some(i64::from(forming_at(
+                &Symbol::bare(id),
+                Timeframe::parse(tf).unwrap(),
+                at(bar),
+                ext,
+                at(now),
+            )))
+        };
+        let (yes, no) = (Some(1), Some(0));
+        let aapl = "NASDAQ:AAPL";
+        all(&[
+            (
+                forming(aapl, "5m", "2026-12-22T13:00:00Z", true, "2026-12-22T13:02:00Z"),
+                yes,
+                "pre-market",
+            ),
+            (
+                forming(aapl, "1h", "2026-12-22T22:00:00Z", true, "2026-12-22T22:30:00Z"),
+                yes,
+                "after hours",
+            ),
+            (
+                forming(aapl, "1h", "2026-12-22T20:30:00Z", false, "2026-12-22T21:10:00Z"),
+                no,
+                "closed, EXT off",
+            ),
+            (
+                forming(aapl, "1D", "2026-12-22T00:00:00Z", true, "2026-12-22T22:30:00Z"),
+                no,
+                "a day after 16:00",
+            ),
+            (
+                forming(aapl, "1W", "2026-12-14T00:00:00Z", false, "2026-12-16T03:00:00Z"),
+                yes,
+                "midweek, at night",
+            ),
+            (
+                forming(aapl, "1M", "2026-12-01T00:00:00Z", false, "2026-12-15T03:00:00Z"),
+                yes,
+                "a month, at night",
+            ),
+            (
+                forming(aapl, "1M", "2026-11-01T00:00:00Z", false, "2026-12-01T15:00:00Z"),
+                no,
+                "last month",
+            ),
+            (
+                forming("TVC:NI225", "1D", "2026-12-22T00:00:00Z", false, "2026-12-22T03:00:00Z"),
+                yes,
+                "over lunch",
+            ),
+            (
+                forming(
+                    "CME_MINI:ES1!",
+                    "1D",
+                    "2026-12-22T00:00:00Z",
+                    false,
+                    "2026-12-22T22:30:00Z",
+                ),
+                no,
+                "daily break",
+            ),
+            (
+                forming(
+                    "CME_MINI:ES1!",
+                    "1D",
+                    "2026-12-22T00:00:00Z",
+                    false,
+                    "2026-12-22T21:30:00Z",
+                ),
+                yes,
+                "16:30",
+            ),
+            (
+                forming(
+                    "CME_MINI:ES1!",
+                    "1W",
+                    "2026-12-21T00:00:00Z",
+                    false,
+                    "2026-12-27T23:30:00Z",
+                ),
+                no,
+                "Sunday evening",
+            ),
+            (
+                forming(
+                    "BINANCE:BTCUSDT",
+                    "1D",
+                    "2026-12-22T00:00:00Z",
+                    false,
+                    "2026-12-22T23:59:00Z",
+                ),
+                yes,
+                "crypto",
             ),
         ]);
     }

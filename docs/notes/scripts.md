@@ -491,7 +491,7 @@ keep their original pane.
   plain error instead of overflowing the stack. Late requests set `at_flow`
   again for their own statement in `compile_late()`.
 - **Times:** daily and longer bars are stamped 00:00 UTC of their local date, but
-  scripts see the session's open and close (`open_in`/`close_in` in `run.rs`);
+  scripts see the session's open and close (`G::open_time`, `G::close_time`);
   `PineStudy::drawings` maps `xloc.bar_time` back. Never use `bar.time` for dates.
 - Windows with a series length replay their inputs (`ta::replay`); built-ins with
   a `length` are marked `.window()`.
