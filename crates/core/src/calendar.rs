@@ -8,7 +8,7 @@
 //! builds their bars from its quote while they run (`opentern_data::yahoo`).
 //! Forex trades Sunday 17:00 to Friday 17:00 New York time; futures keep
 //! their exchange's hours (`Pit`); crypto never closes. When a bar ends is
-//! worked out from all this in one place: `bartime::close_in`.
+//! worked out from all this in one place: `bartime::bar_closes`.
 
 use crate::{AssetKind, Symbol};
 use jiff::civil::{Date, Time, Weekday, date};

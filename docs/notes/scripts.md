@@ -626,3 +626,10 @@ closes it. Match case, Whole word and Regular expression are named in a menu: as
   marked through `ChartUi::sync_cross` (cleared once the tab is off screen).
   A run is stale when the chart's symbol, interval or first bar changed.
 
+## When a script's bars open and close (Dec 2026, issue #171)
+`time`, `time_close`, `request.security`'s "is that period over" and `session.islastbar` ask
+`bartime::bar_opens` / `bar_closes` (`docs/notes/data.md`), with `About::extended` for charts with
+EXT. Forex's and futures' days are 17:00/18:00 to 17:00 New York (were local midnight to midnight),
+so a day from an hourly chart is finished with its last bar. The market comes from the whole
+ticker (`bartime::market_of`): the prefix alone missed `TVC:` indices, IBKR's foreign listings and
+the futures' own hours. Several-day bars count weekdays (`weekdays_of`), as the chart's do.

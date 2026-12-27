@@ -828,8 +828,7 @@ impl HostState {
     pub fn new(decl: &Decl, props: Option<Props>, syminfo: SymInfo) -> HostState {
         let n = decl.plots.len();
         let tz = jiff::tz::TimeZone::get(&syminfo.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-        let prefix = syminfo.tickerid.split_once(':').map_or("", |(p, _)| p);
-        let market = opentern_core::bartime::market_of(prefix, &syminfo.kind);
+        let market = opentern_core::bartime::market_of(&syminfo.tickerid, &syminfo.kind);
         HostState {
             tz,
             market,
@@ -878,7 +877,7 @@ impl HostState {
         }
         self.stamp = bar.time;
         self.bars.push_back(Bar {
-            time: opentern_core::bartime::open_in(tf, bar.time, &self.tz, self.market),
+            time: opentern_core::bartime::bar_opens(tf, bar.time, &self.tz, self.market),
             ..*bar
         });
         self.index = index;

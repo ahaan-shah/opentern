@@ -128,13 +128,12 @@ pub fn bar_closes(tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone, market: Market
     };
     let end = t + ms;
     let day = match market {
-        // No session to end them, but their days start at midnight.
+        // No session to end them, but crypto's days start at midnight, and
+        // their bars are counted from there.
         Market::Crypto | Market::Other => {
-            return if ms < 60 * 60_000 {
-                end
-            } else {
-                end.min(midnight(local_day(t, tz) + 1, tz))
-            };
+            let day = local_day(t, tz);
+            let counted = ms > 60 * 60_000 && (t - midnight(day, tz)) % ms == 0;
+            return if counted { end.min(midnight(day + 1, tz)) } else { end };
         }
         _ => local_day_in(market, t),
     };
@@ -152,61 +151,11 @@ pub fn bar_closes(tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone, market: Market
         .unwrap_or(end)
 }
 
-/// The local days a daily-or-longer bar stamped `t` covers.
-fn old_days_in(tf: Timeframe, t: i64) -> (i64, i64) {
-    let first = t.div_euclid(DAY);
-    let n = tf.count.max(1) as i64;
-    let last = match tf.unit {
-        Unit::Week => first + 7 * n,
-        Unit::Month => days_to(
-            date_of(first)
-                .checked_add(jiff::Span::new().months(n))
-                .unwrap_or(date_of(first)),
-        ),
-        _ => first + n,
-    };
-    (first, last)
-}
-
-/// When a `tf` bar stamped `t` opens.
-pub fn open_in(tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone, market: Market) -> i64 {
-    if tf.is_intraday() || t.rem_euclid(DAY) != 0 {
-        return t;
-    }
-    let (first, last) = old_days_in(tf, t);
-    for d in first..last.min(first + 12) {
-        if let Some((open, _)) = session_on(market, d) {
-            return open;
-        }
-    }
-    midnight(first, tz)
-}
-
-/// When a `tf` bar stamped `t` closes: no later than the session it's in,
-/// and for daily and longer bars, with their last session (a stock's "D"
-/// bar ends at 16:00, not midnight).
-pub fn close_in(tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone, market: Market) -> i64 {
-    if let Some(ms) = tf.millis().filter(|_| tf.is_intraday()) {
-        let end = t + ms;
-        return match session_on(market, local_day_in(market, t)) {
-            Some((_, close)) if close > t && close < end => close,
-            _ => end,
-        };
-    }
-    let (first, last) = old_days_in(tf, t);
-    let (start, end) = (midnight(first, tz), midnight(last, tz));
-    remember(&CLOSES, (market, start, end), || {
-        calendar::last_close_in(market, start, end)
-    })
-    .unwrap_or(end)
-}
-
 type Remembered<K, T> = std::cell::RefCell<std::collections::HashMap<K, T>>;
 type Memo<K, T> = std::thread::LocalKey<Remembered<K, T>>;
 
 thread_local! {
     static SESSIONS: Remembered<(Market, i64), Option<(i64, i64)>> = Default::default();
-    static CLOSES: Remembered<(Market, i64, i64), Option<i64>> = Default::default();
     static HOURS: Remembered<(Market, i64), Option<(i64, i64)>> = Default::default();
     static BREAKS: Remembered<(Market, i64), Option<(i64, i64)>> = Default::default();
 }
@@ -281,8 +230,9 @@ pub fn trading_day(market: Market, t: i64, tz: &jiff::tz::TimeZone) -> i64 {
     }
 }
 
-/// The market from an exchange prefix and a `syminfo.type`-style kind.
-pub fn market_of(prefix: &str, kind: &str) -> Market {
+/// The market of a script's symbol (`syminfo.tickerid`) of a
+/// `syminfo.type`-style kind.
+pub fn market_of(id: &str, kind: &str) -> Market {
     use crate::AssetKind;
     let kind = match kind {
         "crypto" => AssetKind::Crypto,
@@ -292,5 +242,8 @@ pub fn market_of(prefix: &str, kind: &str) -> Market {
         "futures" => AssetKind::Futures,
         _ => AssetKind::Stock,
     };
-    Market::from_parts(prefix, kind)
+    Market::of(&crate::Symbol {
+        kind,
+        ..crate::Symbol::bare(id)
+    })
 }

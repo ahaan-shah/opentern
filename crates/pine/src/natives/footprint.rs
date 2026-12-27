@@ -4,7 +4,7 @@
 
 use super::{NatDef, arg, d, num};
 use crate::heap::Obj;
-use crate::run::{G, close_in};
+use crate::run::{G, bar_closes};
 use crate::value::V;
 use opentern_core::footprint::{Footprint, Row, price_at};
 use std::sync::Arc;
@@ -54,7 +54,7 @@ fn request(g: &mut G, a: &[V]) -> R {
         ticks: ticks as u32,
     };
     let bar = g.bar();
-    let end = close_in(g.tf, bar.time, &g.tz, g.market);
+    let end = bar_closes(g.tf, bar.time, &g.tz, g.market, g.extended);
     let (found, why, tick) = {
         let store = g.env.prints.read().unwrap_or_else(|e| e.into_inner());
         match store.get(&want) {

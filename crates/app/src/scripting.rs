@@ -313,7 +313,7 @@ fn script_bars(chart: &crate::chart::Chart) -> std::sync::Arc<Vec<opentern_core:
     }
     let tz = jiff::tz::TimeZone::get(&chart.symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
     let market = opentern_core::calendar::Market::of(&chart.symbol);
-    let at = |t| opentern_core::bartime::open_in(chart.tf, t, &tz, market);
+    let at = |t| opentern_core::bartime::bar_opens(chart.tf, t, &tz, market);
     std::sync::Arc::new(
         bars.iter()
             .map(|b| opentern_core::Bar { time: at(b.time), ..*b })

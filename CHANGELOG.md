@@ -30,6 +30,7 @@
 - **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
 
 ### Fixed
+- **Scripts know when futures and currency candles really start and end** (issue #171). `time` and `time_close` of a day or week go by the session, as on TradingView: Tuesday on ES opens Monday 18:00 New York and closes 17:00. A daily value asked for on a shorter chart is final with the day's last candle, not the next day's first. With extended hours on, candles that run past 16:00 end when they do, and `2D` or `3D` in a script has the same days as the chart.
 - **The countdown stops when the candle does** (issue #171). A week on ES showed 8 hours to go on Sunday with the market shut since Thursday. It now runs to the last moment the candle can change: the close, an early close, the last day before a holiday, or the end of extended hours. After that there is none until the next candle. Months have a countdown too. Thanks to JakeHPark.
 - **Futures have their own trading hours** (issue #171): the daily break, holidays and early closes, and the shorter days of grains, livestock and softs. The market dot said open through all of them.
 - **Side panels open and close smoothly**, and so do the bottom panel, the Editor's file list and folded panels on your own desks. Notes and chats beside them no longer stutter or jump, and a note stays at the words you were reading.

@@ -14,7 +14,7 @@
 //! bricks (Renko and the like), which can't give them.
 
 use crate::compile::{Sec, SecBody};
-use crate::run::{Frame, G, Phase, Place, Ring, Stop, X, close_in, day_key, market_of, open_in, session_day};
+use crate::run::{Frame, G, Phase, Place, Ring, Stop, X, bar_closes, bar_opens, day_key, market_of, session_day};
 use crate::value::V;
 use crate::{
     Cut, Env, Want,
@@ -309,7 +309,7 @@ fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool
         None => (None, g.tz.clone(), g.market, g.forex_grid),
         Some(s) => {
             let prefix = s.split_once(':').map_or("", |(p, _)| p);
-            let market = market_of(prefix, "");
+            let market = market_of(s, "");
             let (tz, kind) = match market {
                 Market::Other => (g.tz.clone(), g.env.kind.as_str()),
                 Market::Crypto => (market.tz(), "crypto"),
@@ -594,7 +594,7 @@ fn fold_open(
         (b.open, b.high, b.low) = (c.open, b.high.max(c.open), b.low.min(c.open));
     }
     st.push(b);
-    st.open = Some((key, close_in(st.tf, key, &st.tz, st.market)));
+    st.open = Some((key, bar_closes(st.tf, key, &st.tz, st.market, x.g.extended)));
     Ok(true)
 }
 
@@ -654,7 +654,7 @@ fn from_feed(
     };
     let bar = x.g.bar();
     let (from, to) = (x.g.open_time(bar.time), x.g.close_time(bar.time));
-    let opens = |st: &SecState, b: &Bar| open_in(st.tf, b.time, &st.tz, st.market);
+    let opens = |st: &SecState, b: &Bar| bar_opens(st.tf, b.time, &st.tz, st.market);
     // The feed can go on past the chart (a replay's), or lag it.
     let newest = x.g.newest();
     if st.end.is_none_or(|(n, _)| n != newest) || st.fed != feed.len() {
@@ -672,7 +672,7 @@ fn from_feed(
     let mut inside = Vec::new();
     // Every feed bar that has finished by this chart bar's close.
     while let Some(b) = feed.get(st.k).copied() {
-        if close_in(st.tf, b.time, &st.tz, st.market) > to {
+        if bar_closes(st.tf, b.time, &st.tz, st.market, cut.extended) > to {
             break;
         }
         st.push(b);

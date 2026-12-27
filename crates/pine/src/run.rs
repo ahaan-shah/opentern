@@ -16,7 +16,7 @@ use crate::value::{self, V};
 use crate::{Cut, Env, Error, Want};
 use opentern_core::bartime::local_day_in;
 use opentern_core::bartime::{DAY, date_of, days_to, midnight, session_on};
-pub(crate) use opentern_core::bartime::{close_in, day_of, local_day, market_of, open_in};
+pub(crate) use opentern_core::bartime::{bar_closes, bar_opens, day_of, local_day, market_of};
 use opentern_core::calendar::Market;
 use opentern_core::{Bar, Timeframe, Unit};
 use opentern_engine::{Broker, Props};
@@ -387,7 +387,7 @@ pub(crate) struct G {
 impl G {
     pub fn new(env: Arc<Env>, version: u8, bar_hist: usize) -> G {
         let tz = jiff::tz::TimeZone::get(&env.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-        let market = market_of(env.prefix(), &env.kind);
+        let market = market_of(&env.tickerid, &env.kind);
         let forex_grid = forex_grid(market, env.prefix(), &env.kind);
         G {
             env,
@@ -519,12 +519,12 @@ impl G {
     /// stamped at 00:00 UTC of their local date; a script sees their
     /// session's open, as on TradingView.
     pub fn open_time(&self, t: i64) -> i64 {
-        open_in(self.tf, t, &self.tz, self.market)
+        bar_opens(self.tf, t, &self.tz, self.market)
     }
 
     /// When the bar stamped `t` really closes.
     pub fn close_time(&self, t: i64) -> i64 {
-        close_in(self.tf, t, &self.tz, self.market)
+        bar_closes(self.tf, t, &self.tz, self.market, self.extended)
     }
 
     /// Whether the `tf` period stamped `key`, built from chart bars, is
@@ -535,7 +535,7 @@ impl G {
     /// the period would be built from its last days only (a wrong open,
     /// high, low and volume), so it's left out.
     pub fn starts_whole(&self, tf: Timeframe, key: i64, t: i64) -> bool {
-        self.whole_history || self.open_time(t) <= open_in(tf, key, &self.tz, self.market)
+        self.whole_history || self.open_time(t) <= bar_opens(tf, key, &self.tz, self.market)
     }
 
     /// The symbol's own `tf` bars from before the chart's first bar, for what
@@ -651,7 +651,7 @@ impl G {
     /// open, or midnight), as the chart's own are.
     pub fn bucket(&self, tf: Timeframe, t: i64) -> i64 {
         if !tf.is_intraday() {
-            return calendar_bucket(session_day(self.market, self.tf, t, &self.tz), tf);
+            return calendar_bucket(day_key(self.market, self.tf, t, &self.tz), tf, self.market);
         }
         if !self.tf.is_intraday() {
             return self.open_time(t);
@@ -752,7 +752,7 @@ pub(crate) fn forex_grid(market: Market, prefix: &str, kind: &str) -> bool {
 
 /// The stamp of the daily-or-longer bar a local date falls in (as the
 /// chart's own are grouped; see `opentern_data::resample`).
-pub(crate) fn calendar_bucket(day: i64, tf: Timeframe) -> i64 {
+pub(crate) fn calendar_bucket(day: i64, tf: Timeframe, market: Market) -> i64 {
     let n = tf.count.max(1) as i64;
     match tf.unit {
         Unit::Week => {
@@ -767,6 +767,8 @@ pub(crate) fn calendar_bucket(day: i64, tf: Timeframe) -> i64 {
             let first = jiff::civil::date(m.div_euclid(12) as i16, (m.rem_euclid(12) + 1) as i8, 1);
             days_to(first) * DAY
         }
+        // Several days hold that many sessions (weekdays), but for crypto.
+        _ if n > 1 && market != Market::Crypto => opentern_core::bartime::weekdays_of(day, n).0 * DAY,
         _ => day.div_euclid(n) * n * DAY,
     }
 }
@@ -2011,7 +2013,7 @@ impl PineStudy {
         let mut d = self.g.heap.drawings();
         // A script on a timeframe of its own counts its own bars.
         if let Some(h) = &self.higher {
-            d.index_to_time(|i| open_in(h.tf, h.time(i), &self.g.tz, self.g.market));
+            d.index_to_time(|i| bar_opens(h.tf, h.time(i), &self.g.tz, self.g.market));
         }
         // Daily and longer bars are stamped at 00:00 UTC of their date;
         // the script sees their session's open.
@@ -2206,8 +2208,8 @@ impl PineStudy {
         let Some(feed) = self.g.feed(want) else {
             return Ok(false);
         };
-        let (tz, market) = (self.g.tz.clone(), self.g.market);
-        let opens = |b: &Bar| open_in(tf, b.time, &tz, market);
+        let (tz, market, ext) = (self.g.tz.clone(), self.g.market, self.g.extended);
+        let opens = |b: &Bar| bar_opens(tf, b.time, &tz, market);
         let (from, to) = (self.g.open_time(c.bar.time), self.g.close_time(c.bar.time));
         // The feed can go on past the chart (a replay's).
         let last = self.g.close_time(c.last_time.max(c.bar.time));
@@ -2219,7 +2221,10 @@ impl PineStudy {
             .unwrap_or_else(|| Higher::new(tf, *c.bar, self.g.out.clone()));
         h.total = Some(total);
         let mut ran = false;
-        while let Some(b) = feed.get(h.count).filter(|b| close_in(tf, b.time, &tz, market) <= to) {
+        while let Some(b) = feed
+            .get(h.count)
+            .filter(|b| bar_closes(tf, b.time, &tz, market, ext) <= to)
+        {
             h.bar = *b;
             let now = opens(b) >= from;
             let phase = Phase {
@@ -2315,7 +2320,7 @@ impl PineStudy {
                     h.bar.high = h.bar.high.max(cut.open);
                     h.bar.low = h.bar.low.min(cut.open);
                 }
-                h.open = Some((key, close_in(tf, key, &self.g.tz, self.g.market)));
+                h.open = Some((key, bar_closes(tf, key, &self.g.tz, self.g.market, self.g.extended)));
             }
         }
         let done = h.open.is_some_and(|(_, end)| self.g.close_time(c.bar.time) >= end);
