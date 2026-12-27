@@ -59,6 +59,16 @@ const RETRY: Duration = Duration::from_secs(15 * 60);
 /// waits for them.
 const RETRY_SOON: Duration = Duration::from_secs(60);
 const SETTINGS_KEY: &str = "custom_indices";
+
+pub(crate) fn kind() -> crate::kept::Kind {
+    crate::kept::Kind {
+        key: SETTINGS_KEY.into(),
+        list: None,
+        opens: crate::kept::reads_as::<Vec<serde_json::Value>>,
+        reads: crate::kept::entry_reads::<IndexDef>,
+        same: |a, b| a["ticker"] == b["ticker"],
+    }
+}
 /// The current way of building an index's segments (`IndexDef::chain`).
 const CHAIN: u32 = 1;
 /// A past price that moved more than this since a segment was set means

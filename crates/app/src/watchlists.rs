@@ -138,6 +138,16 @@ pub struct Flagged {
 /// The setting flags are saved in.
 const FLAGS_KEY: &str = "flags";
 
+pub(crate) fn flags_kind() -> crate::kept::Kind {
+    crate::kept::Kind {
+        key: FLAGS_KEY.into(),
+        list: None,
+        opens: crate::kept::reads_as::<Vec<serde_json::Value>>,
+        reads: crate::kept::entry_reads::<Flagged>,
+        same: |a, b| a["symbol"]["id"] == b["symbol"]["id"],
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum SortBy {
     Symbol,

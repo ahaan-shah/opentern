@@ -64,6 +64,8 @@ pub struct Store {
     watchlists: Vec<WatchlistRow>,
     indicator_defaults: BTreeMap<String, String>,
     favorites: BTreeMap<String, Vec<String>>,
+    /// Copies `keep_aside` couldn't write yet, by the key they're of.
+    held: BTreeMap<String, String>,
 }
 
 impl Store {
@@ -154,6 +156,7 @@ impl Store {
             watchlists,
             indicator_defaults,
             favorites,
+            held: BTreeMap::new(),
         })
     }
 
@@ -241,6 +244,7 @@ impl Store {
 
     /// Replaces all watchlists (they're small), keeping ids and order.
     pub fn save_watchlists(&mut self, lists: &[(i64, String, String)]) -> Result<()> {
+        self.write_held(Store::WATCHLISTS)?;
         let tx = self.conn.unchecked_transaction()?;
         tx.execute("DELETE FROM watchlists", [])?;
         for (pos, (id, name, json)) in lists.iter().enumerate() {
@@ -332,11 +336,56 @@ impl Store {
     }
 
     pub fn set_value(&mut self, key: &str, value: &str) -> Result<()> {
+        self.write_held(key)?;
+        self.write_value(key, value)
+    }
+
+    fn write_value(&self, key: &str, value: &str) -> Result<()> {
         self.conn.execute(
             "INSERT INTO settings (key, value) VALUES (?1, ?2)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             params![key, value],
         )?;
+        Ok(())
+    }
+
+    /// `keep_aside`'s key for the watchlists (they aren't a setting).
+    pub const WATCHLISTS: &str = "watchlists";
+
+    /// Keeps `raw`, saved under `key` and unreadable to this version, beside
+    /// it: what's saved there next would write over it. Earlier copies stay.
+    /// Until the copy is written, nothing is saved under `key`.
+    pub fn keep_aside(&mut self, key: &str, raw: &str) {
+        self.held.insert(key.into(), raw.into());
+        let _ = self.write_held(key);
+    }
+
+    /// The copies of `key`, oldest first: each one's own key, and what's in it.
+    pub fn kept_aside(&self, key: &str) -> Vec<(String, String)> {
+        let copies = Self::slots(key).filter_map(|k| Some((self.value(&k)?, k)));
+        copies.filter(|(v, _)| !v.is_empty()).map(|(v, k)| (k, v)).collect()
+    }
+
+    /// Room for ten: a file that keeps coming back odd mustn't grow forever.
+    fn slots(key: &str) -> impl Iterator<Item = String> {
+        let key = key.to_string();
+        (1..=10).map(move |n| match n {
+            1 => format!("{key}_unreadable"),
+            n => format!("{key}_unreadable:{n}"),
+        })
+    }
+
+    fn write_held(&mut self, key: &str) -> Result<()> {
+        let Some(raw) = self.held.get(key) else {
+            return Ok(());
+        };
+        if !self.kept_aside(key).iter().any(|(_, v)| v == raw) {
+            let free = |k: &String| self.value(k).is_none_or(|v| v.is_empty());
+            // (Full: the newest makes way, the oldest are the likeliest whole.)
+            let slot = Self::slots(key).find(free).or_else(|| Self::slots(key).last());
+            self.write_value(&slot.unwrap_or_default(), raw)?;
+        }
+        self.held.remove(key);
         Ok(())
     }
 
