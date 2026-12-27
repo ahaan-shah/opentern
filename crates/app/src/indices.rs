@@ -2671,8 +2671,9 @@ impl App {
                     cursor::mark(ui, spot, r);
                     let before = ui.opacity();
                     ui.set_opacity(before * cursor::shown(ui, spot));
-                    card(ui, t, r, on, crate::motion::hover(&resp));
-                    keys.row(ui, t, d.ticker.clone(), r, on);
+                    let keyed = keys.marked(ui, d.ticker.clone(), r, on);
+                    let lit = crate::motion::hover(&resp).max(if keyed { 1.0 } else { 0.0 });
+                    card(ui, t, r, on, lit);
                     let now = self.index_now(&d.ticker);
                     let p = ui.painter();
                     // Its logo, unless the pane is too narrow for both.

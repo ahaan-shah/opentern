@@ -28,6 +28,7 @@
 
 ### Fixed
 - **Side panels open and close smoothly**, and so do the bottom panel, the Editor's file list and folded panels on your own desks. Notes and chats beside them no longer stutter or jump, and a note stays at the words you were reading.
+- **Only the chat under your pointer is highlighted** in the agent's Chats list. The open chat and the last one you passed stayed lit, with broken corners.
 - **The agent no longer mixes up layouts with the same name on two desks** (issue #169). Asked to delete, rename or open "Layout 1", it could take the one of another desk. A layout that a workspace on any desk has open can't be deleted now, from the menu either.
 - **A deleted layout can't come back over a new one** (issue #169): reopening a workspace closed with it could save its old charts over the layout made next.
 - **The agent says a desk is deleted only once it is** (issue #169).

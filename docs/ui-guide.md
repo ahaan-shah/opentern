@@ -173,6 +173,7 @@ state that's hard to reach, add a still for it.
 | #105 | A hover wash on a word inside a line of text (the legend's interval) reaching the "·" beside it → room for the wash in the gaps around it (`TITLE_GAP`, `TITLE_WASH_X`), a few points clear of its neighbours |
 | #106 | An accent outline round the row under a list's keyboard cursor → the row lit with the hover wash, as the pointer lights it (`listnav`) |
 | #106 | A list that needed a click before its arrow keys worked, and rows that opened as the cursor passed → a list takes the keys as it opens; arrows move, Enter opens |
+| — | A row filled at rest (the open chat), and a second wash with other corners over it → no fill but under the pointer, in one shape: whoever draws a row's fill draws its hover too (`listnav::State::marked`), never `listnav::highlight` over a card |
 | #109 | A checkbox beside a 0–100% slider for the same thing → the slider alone (0% is off) |
 | #109 | A tooltip on a labelled slider, covering the row under it → no tooltip; sliders show the pointing hand |
 | #115 | Icons a pixel above the text beside them, Chinese and Japanese a pixel below it → fallback fonts on the interface font's baseline (`theme::baseline_shift`), icons unhinted |

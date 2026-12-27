@@ -13,8 +13,9 @@
 //!
 //! A list takes the keyboard as it opens (shows after a frame without
 //! it), and when the list that had it closes, the next list drawn takes
-//! it. The cursor's row is lit as the pointer lights a row, and the
-//! pointer moving over a row puts the cursor there.
+//! it. The row the keys went to is lit as the pointer lights a row. The
+//! pointer moving over a row puts the cursor there too, but leaves nothing
+//! lit behind it.
 //!
 //! A list calls `List::begin` before its rows (the keys act on the rows
 //! of the last frame), `row` for each row, and `end` after. Menus need
@@ -179,6 +180,9 @@ struct State<K> {
     cursor: Option<K>,
     /// The cursor moved by the keys: its row scrolls into view.
     scroll: bool,
+    /// The keys put the cursor where it is, so its row is marked. One the
+    /// pointer left behind isn't: the arrows go on from there, unseen.
+    keyed: bool,
     /// The pass the list was last drawn in: one that wasn't drawn last
     /// frame has just opened.
     seen: Option<u64>,
@@ -194,6 +198,7 @@ impl<K> Default for State<K> {
             current: None,
             cursor: None,
             scroll: false,
+            keyed: false,
             seen: None,
             page: 10,
         }
@@ -283,6 +288,7 @@ impl<K: Clone + PartialEq + Send + Sync + 'static> List<K> {
             if let Some(k) = &nav.moved {
                 st.cursor = Some(k.clone());
                 st.scroll = true;
+                st.keyed = true;
                 ctx.request_repaint();
             }
         }
@@ -326,6 +332,22 @@ impl<K: Clone + PartialEq + Send + Sync + 'static> List<K> {
 
     /// `row` with a name for the letters to jump to (`Claim::letters`).
     pub fn row_named(&mut self, ui: &Ui, t: &Theme, key: K, rect: Rect, current: bool, name: &str) -> bool {
+        let (on, lit) = self.track(ui, key, rect, current, name);
+        if lit && !current {
+            highlight(ui, t, rect);
+        }
+        on
+    }
+
+    /// `row` for one that marks the keyboard's cursor itself (a card with
+    /// its own corners): nothing is painted. Returns whether to mark it.
+    pub fn marked(&mut self, ui: &Ui, key: K, rect: Rect, current: bool) -> bool {
+        self.track(ui, key, rect, current, "").1
+    }
+
+    /// Whether the cursor is on this row, and whether the keys put it there
+    /// (under the pointer the row lights itself).
+    fn track(&mut self, ui: &Ui, key: K, rect: Rect, current: bool, name: &str) -> (bool, bool) {
         if current {
             self.current = Some(key.clone());
         }
@@ -337,15 +359,12 @@ impl<K: Clone + PartialEq + Send + Sync + 'static> List<K> {
         let under = visible && ui.rect_contains_pointer(rect);
         if visible && (pressed || (under && self.owned && ui.input(|i| i.pointer.is_moving()))) {
             self.st.cursor = Some(key.clone());
+            self.st.keyed = false;
         }
         let on = self.st.cursor.as_ref() == Some(&key);
         if on && self.st.scroll {
             ui.scroll_to_rect(rect, None);
             self.st.scroll = false;
-        }
-        // Under the pointer the row lights itself.
-        if on && self.owned && !current && !under {
-            highlight(ui, t, rect);
         }
         if !self.whole {
             self.keys.push(key);
@@ -353,7 +372,7 @@ impl<K: Clone + PartialEq + Send + Sync + 'static> List<K> {
         }
         self.heights.0 += rect.height();
         self.heights.1 += 1;
-        on
+        (on, on && self.owned && self.st.keyed && !under)
     }
 
     /// For rows drawn only in view (`order`): scrolls to the cursor's row
@@ -391,6 +410,7 @@ impl<K: Clone + PartialEq + Send + Sync + 'static> List<K> {
     pub fn set_cursor(&mut self, key: K) {
         self.st.cursor = Some(key);
         self.st.scroll = true;
+        self.st.keyed = true;
     }
 
     /// Keeps the rows for the next frame's keys.

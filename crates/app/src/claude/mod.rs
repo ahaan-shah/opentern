@@ -3026,6 +3026,8 @@ impl App {
     // ----------------------------------------------------------- chats
 
     fn claude_chats_view(&mut self, ui: &mut Ui, t: &Theme) {
+        // A row's corners.
+        const CHAT_ROW: u8 = 10;
         let mut back = false;
         let mut new = false;
         ui.horizontal(|ui| {
@@ -3099,6 +3101,13 @@ impl App {
         if nav.enter.is_some() {
             open = nav.enter;
         }
+        // The list opened just now: no row is still easing out from last time.
+        let seen = egui::Id::new("claude-chats-seen");
+        let pass = ui.ctx().cumulative_pass_nr();
+        let opened = ui
+            .data(|d| d.get_temp::<u64>(seen))
+            .is_none_or(|p| pass.saturating_sub(p) > 1);
+        ui.data_mut(|d| d.insert_temp(seen, pass));
         egui::ScrollArea::vertical()
             .id_salt("claude-chats")
             .auto_shrink([false, false])
@@ -3126,20 +3135,26 @@ impl App {
                     let on = Some(c.id) == self.claude.active;
                     let hovered = ui.rect_contains_pointer(r);
                     let editing = self.claude.renaming.as_ref().is_some_and(|(id, _)| *id == c.id);
-                    let p = ui.painter();
-                    if on {
-                        p.rect_filled(r, 10, style::tint(t));
-                    } else {
-                        let lit = crate::motion::hover_if(&resp, hovered || editing);
-                        let fill = crate::motion::lerp_color(style::surface(t), style::raised(t), lit);
-                        p.rect_filled(r, 10, fill);
+                    let keyed = keys.marked(ui, c.id, r, on);
+                    // Only the row under the pointer is lit, by its own
+                    // name: the rows' places change as chats do.
+                    let light = egui::Id::new(("chat-row", c.id));
+                    if opened {
+                        crate::motion::snap(ui.ctx(), light);
                     }
+                    let lit = crate::motion::toggle(ui.ctx(), light, hovered, crate::motion::MICRO);
+                    let p = ui.painter();
+                    p.rect_filled(r, CHAT_ROW, crate::motion::with_alpha(t.hover_wash(), lit));
                     let pad = 12.0;
                     // Whose chat it is, turning while it works; a dot when
                     // it waits for an answer.
                     let badge =
                         egui::Rect::from_center_size(egui::pos2(r.left() + 29.0, r.center().y), vec2(32.0, 32.0));
-                    p.circle_filled(badge.center(), 16.0, crate::motion::with_alpha(t.bg, 0.7));
+                    // (Ringed, it's where the arrow keys are.)
+                    p.circle_filled(badge.center(), 16.0, t.hover_wash());
+                    if keyed {
+                        p.circle_stroke(badge.center(), 15.25, Stroke::new(1.5, t.accent));
+                    }
                     let asks = c.busy && c.items.iter().any(is_waiting);
                     let angle = if c.busy && !asks {
                         crate::motion::while_working(ui.ctx());
@@ -3183,7 +3198,8 @@ impl App {
                             egui::Align2::LEFT_CENTER,
                             title,
                             font,
-                            t.text,
+                            // The open chat's is in its agent's colour.
+                            if on { t.accent_ink() } else { t.text },
                         );
                         if !tools {
                             p.galley(
@@ -3203,7 +3219,6 @@ impl App {
                         pf,
                         t.text2,
                     );
-                    keys.row(ui, t, c.id, r, on);
                     let mut on_tool = false;
                     if tools {
                         for (rect, glyph, what) in [(pen, ph::PENCIL_SIMPLE, 0), (bin, ph::TRASH, 1)] {
@@ -8134,6 +8149,97 @@ for line in sys.stdin:
         d.frame(vec![]);
         d.key(Key::Enter, Modifiers::COMMAND);
         assert_eq!(d.app.scripts.len(), 1);
+    }
+
+    /// Nothing in the list of chats is lit but the row under the pointer, and
+    /// that's one shape: not the open chat's, not one the pointer left, not
+    /// where the arrow keys are, not one that scrolled away.
+    #[test]
+    fn only_the_chat_under_the_pointer_is_lit() {
+        use egui::{Event, Key, Modifiers, PointerButton, pos2};
+        let mut d = crate::drive::Driver::new("agent-lit-list");
+        d.app.onboarding = None;
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude_switch(Agent::Claude, None, 0.0);
+        for k in 0..30 {
+            let id = d.app.new_chat();
+            let c = d.app.claude.chat_mut(id).unwrap();
+            c.title = format!("Chat {k:02}");
+            c.items.push(Item::User("hello".into()));
+            c.updated = jiff::Timestamp::now().as_millisecond() + id as i64;
+        }
+        d.app.claude.view = View::Chats;
+        let frames = |d: &mut crate::drive::Driver| (0..40).for_each(|_| d.frame(vec![]));
+        // Whatever is filled as tall as a row.
+        let lit = |d: &mut crate::drive::Driver| -> Vec<egui::Rect> {
+            let all = d.filled_rects();
+            let row = all
+                .into_iter()
+                .filter(|(r, c)| (r.height() - 58.0).abs() < 1.0 && r.width() > 150.0 && c.a() > 0);
+            row.map(|x| x.0).collect()
+        };
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "the open chat, with the pointer elsewhere");
+
+        let on = d.text_rect("Chat 27").expect("in the list").center();
+        d.move_to(on);
+        frames(&mut d);
+        let one = lit(&mut d);
+        assert!(one.len() == 1 && one[0].contains(on), "{one:?}");
+        // The open chat's row, as any other.
+        let open = d.text_rect("Chat 29").expect("the open one").center();
+        d.move_to(open);
+        frames(&mut d);
+        let one = lit(&mut d);
+        assert!(one.len() == 1 && one[0].contains(open), "{one:?}");
+
+        // Scrolled: the row now under the pointer, and only that.
+        d.scroll(on, -200.0);
+        frames(&mut d);
+        let one = lit(&mut d);
+        assert!(one.len() <= 1 && one.iter().all(|r| r.contains(on)), "{one:?}");
+
+        // Off the list, and out of the window.
+        d.move_to(pos2(400.0, 400.0));
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "the pointer left");
+        d.move_to(on);
+        frames(&mut d);
+        d.frame(vec![Event::PointerGone]);
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "it left the window");
+
+        // The arrow keys: a ring, no fill.
+        d.key(Key::ArrowDown, Modifiers::NONE);
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "the keys");
+
+        // Opened by a click and the list opened again.
+        d.move_to(on);
+        frames(&mut d);
+        for pressed in [true, false] {
+            d.frame(vec![Event::PointerButton {
+                pos: on,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        assert_eq!(d.app.claude.view, View::Chat);
+        d.move_to(pos2(400.0, 400.0));
+        d.app.claude.view = View::Chats;
+        d.frame(vec![]);
+        assert!(lit(&mut d).is_empty(), "nothing eases out from last time");
+
+        // Covered by a dialog.
+        d.move_to(on);
+        frames(&mut d);
+        assert_eq!(lit(&mut d).len(), 1);
+        d.app.modal = Some(crate::dialogs::Modal::PythonNotice);
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "a dialog is over it");
+        assert_eq!(d.app.panics, 0);
     }
 
     /// Renaming a chat in the list leaves the ones below where they were.

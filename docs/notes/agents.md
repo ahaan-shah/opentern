@@ -182,7 +182,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   mark, the send button and the approval card's border only) on the rail, in the
   header, at the start of each reply and as the spinner. Header: mark, chat title,
   Chats (swaps the pane to the chats list: search, Today / Previous 7 days / Older,
-  delete on hover) and New chat (reuses an empty open chat). Composer at the bottom:
+  delete on hover; only the row under the pointer is lit, the open chat's title is in the
+  accent colour and the arrow keys' row has a ring round its mark) and New chat (reuses an
+  empty open chat). Composer at the bottom:
   text, then mode pill (Ask first / Auto), model pill, usage ring (5-hour window;
   click for the plan and this chat's tokens) and the round send/stop button. Tool
   rows have per-tool icons on a thin rule (click for the result); approval cards have
