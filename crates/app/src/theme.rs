@@ -965,6 +965,26 @@ fn visuals(t: &Theme) -> Visuals {
     v
 }
 
+/// How often egui has made its fonts anew: text laid out before then points
+/// into pictures that are gone, so whoever keeps some lays it out again.
+/// (egui itself keeps what every frame asks for: one word tells.) Asked for
+/// at the start of every frame, so it knows of each time.
+pub fn fonts_made(ctx: &egui::Context) -> u64 {
+    type Word = (std::sync::Arc<egui::Galley>, u64);
+    // (Windows can be on screens of their own sharpness.)
+    let id = egui::Id::new(("fonts-made", ctx.pixels_per_point().to_bits()));
+    let word = egui::text::LayoutJob::simple_singleline("Ag".to_string(), regular(13.0), Color32::WHITE);
+    let word = ctx.fonts_mut(|f| f.layout_job(word));
+    let last: Option<Word> = ctx.data(|d| d.get_temp(id));
+    let n = match last {
+        Some((w, n)) if std::sync::Arc::ptr_eq(&w, &word) => return n,
+        Some((_, n)) => n + 1,
+        None => 1,
+    };
+    ctx.data_mut(|d| d.insert_temp(id, (word, n)));
+    n
+}
+
 /// Owns the current theme and fades switches between themes.
 pub struct ThemeState {
     pub current: Theme,

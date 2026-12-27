@@ -6,7 +6,7 @@
 use crate::app::App;
 use crate::chart::draw::Tool;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub struct Driver {
     pub ctx: egui::Context,
@@ -104,6 +104,32 @@ impl Driver {
             self.window_cmds.extend(v.commands);
             self.next_frame = v.repaint_delay;
         }
+    }
+
+    /// Runs a frame `dt` seconds after the last at `ppp` pixels a point, and
+    /// says how long it took: the app's part, and turning its shapes into
+    /// triangles (ms).
+    pub fn timed(&mut self, dt: f64, ppp: f32) -> [f64; 2] {
+        self.time += dt;
+        let mut raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.screen)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        if let Some(v) = raw.viewports.get_mut(&egui::ViewportId::ROOT) {
+            v.native_pixels_per_point = Some(ppp);
+        }
+        let app = &mut self.app;
+        let start = Instant::now();
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
+        let drawn = start.elapsed();
+        out.textures_delta.clear();
+        let start = Instant::now();
+        std::hint::black_box(self.ctx.tessellate(out.shapes, out.pixels_per_point));
+        [drawn, start.elapsed()].map(|d| d.as_secs_f64() * 1e3)
     }
 
     /// Runs a frame and returns every piece of text it painted.
@@ -1796,23 +1822,34 @@ mod tests {
             d.screen = vec2(1000.0, 640.0);
             d.app.layout.overview = true;
             d.app.overview.chart = chart;
-            for _ in 0..5 {
+            // (Its panels glide into place first.)
+            for _ in 0..30 {
                 d.frame(vec![]);
             }
             let all = d.all_texts();
             let at = |name: &str| all.iter().filter(|(t, _)| t == name).map(|x| x.1).collect::<Vec<_>>();
-            let picker = if chart.is_some() { "Leaders" } else { "Charts" };
+            let picker = if chart.is_some() {
+                "Leaders and laggards"
+            } else {
+                "Charts"
+            };
             let heads: Vec<Rect> = ["NYSE · NASDAQ", picker]
                 .iter()
                 .map(|n| *at(n).first().unwrap_or_else(|| panic!("{n} not drawn: {all:?}")))
                 .collect();
-            // The period buttons on the same row.
+            // The period on the same row: a dropdown with so little room
+            // (all of them were only seen while the side panel came in).
             let row = heads[0].center().y;
-            let periods: Vec<Rect> = ["1W", "YTD", "1Y"]
+            let periods: Vec<Rect> = all
                 .iter()
-                .filter_map(|n| at(n).into_iter().find(|r| (r.center().y - row).abs() < 6.0))
+                .filter(|(t, r)| {
+                    let label = t.split_whitespace().next().unwrap_or_default();
+                    (r.center().y - row).abs() < 6.0
+                        && opentern_data::overview::Period::ALL.iter().any(|p| p.label() == label)
+                })
+                .map(|x| x.1)
                 .collect();
-            assert_eq!(periods.len(), 3, "the periods share the market's row");
+            assert!(!periods.is_empty(), "the period shares the market's row");
             let mut row_items: Vec<Rect> = heads.iter().chain(&periods).copied().collect();
             row_items.sort_by(|a, b| a.left().total_cmp(&b.left()));
             for w in row_items.windows(2) {

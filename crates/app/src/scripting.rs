@@ -527,6 +527,27 @@ impl App {
         }
     }
 
+    /// Reads the scripts folder for the Editor, once a frame; not while its
+    /// panel or its files glide (a folder with hundreds takes milliseconds).
+    pub(crate) fn list_files(&mut self) {
+        let e = &self.editor;
+        if e.started && (self.desks.settled.is_some() || e.files_moving) {
+            return;
+        }
+        let (files, dirs) = self.explorer_shows();
+        let all = if self.editor.hidden == Some(true) {
+            self.explorer_files()
+        } else {
+            files.clone()
+        };
+        self.editor.listed = (files, dirs, all);
+    }
+
+    /// The Editor's files, as last read.
+    pub(crate) fn listed_files(&self) -> Vec<String> {
+        self.editor.listed.2.clone()
+    }
+
     /// Puts a script on the chart.
     pub fn add_script(&mut self, file: &str) -> bool {
         self.start_script(file, None)

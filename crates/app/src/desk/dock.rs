@@ -20,8 +20,6 @@ use egui::{
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-/// How long tiles take to a new arrangement.
-const GLIDE: f32 = motion::GLIDE;
 /// The fold button, and the room a panel's own header leaves it.
 const FOLD: f32 = 26.0;
 pub(super) const CORNER: f32 = 28.0;
@@ -44,11 +42,17 @@ pub(super) struct Clicked {
 pub(super) struct Drawn {
     pub what: Shown,
     pub rect: Rect,
-    /// Where it's going, and where it came from (none: it's new).
+    /// Where it's going.
     pub to: Rect,
-    from: Option<Rect>,
-    /// How far it has come: 1 once there.
-    k: f32,
+    /// It was folded and is opening (or is new): uncovered, at its full size
+    /// from the start.
+    opening: bool,
+    /// Where it was when it was open, for one that's closing.
+    full: Option<Rect>,
+    /// How much of it is out, 0 folded to 1 open: what fades goes by it, so
+    /// a panel turned round on its way fades back from where it is.
+    pub out: f32,
+    moving: bool,
     /// `Tile::bars`.
     pub bars: [f32; 2],
 }
@@ -60,8 +64,10 @@ impl Drawn {
             what: t.what.clone(),
             rect,
             to: rect,
-            from: Some(rect),
-            k: 1.0,
+            opening: false,
+            full: None,
+            out: if matches!(t.what, Shown::Folded(..)) { 0.0 } else { 1.0 },
+            moving: false,
             bars: t.bars,
         }
     }
@@ -70,24 +76,40 @@ impl Drawn {
     /// that opens is uncovered: it has its full size from the start, not
     /// squeezed into the slit it starts as. One that's open already follows
     /// its edges, growing as it does shrinking (laid out at its new size at
-    /// once, a chart jumped by all it was about to gain).
+    /// once, a chart jumped by all it was about to gain); text in it wraps
+    /// as it will at the end (`settled`).
     pub fn body(&self, now: Rect, part: impl Fn(Rect) -> Rect) -> Rect {
-        if !self.opening() {
+        if !self.opening {
             return now;
         }
         Rect::from_min_size(now.min, part(self.to).size().max(now.size()))
     }
 
-    /// How much of what's in it shows: it comes in as a folded panel opens.
-    pub fn fade(&self) -> f32 {
-        if self.opening() { (self.k * 1.6).min(1.0) } else { 1.0 }
+    /// How much wider and taller what's in it will be once there (less than
+    /// nothing: how much smaller), while it's on its way.
+    pub fn settled(&self, now: Rect, part: impl Fn(Rect) -> Rect) -> Option<Vec2> {
+        (self.moving && !self.opening).then(|| part(self.to).size() - now.size())
     }
 
-    /// It was folded, and is opening.
-    fn opening(&self) -> bool {
-        let slim = |r: Rect| r.width() < RAIL_W + 1.0 || r.height() < STACK_H + 1.0;
-        self.k < 1.0 && self.from.is_none_or(slim)
+    /// How much of what's in it shows: it comes in as a folded panel opens,
+    /// and goes as one closes.
+    pub fn fade(&self) -> f32 {
+        let folded = matches!(self.what, Shown::Folded(..));
+        if self.opening || folded {
+            (self.out * 1.6).min(1.0)
+        } else {
+            1.0
+        }
     }
+}
+
+/// How a panel was last seen at rest: where it was open, and folded.
+#[derive(Clone, Copy, Default)]
+struct Seen {
+    open: Option<Rect>,
+    slim: Option<Vec2>,
+    /// Folded, or not open all the way since.
+    shut: bool,
 }
 
 /// Where the tiles were, so they glide to where they are when the desk's
@@ -96,14 +118,18 @@ impl Drawn {
 pub(crate) struct Glide {
     last: HashMap<Piece, Rect>,
     from: HashMap<Piece, Rect>,
-    at: f64,
+    seen: HashMap<Piece, Seen>,
+    pace: Option<motion::Pace>,
     shape: u64,
+    /// It stops so far along, for a screenshot.
+    pub hold: Option<f32>,
 }
 
 impl Glide {
     /// Tiles come from here the next time (the builder's, letting go).
     pub fn start_from(&mut self, at: impl Iterator<Item = (Piece, Rect)>) {
         self.last = at.collect();
+        self.seen.clear();
         self.shape = 1;
     }
 
@@ -122,14 +148,17 @@ impl Glide {
                 0 => HashMap::new(),
                 _ => std::mem::take(&mut self.last),
             };
-            self.at = if self.from.is_empty() { f64::NEG_INFINITY } else { now };
+            self.pace = (!self.from.is_empty()).then(|| motion::Pace::new(now));
             self.shape = shape;
         }
-        let k = ((now - self.at) as f32 / GLIDE).clamp(0.0, 1.0);
+        let k = self.pace.as_mut().map_or(1.0, |p| p.step(now));
+        let k = self.hold.map_or(k, |h| k.min(h));
         if k < 1.0 {
             ctx.request_repaint();
+        } else {
+            self.pace = None;
         }
-        let e = motion::ease_out(k);
+        let e = motion::ease_glide(k);
         self.last.clear();
         let mut out = Vec::with_capacity(tiles.len());
         for t in tiles {
@@ -139,13 +168,47 @@ impl Glide {
                 Some(f) if k < 1.0 => f.lerp_towards(&t.rect, e),
                 _ => t.rect,
             };
+            let folded = matches!(t.what, Shown::Folded(..));
+            let mut seen = all.iter().find_map(|p| self.seen.get(p)).copied().unwrap_or_default();
+            // Between its rail and its place, along the way it goes most.
+            let part = |full: Vec2, slim: Vec2| {
+                let all = full - slim;
+                let (now, all) = match all.x.abs() > all.y.abs() {
+                    true => (rect.width() - slim.x, all.x),
+                    false => (rect.height() - slim.y, all.y),
+                };
+                if all > 1.0 { (now / all).clamp(0.0, 1.0) } else { e }
+            };
+            let share = match folded {
+                _ if k >= 1.0 => {
+                    if folded {
+                        0.0
+                    } else {
+                        1.0
+                    }
+                }
+                true => seen.open.map_or(0.0, |r| part(r.size(), t.rect.size())),
+                false if from.is_none() => e,
+                false if seen.shut => seen.slim.map_or(e, |s| part(t.rect.size(), s)),
+                false => 1.0,
+            };
+            let opening = k < 1.0 && !folded && (from.is_none() || seen.shut);
+            let full = seen.open.filter(|_| folded && k < 1.0);
+            if folded {
+                (seen.slim, seen.shut) = (Some(t.rect.size()), true);
+            } else {
+                (seen.open, seen.shut) = (Some(t.rect), opening);
+            }
             self.last.extend(all.iter().map(|p| (*p, rect)));
+            self.seen.extend(all.iter().map(|p| (*p, seen)));
             out.push(Drawn {
                 what: t.what,
                 rect,
                 to: t.rect,
-                from: from.or((k >= 1.0).then_some(t.rect)),
-                k,
+                opening,
+                full,
+                out: share,
+                moving: k < 1.0,
                 bars: t.bars,
             });
         }
@@ -546,14 +609,12 @@ impl App {
         let rect = d.rect;
         ui.painter().rect_filled(rect, CornerRadius::ZERO, t.bg);
         // What was in it goes as it closes.
-        if d.k < 1.0
-            && let Some(from) = d.from.filter(|f| f.width() > RAIL_W && f.height() > STACK_H + 1.0)
-        {
+        if let Some(full) = d.full.filter(|_| d.out > 0.0) {
             let mut old = ui.new_child(egui::UiBuilder::new().id_salt("desk-folding").max_rect(rect));
             old.set_clip_rect(rect.intersect(ui.clip_rect()));
-            old.multiply_opacity((1.0 - d.k * 1.8).max(0.0));
+            old.multiply_opacity(d.fade());
             old.disable();
-            let mut body = Rect::from_min_size(rect.min, from.size());
+            let mut body = Rect::from_min_size(rect.min, full.size());
             if all.len() > 1 {
                 body.min.y += STACK_H;
             }
@@ -568,7 +629,7 @@ impl App {
         let mut grab = bar.drag_started().then(|| all.to_vec());
         let mut place = ui.new_child(egui::UiBuilder::new().id_salt(("desk-folded", all[0])).max_rect(slim));
         place.set_clip_rect(slim.intersect(ui.clip_rect()));
-        place.multiply_opacity(((d.k - 0.3) / 0.7).clamp(0.0, 1.0));
+        place.multiply_opacity(1.0 - (d.out / 0.35).min(1.0));
         let side = self.fold_side(all[0]).unwrap_or(Side::Bottom);
         // With several in it their icons open it; one on its own keeps the
         // button that folded it.
@@ -671,14 +732,13 @@ impl App {
         }
         // What's in it, uncovered as it opens and going as it closes.
         let now = body(d.rect);
-        let fade = match (open, d.k < 1.0) {
-            (true, _) => d.fade(),
-            (false, true) if !covered => (1.0 - d.k * 1.4).max(0.0),
-            (false, _) => 0.0,
+        let fade = match open {
+            false if covered || d.full.is_none() => 0.0,
+            _ => d.fade(),
         };
         if fade > 0.0 && now.width() > 2.0 && now.height() > 2.0 {
-            let whole = match (open, d.from) {
-                (false, Some(from)) => Rect::from_min_size(now.min, body(from).size()),
+            let whole = match (open, d.full) {
+                (false, Some(full)) => Rect::from_min_size(now.min, body(full).size()),
                 _ => d.body(now, body),
             };
             if !upright {
@@ -691,7 +751,9 @@ impl App {
             if !open {
                 child.disable();
             }
+            self.desks.settled = d.settled(now, body);
             self.desk_piece(&mut child, t, all[on], whole);
+            self.desks.settled = None;
         }
         if !upright || shown.width() > 18.0 {
             desk_card(ui, t, shown);

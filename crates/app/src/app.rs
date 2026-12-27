@@ -3677,6 +3677,7 @@ impl App {
         crate::listnav::block(&ctx, self.modal.is_some());
         self.theme.tick(&ctx);
         theme::tick_scrollbars(&ctx);
+        theme::fonts_made(&ctx);
         // The computer's fallback fonts were found: put them behind ours.
         if crate::sysfonts::take_ready() {
             theme::install_fonts(&ctx, &self.store.settings().font);

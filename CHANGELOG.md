@@ -27,6 +27,7 @@
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
 
 ### Fixed
+- **Side panels open and close smoothly**, and so do the bottom panel, the Editor's file list and folded panels on your own desks. Notes and chats beside them no longer stutter or jump, and a note stays at the words you were reading.
 - **The agent no longer mixes up layouts with the same name on two desks** (issue #169). Asked to delete, rename or open "Layout 1", it could take the one of another desk. A layout that a workspace on any desk has open can't be deleted now, from the menu either.
 - **A deleted layout can't come back over a new one** (issue #169): reopening a workspace closed with it could save its old charts over the layout made next.
 - **The agent says a desk is deleted only once it is** (issue #169).

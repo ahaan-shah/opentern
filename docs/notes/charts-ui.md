@@ -1162,6 +1162,20 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
 - **What's in a gliding tile** (`dock.rs` `Drawn::body`) has its full size from the start
   only while the panel opens; one that's open already follows its edges both ways. (Growing,
   a chart was laid out at its new width at once, and jumped when a panel beside it closed.)
+- **A glide's frames are cheap and even** (27 Dec 2026, the sidebar felt choppy). Two causes:
+  the curve covered a third of the way in the first frames, and everything with text beside
+  the panel was wrapped again at each new width (23–32 ms a frame for a long note).
+  `motion::ease_glide` starts gently, and `motion::Pace` counts at most 1/30 s per frame, so
+  a slow frame holds the glide up instead of skipping part of it; turned round half way it
+  goes on from where it is. While its tile glides a panel finds how much wider or taller it
+  will be in `Desks::settled`: **anything that wraps text or lays out many rows is laid out
+  once for that size**, then only moved (`editor/live.rs` `Kept` and `Column`, `claude/mod.rs`
+  `Heights`). A note also wraps only the lines in sight until it's still, and keeps the words
+  at its top where they are; the last two widths are kept, so there and back costs nothing.
+  Kept text goes when egui makes its fonts anew (`theme::fonts_made`). No disk or database
+  read per frame (`App::list_files`). Tests in `desk/glide_tests.rs` count the layouts;
+  `glide_frame_times` there measures (its command is above it). Stills `desk:closing` and
+  `desk:opening` stop one part way.
 - **Docks** (`dock.rs`): a stack's tabs. Beside the charts (upright) they're a strip of
   icons at the right edge; below, they're names, then icons when short of room. A click on the
   tab in front folds the panel to its icons (`Node::Stack::away`), one on any icon opens

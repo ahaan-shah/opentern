@@ -221,6 +221,13 @@ pub struct Desks {
     /// The widget the main desk's side panel opens with.
     pub(crate) last_widget: Widget,
     glide: dock::Glide,
+    /// How much wider and taller the panel being drawn will be once its tile
+    /// stops moving (none at rest): text wraps for that once, not anew every
+    /// frame.
+    pub(crate) settled: Option<egui::Vec2>,
+    /// For a screenshot: a panel that folds (or opens) after some frames,
+    /// and stops on its way.
+    still_fold: Option<(Piece, bool, u32)>,
     /// The hidden drawing tools' button.
     pub(crate) pen: Pen,
     /// The panel's icon just clicked, till a second click can't come.
@@ -320,6 +327,8 @@ impl Desks {
             asked_for: Open::default(),
             last_widget: Widget::Watchlist,
             glide: dock::Glide::default(),
+            settled: None,
+            still_fold: None,
             pen: Pen::default(),
             clicked: None,
             corner: 0.0,
@@ -839,6 +848,14 @@ impl App {
                     self.glance_at_chart();
                 }
             }
+            // A note with the prices beside it, folding or opening.
+            "closing" | "opening" => {
+                let mut n = Node::one(EDITOR);
+                n.put(WATCH, &Place::Beside(Vec::new(), Side::Right));
+                n.fold(WATCH, what == "opening");
+                self.add_desk("Notes", n);
+                self.desks.still_fold = Some((WATCH, what == "closing", 30));
+            }
             "folded" => {
                 if let Some(n) = build {
                     self.add_desk("Watch", n);
@@ -857,6 +874,14 @@ impl App {
 
     /// The whole window: the title row, and the desk under it.
     pub(crate) fn desk_shell(&mut self, ui: &mut Ui, t: &Theme) {
+        if let Some((p, away, left)) = self.desks.still_fold.take() {
+            if left > 0 {
+                self.desks.still_fold = Some((p, away, left - 1));
+            } else {
+                self.desks.glide.hold = Some(0.4);
+                self.fold_panel(p, away);
+            }
+        }
         self.desk_follow();
         self.workspace_panel(ui, t);
         let area = ui.available_rect_before_wrap();
@@ -1111,7 +1136,9 @@ impl App {
         }
         // (The main desk's tiles go to the window's edges, for its rails.)
         let area = self.desks.area.shrink2(vec2(GAP, 0.0));
-        let rect = if self.desks.docked { rect.intersect(area) } else { rect };
+        let docked = self.desks.docked;
+        let kept = |r: Rect| if docked { r.intersect(area) } else { r };
+        let rect = kept(rect);
         ui.painter().rect_filled(rect, CornerRadius::ZERO, t.bg);
         let front = pieces[on];
         let tabs = pieces.len() > 1;
@@ -1134,8 +1161,9 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().id_salt(("desk-body", front)).max_rect(body));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         child.multiply_opacity(d.fade());
+        self.desks.settled = d.settled(body, |r| under(kept(r)));
         self.desk_piece(&mut child, t, front, d.body(body, under));
-        self.desks.corner = 0.0;
+        (self.desks.settled, self.desks.corner) = (None, 0.0);
         // Over the panel: a line under the tabs, and one along each bar.
         let line = Stroke::new(1.0, t.border);
         // (Inside the card's own edge.)
@@ -2155,5 +2183,7 @@ pub(crate) fn dashed(p: &egui::Painter, r: Rect, rad: f32, stroke: Stroke) {
     p.extend(egui::Shape::dashed_line(&pts, stroke, 5.0, 4.0));
 }
 
+#[cfg(test)]
+mod glide_tests;
 #[cfg(test)]
 mod tests;
