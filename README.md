@@ -6,7 +6,7 @@
 
 **A fast, local-first market analysis terminal.**
 
-TradingView-style charts, 100+ built-in indicators, Pine Script®-compatible
+Fast, clean charts with 100+ built-in indicators, Pine Script®-compatible
 scripting (plus Python, Luau, JavaScript and TypeScript), backtests with a
 Strategy Report and Strategy Lab, alerts, paper trading and a coding agent
 beside the chart. It's for analysis: it never places real orders. A native Rust
