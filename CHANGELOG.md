@@ -30,6 +30,16 @@
 - **Price alerts watched while Opentern is closed see every price too**, so a short spike no longer passes them by.
 - **Opentern stays light while an agent works.** The small animations in its chat kept a whole processor core busy for as long as it took.
 - **Earnings that didn't load come by themselves.** When Yahoo turned the request down, they stayed away until you changed the interval.
+- **Saved things a version can't read are kept and come back** (issue #169, thanks to ajmz for this list and the reading behind it). Go back to an older Opentern after making desks, watchlists, paper accounts, flags or indices with a newer one, and what the older one couldn't open was lost at its next save. A copy is kept now, it says so, and they return once a version that reads them opens the workspace.
+- **Prices around a stock split** (issue #169): on 2D, weekly and monthly charts, the current candle jumped back to the old price in the week of a split when a new price came in. A chart you hadn't opened for months could also show a jump where its saved candles met the new ones.
+- **2h and longer candles with extended hours load when Yahoo's hourly prices don't** (issue #169): you get the last 60 days, and the rest when it answers.
+- **Upstox** (issue #169): when it turned everything down for a moment, prices stayed away until a restart, and looking for the cause used up its limit. It's asked again after a minute now, and charts carry on with their candles meanwhile.
+- **IBKR** (issue #169): a long list waiting for its turn no longer holds up a chart, and history counts toward the gateway's limit of 10 requests a second.
+- **The live Screener counts open interest and the Fed funds rate against the right service's limits** (issue #169), and works out one round of prices at a time.
+- **Snooze all and Quiet can be turned off with no alerts left** (issue #169). They used to disappear with the last alert, and the next one you made stayed silent.
+- **Go to date leaves the chart alone when it can't get there** (issue #169): too far back for the interval, or no connection. It used to jump to the oldest candle loaded, or start the replay there.
+- **Today in the calendars is your chart's timezone's** (issue #169), not the computer's.
+- **Clear list while an import is running** (issue #169) ends the import, and `Ctrl Z` brings the list back.
 
 ## 0.4.1 (2026-12-26)
 
