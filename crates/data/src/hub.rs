@@ -858,6 +858,9 @@ fn fetch_bars_from(
             Err(_) => false,
         };
     }
+    // (Also when the cache was too old to top up: what's older than the
+    // download stays there.)
+    readjusted |= !recorded && fresh.as_ref().is_ok_and(|f| history_changed(&replaced, f));
     if fresh.as_ref().is_ok_and(|f| f.is_empty()) {
         // An empty answer doesn't take the place of what's there.
         bars = replaced;
@@ -1726,6 +1729,12 @@ impl Session {
                 if let Some(f) = fresh.first() {
                     anew = true;
                     self.gap = (f.time > cached).then_some(cached);
+                    // They meet, and don't agree: a split since (as below).
+                    if history_changed(&self.state().bars, &fresh)
+                        && let Some(c) = &self.cache
+                    {
+                        let _ = c.clear(&self.cache_id, self.base);
+                    }
                 }
                 fresh
             }
@@ -1797,12 +1806,33 @@ impl Session {
         // the source, only bars inside the hole (nothing twice).
         if let Some(gap) = self.gap {
             match self.provider.before(&self.symbol, self.base, first, n) {
-                Ok(net) => {
-                    if net.first().is_none_or(|b| b.time <= gap) {
-                        // Reached the cache, or the source has no more.
+                Ok(mut net) => {
+                    net.retain(|b| b.time < first);
+                    let reached = net.first().map(|b| b.time);
+                    let cached = self.cache.as_ref().filter(|_| reached.is_some_and(|t| t <= gap));
+                    let cached = cached.and_then(|c| c.before(&self.cache_id, self.base, gap + 1, n.max(2)).ok());
+                    let cached = cached.unwrap_or_default();
+                    if history_changed(&cached, &net) {
+                        // A split or bonus was adjusted in since they were
+                        // cached: none of them fits what's here.
+                        if let Some(c) = &self.cache {
+                            let _ = c.clear(&self.cache_id, self.base);
+                        }
+                        self.gap = None;
+                        let mut st = self.state();
+                        st.bars.splice(0..0, net);
+                        self.save(&st.bars);
+                        return None;
+                    }
+                    let met = net.iter().any(|b| b.time > gap);
+                    net.retain(|b| b.time > gap);
+                    // Reached the cache, or the source has no more. (The
+                    // newest cached bar may have been forming: it tells
+                    // nothing about the rest, so one page more.)
+                    let told = cached.len() < 2 || reached.is_some_and(|t| t <= cached[cached.len() - 2].time);
+                    if !met || (reached.is_none_or(|t| t <= gap) && told) {
                         self.gap = None;
                     }
-                    let net: Vec<Bar> = net.into_iter().filter(|b| b.time > gap && b.time < first).collect();
                     if !net.is_empty() {
                         self.save(&net);
                         self.state().bars.splice(0..0, net);
@@ -4761,6 +4791,138 @@ mod tests {
         let kept = cache.last(&sym.id, tf, 1_000_000).unwrap();
         assert_eq!(kept.len(), want.len(), "the cache kept its old bars, none twice");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A source with every bar it's given, all of them adjusted for a split.
+    struct Has(Vec<Bar>);
+    impl Provider for Has {
+        fn natives(&self) -> Vec<Timeframe> {
+            vec![Timeframe::new(1, opentern_core::Unit::Minute)]
+        }
+        fn latest(&self, _: &Symbol, _: Timeframe, n: usize) -> crate::provider::Result<Vec<Bar>> {
+            Ok(self.0[self.0.len().saturating_sub(n)..].to_vec())
+        }
+        fn since(&self, _: &Symbol, _: Timeframe, t: i64) -> crate::provider::Result<Vec<Bar>> {
+            Ok(self.0.iter().filter(|b| b.time >= t).copied().collect())
+        }
+        fn before(&self, _: &Symbol, _: Timeframe, end: i64, n: usize) -> crate::provider::Result<Vec<Bar>> {
+            let z = self.0.partition_point(|b| b.time < end);
+            Ok(self.0[z.saturating_sub(n)..z].to_vec())
+        }
+        fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+            Err(Error::Offline)
+        }
+    }
+
+    fn priced(time: i64, price: f64) -> Bar {
+        Bar {
+            time,
+            open: price,
+            high: price,
+            low: price,
+            close: price,
+            volume: 1.0,
+            quote_volume: None,
+        }
+    }
+
+    /// Issue #169: a split while a chart went unopened too long to top up
+    /// its cache. No bar at the old price is shown or kept, whether the
+    /// download meets the cache at once, on scrolling back, or in a fetch.
+    #[test]
+    fn a_split_shows_however_long_the_chart_was_away() {
+        let min = 60_000;
+        let tf = Timeframe::new(1, opentern_core::Unit::Minute);
+        let now = crate::provider::now_ms() / min * min;
+        let sym = Symbol::bare("NASDAQ:AAPL");
+        // A minute in every twenty, as a thin stock trades.
+        let n = INITIAL + 4_000;
+        let at = |i: usize| now - (n - i) as i64 * 20 * min;
+        let all: Vec<Bar> = (0..n).map(|i| priced(at(i), 50.0)).collect();
+        for (name, cached) in [("meets", all.len() - 1_000), ("later", all.len() - INITIAL - 1_700)] {
+            let dir = std::env::temp_dir().join(format!("opentern-split-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let cache = Cache::open(&dir).unwrap();
+            let old: Vec<Bar> = all[..cached].iter().map(|b| priced(b.time, 100.0)).collect();
+            cache.save(&sym.id, tf, &old).unwrap();
+            let (etx, _erx) = unbounded();
+            let (_ctx, crx) = unbounded();
+            let source = Arc::new(Has(all.clone()));
+            let own = Some(Cache::open(&dir).unwrap());
+            let mut s = session(&sym, (tf, tf), source.clone(), own, Vec::new(), crx, etx);
+            assert!(bars_behind(old.last().unwrap().time, tf) > s.wanted(), "{name}");
+            s.load().unwrap();
+            assert_eq!(s.gap.is_some(), name == "later");
+            for _ in 0..12 {
+                s.more(1);
+            }
+            let got = s.state().bars.clone();
+            assert_eq!(got.len(), all.len(), "{name}");
+            assert!(got.iter().all(|b| b.close == 50.0), "{name}");
+            let kept = cache.last(&sym.id, tf, 1_000_000).unwrap();
+            assert!(kept.len() > INITIAL && kept.iter().all(|b| b.close == 50.0), "{name}");
+            // A one-off fetch, on a cache just as old.
+            cache.clear(&sym.id, tf).unwrap();
+            cache.save(&sym.id, tf, &old).unwrap();
+            let n = all.len() - cached + 500;
+            fetch_bars_from(source.as_ref(), &dir, false, &sym, tf, n, false).unwrap();
+            let kept = cache.last(&sym.id, tf, 1_000_000).unwrap();
+            assert!(kept.iter().all(|b| b.close == 50.0), "{name}: a fetch");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// Issue #169: a split inside the forming week. Each tick sends the week
+    /// as the chart first got it, not with the days before at the old price.
+    #[test]
+    fn a_tick_keeps_the_split_in_the_forming_week() {
+        const DAY: i64 = 86_400_000;
+        let (day, week) = (
+            Timeframe::new(1, opentern_core::Unit::Day),
+            Timeframe::new(1, opentern_core::Unit::Week),
+        );
+        // From Monday 5 January 1970; a 2:1 split on Wednesday the 14th.
+        let days: Vec<Bar> = [4, 5, 6, 7, 8, 11, 12, 13]
+            .iter()
+            .map(|&d| priced(d * DAY, if d < 13 { 100.0 } else { 50.0 }))
+            .collect();
+        let (etx, erx) = unbounded();
+        let (_ctx, crx) = unbounded();
+        let mut s = session(
+            &Symbol::bare("NASDAQ:AAPL"),
+            (week, day),
+            Arc::new(Has(Vec::new())),
+            None,
+            days,
+            crx,
+            etx,
+        );
+        s.state().splits = vec![(13 * DAY, 2.0)];
+        s.shared.publish(&mut s.shared.lock());
+        s.tick(Bar {
+            volume: 3.0,
+            ..priced(13 * DAY, 51.0)
+        });
+        let (mut shown, mut tick) = (None, None);
+        for e in erx.try_iter() {
+            match e {
+                Event::Bars { bars, .. } => shown = bars.last().copied(),
+                Event::Tick { bar, .. } => tick = Some(bar),
+                _ => {}
+            }
+        }
+        let (shown, tick) = (shown.unwrap(), tick.unwrap());
+        assert_eq!((shown.open, shown.high, shown.volume), (50.0, 50.0, 5.0));
+        assert_eq!((tick.time, tick.open), (shown.time, 50.0));
+        assert_eq!((tick.high, tick.low, tick.close, tick.volume), (51.0, 50.0, 51.0, 7.0));
+        // Next week it's over, and costs nothing.
+        s.tick(priced(18 * DAY, 60.0));
+        let last = erx.try_iter().filter_map(|e| match e {
+            Event::Tick { bar, .. } => Some(bar),
+            _ => None,
+        });
+        assert_eq!(last.last().map(|b| (b.open, b.volume)), Some((60.0, 1.0)));
     }
 
     /// ADJ's weeks are made of adjusted days: a dividend on a Wednesday
