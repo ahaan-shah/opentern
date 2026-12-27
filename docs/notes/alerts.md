@@ -179,6 +179,13 @@ no Snooze of their own.
   bars are still on their way, or its whole-history run is out, a script or plot
   alert sees `Probe::Nothing` (`App::waits_for_feeds`); a feed that can't be
   loaded doesn't hold it up.
+- **"Once per bar close" fires at the close** (Dec 2026, issue #171), not when the next bar
+  comes (Friday's daily used to on Monday). `watcher::OnBar` says when the newest bar ends
+  and when it has settled (`strategy::settles_at`: a minute later for the closing print, plus
+  the delay of late prices; a daily alert with extended hours, after those). It fires on the
+  settled values, once (`Watch::closed_bucket`, `Alerts::since`): a later correction or the
+  next bar is no news, nor is a bar that was over at the first look. While trading goes on the next
+  bar usually comes first and closes it as before. `Alerts::next_close` wakes the app for it.
 - **Where an alert's price comes from** (issue #46, Dec 2026): one live
   source at a time. The chart answers (`on_chart`) only while it's
   `Status::Live` and not replaying; a watcher feed only once its session

@@ -23,6 +23,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 /// The fold button, and the room a panel's own header leaves it.
 const FOLD: f32 = 26.0;
 pub(super) const CORNER: f32 = 28.0;
+/// The room it has at the end of a row of tabs.
+pub(super) const FOLD_END: f32 = FOLD + 12.0;
 /// The least the bottom dock's contents get.
 const TABS_MIN: f32 = 140.0;
 
@@ -161,6 +163,7 @@ impl Glide {
         let e = motion::ease_glide(k);
         self.last.clear();
         let mut out = Vec::with_capacity(tiles.len());
+        let mut fresh = 0;
         for t in tiles {
             let all = pieces(&t.what);
             let from = all.iter().find_map(|p| self.from.get(p)).copied();
@@ -201,16 +204,24 @@ impl Glide {
             }
             self.last.extend(all.iter().map(|p| (*p, rect)));
             self.seen.extend(all.iter().map(|p| (*p, seen)));
-            out.push(Drawn {
-                what: t.what,
-                rect,
-                to: t.rect,
-                opening,
-                full,
-                out: share,
-                moving: k < 1.0,
-                bars: t.bars,
-            });
+            // What wasn't there is uncovered by the rest, as when a panel
+            // leaves the whole desk: under them, wherever it is.
+            let under = from.is_none() && k < 1.0;
+            let at = if under { fresh } else { out.len() };
+            fresh += usize::from(under);
+            out.insert(
+                at,
+                Drawn {
+                    what: t.what,
+                    rect,
+                    to: t.rect,
+                    opening,
+                    full,
+                    out: share,
+                    moving: k < 1.0,
+                    bars: t.bars,
+                },
+            );
         }
         out
     }
@@ -366,6 +377,11 @@ fn rounded(corners: &[Pos2], round: &[f32]) -> Vec<Pos2> {
         out.extend((0..=STEPS).map(|s| mid + radius * Vec2::angled(from + turn * s as f32 / STEPS as f32)));
     }
     out
+}
+
+/// The button's centre at the end of a row, the same open and folded.
+pub(super) fn fold_end(row: Rect) -> Pos2 {
+    pos2(row.right() - 7.0 - FOLD / 2.0, row.center().y)
 }
 
 pub(crate) fn fold_button(ui: &Ui, t: &Theme, id: Id, c: Pos2, side: Side, open: bool, tip: &str) -> egui::Response {
@@ -528,6 +544,12 @@ impl App {
         })
     }
 
+    /// The same for a stack that folds up or down to a row of its tabs: that
+    /// row has the fold button at its end, open and folded.
+    pub(super) fn row_side(&self, p: Piece) -> Option<Side> {
+        self.fold_side(p).filter(|s| !s.across())
+    }
+
     /// Folds the stack with `p`, or opens it with `p` in front.
     pub(crate) fn fold_panel(&mut self, p: Piece, away: bool) {
         self.desks.clicked = None;
@@ -631,19 +653,22 @@ impl App {
         place.set_clip_rect(slim.intersect(ui.clip_rect()));
         place.multiply_opacity(1.0 - (d.out / 0.35).min(1.0));
         let side = self.fold_side(all[0]).unwrap_or(Side::Bottom);
-        // With several in it their icons open it; one on its own keeps the
-        // button that folded it.
-        let button = all.len() == 1;
+        // Beside the rest, several open by their icons; a row, or one on its
+        // own, keeps the button that folded it.
+        let button = all.len() == 1 || (!upright && self.row_side(all[0]).is_some());
         let end = if upright {
             pos2(slim.center().x, slim.top() + 7.0 + FOLD / 2.0)
         } else {
-            pos2(slim.right() - 7.0 - FOLD / 2.0, slim.center().y)
+            fold_end(slim)
         };
         let id = ui.id().with(("desk-unfold", all[0]));
         if button && fold_button(&place, t, id, end, side, false, tr("Open panel")).clicked() {
             open = Some((all[on], Rect::from_center_size(end, vec2(FOLD, FOLD))));
         }
         let names = !upright && names_fit(&place, all, slim.width() - if button { 60.0 } else { 20.0 });
+        // (Lying flat they stand closer when short of room.)
+        let room = slim.width() - 5.0 - if button { FOLD_END } else { 5.0 };
+        let step = (room / all.len() as f32).clamp(8.0, TAB + 2.0);
         let mut x = slim.left() + 5.0;
         let mut y = slim.top() + if button { 44.0 } else { 6.0 };
         if upright && button {
@@ -663,14 +688,14 @@ impl App {
                 x = resp.rect.right() + 2.0;
                 resp
             } else {
-                let c = if upright {
+                let r = if upright {
                     y += TAB + 2.0;
-                    pos2(slim.center().x, y - TAB / 2.0 - 2.0)
+                    Rect::from_center_size(pos2(slim.center().x, y - TAB / 2.0 - 2.0), vec2(TAB, TAB))
                 } else {
-                    x += TAB + 2.0;
-                    pos2(x - TAB / 2.0 - 2.0, slim.center().y)
+                    x += step;
+                    let wide = step - 2.0;
+                    Rect::from_center_size(pos2(x - wide / 2.0 - 2.0, slim.center().y), vec2(wide, TAB))
                 };
-                let r = Rect::from_center_size(c, vec2(TAB, TAB));
                 let resp = place.interact(r, place.id().with(("folded", *p)), Sense::click_and_drag());
                 self.desk_tab_look(&place, t, *p, false, resp)
             };
@@ -728,7 +753,7 @@ impl App {
         }
         if !upright {
             let strip = shown.with_max_y(shown.top() + STRIP_H);
-            self.dock_strip(ui, t, all, open.then_some(all[on]), strip);
+            self.dock_strip(ui, t, all, all[on], open, side, strip);
         }
         // What's in it, uncovered as it opens and going as it closes.
         let now = body(d.rect);
@@ -910,11 +935,30 @@ impl App {
         });
     }
 
-    fn dock_strip(&mut self, ui: &mut Ui, t: &Theme, all: &[Piece], open: Option<Piece>, r: Rect) {
+    /// A dock's tabs in a row, `front` the one that's open or opens next, and
+    /// the button that folds it, from the whole desk too, or opens it.
+    #[allow(clippy::too_many_arguments)]
+    fn dock_strip(&mut self, ui: &mut Ui, t: &Theme, all: &[Piece], front: Piece, shown: bool, side: Side, r: Rect) {
         self.dock_grip(ui, all, r);
+        let open = shown.then_some(front);
+        let end = fold_end(r);
+        let tip = if shown { tr("Collapse panel") } else { tr("Open panel") };
+        let id = ui.id().with(("dock-fold", all[0]));
+        let resp = fold_button(ui, t, id, end, side, shown, tip);
+        if resp.clicked() {
+            if shown {
+                self.fold_panel(front, true);
+            } else {
+                self.click_panel(ui.ctx(), front, resp.rect, false);
+                self.editor.home = front == Piece::Tab(Tab::Editor);
+            }
+        }
         let place = egui::UiBuilder::new()
             .id_salt(("dock-strip", all[0]))
-            .max_rect(r.shrink2(vec2(6.0, 0.0)))
+            .max_rect(Rect::from_min_max(
+                pos2(r.left() + 6.0, r.top()),
+                pos2(r.right() - FOLD_END, r.bottom()),
+            ))
             .layout(Layout::right_to_left(Align::Center));
         ui.scope_builder(place, |ui| {
             ui.set_clip_rect(r.intersect(ui.clip_rect()));

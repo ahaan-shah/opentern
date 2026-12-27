@@ -716,13 +716,13 @@ fn core_defs() -> Vec<NatDef> {
         d("timenow", &[], |_, _, _| Ok(V::Int(Timestamp::now().as_millisecond()))).var(),
         d("time_tradingday", &[], |g, _, _| {
             // 00:00 UTC of the trading day.
-            let day = crate::run::session_day(g.market, g.tf, g.bar().time, &g.tz);
+            let day = crate::run::day_key(g.market, g.tf, g.bar().time, &g.tz);
             Ok(V::Int(day * 86_400_000))
         })
         .var(),
         d("last_bar_index", &[], |g, _, _| Ok(V::Int(g.bars_here() as i64 - 1))).var(),
         d("last_bar_time", &[], |g, _, _| {
-            Ok(V::Int(crate::run::open_in(g.main_tf, g.last_time, &g.tz, g.market)))
+            Ok(V::Int(crate::run::bar_opens(g.main_tf, g.last_time, &g.tz, g.market)))
         })
         .var(),
         d("bid", &[], |_, _, _| Ok(V::Na)).var(),
@@ -754,12 +754,12 @@ fn core_defs() -> Vec<NatDef> {
         // Away from a chart every bar counts as in view.
         d("chart.left_visible_bar_time", &[], |g, _, _| {
             let t = g.visible.map_or(g.first_time, |(left, _)| left.max(g.first_time));
-            Ok(V::Int(crate::run::open_in(g.main_tf, t, &g.tz, g.market)))
+            Ok(V::Int(crate::run::bar_opens(g.main_tf, t, &g.tz, g.market)))
         })
         .var(),
         d("chart.right_visible_bar_time", &[], |g, _, _| {
             let t = g.visible.map_or(g.last_time, |(_, right)| right.min(g.last_time));
-            Ok(V::Int(crate::run::open_in(g.main_tf, t, &g.tz, g.market)))
+            Ok(V::Int(crate::run::bar_opens(g.main_tf, t, &g.tz, g.market)))
         })
         .var(),
         // ---------------------------------------------------------------- barstate
@@ -1033,7 +1033,10 @@ fn last_of_session(g: &G) -> bool {
             // Days end at 00:00.
             crate::run::local_day(end, &g.tz) != crate::run::local_day(g.bar().time, &g.tz)
         }
-        m => opentern_core::calendar::closes_at(m, end),
+        m => {
+            let day = opentern_core::bartime::local_day_in(m, g.bar().time);
+            opentern_core::bartime::hours_on(m, day).is_some_and(|(_, close)| close == end)
+        }
     }
 }
 
@@ -1318,9 +1321,9 @@ fn bar_time(g: &G, a: &[V], close: bool) -> R {
     };
     let stamp = if tf == g.tf { b.time } else { g.bucket(tf, b.time) };
     Ok(V::Int(if close {
-        crate::run::close_in(tf, stamp, &g.tz, g.market)
+        crate::run::bar_closes(tf, stamp, &g.tz, g.market, g.extended)
     } else {
-        crate::run::open_in(tf, stamp, &g.tz, g.market)
+        crate::run::bar_opens(tf, stamp, &g.tz, g.market)
     }))
 }
 

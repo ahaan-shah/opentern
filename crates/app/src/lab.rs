@@ -443,8 +443,8 @@ struct Lent {
     real: Option<Arc<Vec<Bar>>>,
     /// What a script is told of the chart's bars.
     about: opentern_series::study::About,
-    /// How long before midnight the symbol's days begin (`calendar::evening`).
-    evening: i64,
+    /// Whose trading days its sessions are.
+    market: opentern_core::calendar::Market,
 }
 
 impl Lent {
@@ -538,9 +538,9 @@ fn run_instance(
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut inst = Instance::with_factory(meta, inputs, factory.clone());
         lent.lend(&mut inst, bars);
-        let sess = opentern_series::study::sessions_from(bars, tf, tz, lent.evening);
+        let sess = opentern_series::study::sessions_from(bars, tf, tz, lent.market);
         let forming = forming_at.is_some() && bars.last().map(|b| b.time) == forming_at;
-        inst.recompute_with_last(bars, &sess, tf, forming || !crate::strategy::is_pine_strategy(&inst));
+        inst.recompute_with_last(bars, &sess, tf, forming);
         let broker = closed_broker(&inst, bars, forming)?;
         Some((inst, broker))
     }))
@@ -702,19 +702,16 @@ impl App {
                     links,
                     real,
                     about: self.chart.about(),
-                    evening: opentern_core::calendar::evening(opentern_core::calendar::Market::of(&self.chart.symbol)),
+                    market: opentern_core::calendar::Market::of(&self.chart.symbol),
                 }
             },
             tf: self.chart.tf,
             tz: self.chart.sym_tz.clone(),
-            forming_at: crate::strategy::last_bar_forming(
-                &self.chart.symbol,
-                self.chart.tf,
-                &self.chart.bars,
-                self.chart.replay.is_some(),
-            )
-            .then(|| self.chart.bars.last().map(|b| b.time))
-            .flatten(),
+            forming_at: self
+                .chart
+                .last_forming()
+                .then(|| self.chart.bars.last().map(|b| b.time))
+                .flatten(),
         })
     }
 

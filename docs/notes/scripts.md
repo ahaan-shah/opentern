@@ -491,7 +491,7 @@ keep their original pane.
   plain error instead of overflowing the stack. Late requests set `at_flow`
   again for their own statement in `compile_late()`.
 - **Times:** daily and longer bars are stamped 00:00 UTC of their local date, but
-  scripts see the session's open and close (`open_in`/`close_in` in `run.rs`);
+  scripts see the session's open and close (`G::open_time`, `G::close_time`);
   `PineStudy::drawings` maps `xloc.bar_time` back. Never use `bar.time` for dates.
 - Windows with a series length replay their inputs (`ta::replay`); built-ins with
   a `length` are marked `.window()`.
@@ -626,3 +626,20 @@ closes it. Match case, Whole word and Regular expression are named in a menu: as
   marked through `ChartUi::sync_cross` (cleared once the tab is off screen).
   A run is stale when the chart's symbol, interval or first bar changed.
 
+## When a script's bars open and close (Dec 2026, issue #171)
+`time`, `time_close`, `request.security`'s "is that period over" and `session.islastbar` ask
+`bartime::bar_opens` / `bar_closes` (`docs/notes/data.md`), with `About::extended` for charts with
+EXT. Forex's and futures' days are 17:00/18:00 to 17:00 New York (were local midnight to midnight),
+so a day from an hourly chart is finished with its last bar. The market comes from the whole
+ticker (`bartime::market_of`): the prefix alone missed `TVC:` indices, IBKR's foreign listings and
+the futures' own hours. Several-day bars count weekdays (`weekdays_of`), as the chart's do.
+Every script (indicators too, not only strategies) is told whether the newest bar can still
+change (`Chart::last_forming`, `strategy::last_bar_forming`): `barstate.isconfirmed` and
+`ishistory` are true on a closed market's last bar, and `Chart::settle` steps waiting scripts once
+the clock passes the bar's end. A bar revised later (a closing auction) just runs again.
+So on a closed market the last bar reads a longer interval's last *finished* bar
+(`request.security` without lookahead), as every finished bar does and as TradingView's history does;
+it showed the week so far until the next bar came.
+A new session (`session.isfirstbar`, session VWAP, `time_tradingday`, the `new_session`
+of built-ins) starts with the trading day too (`bartime::trading_day`): futures and pairs at
+17:00/18:00 New York, not at midnight.

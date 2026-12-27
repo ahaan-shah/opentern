@@ -810,7 +810,7 @@ type Shared = (std::sync::Arc<Vec<Bar>>, std::sync::Arc<Vec<bool>>);
 /// at 20:00, with their night.
 pub(crate) fn trading_day(m: opentern_core::calendar::Market, tz: &TimeZone, t: i64) -> i64 {
     use opentern_core::bartime;
-    let day = if m == opentern_core::calendar::Market::Forex {
+    let day = if m.opens_evening() {
         let d = bartime::forex_day(t);
         match bartime::date_of(d).weekday() {
             jiff::civil::Weekday::Saturday => d + 2,
@@ -1471,8 +1471,8 @@ impl Chart {
     /// new and forming ones, with the plots it reads as they stand.
     fn run_study(&mut self, i: usize, full: bool) {
         let uid = self.studies[i].uid;
-        let last_forming = !crate::strategy::is_pine_strategy(&self.studies[i].inst)
-            || crate::strategy::last_bar_forming(&self.symbol, self.tf, &self.bars, self.replaying());
+        // (Built-ins do the same either way.)
+        let last_forming = !self.studies[i].inst.runs_elsewhere() || self.last_forming();
         if full {
             self.crashed.remove(&uid);
             // A newer run replaces (and so cancels) one under way.
@@ -2079,16 +2079,7 @@ impl Chart {
                     // Over the ticks since it started (none: its forming bar
                     // must not run twice, `varip` counts runs).
                     let inst = &self.studies[i].inst;
-                    if *ran_on != self.bars
-                        || (crate::strategy::is_pine_strategy(inst)
-                            && inst.last_is_closed()
-                                == crate::strategy::last_bar_forming(
-                                    &self.symbol,
-                                    self.tf,
-                                    &self.bars,
-                                    self.replaying(),
-                                ))
-                    {
+                    if *ran_on != self.bars || (inst.runs_elsewhere() && inst.last_is_closed() == self.last_forming()) {
                         self.run_study(i, false);
                     }
                     self.refresh_readers(uid);
@@ -2189,7 +2180,7 @@ impl Chart {
         use opentern_data::resample::{forex_date, to_utc_midnight};
         const DAY: i64 = 86_400_000;
         let intraday = self.tf.is_intraday();
-        let evening = opentern_core::calendar::Market::of(&self.symbol) == opentern_core::calendar::Market::Forex;
+        let evening = opentern_core::calendar::Market::of(&self.symbol).opens_evening();
         // Daily and longer bars are stamped at 00:00 UTC of their date.
         let date = |b: &Bar| match (intraday, evening) {
             (false, _) => b.time - b.time.rem_euclid(DAY),
@@ -2275,6 +2266,16 @@ impl Chart {
     pub fn raw_closes(&self, n: usize) -> Vec<f64> {
         let k = self.raw.len().saturating_sub(n);
         self.raw[k..].iter().map(|b| b.close).collect()
+    }
+
+    /// Whether the newest bar can still change: not once its market has
+    /// closed on it, nor in a replay. (A brick goes by the traded bar it's
+    /// made from.)
+    pub(crate) fn last_forming(&self) -> bool {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let t = self.raw_time().or(self.bars.last().map(|b| b.time));
+        !self.replaying()
+            && t.is_some_and(|t| crate::strategy::forming_at(&self.symbol, self.tf, t, self.shows_ext(), now))
     }
 
     /// The time of the last bar as it traded.
@@ -2513,20 +2514,20 @@ impl Chart {
             }
             return;
         }
-        // A Pine strategy waiting for its bar to close runs once it has,
+        // A script waiting for its bar to close runs once it has,
         // even with no tick to bring it (the clock passed the bar's end).
         let waiting: Vec<u64> = self
             .studies
             .iter()
             .filter(|s| {
-                !s.inst.last_is_closed() && !self.computing(s.uid) && crate::strategy::is_pine_strategy(&s.inst)
+                s.inst.runs_elsewhere()
+                    && !s.inst.last_is_closed()
+                    && !self.computing(s.uid)
+                    && !self.crashed.contains_key(&s.uid)
             })
             .map(|s| s.uid)
             .collect();
-        if waiting.is_empty()
-            || self.bars.is_empty()
-            || crate::strategy::last_bar_forming(&self.symbol, self.tf, &self.bars, self.replaying())
-        {
+        if waiting.is_empty() || self.bars.is_empty() || self.last_forming() {
             return;
         }
         let mut due = Vec::new();
@@ -2740,8 +2741,8 @@ impl Chart {
 
     /// Which of `bars` open a trading day (US stocks: with their night).
     pub(crate) fn day_starts(&self, bars: &[Bar]) -> Vec<bool> {
-        use opentern_core::calendar::{Market, evening};
-        opentern_series::study::sessions_from(bars, self.tf, &self.sym_tz, evening(Market::of(&self.symbol)))
+        let market = opentern_core::calendar::Market::of(&self.symbol);
+        opentern_series::study::sessions_from(bars, self.tf, &self.sym_tz, market)
     }
 
     /// Whether EXT applies here: a US stock or fund, intraday.
@@ -3038,6 +3039,45 @@ mod undo_tests;
 mod tests {
     use super::*;
     use opentern_series::builtins::by_id;
+
+    /// `barstate.isconfirmed` is true on the last candle once its market has
+    /// closed on it, as on TradingView, and not while it can still change.
+    #[test]
+    fn the_last_candle_of_a_closed_market_is_confirmed() {
+        let src = "//@version=6\nindicator(\"C\")\nplot(barstate.isconfirmed ? 1 : 0)\nplot(barstate.ishistory ? 1 : 0)\nplot(barstate.islast ? 1 : 0)";
+        let script = opentern_pine::compile(src, "c.pine", Default::default()).unwrap();
+        let now = jiff::Timestamp::now().as_millisecond();
+        let hour = 3_600_000;
+        let last = |id: &str, tf: &str, newest: i64| {
+            let mut c = Chart::new(1, Symbol::bare(id), Timeframe::parse(tf).unwrap());
+            let step = c.tf.millis().unwrap();
+            let bars = (0..5).map(|i| Bar {
+                time: newest - (4 - i) * step,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                quote_volume: None,
+                volume: 1.0,
+            });
+            c.apply(Event::Bars {
+                chart: 1,
+                bars: bars.collect(),
+                complete: true,
+            });
+            let inst = Instance::with_factory(script.meta(), &script.meta().default_inputs(), script.factory());
+            let look = StudyLook::defaults(inst.meta);
+            c.add_instance(inst, look, None, true);
+            let plots = &c.studies[0].inst.out.plots;
+            [0, 1, 2].map(|k| *plots[k].last().unwrap())
+        };
+        // A week long over, and an hour of a market that never closes.
+        assert_eq!(last("CME_MINI:ES1!", "1W", 1_765_152_000_000), [1.0, 1.0, 1.0]);
+        assert_eq!(
+            last("BINANCE:BTCUSDT", "1h", now.div_euclid(hour) * hour),
+            [0.0, 0.0, 1.0]
+        );
+    }
 
     /// Issue #165: an earnings, dividend or rollover mark sits on the bar
     /// of its day, week or month, and within a day on its moment's.

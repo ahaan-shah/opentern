@@ -14,7 +14,7 @@
 //! bricks (Renko and the like), which can't give them.
 
 use crate::compile::{Sec, SecBody};
-use crate::run::{Frame, G, Phase, Place, Ring, Stop, X, close_in, day_key, market_of, open_in, session_day};
+use crate::run::{Frame, G, Phase, Place, Ring, Stop, X, bar_closes, bar_opens, day_key, market_of};
 use crate::value::V;
 use crate::{
     Cut, Env, Want,
@@ -121,15 +121,13 @@ impl SecState {
 
     /// A new bar of this context.
     fn push(&mut self, b: Bar) {
-        let session = |t: i64| session_day(self.market, self.tf, t, &self.tz);
-        let new = self.raw.replace(b).map(|p| session(p.time)) != Some(session(b.time));
+        // Sessions start with the market's trading day, as the chart's own
+        // (`opentern_series::study::sessions_from`).
+        let day = day_key(self.market, self.tf, b.time, &self.tz);
+        self.new_session = !self.tf.is_intraday() || self.raw.is_none() || day != self.day.0;
+        self.raw = Some(b);
         self.bars.push(self.shown(&b));
         self.count += 1;
-        // Sessions start at local midnight (US stocks: with their night), as
-        // the chart's own (`opentern_series::study::sessions_from`); higher intervals count from
-        // the market's day (17:00 New York for forex), as `G::day_key`.
-        self.new_session = !self.tf.is_intraday() || new;
-        let day = day_key(self.market, self.tf, b.time, &self.tz);
         if day != self.day.0 {
             self.day = (day, b.time);
         }
@@ -309,13 +307,12 @@ fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool
         None => (None, g.tz.clone(), g.market, g.forex_grid),
         Some(s) => {
             let prefix = s.split_once(':').map_or("", |(p, _)| p);
-            let market = market_of(prefix, "");
+            let market = market_of(s, "");
             let (tz, kind) = match market {
                 Market::Other => (g.tz.clone(), g.env.kind.as_str()),
                 Market::Crypto => (market.tz(), "crypto"),
-                // Pairs (FX, OANDA), or the futures that trade forex hours.
-                Market::Forex if matches!(prefix, "FX" | "OANDA") => (market.tz(), "forex"),
-                Market::Forex => (market.tz(), "futures"),
+                Market::Forex => (market.tz(), "forex"),
+                Market::Futures(_) => (market.tz(), "futures"),
                 _ => (market.tz(), "stock"),
             };
             let env = Env {
@@ -595,7 +592,7 @@ fn fold_open(
         (b.open, b.high, b.low) = (c.open, b.high.max(c.open), b.low.min(c.open));
     }
     st.push(b);
-    st.open = Some((key, close_in(st.tf, key, &st.tz, st.market)));
+    st.open = Some((key, bar_closes(st.tf, key, &st.tz, st.market, x.g.extended)));
     Ok(true)
 }
 
@@ -655,7 +652,7 @@ fn from_feed(
     };
     let bar = x.g.bar();
     let (from, to) = (x.g.open_time(bar.time), x.g.close_time(bar.time));
-    let opens = |st: &SecState, b: &Bar| open_in(st.tf, b.time, &st.tz, st.market);
+    let opens = |st: &SecState, b: &Bar| bar_opens(st.tf, b.time, &st.tz, st.market);
     // The feed can go on past the chart (a replay's), or lag it.
     let newest = x.g.newest();
     if st.end.is_none_or(|(n, _)| n != newest) || st.fed != feed.len() {
@@ -673,7 +670,7 @@ fn from_feed(
     let mut inside = Vec::new();
     // Every feed bar that has finished by this chart bar's close.
     while let Some(b) = feed.get(st.k).copied() {
-        if close_in(st.tf, b.time, &st.tz, st.market) > to {
+        if bar_closes(st.tf, b.time, &st.tz, st.market, cut.extended) > to {
             break;
         }
         st.push(b);

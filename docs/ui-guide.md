@@ -32,7 +32,7 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
 | Something on its way | `w::spinner(ui, size, colour)` (`w::paint_spinner` in a place already made): 11–14 beside text in `t.text3`, 32 in an empty panel. Never `egui::Spinner`, which redraws the whole app at full speed |
 | Nothing to show yet | `w::empty_state(ui, t, icon, title)` (an icon and a title only) |
 | Something that opens and folds | `w::unfold(ui, id, open, \|ui\| ..)`; for rows in a list `w::drawer(ui, id, open)` … `.end(ui)`; its caret `w::caret` |
-| A button that hides a side panel | `desk::fold_button(ui, t, id, centre, side, open, tip)`, never a sidebar icon from the font |
+| A button that hides a panel at a side or along the bottom | `desk::fold_button(ui, t, id, centre, side, open, tip)`, never a sidebar icon from the font |
 | A row of choices or buttons that may lack room | `w::segmented_within` and `w::folded` (become a dropdown), `w::button_in(ui, slim, ..)` (only its icon, the name on hover) |
 
 ## 2. Forms and dialogs
@@ -54,9 +54,10 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
 - **Popups and menus**: `egui::Popup::menu(&response)` with our menu rows.
 - **Panels** are cards on a desk (`desk/`): any of them can stand anywhere, wide or
   narrow, so a first row wraps or drops labels instead of running out of the card, and
-  leaves `desks.corner` free at its right for the fold button it has on its own. No
-  maximize or close button, and no fold button where there are tabs: a click on the
-  tab in front folds the panel, a double-click fills the window.
+  leaves `desks.corner` free at its right for the fold button it has on its own. A
+  row of tabs below (or above) the rest ends in the fold button too, open and folded. No
+  maximize or close button, and no fold button on tabs at the sides. On any tabs a click
+  on the one in front folds the panel, a double-click fills the window.
 - **Nothing overlaps or is cut off in a small tile** (down to 236×130): choices become a
   dropdown, buttons their icons, long names end in "…". The tests
   `nothing_overlaps_in_small_tiles*` (`desk/tests.rs`) check every panel at five sizes, in

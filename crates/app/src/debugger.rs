@@ -81,6 +81,8 @@ struct On {
     bars: Vec<Bar>,
     sessions: Vec<bool>,
     tf: Timeframe,
+    /// Its newest bar can still change.
+    forming: bool,
     about: opentern_series::study::About,
     whole_history: bool,
     visible: Option<(i64, i64)>,
@@ -122,9 +124,7 @@ fn run(
         feeds: Vec::new(),
         older: Vec::new(),
     };
-    let forming = !crate::strategy::is_pine_strategy(&inst)
-        || crate::strategy::last_bar_forming(&on.symbol, on.tf, bars, on.about.replay);
-    inst.recompute_watched(bars, &on.sessions, on.tf, forming, stop, &mut |i, st| {
+    inst.recompute_watched(bars, &on.sessions, on.tf, on.forming, stop, &mut |i, st| {
         let Some(st) = st.as_any().and_then(|s| s.downcast_ref::<opentern_pine::PineStudy>()) else {
             return false;
         };
@@ -179,6 +179,7 @@ impl App {
             sessions: chart.day_starts(&chart.bars),
             bars: chart.bars.clone(),
             tf: chart.tf,
+            forming: chart.last_forming(),
             about: chart.about(),
             whole_history: chart.complete,
             visible: chart.view_ran(),
@@ -473,6 +474,7 @@ mod tests {
             bars: bars.clone(),
             sessions: vec![false; bars.len()],
             tf,
+            forming: true,
             about: opentern_series::study::About {
                 kind,
                 ..Default::default()

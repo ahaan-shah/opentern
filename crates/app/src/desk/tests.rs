@@ -768,9 +768,8 @@ fn side_panels_fold_to_their_icons() {
     assert_eq!(d.app.panics, 0);
 }
 
-/// Tabs side by side need no button: a click on the one in front folds the
-/// panel, another opens it, and a double-click still gives it the desk. The
-/// main panel's tabs don't fold it.
+/// A click on the tab in front folds the panel, another opens it, and a
+/// double-click still gives it the desk. The main panel's tabs don't fold it.
 #[test]
 fn a_click_on_the_front_tab_folds_the_panel() {
     let screener = Piece::Tab(Tab::Screener);
@@ -802,6 +801,164 @@ fn a_click_on_the_front_tab_folds_the_panel() {
     press(&mut d, screener);
     assert!(!folded(&d));
     assert_eq!(d.app.panics, 0);
+}
+
+/// Where the tile with `p` is right now, one that fills the window too.
+fn shown(d: &Driver, p: Piece) -> Rect {
+    let fit = d.app.desk_fit(&d.ctx);
+    let (tiles, _) = d.app.shown_tree(false).lay_fit(d.app.desks.area, &fit);
+    let r = tiles.iter().find(|t| t.what.stack().contains(&p)).unwrap().rect;
+    r.with_max_x(r.right().min(d.app.desks.area.right() - crate::shell::GAP))
+}
+
+/// The end of the row of tabs `p` is in, where its fold button is.
+fn row_end(d: &Driver, p: Piece) -> Pos2 {
+    pos2(shown(d, p).right() - 20.0, tab_at(d, p).y)
+}
+
+/// The bottom panel's row ends in the fold button: one click folds it, at
+/// its own height or over the whole window, and one more where it's folded
+/// opens it at its own height, on the tab it had. On the main desk and on
+/// one's own, below the charts or above them.
+#[test]
+fn the_bottom_panels_button_folds_it_from_any_size() {
+    let screener = Piece::Tab(Tab::Screener);
+    let main = |name: &str, above: bool| {
+        let mut d = Driver::new(name);
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.widget = Some(Widget::News);
+        settle(&mut d, 40);
+        if above {
+            let mut n = d.app.arrangement();
+            let load = n.carry(&n.stack_of(EDITOR));
+            n = n.without_all(&n.stack_of(EDITOR)).unwrap();
+            n.place(load, &super::tree::Place::Beside(Vec::new(), super::Side::Top));
+            d.app.arrange_desk(0, n);
+        }
+        d.app.layout.tab = Some(Tab::Screener);
+        settle(&mut d, 60);
+        d
+    };
+    let mut own = plain("row-fold-own", &[Piece::Charts, WATCH, EDITOR, screener]);
+    own.app.layout.tab = Some(Tab::Screener);
+    settle(&mut own, 60);
+    for (mut d, what) in [
+        (main("row-fold", false), "below"),
+        (main("row-fold-above", true), "above"),
+        (own, "a desk of one's own"),
+    ] {
+        let state = |d: &Driver| (d.app.arrangement().is_folded(screener), d.app.desks.max);
+        let press = |d: &mut Driver| {
+            let at = row_end(d, screener);
+            d.click(at);
+            settle(d, 60);
+        };
+        let high = shown(&d, screener).height();
+        assert_eq!(state(&d), (false, None), "{what}");
+        press(&mut d);
+        assert_eq!(state(&d), (true, None), "{what}: folded");
+        press(&mut d);
+        assert_eq!(state(&d), (false, None), "{what}: open again");
+        assert!(d.app.arrangement().in_front(screener), "{what}: on its tab");
+        // Over the whole window: straight to folded, the rest are back.
+        let at = tab_at(&d, screener);
+        d.click(at);
+        d.click(at);
+        settle(&mut d, 60);
+        assert_eq!(
+            state(&d),
+            (false, Some(screener)),
+            "{what}: a double-click fills the window"
+        );
+        assert!(shown(&d, screener).height() > high + 100.0, "{what}");
+        press(&mut d);
+        assert_eq!(state(&d), (true, None), "{what}: folded from the whole window");
+        press(&mut d);
+        assert_eq!(state(&d), (false, None), "{what}");
+        assert!(
+            (shown(&d, screener).height() - high).abs() < 1.0,
+            "{what}: its own height"
+        );
+        // The tabs work as before.
+        for want in [true, false] {
+            let at = tab_at(&d, screener);
+            d.click(at);
+            settle(&mut d, 60);
+            assert_eq!(state(&d), (want, None), "{what}: by its tab");
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+}
+
+/// Tabs beside the rest have no button: they fold to a rail of icons. Nor
+/// has the desk's main panel, which can't fold.
+#[test]
+fn only_a_row_that_folds_has_the_button() {
+    let news = Piece::Widget(Widget::News);
+    let screener = Piece::Tab(Tab::Screener);
+    for (name, all, p) in [
+        ("row-none-side", vec![Piece::Charts, WATCH, news], WATCH),
+        ("row-none-main", vec![EDITOR, screener], EDITOR),
+    ] {
+        let mut d = plain(name, &all);
+        let front = d.app.arrangement().stack_front(p).unwrap();
+        assert!(d.app.arrangement().stack_of(p).len() > 1, "{name}: tabs");
+        let at = row_end(&d, front);
+        d.click(at);
+        settle(&mut d, 60);
+        assert!(!d.app.arrangement().is_folded(p), "{name}");
+        assert_eq!(d.app.panics, 0);
+    }
+}
+
+/// The tabs keep clear of the button in the smallest window, open and
+/// folded, with long names and with the side panel in the same row.
+#[test]
+fn the_tabs_keep_clear_of_the_fold_button() {
+    let clear = |d: &Driver, all: &[Piece], what: &str| {
+        let end = row_end(d, all[0]).x - 13.0;
+        for (p, r) in d.app.desks.tabs.iter().filter(|(p, _)| all.contains(p)) {
+            assert!(r.right() <= end, "{what}: {p:?} {r:?}, the button from {end}");
+        }
+    };
+    let screener = Piece::Tab(Tab::Screener);
+    for lang in ["en", "de", "ru"] {
+        let mut d = Driver::new(&format!("row-clear-{lang}"));
+        crate::i18n::set(crate::i18n::Lang::from_code(lang).unwrap());
+        d.screen = vec2(1000.0, 640.0);
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.widget = Some(Widget::Watchlist);
+        d.app.layout.tab = Some(Tab::Screener);
+        settle(&mut d, 60);
+        let tabs = d.app.arrangement().stack_of(screener);
+        clear(&d, &tabs, lang);
+        d.app.fold_panel(screener, true);
+        settle(&mut d, 60);
+        clear(&d, &tabs, lang);
+        d.app.desk_still("below");
+        settle(&mut d, 60);
+        clear(&d, &tabs, lang);
+        clear(&d, &d.app.arrangement().stack_of(WATCH), lang);
+        // A narrow stack of all the tabs under the charts, folded.
+        let mut n = super::Node::one(Piece::Charts);
+        n.place(
+            d.app.arrangement().carry(&tabs),
+            &super::tree::Place::Beside(Vec::new(), super::Side::Bottom),
+        );
+        for p in [WATCH, AGENT, Piece::Widget(Widget::News)] {
+            n.put(p, &super::tree::Place::Beside(Vec::new(), super::Side::Right));
+        }
+        d.app.add_desk("Narrow", n);
+        settle(&mut d, 60);
+        d.app.fold_panel(screener, true);
+        settle(&mut d, 60);
+        assert!(d.app.arrangement().is_folded(screener));
+        clear(&d, &tabs, lang);
+        assert_eq!(d.app.panics, 0);
+    }
+    crate::i18n::set(crate::i18n::Lang::from_code("en").unwrap());
 }
 
 /// The first click acts at once, and a second one where it was still gives

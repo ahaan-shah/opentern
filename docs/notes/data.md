@@ -81,7 +81,7 @@ a pair with fewer.
   their first bar (a stock's session open; 04:00 with EXT, also when the
   first trade comes later: `calendar::us_counted_from`), for crypto
   at midnight (`resample_on`, `hub::day_starts`: a fetch from 12:01
-  put the first day's 3m bars off Binance's grid), and for `Market::Forex`
+  put the first day's 3m bars off Binance's grid), and for `Market::opens_evening`
   (pairs, OANDA, the futures) from 17:00 New York
   (`resample::Day::Forex`, Dec 2026): pairs and OANDA count from 17:00 sharp
   (`bartime::forex_grid`; issue #119: Yahoo has no Sunday-evening bars, so
@@ -299,8 +299,12 @@ a pair with fewer.
   `oanda_account`, `oanda_live`, `ibkr_url`) in settings; keys load on a background
   thread at start.
 - `opentern_core::calendar`: NYSE holidays and early closes by rule, NSE 2025 holidays
-  as announced (**add 2026's when the NSE publishes them**), forex Sun 17:00–Fri 17:00 NY,
-  crypto always open. The legend shows a market open/closed dot with the next open.
+  as announced (**add 2026's when the NSE publishes them**), forex Sun 17:00–Fri 17:00 NY
+  (Christmas and New Year's Day aren't kept: brokers differ),
+  futures by contract, crypto always open. **When a bar ends** has one answer,
+  `bartime::bar_closes` (the last its market trades inside it: hours, breaks, holidays,
+  early closes, EXT, the end of its trading day); the app asks through `strategy::bar_end`,
+  which knows Yahoo's days for pairs are London's. Never `time + tf.millis()`. The legend shows a market open/closed dot with the next open.
 - Corporate actions: `yahoo::Corporate` (dividends, splits, from Yahoo for stocks and
   funds whatever the price source) → `Event::Corporate` → D/S markers at the bottom of
   the price pane (hover for details) and the ADJ toggle (dividend back-adjustment;
@@ -315,8 +319,12 @@ a pair with fewer.
   (gold, silver, platinum, palladium, copper, WTI, Brent, natural gas, RBOB,
   heating oil, wheat, corn, soybeans, coffee, sugar, cocoa, cotton, cattle) named
   like TradingView's continuous contracts (`COMEX:GC1!`), served by Yahoo's front
-  month (`GC=F`; `ICEEUR:BRN1!` → `BZ=F`). Hours treated as forex's (Sun–Fri,
-  New York), which ignores the daily break and the grains' shorter sessions.
+  month (`GC=F`; `ICEEUR:BRN1!` → `BZ=F`). Hours by contract
+  (`calendar::Pit`, Dec 2026, issue #171: were forex's): the daily break, the grains',
+  livestock's and softs' own sessions (checked on 60 days of Yahoo's 5m bars), and CME's
+  holidays (shut New Year's Day, Good Friday, Christmas; other US holidays stop at midday;
+  the grains' and livestock's early closes, 13:05, are from memory). CME's coins
+  (`CME:BTC1!`) trade at weekends too: `Market::Crypto`.
   **Checked 22 Nov 2026:** Yahoo's daily closes equal the official settlements
   (gold, Brent, WTI), but intraday prices are delayed (CME: ≥ 10 min on free
   data), so the legend shows "Delayed 10 min" (`hub::delayed_minutes`). `BZ=F`

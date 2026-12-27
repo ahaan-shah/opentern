@@ -1214,7 +1214,7 @@ impl App {
     /// A stack's tabs: an icon each. A click shows one (on the one in front
     /// it folds the panel to its icons), a double-click gives it the whole
     /// desk, and dragging one moves it (the strip beside them moves the
-    /// whole stack).
+    /// whole stack). Above or below the rest, the row ends in the fold button.
     fn desk_tabs(&mut self, ui: &mut Ui, t: &Theme, pieces: &[Piece], front: Piece, strip: Rect) {
         let all = ui.interact(strip, ui.id().with(("desk-strip", pieces[0])), Sense::click_and_drag());
         let mut picked = None;
@@ -1222,9 +1222,12 @@ impl App {
         let mut whole = None;
         let mut fold = None;
         let folds = !self.desks.building && self.desks.max.is_none() && self.fold_side(front).is_some();
-        let place = egui::UiBuilder::new()
-            .id_salt(("desk-tabs", pieces[0]))
-            .max_rect(strip.shrink2(vec2(TAB_PAD, 0.0)));
+        let button = self.row_side(front).filter(|_| !self.desks.building);
+        let mut row = strip.shrink2(vec2(TAB_PAD, 0.0));
+        if button.is_some() {
+            row.max.x = strip.right() - dock::FOLD_END;
+        }
+        let place = egui::UiBuilder::new().id_salt(("desk-tabs", pieces[0])).max_rect(row);
         ui.scope_builder(place, |ui| {
             ui.set_clip_rect(strip.intersect(ui.clip_rect()));
             ui.horizontal_centered(|ui| {
@@ -1266,6 +1269,9 @@ impl App {
             self.toggle_whole(p);
         } else if let Some((p, at)) = fold {
             self.click_panel(ui.ctx(), p, at, true);
+        }
+        if button.is_some() {
+            self.fold_corner(ui, t, front, dock::fold_end(strip));
         }
         if let Some((pieces, from)) = grab {
             self.grab_panel(&pieces, from);

@@ -1207,6 +1207,145 @@ fn a_stocks_day_ends_at_the_close() {
     assert!(p[0].is_nan());
 }
 
+fn at(s: &str) -> i64 {
+    s.parse::<jiff::Timestamp>().unwrap().as_millisecond()
+}
+
+/// `body`'s plots on `id`'s bars of `tf` opening at `times` (closes 1, 2, 3
+/// …), the newest one finished.
+fn run_on(id: &str, kind: &str, tz: &str, tf: &str, times: &[i64], ext: bool, body: &str) -> Vec<Vec<f64>> {
+    let env = Env {
+        tickerid: id.into(),
+        kind: kind.into(),
+        timezone: tz.into(),
+        ..Env::default()
+    };
+    let bars: Vec<Bar> = times
+        .iter()
+        .enumerate()
+        .map(|(i, t)| Bar {
+            time: *t,
+            open: i as f64,
+            high: i as f64 + 2.0,
+            low: i as f64,
+            close: i as f64 + 1.0,
+            quote_volume: None,
+            volume: 1.0,
+        })
+        .collect();
+    let s = compile(&format!("//@version=6\nindicator(\"T\")\n{body}"), "t.pine", env).unwrap();
+    let mut inst = opentern_series::study::Instance::with_factory(s.meta(), &s.meta().default_inputs(), s.factory());
+    inst.set_about(opentern_series::study::About {
+        extended: ext,
+        ..Default::default()
+    });
+    inst.recompute_with_last(&bars, &[], Timeframe::parse(tf).unwrap(), false);
+    inst.out.plots.clone()
+}
+
+/// `time` and `time_close` of days and longer bars are their sessions': a
+/// future's Tuesday opens on Monday at 18:00 New York and closes at 17:00.
+#[test]
+fn bars_open_and_close_with_their_sessions() {
+    let ny = "America/New_York";
+    let times = |id: &str, kind: &str, tz: &str, tf: &str, t: &str, ext: bool| {
+        let p = run_on(id, kind, tz, tf, &[at(t)], ext, "plot(time)\nplot(time_close)");
+        [p[0][0] as i64, p[1][0] as i64].map(|t| jiff::Timestamp::from_millisecond(t).unwrap().to_string())
+    };
+    let es = |tf: &str, t: &str| times("CME_MINI:ES1!", "futures", ny, tf, t, false);
+    assert_eq!(
+        es("1D", "2026-12-22T00:00:00Z"),
+        ["2026-12-21T23:00:00Z", "2026-12-22T22:00:00Z"]
+    );
+    // Christmas week ends Thursday at 13:15.
+    assert_eq!(
+        es("1W", "2026-12-21T00:00:00Z"),
+        ["2026-12-20T23:00:00Z", "2026-12-24T18:15:00Z"]
+    );
+    assert_eq!(es("4h", "2026-12-22T19:00:00Z")[1], "2026-12-22T22:00:00Z", "cut short");
+    let eur = times("FX:EURUSD", "forex", "UTC", "1D", "2026-12-21T00:00:00Z", false);
+    assert_eq!(eur, ["2026-12-20T22:00:00Z", "2026-12-21T22:00:00Z"]);
+    let aapl = |tf: &str, t: &str, ext| times("NASDAQ:AAPL", "stock", ny, tf, t, ext);
+    // With extended hours, 24h goes from 20:00 to 20:00.
+    assert_eq!(aapl("24h", "2026-12-22T01:00:00Z", true)[1], "2026-12-23T01:00:00Z");
+    assert_eq!(aapl("5h", "2026-12-22T19:00:00Z", true)[1], "2026-12-23T00:00:00Z");
+    assert_eq!(aapl("5h", "2026-12-22T19:00:00Z", false)[1], "2026-12-22T21:00:00Z");
+    // Two sessions: Friday the 18th and Monday.
+    assert_eq!(aapl("2D", "2026-12-18T00:00:00Z", false)[1], "2026-12-21T21:00:00Z");
+    assert_eq!(
+        aapl("3D", "2026-12-10T00:00:00Z", false)[1],
+        "2026-12-10T21:00:00Z",
+        "a 3D bar's last day"
+    );
+    // An index named for no exchange, and a stock where IBKR has it listed.
+    let ftse = times("TVC:UKX", "index", "Europe/London", "1D", "2026-12-22T00:00:00Z", false);
+    assert_eq!(ftse[1], "2026-12-22T16:30:00Z");
+    let vod = times(
+        "IBKR:VOD.LSE",
+        "stock",
+        "Europe/London",
+        "1D",
+        "2026-12-22T00:00:00Z",
+        false,
+    );
+    assert_eq!(vod[1], "2026-12-22T16:30:00Z");
+}
+
+/// A day asked for from hour bars is done with its last one, for pairs and
+/// futures too, not with the next day's first.
+#[test]
+fn a_futures_day_ends_at_1700() {
+    let body = "plot(request.security(syminfo.tickerid, \"D\", close))";
+    // Monday 14 to Wednesday 16 Dec 2026: 23 bars a day from 18:00.
+    let hours = |first: &str, n: i64| -> Vec<i64> {
+        (0..3)
+            .flat_map(|d| (0..n).map(move |h| (d * 24 + h) * 3_600_000))
+            .map(|t| t + at(first))
+            .collect()
+    };
+    let t = hours("2026-12-13T23:00:00Z", 23);
+    let p = &run_on("CME_MINI:ES1!", "futures", "America/New_York", "1h", &t, false, body)[0];
+    assert_eq!((p[22], p[23], p[45]), (23.0, 23.0, 46.0));
+    let t = hours("2026-12-13T22:00:00Z", 24);
+    let p = &run_on("FX:EURUSD", "forex", "UTC", "1h", &t, false, body)[0];
+    assert_eq!((p[23], p[24], p[47]), (24.0, 24.0, 48.0));
+}
+
+/// The last bar of a future's day and of a pair's is the session's last.
+#[test]
+fn a_session_ends_with_its_last_bar() {
+    let body = "plot(session.islastbar ? 1 : 0)";
+    let t: Vec<i64> = (0..24)
+        .map(|h| at("2026-12-14T16:00:00Z") + h * 3_600_000)
+        .filter(|t| t % 86_400_000 != 22 * 3_600_000)
+        .collect();
+    let last = |id: &str, kind: &str, tz: &str| {
+        let p = run_on(id, kind, tz, "1h", &t, false, body).remove(0);
+        let on: Vec<i64> = p.iter().zip(&t).filter(|(v, _)| **v == 1.0).map(|(_, t)| *t).collect();
+        on
+    };
+    let five = vec![at("2026-12-14T21:00:00Z")];
+    assert_eq!(last("CME_MINI:ES1!", "futures", "America/New_York"), five);
+    assert_eq!(last("FX:EURUSD", "forex", "UTC"), five);
+}
+
+/// A future's evening is the next day's trading day, as TradingView has it,
+/// and a session starts there for what a request runs too.
+#[test]
+fn a_futures_day_starts_in_the_evening() {
+    // Monday 14 Dec 2026, 15:00 New York, to Tuesday 02:00, without 17:00.
+    let t: Vec<i64> = (0..12)
+        .filter(|h| *h != 2)
+        .map(|h| at("2026-12-14T20:00:00Z") + h * 3_600_000)
+        .collect();
+    let body = "plot(time_tradingday)\nplot(request.security(syminfo.tickerid, \"60\", session.isfirstbar ? 1 : 0))";
+    let p = run_on("CME_MINI:ES1!", "futures", "America/New_York", "1h", &t, false, body);
+    let (mon, tue) = (at("2026-12-14T00:00:00Z") as f64, at("2026-12-15T00:00:00Z") as f64);
+    assert_eq!(p[0][..3], [mon, mon, tue]);
+    assert_eq!(p[0][10], tue);
+    assert_eq!(p[1], [1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+}
+
 #[test]
 fn enums() {
     let src = "//@version=6\nindicator(\"T\")\nenum Side\n    long = \"Long only\"\n    short\n    both = \"Both\"\nside = input.enum(Side.both, \"Side\")\nplot(side == Side.both ? 1 : side == Side.long ? 2 : 3)\nplot(str.length(str.tostring(Side.long)))";

@@ -112,27 +112,59 @@ pub(crate) fn is_pine_strategy(inst: &Instance) -> bool {
         .is_some()
 }
 
-/// Whether the last of `bars` is still forming: the market is open and its
-/// period hasn't ended. (A daily stock bar after 16:00, or any bar while
-/// replaying, is finished.)
-pub(crate) fn last_bar_forming(symbol: &Symbol, tf: Timeframe, bars: &[Bar], replaying: bool) -> bool {
-    use opentern_core::calendar::{self, Market, State};
-    let Some(last) = bars.last() else { return false };
-    if replaying {
-        return false;
-    }
-    let m = Market::of(symbol);
+/// Whether the last of `bars` can still change (`bar_end`). A daily stock bar
+/// after 16:00 is finished; one with extended hours (`ext`) goes on until
+/// those end. A chart asks `Chart::last_forming`, which knows of a replay.
+pub(crate) fn last_bar_forming(symbol: &Symbol, tf: Timeframe, bars: &[Bar], ext: bool) -> bool {
     let now = jiff::Timestamp::now().as_millisecond();
-    if calendar::state(m, now) != State::Open {
-        return false;
+    bars.last().is_some_and(|b| forming_at(symbol, tf, b.time, ext, now))
+}
+
+pub(crate) fn forming_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64) -> bool {
+    now < bar_end(symbol, tf, t, ext)
+}
+
+/// When `symbol`'s `tf` bar stamped `t` stops changing for good
+/// (`bartime::bar_closes`). `ext`: its bars have extended hours.
+pub(crate) fn bar_end(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i64 {
+    use jiff::{civil::Weekday, tz::TimeZone};
+    use opentern_core::{bartime, calendar::Market};
+    let tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
+    let end = bartime::bar_closes(tf, t, &tz, Market::of(symbol), ext);
+    if !tf.is_intraday() && opentern_data::hub::london_days(symbol) {
+        // Its last day is still taking prices until London's midnight, but
+        // for Friday's.
+        let day = bartime::forex_day(end - 1);
+        let london = TimeZone::get("Europe/London").unwrap_or(TimeZone::UTC);
+        if bartime::date_of(day).weekday() != Weekday::Friday {
+            return bartime::midnight(day + 1, &london);
+        }
     }
-    let end = match tf.millis() {
-        Some(ms) if tf.is_intraday() => last.time + ms,
-        Some(ms) => calendar::last_close_in(m, last.time, last.time + ms).unwrap_or(last.time + ms),
-        // Months: the latest one is still running while the market is open.
-        None => return true,
-    };
-    now < end
+    end
+}
+
+/// When an alert that waits for the close takes the bar stamped `t` as closed
+/// if no newer one has come: its end, a minute for the closing print, and as
+/// long as the symbol's prices are late. (A daily bar with extended hours
+/// asked for goes on until those end.)
+pub(crate) fn settles_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i64 {
+    const PRINT: i64 = 60_000;
+    let late = opentern_data::hub::delayed_minutes(symbol).unwrap_or(0) as i64 * 60_000;
+    let after = if ext && !tf.is_intraday() { 4 * 3_600_000 } else { 0 };
+    bar_end(symbol, tf, t, ext) + after + PRINT + late
+}
+
+/// What's left of the bar stamped `t` (ms), for the countdown. None once it's
+/// over, unless the market trades right on: then the next bar is due, and
+/// the countdown waits for it at 00:00 (negative here), for a bar's length
+/// at most (a pair that stopped trading long ago has none).
+pub(crate) fn countdown_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64) -> Option<i64> {
+    use opentern_core::calendar::{self, Market, State};
+    let end = bar_end(symbol, tf, t, ext);
+    let m = Market::of(symbol);
+    let goes_on = || calendar::state(m, end) == State::Open || (ext && calendar::trading(m, end));
+    let left = end - now;
+    (left > 0 || (now - end < end - t && goes_on())).then_some(left)
 }
 
 /// The broker to show for a strategy study. Pine's latest state includes
@@ -258,12 +290,7 @@ impl App {
     /// result changed (never every frame), and the chart's trade marks.
     pub(crate) fn refresh_strategies(&mut self) {
         let py: u64 = self.scripts.iter().map(|r| r.out_seq).sum();
-        let forming = last_bar_forming(
-            &self.chart.symbol,
-            self.chart.tf,
-            &self.chart.bars,
-            self.chart.replay.is_some(),
-        );
+        let forming = self.chart.last_forming();
         let key = (self.chart.data_version, self.chart.changed, py, forming);
         if key == self.strategies.key {
             return;
@@ -1242,6 +1269,383 @@ fn properties(ui: &mut Ui, t: &Theme, run: &StrategyRun, bars: &[Bar], sym: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn at(s: &str) -> i64 {
+        s.parse::<jiff::Timestamp>().unwrap().as_millisecond()
+    }
+
+    /// What's left on the countdown of `id`'s bar stamped `bar`, in minutes.
+    fn left(id: &str, tf: &str, bar: &str, ext: bool, now: &str) -> Option<i64> {
+        let tf = Timeframe::parse(tf).unwrap();
+        countdown_at(&Symbol::bare(id), tf, at(bar), ext, at(now)).map(|ms| ms / 60_000)
+    }
+
+    /// Every case that's wrong, not the first one only.
+    fn all(cases: &[(Option<i64>, Option<i64>, &str)]) {
+        let wrong: Vec<_> = cases.iter().filter(|(got, want, _)| got != want).collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// Issue #171: ES1! on 1W showed 08:01:13 to go on Sunday 27 Dec 2026,
+    /// with the week over since Thursday (Christmas Eve, an early close).
+    #[test]
+    fn a_finished_candle_has_no_countdown() {
+        let (es, week) = ("CME_MINI:ES1!", "2026-12-21T00:00:00Z");
+        let (aapl, tcs) = ("NASDAQ:AAPL", "NSE:TCS");
+        all(&[
+            (left(es, "1W", week, false, "2026-12-27T15:58:47Z"), None, "issue #171"),
+            // Wednesday noon: to Thursday 13:15 New York.
+            (
+                left(es, "1W", week, false, "2026-12-23T17:00:00Z"),
+                Some(25 * 60 + 15),
+                "the week before Christmas",
+            ),
+            // In the daily break: over, and back at 18:00 with the next.
+            (
+                left(es, "1D", "2026-12-22T00:00:00Z", false, "2026-12-22T22:30:00Z"),
+                None,
+                "17:30",
+            ),
+            (
+                left(es, "1D", "2026-12-23T00:00:00Z", false, "2026-12-22T23:30:00Z"),
+                Some(22 * 60 + 30),
+                "18:30",
+            ),
+            (
+                left(es, "4h", "2026-12-22T20:00:00Z", false, "2026-12-22T21:00:00Z"),
+                Some(60),
+                "cut short at 17:00",
+            ),
+            // Stocks: the week ends Thursday at 13:00, a day at 16:00.
+            (
+                left(aapl, "1W", week, false, "2026-12-24T17:00:00Z"),
+                Some(60),
+                "early close",
+            ),
+            (left(aapl, "1W", week, false, "2026-12-24T18:30:00Z"), None, "after it"),
+            (
+                left(aapl, "1D", "2026-12-22T00:00:00Z", false, "2026-12-22T20:00:00Z"),
+                Some(60),
+                "15:00",
+            ),
+            (
+                left(aapl, "1D", "2026-12-22T00:00:00Z", false, "2026-12-22T21:30:00Z"),
+                None,
+                "16:30",
+            ),
+            (
+                left(aapl, "4h", "2026-12-22T18:30:00Z", false, "2026-12-22T20:00:00Z"),
+                Some(60),
+                "13:30's 4h",
+            ),
+            (
+                left(aapl, "1h", "2026-12-22T20:30:00Z", false, "2026-12-22T20:45:00Z"),
+                Some(15),
+                "the last half hour",
+            ),
+            (
+                left(aapl, "1h", "2026-12-22T20:30:00Z", false, "2026-12-22T21:15:00Z"),
+                None,
+                "shut, EXT off",
+            ),
+            // EXT on: 24h from 20:00 to 20:00, over once after hours are.
+            (
+                left(aapl, "24h", "2026-12-22T01:00:00Z", true, "2026-12-22T22:00:00Z"),
+                Some(180),
+                "24h, 17:00",
+            ),
+            (
+                left(aapl, "24h", "2026-12-22T09:00:00Z", true, "2026-12-22T22:00:00Z"),
+                Some(180),
+                "24h from 4:00",
+            ),
+            (
+                left(aapl, "24h", "2026-12-24T09:00:00Z", true, "2026-12-24T21:00:00Z"),
+                Some(60),
+                "early close + 4h",
+            ),
+            (
+                left(aapl, "24h", "2026-12-24T09:00:00Z", true, "2026-12-25T01:30:00Z"),
+                None,
+                "the holiday",
+            ),
+            // A month: December's last session is Thursday the 31st.
+            (
+                left(aapl, "1M", "2026-12-01T00:00:00Z", false, "2026-12-31T20:00:00Z"),
+                Some(60),
+                "month",
+            ),
+            (
+                left(aapl, "1M", "2026-12-01T00:00:00Z", false, "2026-12-31T22:00:00Z"),
+                None,
+                "month over",
+            ),
+            // India: Christmas Friday is a holiday; 15:30 India is 10:00 UTC.
+            (
+                left(tcs, "1W", week, false, "2026-12-24T09:00:00Z"),
+                Some(60),
+                "NSE week",
+            ),
+            (
+                left(tcs, "1W", week, false, "2026-12-25T06:00:00Z"),
+                None,
+                "NSE Christmas",
+            ),
+            (
+                left(tcs, "4h", "2026-12-22T07:45:00Z", false, "2026-12-22T09:00:00Z"),
+                Some(60),
+                "NSE 4h",
+            ),
+            (
+                left("BSE:TCS", "1D", "2026-12-22T00:00:00Z", false, "2026-12-22T11:00:00Z"),
+                None,
+                "BSE evening",
+            ),
+            // Tokyo stops for lunch, 11:30 to 12:30 (02:30 UTC).
+            (
+                left("TVC:NI225", "1h", "2026-12-22T02:00:00Z", false, "2026-12-22T02:10:00Z"),
+                Some(20),
+                "lunch",
+            ),
+            // Currencies: a week ends Friday 17:00 New York.
+            (
+                left(
+                    "OANDA:EURUSD",
+                    "1W",
+                    "2026-12-14T00:00:00Z",
+                    false,
+                    "2026-12-18T21:00:00Z",
+                ),
+                Some(60),
+                "pair",
+            ),
+            (
+                left(
+                    "OANDA:EURUSD",
+                    "1W",
+                    "2026-12-14T00:00:00Z",
+                    false,
+                    "2026-12-19T12:00:00Z",
+                ),
+                None,
+                "weekend",
+            ),
+            // Yahoo's days for pairs are London's, but Friday ends at 17:00.
+            (
+                left("FX:EURUSD", "1D", "2026-12-16T00:00:00Z", false, "2026-12-16T23:00:00Z"),
+                Some(60),
+                "London",
+            ),
+            (
+                left("FX:EURUSD", "1D", "2026-12-18T00:00:00Z", false, "2026-12-18T21:00:00Z"),
+                Some(60),
+                "Friday",
+            ),
+        ]);
+    }
+
+    /// The clocks changed on Sunday 1 Nov 2026 in New York (and on 25 Oct in
+    /// London): closes stay at the exchange's local time.
+    #[test]
+    fn countdowns_follow_the_clocks() {
+        let week = "2026-10-26T00:00:00Z";
+        all(&[
+            (
+                left("NASDAQ:AAPL", "1W", week, false, "2026-10-30T19:00:00Z"),
+                Some(60),
+                "EDT",
+            ),
+            (
+                left(
+                    "NASDAQ:AAPL",
+                    "1W",
+                    "2026-11-02T00:00:00Z",
+                    false,
+                    "2026-11-06T20:00:00Z",
+                ),
+                Some(60),
+                "EST",
+            ),
+            (
+                left("CME_MINI:ES1!", "1W", week, false, "2026-10-30T20:00:00Z"),
+                Some(60),
+                "futures, EDT",
+            ),
+            (
+                left(
+                    "CME_MINI:ES1!",
+                    "1D",
+                    "2026-11-02T00:00:00Z",
+                    false,
+                    "2026-11-01T23:00:00Z",
+                ),
+                Some(23 * 60),
+                "EST",
+            ),
+        ]);
+    }
+
+    /// Crypto never closes: to the bar's end, then 00:00 until the next one
+    /// is in, but not for a pair that stopped trading.
+    #[test]
+    fn crypto_counts_down_as_ever() {
+        let btc = "BINANCE:BTCUSDT";
+        all(&[
+            (
+                left(btc, "1W", "2026-12-21T00:00:00Z", false, "2026-12-27T16:00:00Z"),
+                Some(480),
+                "Sunday",
+            ),
+            (
+                left(btc, "1D", "2026-12-25T00:00:00Z", false, "2026-12-25T23:00:00Z"),
+                Some(60),
+                "Christmas",
+            ),
+            (
+                left(btc, "1h", "2026-12-25T10:00:00Z", false, "2026-12-25T11:01:00Z"),
+                Some(-1),
+                "next not in yet",
+            ),
+            (
+                left(btc, "1h", "2026-12-25T10:00:00Z", false, "2026-12-25T13:01:00Z"),
+                None,
+                "gone",
+            ),
+        ]);
+    }
+
+    /// "Once per bar close" has Friday's close on Friday (issue #171).
+    #[test]
+    fn a_close_settles_when_its_market_shuts() {
+        let settles = |id: &str, tf: &str, bar: &str, ext| {
+            let t = settles_at(&Symbol::bare(id), Timeframe::parse(tf).unwrap(), at(bar), ext);
+            jiff::Timestamp::from_millisecond(t).unwrap().to_string()
+        };
+        let (aapl, fri) = ("NASDAQ:AAPL", "2026-12-18T00:00:00Z");
+        assert_eq!(settles(aapl, "1D", fri, false), "2026-12-18T21:01:00Z");
+        assert_eq!(settles(aapl, "1D", fri, true), "2026-12-19T01:01:00Z");
+        assert_eq!(
+            settles(aapl, "1h", "2026-12-18T20:30:00Z", false),
+            "2026-12-18T21:01:00Z"
+        );
+        assert_eq!(
+            settles("BINANCE:BTCUSDT", "1h", "2026-12-18T20:00:00Z", false),
+            "2026-12-18T21:01:00Z"
+        );
+        let gold = Symbol {
+            kind: opentern_core::AssetKind::Commodity,
+            ..Symbol::bare("COMEX:GC1!")
+        };
+        let t = settles_at(&gold, Timeframe::parse("1D").unwrap(), at(fri), false);
+        let late = if opentern_data::hub::delayed_minutes(&gold).is_some() {
+            11
+        } else {
+            1
+        };
+        assert_eq!(t, at("2026-12-18T22:00:00Z") + late * 60_000);
+    }
+
+    /// Whether the newest candle can still change.
+    #[test]
+    fn a_candle_is_finished_when_its_market_is() {
+        let forming = |id: &str, tf: &str, bar: &str, ext: bool, now: &str| {
+            Some(i64::from(forming_at(
+                &Symbol::bare(id),
+                Timeframe::parse(tf).unwrap(),
+                at(bar),
+                ext,
+                at(now),
+            )))
+        };
+        let (yes, no) = (Some(1), Some(0));
+        let aapl = "NASDAQ:AAPL";
+        all(&[
+            (
+                forming(aapl, "5m", "2026-12-22T13:00:00Z", true, "2026-12-22T13:02:00Z"),
+                yes,
+                "pre-market",
+            ),
+            (
+                forming(aapl, "1h", "2026-12-22T22:00:00Z", true, "2026-12-22T22:30:00Z"),
+                yes,
+                "after hours",
+            ),
+            (
+                forming(aapl, "1h", "2026-12-22T20:30:00Z", false, "2026-12-22T21:10:00Z"),
+                no,
+                "closed, EXT off",
+            ),
+            (
+                forming(aapl, "1D", "2026-12-22T00:00:00Z", true, "2026-12-22T22:30:00Z"),
+                no,
+                "a day after 16:00",
+            ),
+            (
+                forming(aapl, "1W", "2026-12-14T00:00:00Z", false, "2026-12-16T03:00:00Z"),
+                yes,
+                "midweek, at night",
+            ),
+            (
+                forming(aapl, "1M", "2026-12-01T00:00:00Z", false, "2026-12-15T03:00:00Z"),
+                yes,
+                "a month, at night",
+            ),
+            (
+                forming(aapl, "1M", "2026-11-01T00:00:00Z", false, "2026-12-01T15:00:00Z"),
+                no,
+                "last month",
+            ),
+            (
+                forming("TVC:NI225", "1D", "2026-12-22T00:00:00Z", false, "2026-12-22T03:00:00Z"),
+                yes,
+                "over lunch",
+            ),
+            (
+                forming(
+                    "CME_MINI:ES1!",
+                    "1D",
+                    "2026-12-22T00:00:00Z",
+                    false,
+                    "2026-12-22T22:30:00Z",
+                ),
+                no,
+                "daily break",
+            ),
+            (
+                forming(
+                    "CME_MINI:ES1!",
+                    "1D",
+                    "2026-12-22T00:00:00Z",
+                    false,
+                    "2026-12-22T21:30:00Z",
+                ),
+                yes,
+                "16:30",
+            ),
+            (
+                forming(
+                    "CME_MINI:ES1!",
+                    "1W",
+                    "2026-12-21T00:00:00Z",
+                    false,
+                    "2026-12-27T23:30:00Z",
+                ),
+                no,
+                "Sunday evening",
+            ),
+            (
+                forming(
+                    "BINANCE:BTCUSDT",
+                    "1D",
+                    "2026-12-22T00:00:00Z",
+                    false,
+                    "2026-12-22T23:59:00Z",
+                ),
+                yes,
+                "crypto",
+            ),
+        ]);
+    }
 
     /// Headline cards (issue #67): second figures go where they fit, in
     /// order, after every label and value has its room.

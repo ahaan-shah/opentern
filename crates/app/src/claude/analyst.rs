@@ -327,7 +327,7 @@ impl App {
     }
 
     fn symbol_facts(&self, s: &Symbol) -> Value {
-        use opentern_core::calendar::{self, Market};
+        use opentern_core::calendar::Market;
         let market = Market::of(s);
         let now = jiff::Timestamp::now().as_millisecond();
         let session = crate::sessions::market_window(market, now).map(|(open, (o, c), next)| {
@@ -338,7 +338,6 @@ impl App {
                 "next_change": iso(next),
             })
         });
-        let _ = calendar::state;
         let on_chart = self.chart.symbol.id == s.id;
         let mut o = json!({
             "symbol": s.id,

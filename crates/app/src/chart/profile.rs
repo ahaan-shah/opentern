@@ -48,7 +48,7 @@ pub struct Need {
 fn per_bar(market: Market, chart: Timeframe, ms: i64) -> f64 {
     let (hours, week, month) = match market {
         Market::Crypto => (24.0, 7.0, 30.5),
-        Market::Forex | Market::Other => (24.0, 5.0, 22.0),
+        Market::Forex | Market::Futures(_) | Market::Other => (24.0, 5.0, 22.0),
         Market::Us => (6.5, 5.0, 21.0),
         Market::India => (6.25, 5.0, 21.0),
         Market::Exchange(_) => (8.5, 5.0, 21.0),

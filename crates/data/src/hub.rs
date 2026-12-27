@@ -1278,7 +1278,7 @@ pub(crate) fn day_starts(sym: &Symbol) -> resample::Day {
     match Market::of(sym) {
         Market::Crypto => resample::Day::Midnight,
         Market::Forex if opentern_core::bartime::forex_grid(sym.exchange(), sym.kind) => resample::Day::Forex,
-        Market::Forex => resample::Day::Futures,
+        Market::Forex | Market::Futures(_) => resample::Day::Futures,
         Market::Us => resample::Day::Us,
         _ => resample::Day::FirstBar,
     }
@@ -1333,6 +1333,12 @@ fn source_of(sym: &Symbol) -> String {
         (_, Some(m)) => format!("{:?}", c.source(m)).to_lowercase(),
         _ => "yahoo".into(),
     }
+}
+
+/// Whether `sym`'s days are London's, midnight to midnight: a pair's from
+/// Yahoo (OANDA's end at 17:00 New York, like TradingView's).
+pub fn london_days(sym: &Symbol) -> bool {
+    sym.exchange() == "FX" && source_of(sym) == "yahoo"
 }
 
 /// A pair's two latest daily bars, for its quote stream

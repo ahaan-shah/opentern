@@ -966,8 +966,7 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
     });
     // A stock's daily bar is done when its session closes, not at midnight.
     let now = jiff::Timestamp::now().as_millisecond();
-    let market = opentern_core::calendar::Market::of(symbol);
-    let forming = now < opentern_core::bartime::close_in(tf, last.time, &tz, market);
+    let forming = now < crate::strategy::bar_end(symbol, tf, last.time, false);
     let mut missing: Vec<Want> = Vec::new();
     for (k, job) in jobs.iter().enumerate().take(MAX_SCRIPTS) {
         let field = Field::Script(k as u8);
@@ -990,11 +989,10 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
                 };
                 let mut inst = Instance::with_factory(meta, &ins, script.factory());
                 let plot = if script.kind() != opentern_pine::Kind::Strategy {
-                    inst.recompute(bars, &sess, tf);
+                    inst.recompute_with_last(bars, &sess, tf, forming);
                     inst.out.plots.get(*plot).cloned().unwrap_or_default()
                 } else {
                     // As its Strategy Report has it.
-                    let forming = crate::strategy::last_bar_forming(symbol, tf, bars, false);
                     inst.recompute_with_last(bars, &sess, tf, forming);
                     let mut plot = inst.out.plots.get(*plot).cloned().unwrap_or_default();
                     // A strategy that hasn't run on the forming bar (it
@@ -3001,11 +2999,8 @@ mod tests {
         for (bars, is_forming, strategy_value) in [(&forming, true, 0.0), (&closed, false, 1.0)] {
             let result = measure(bars, tf, &sym("BINANCE:X", AssetKind::Crypto), &jobs).unwrap();
             assert_eq!(result.forming, is_forming);
-            assert_eq!(
-                result.values[&Field::Script(1)],
-                0.0,
-                "indicator keeps its existing behavior"
-            );
+            // An indicator is told too (issue #171; it never was).
+            assert_eq!(result.values[&Field::Script(1)], if is_forming { 0.0 } else { 1.0 });
             assert_eq!(result.values[&Field::Script(0)], strategy_value, "forming={is_forming}");
         }
     }
@@ -3182,7 +3177,7 @@ mod tests {
     /// Whether the last bar is done goes by its market's hours.
     #[test]
     fn a_stocks_daily_bar_is_done_when_its_session_closes() {
-        use opentern_core::{bartime::close_in, calendar::Market};
+        use crate::strategy::bar_end;
         let day = |d: &str| {
             let d: jiff::civil::Date = d.parse().unwrap();
             d.to_zoned(jiff::tz::TimeZone::UTC)
@@ -3191,10 +3186,9 @@ mod tests {
                 .as_millisecond()
         };
         let (d, tcs) = (Timeframe::parse("1D").unwrap(), sym("NSE:TCS", AssetKind::Stock));
-        let tz = jiff::tz::TimeZone::get(&tcs.timezone).unwrap();
         // Friday 18 Dec 2026: 15:30 in India is 10:00 UTC.
         let friday = day("2026-12-18");
-        assert_eq!(close_in(d, friday, &tz, Market::of(&tcs)), friday + 10 * 3_600_000);
+        assert_eq!(bar_end(&tcs, d, friday, false), friday + 10 * 3_600_000);
         // A month still under way isn't done.
         let this_month = jiff::Timestamp::now()
             .to_zoned(jiff::tz::TimeZone::UTC)
@@ -3368,10 +3362,22 @@ mod tests {
         d.wait(|a| a.screener.pending == 0);
         let sc = &d.app.screener;
         assert!(sc.rows.len() > 2);
-        let eth: Vec<f64> = sc.rows.iter().map(|r| r.get(Field::Script(0))).collect();
+        let row = |id: &str| sc.rows.iter().find(|r| r.symbol.id == id).unwrap();
+        let eth = row("BINANCE:ETHUSDT").bars.clone().unwrap();
         for r in &sc.rows {
             assert!(r.error.is_none(), "{:?}", r.error);
-            assert!(r.get(Field::Script(0)).is_finite() && r.get(Field::Script(0)) == eth[0]);
+            // A day that's still going reads ETH's price so far; one that's over
+            // (India's ends first) reads ETH's last day finished by then.
+            let last = r.bars.as_ref().unwrap().last().unwrap().time;
+            let end = crate::strategy::bar_end(&r.symbol, Timeframe::parse("1D").unwrap(), last, false);
+            let want = eth.iter().rfind(|b| r.forming || b.time + 86_400_000 <= end).unwrap();
+            assert_eq!(
+                r.get(Field::Script(0)),
+                want.close,
+                "{}, forming: {}",
+                r.symbol.id,
+                r.forming
+            );
             assert!(r.get(Field::Script(1)).is_finite(), "{}: 200 weeks", r.symbol.id);
         }
         assert!(sc.extra.held.is_empty());

@@ -1190,9 +1190,13 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   icons at the right edge; below, they're names, then icons when short of room. A click on the
   tab in front folds the panel to its icons (`Node::Stack::away`), one on any icon opens
   it, and a double-click fills the window, folded or not; a custom
-  desk's stacks do the same. The last open panel can't fold. **Only a panel on its own has
-  the fold button** (the maintainer, 23 Dec 2026): its first row leaves `desks.corner`
-  free for it.
+  desk's stacks do the same. The last open panel can't fold. **The fold button** is on a
+  panel on its own (its first row leaves `desks.corner` free for it) and, since 27 Dec 2026
+  (the maintainer; until then no tabs had it), at the right end of a row of tabs that folds
+  down or up: the bottom panel's, a dock moved below or above, and such a stack on a custom
+  desk (`App::row_side`). One click folds it at its own height or from the whole window; the
+  row stays with the button in the same place (`fold_end`), which opens it on its last tab at
+  its own height. Tabs at the sides, and the desk's main panel, don't have it.
 - **The chart toolbar has a row of its own under the title row** on TernDesk, 30 and 32
   points high. Putting it in the title row was tried and disliked (Dec 2026).
 - **On a desk of one's own the toolbar and the date ranges are in the charts' tile** (the

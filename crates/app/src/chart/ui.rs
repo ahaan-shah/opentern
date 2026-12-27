@@ -175,15 +175,14 @@ pub(super) struct PaneGeo {
 }
 
 /// What's left of the last bar, for the countdown by the last price: only
-/// while that bar is forming, or ended within a bar (the next one not in
-/// yet). A pair that stopped trading long ago has none (it sat at 00:00).
+/// while it can still change, or while the next one is due.
 fn countdown_left(chart: &Chart) -> Option<i64> {
     if !chart.style.countdown || chart.status != Status::Live || chart.style.kind.time_free() {
         return None;
     }
-    let (len, b) = (chart.tf.millis()?, chart.bars.last()?);
-    let left = b.time + len - jiff::Timestamp::now().as_millisecond();
-    (left > -len).then_some(left)
+    let b = chart.bars.last()?;
+    let now = jiff::Timestamp::now().as_millisecond();
+    crate::strategy::countdown_at(&chart.symbol, chart.tf, b.time, chart.shows_ext(), now)
 }
 
 /// How long until a countdown showing `left` ms (whole seconds, rounded

@@ -17,13 +17,43 @@ use std::path::PathBuf;
 
 /// What an alert sees now.
 pub enum Probe {
-    /// (value, level, bar time) for price, line, plot and move alerts.
-    Values(f64, f64, i64),
-    /// Script alerts: everything the script raised, and the forming bar's
-    /// time.
-    Script(Vec<Raised>, i64),
+    /// (value, level, bar) for price, line, plot and move alerts.
+    Values(f64, f64, OnBar),
+    /// Script alerts: everything the script raised, and the newest bar.
+    Script(Vec<Raised>, OnBar),
     /// Not known yet (no bars, or the study failed).
     Nothing,
+}
+
+/// The bar an alert's look is on.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct OnBar {
+    pub time: i64,
+    /// When nothing can change it any more (`strategy::bar_end`).
+    pub ends: i64,
+    /// When it counts as closed with no newer one in
+    /// (`strategy::settles_at`).
+    pub settles: i64,
+}
+
+impl OnBar {
+    pub fn of(symbol: &Symbol, tf: Timeframe, time: i64, ext: bool) -> OnBar {
+        OnBar {
+            time,
+            ends: crate::strategy::bar_end(symbol, tf, time, ext),
+            settles: crate::strategy::settles_at(symbol, tf, time, ext),
+        }
+    }
+
+    /// One that's over for nobody yet.
+    #[cfg(test)]
+    pub fn open(time: i64) -> OnBar {
+        OnBar {
+            time,
+            ends: i64::MAX,
+            settles: i64::MAX,
+        }
+    }
 }
 
 /// What a batch of events has brought a price of since the last look at the
@@ -122,8 +152,8 @@ struct Feed {
 impl Feed {
     /// Which of `bars` open a trading day (US stocks: with their night).
     fn day_starts(&self, bars: &[Bar]) -> Vec<bool> {
-        use opentern_core::calendar::{Market, evening};
-        opentern_series::study::sessions_from(bars, self.tf, &self.tz, evening(Market::of(&self.symbol)))
+        let market = opentern_core::calendar::Market::of(&self.symbol);
+        opentern_series::study::sessions_from(bars, self.tf, &self.tz, market)
     }
 }
 
@@ -514,6 +544,7 @@ impl Watcher {
         {
             (price, bucket) = x;
         }
+        let bucket = OnBar::of(&f.symbol, f.tf, bucket, f.ext);
         match &a.condition {
             Condition::Price { value, .. } => Probe::Values(price, *value, bucket),
             Condition::Line { .. } => match a.condition.line_price(now) {
@@ -589,8 +620,7 @@ impl Watcher {
         }
         let r = self.runs.get_mut(&rk)?;
         let inst = r.inst.as_mut()?;
-        let last_forming = !crate::strategy::is_pine_strategy(inst)
-            || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, false);
+        let last_forming = !inst.runs_elsewhere() || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, f.ext);
         // A whole-history run that's back: kept if the bars it ran on are
         // still there (then stepped over the ticks since, below).
         if let Some(job) = &r.job {
@@ -774,7 +804,7 @@ mod tests {
         // The cache's bars come first: the alert waits for the fresh ones.
         assert!(matches!(w.probe(&a, 0), Probe::Nothing));
         live(&mut w, session);
-        let Probe::Values(v, _, t) = w.probe(&a, 0) else {
+        let Probe::Values(v, _, OnBar { time: t, .. }) = w.probe(&a, 0) else {
             panic!("no value")
         };
         // SMA 9 of 131..139 (the default length) is 135.
@@ -985,8 +1015,9 @@ mod tests {
             Probe::Values(v, _, _) => v,
             _ => panic!("no value"),
         };
-        // Nineteen weeks at 2, the one so far at 5.
-        let w20 = (19.0 * 2.0 + 5.0) / 20.0;
+        // Twenty finished weeks at 2. The last hour is long over, so its week
+        // so far (at 5) doesn't count, as on every finished bar.
+        let w20 = 2.0;
         assert!((value(&mut w) - (7.0 + w20 * 1000.0)).abs() < 1e-6);
         // Nothing more to ask, until a minute is over; then only for ETH.
         ask(&mut w);

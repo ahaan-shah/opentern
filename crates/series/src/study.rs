@@ -7,6 +7,7 @@
 //! stepped on a clone of it, recomputed on every tick and thrown away.
 
 use crate::color::Rgba;
+use opentern_core::calendar::Market;
 use opentern_core::{Bar, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -1584,25 +1585,21 @@ impl Instance {
 /// Marks the first bar of each day in `tz` (every bar, for daily and longer
 /// intervals).
 pub fn sessions(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone) -> Vec<bool> {
-    sessions_from(bars, tf, tz, 0)
+    sessions_from(bars, tf, tz, Market::Other)
 }
 
-/// `sessions`, with days that begin `evening` ms before local midnight
-/// (`calendar::evening`: a US stock's night is the next day's).
-pub fn sessions_from(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, evening: i64) -> Vec<bool> {
+/// `sessions`, with `market`'s trading days (`bartime::trading_day`): a US
+/// stock's night is the next day's, and futures' and pairs' days begin the
+/// evening before.
+pub fn sessions_from(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, market: Market) -> Vec<bool> {
     if !tf.is_intraday() {
         return vec![true; bars.len()];
     }
-    let mut out = Vec::with_capacity(bars.len());
     let mut last = None;
-    for b in bars {
-        let day = jiff::Timestamp::from_millisecond(b.time.saturating_add(evening))
-            .map(|t| t.to_zoned(tz.clone()).date())
-            .ok();
-        out.push(day != last);
-        last = day;
-    }
-    out
+    bars.iter()
+        .map(|b| Some(opentern_core::bartime::trading_day(market, b.time, tz)))
+        .map(|day| day != std::mem::replace(&mut last, day))
+        .collect()
 }
 
 #[cfg(test)]
@@ -1634,12 +1631,26 @@ mod day_tests {
         })
         .collect();
         let tf = Timeframe::parse("1h").unwrap();
-        let evening = 4 * 3_600_000;
         assert_eq!(
-            sessions_from(&bars, tf, &tz, evening),
+            sessions_from(&bars, tf, &tz, Market::Us),
             [true, false, true, false, false],
             "20:00 New York is 01:00 UTC"
         );
         assert_eq!(sessions(&bars, tf, &tz), [true, false, false, true, false]);
+        // A future's from its 18:00 reopen (23:00 UTC), a pair's from 17:00
+        // whatever its own zone.
+        let es = Market::of(&opentern_core::Symbol::bare("CME_MINI:ES1!"));
+        let hours: Vec<Bar> = [21, 22, 23, 24, 29]
+            .map(|h| Bar {
+                time: ms("2026-12-22T00:00:00Z") + h * 3_600_000,
+                ..bars[0]
+            })
+            .to_vec();
+        assert_eq!(sessions_from(&hours, tf, &tz, es), [true, true, false, false, false]);
+        let utc = jiff::tz::TimeZone::UTC;
+        assert_eq!(
+            sessions_from(&hours, tf, &utc, Market::Forex),
+            [true, true, false, false, false]
+        );
     }
 }

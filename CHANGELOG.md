@@ -16,6 +16,7 @@
 - **The agent can pop a chart out over a desk that has none**, for a script or when you ask, work on it like any other, and put it away again. The desk stays as it was.
 - **The agent can tidy the Editor's tabs:** it sees which files are open, switches between them and closes the ones it no longer needs. A file with unsaved changes stays open until you've said what to do with it.
 - **A chart in its own window has the chart toolbar and date ranges** its desk has, for that chart alone. Right-click a bar or the chart to take one off or put it back; it's remembered with the window. Windows you already have stay as they are until you add them.
+- **A button to collapse the bottom panel**, at the right end of its tabs. One click collapses it, at its usual height or filling the window, and one more opens it again.
 
 ### Changed
 - **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
@@ -29,6 +30,13 @@
 - **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
 
 ### Fixed
+- **A new day on futures and currencies starts in the evening** on intraday charts (issue #171): 18:00 New York on ES, 17:00 on EURUSD, as on TradingView. Session VWAP and everything else that restarts daily did so at midnight.
+- **"Once per bar close" alerts fire at the close** (issue #171), about a minute after it so the closing price is in. On a daily candle, Friday's alert came on Monday morning, with the first price of the next candle. In the app and in the background, for price, indicator and script alerts.
+- **`barstate.isconfirmed` is true on the last candle of a closed market** (issue #171), and `is_forming` false in Luau, JavaScript and TypeScript. An indicator that waits for the close drew Friday's signal only when Monday's first candle came. A weekly value it asks for is the last finished week's there too, as on every finished candle.
+- **Strategies know when the last candle is finished** (issue #171). With extended hours on, a pre-market or after-hours candle counted as closed while it still moved, so a strategy that trades at the close could trade halfway through it. So did a week or month at night, and a day over Tokyo's lunch. Futures' and currencies' days counted as open until midnight.
+- **Scripts know when futures and currency candles really start and end** (issue #171). `time` and `time_close` of a day or week go by the session, as on TradingView: Tuesday on ES opens Monday 18:00 New York and closes 17:00. A daily value asked for on a shorter chart is final with the day's last candle, not the next day's first. With extended hours on, candles that run past 16:00 end when they do, and `2D` or `3D` in a script has the same days as the chart.
+- **The countdown stops when the candle does** (issue #171). A week on ES showed 8 hours to go on Sunday with the market shut since Thursday. It now runs to the last moment the candle can change: the close, an early close, the last day before a holiday, or the end of extended hours. After that there is none until the next candle. Months have a countdown too. Thanks to JakeHPark.
+- **Futures have their own trading hours** (issue #171): the daily break, holidays and early closes, and the shorter days of grains, livestock and softs. The market dot said open through all of them.
 - **Side panels open and close smoothly**, and so do the bottom panel, the Editor's file list and folded panels on your own desks. Notes and chats beside them no longer stutter or jump, and a note stays at the words you were reading.
 - **Only the chat under your pointer is highlighted** in the agent's Chats list. The open chat and the last one you passed stayed lit, with broken corners.
 - **The agent no longer mixes up layouts with the same name on two desks** (issue #169). Asked to delete, rename or open "Layout 1", it could take the one of another desk. A layout that a workspace on any desk has open can't be deleted now, from the menu either.
