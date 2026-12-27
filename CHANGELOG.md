@@ -15,6 +15,7 @@
 - **The agent sees your charts wherever they are:** behind another tab, collapsed, or not on the desk at all. Its pictures are of the chart, and nothing on your desk moves for them.
 - **The agent can pop a chart out over a desk that has none**, for a script or when you ask, work on it like any other, and put it away again. The desk stays as it was.
 - **The agent can tidy the Editor's tabs:** it sees which files are open, switches between them and closes the ones it no longer needs. A file with unsaved changes stays open until you've said what to do with it.
+- **A chart in its own window has the chart toolbar and date ranges** its desk has, for that chart alone. Right-click a bar or the chart to take one off or put it back; it's remembered with the window. Windows you already have stay as they are until you add them.
 
 ### Changed
 - **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
@@ -25,8 +26,11 @@
 - **The agent's chat stays with you** when you go to another workspace or desk, new ones too, with what's typed in its box. It used to change to the chat that workspace had open. A new chat starts when you ask for one.
 - **"Steered."** instead of "Stopped." in the agent's chat when you interrupt it with `Ctrl Enter` to send your message at once.
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
+- **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
 
 ### Fixed
+- **Side panels open and close smoothly**, and so do the bottom panel, the Editor's file list and folded panels on your own desks. Notes and chats beside them no longer stutter or jump, and a note stays at the words you were reading.
+- **Only the chat under your pointer is highlighted** in the agent's Chats list. The open chat and the last one you passed stayed lit, with broken corners.
 - **The agent no longer mixes up layouts with the same name on two desks** (issue #169). Asked to delete, rename or open "Layout 1", it could take the one of another desk. A layout that a workspace on any desk has open can't be deleted now, from the menu either.
 - **A deleted layout can't come back over a new one** (issue #169): reopening a workspace closed with it could save its old charts over the layout made next.
 - **The agent says a desk is deleted only once it is** (issue #169).

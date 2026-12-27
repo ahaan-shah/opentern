@@ -2400,3 +2400,180 @@ fn a_chart_out_of_sight_is_left_alone() {
     assert!(undone(&d));
     assert_eq!(d.app.panics, 0);
 }
+
+/// The chart toolbar and the date ranges are part of the charts' panel.
+mod bars {
+    use super::*;
+    use crate::desk::tree::{LAST, Place, Side};
+
+    const BARS: [Piece; 2] = [Piece::ChartBar, Piece::RangeBar];
+
+    fn told(d: &mut Driver, p: Piece) -> bool {
+        let what = match p {
+            Piece::RangeBar => "Add a chart to have the date ranges",
+            _ => "Add a chart to have the chart toolbar",
+        };
+        d.texts().iter().any(|t| t == what)
+    }
+
+    fn has(all: &[Piece]) -> [bool; 2] {
+        BARS.map(|b| all.contains(&b))
+    }
+
+    #[test]
+    fn a_desk_without_charts_takes_neither_and_says_why() {
+        for (k, bar) in BARS.into_iter().enumerate() {
+            // Making a desk: a click in the tray, and a drag from it.
+            let mut d = blank(&format!("bars-tray-{k}"));
+            pull(&mut d, WATCH, 0.5, 0.5);
+            let at = chip(&mut d, bar);
+            d.click(at);
+            settle(&mut d, 3);
+            assert_eq!(built(&d), [WATCH]);
+            assert!(told(&mut d, bar), "{bar:?}: a click");
+            let mut d = blank(&format!("bars-drag-{k}"));
+            pull(&mut d, bar, 0.5, 0.1);
+            assert!(built(&d).is_empty());
+            assert!(told(&mut d, bar), "{bar:?}: a drag");
+            // And nothing to undo.
+            pull(&mut d, WATCH, 0.5, 0.5);
+            d.key(Key::Z, Modifiers::COMMAND);
+            settle(&mut d, 5);
+            assert!(built(&d).is_empty());
+
+            // On a desk in use, from the Panels menu.
+            let mut d = plain(&format!("bars-menu-{k}"), &[WATCH]);
+            let was = d.app.desk_tree().cloned();
+            d.app.open_missing(bar);
+            d.app.open_missing(bar);
+            settle(&mut d, 3);
+            assert_eq!(d.app.desk_tree().cloned(), was);
+            let said = d.texts().iter().filter(|t| t.starts_with("Add a chart")).count();
+            assert!(told(&mut d, bar) && said == 1, "{bar:?}: {said} cards");
+        }
+    }
+
+    #[test]
+    fn they_come_and_go_with_the_charts() {
+        let mut d = blank("bars-with");
+        pull(&mut d, WATCH, 0.5, 0.5);
+        let at = chip(&mut d, Piece::Charts);
+        d.click(at);
+        settle(&mut d, 30);
+        assert_eq!(has(&built(&d)), [true, true], "with the charts");
+        // Without one of them, which stays off whatever else is done.
+        let at = chip(&mut d, Piece::RangeBar);
+        d.click(at);
+        settle(&mut d, 30);
+        assert_eq!(has(&built(&d)), [true, false]);
+        pull(&mut d, EDITOR, 0.5, 0.95);
+        assert_eq!(has(&built(&d)), [true, false], "a panel added");
+        let whole = built(&d);
+        // The charts moved: with what they had.
+        let r = tile_in(&d, Piece::Charts);
+        let floor = wall(&d);
+        d.drag(r.center(), pos2(floor.right() - 4.0, floor.center().y));
+        settle(&mut d, 40);
+        assert_eq!(has(&built(&d)), [true, false], "moved");
+        assert_eq!(built(&d).len(), whole.len());
+        // Off the desk: the bar too, and one undo has both back.
+        let before = built(&d);
+        let at = chip(&mut d, Piece::Charts);
+        d.click(at);
+        settle(&mut d, 30);
+        assert!(!built(&d).contains(&Piece::Charts) && has(&built(&d)) == [false, false]);
+        d.key(Key::Z, Modifiers::COMMAND);
+        settle(&mut d, 5);
+        assert_eq!(built(&d), before);
+        // The same by dragging them off.
+        let r = tile_in(&d, Piece::Charts);
+        d.drag(r.center(), pos2(d.screen.x / 2.0, d.screen.y - 6.0));
+        settle(&mut d, 30);
+        assert!(!built(&d).contains(&Piece::Charts) && has(&built(&d)) == [false, false]);
+        d.key(Key::Z, Modifiers::COMMAND);
+        settle(&mut d, 5);
+        assert_eq!(built(&d), before);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Where `p` is in the desk being made.
+    fn tile_in(d: &Driver, p: Piece) -> Rect {
+        let b = d.app.desks.build.as_ref().unwrap();
+        b.shown_at(p).unwrap_or_else(|| panic!("no {p:?}"))
+    }
+
+    #[test]
+    fn a_tab_or_a_folded_panel_is_still_on_the_desk() {
+        let mut n = Node::one(EDITOR);
+        n.put(Piece::Charts, &Place::Into(Vec::new(), LAST));
+        n.bring(EDITOR);
+        n.put(WATCH, &Place::Beside(Vec::new(), Side::Right));
+        assert!(BARS.iter().all(|b| n.takes(*b)));
+        n.fold(Piece::Charts, true);
+        assert!(BARS.iter().all(|b| n.takes(*b)));
+        let mut d = plain("bars-behind", &[WATCH]);
+        d.app.add_desk("Behind", n);
+        settle(&mut d, 5);
+        d.app.open_missing(Piece::RangeBar);
+        assert!(d.app.on_desk(Piece::RangeBar));
+        // On a desk in use they go together too, and moving a panel brings
+        // nothing back.
+        d.app.take_off(Piece::RangeBar);
+        assert!(!d.app.on_desk(Piece::RangeBar));
+        d.app.put_on_desk(AGENT, None);
+        assert!(!d.app.on_desk(Piece::RangeBar));
+        d.app.put_on_desk(Piece::ChartBar, None);
+        d.app.take_off(Piece::Charts);
+        assert!(!d.app.on_desk(Piece::ChartBar) && d.app.on_desk(EDITOR));
+    }
+
+    #[test]
+    fn a_saved_desk_with_only_the_bars_opens_without_them() {
+        let mut d = plain("bars-old", &[WATCH]);
+        // As a version before this one saved it.
+        let k = d.app.desks.current;
+        d.app.desks.list[k].tree = Some(Node::split(
+            false,
+            vec![
+                (0.0, Node::Bar(Piece::ChartBar)),
+                (0.5, Node::one(WATCH)),
+                (0.5, Node::one(EDITOR)),
+                (0.0, Node::Bar(Piece::RangeBar)),
+            ],
+        ));
+        d.app.save_desks();
+        let read = crate::desk::Desks::load(&d.app.store);
+        assert_eq!(read.current, k);
+        let n = read.list[k].tree.clone().unwrap();
+        assert_eq!(n.pieces(), [WATCH, EDITOR]);
+        // No strip where they were: the panels have all of it.
+        let (tiles, _) = n.lay(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 800.0)));
+        let all = tiles.iter().fold(Rect::NOTHING, |r, t| r.union(t.rect));
+        assert!(tiles.len() == 2 && all.height() > 785.0, "{all:?}");
+    }
+
+    #[test]
+    fn the_agent_is_told_what_it_takes() {
+        use serde_json::json;
+        let mut d = plain("bars-agent", &[AGENT]);
+        for (name, bar) in [("chart toolbar", BARS[0]), ("date ranges", BARS[1])] {
+            let e = d.app.desk_add(&json!({"panel": name})).unwrap_err();
+            assert!(e.contains(bar.title()) && e.contains("add Charts first"), "{e}");
+            assert!(!d.app.on_desk(bar));
+            let n = d.app.desks.list.len();
+            let e = d.app.desk_new(0, &json!({"name": "X", "panels": ["news", name]}));
+            assert!(e.unwrap_err().contains("add Charts first"));
+            assert_eq!(d.app.desks.list.len(), n);
+        }
+        // In any order.
+        let made = d
+            .app
+            .desk_new(0, &json!({"name": "Y", "panels": ["date ranges", "news", "charts"]}));
+        assert!(made.is_ok(), "{made:?}");
+        assert!([Piece::Charts, BARS[0], BARS[1]].iter().all(|p| d.app.on_desk(*p)));
+        d.app.desk_remove(&json!({"panel": "charts"})).unwrap();
+        assert!(BARS.iter().all(|b| !d.app.on_desk(*b)));
+        d.app.desk_add(&json!({"panel": "charts"})).unwrap();
+        assert!(BARS.iter().all(|b| d.app.on_desk(*b)));
+    }
+}

@@ -367,6 +367,12 @@ msgstr "Horizontal"
 msgid "Active"
 msgstr "Active"
 
+msgid "Add a chart to have the chart toolbar"
+msgstr "Ajoutez un graphique pour avoir la barre du graphique"
+
+msgid "Add a chart to have the date ranges"
+msgstr "Ajoutez un graphique pour avoir les plages de dates"
+
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "Ajoutez d'abord une stratégie au graphique. Une stratégie est un script qui commence par strategy(…)."
 

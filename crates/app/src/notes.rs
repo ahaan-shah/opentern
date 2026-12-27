@@ -72,6 +72,17 @@ impl App {
         self.push_note(n);
     }
 
+    /// `notify`, unless the same is still up: then that stays longer.
+    pub(crate) fn notify_once(&mut self, icon: &'static str, title: &str) {
+        if let Some(x) = self.notes.toasts.iter_mut().find(|x| x.note.title == title) {
+            // (Not faded in again.)
+            let now = Instant::now();
+            x.born = now.checked_sub(std::time::Duration::from_millis(200)).unwrap_or(now);
+            return;
+        }
+        self.notify(icon, title, "", None);
+    }
+
     /// The update that waits: a click on its card makes the update pill
     /// pulse, so it's easy to find.
     pub fn notify_update(&mut self, title: &str, body: &str) {

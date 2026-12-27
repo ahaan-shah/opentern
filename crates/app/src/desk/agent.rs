@@ -157,6 +157,14 @@ fn found(tree: &Node, word: &str) -> Result<Piece, String> {
     }
 }
 
+/// Why `p` can't go on a desk without charts.
+fn needs_charts(p: Piece) -> String {
+    format!(
+        "{} is part of the charts' panel, so it goes only on a desk that has Charts: add Charts first (it brings the chart toolbar and the date ranges).",
+        p.title()
+    )
+}
+
 /// The place that comes to on `tree` for `p`.
 fn place_on(tree: &Node, p: Piece, spot: Option<Spot>, beside: Option<Piece>) -> Result<Place, String> {
     if p.is_bar() {
@@ -694,7 +702,7 @@ impl App {
     }
 
     /// `add` and `move`: a panel that's on the desk already moves.
-    fn desk_add(&mut self, a: &Value) -> Result<String, String> {
+    pub(super) fn desk_add(&mut self, a: &Value) -> Result<String, String> {
         let k = self.desk_named(a)?;
         let name = self.desks.list[k].title();
         let tree = self.tree_of(k);
@@ -741,6 +749,9 @@ impl App {
             let new = moved(&tree, &pieces, spot, beside)?;
             self.arrange_desk(k, new);
         } else {
+            if !tree.takes(p) {
+                return Err(needs_charts(p));
+            }
             let place = place_on(&tree, p, spot, beside)?;
             let mut new = tree.clone();
             new.place(Node::fresh(p, Some(&tree)), &place);
@@ -759,7 +770,7 @@ impl App {
         Ok(format!("{name} now: {}.", brief(&self.tree_of(k))))
     }
 
-    fn desk_remove(&mut self, a: &Value) -> Result<String, String> {
+    pub(super) fn desk_remove(&mut self, a: &Value) -> Result<String, String> {
         let k = self.desk_named(a)?;
         let name = self.desks.list[k].title();
         if self.desks.list[k].tree.is_none() {
@@ -930,7 +941,7 @@ impl App {
         )
     }
 
-    fn desk_new(&mut self, chat: u64, a: &Value) -> Result<String, String> {
+    pub(super) fn desk_new(&mut self, chat: u64, a: &Value) -> Result<String, String> {
         let mut tree: Option<Node> = None;
         let all = a.get("panels").and_then(Value::as_array).cloned().unwrap_or_default();
         let mut sizes = Vec::new();
@@ -959,6 +970,11 @@ impl App {
             if let Some(s) = share_of(&one)? {
                 sizes.push((p, spot, s));
             }
+        }
+        // (Named in any order: the bars may come before the charts.)
+        let lone = |n: &Node| n.pieces().into_iter().find(|p| !n.takes(*p));
+        if let Some(p) = tree.as_ref().and_then(lone) {
+            return Err(needs_charts(p));
         }
         let tree = tree.and_then(|n| n.tidy(false)).filter(Node::has_panel);
         let tree = tree.map(Node::gathered);

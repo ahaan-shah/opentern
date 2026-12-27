@@ -138,6 +138,11 @@ impl Builder {
     pub(super) fn tree(&self) -> Option<&Node> {
         self.tree.as_ref()
     }
+
+    /// Where the panel with `p` is.
+    pub(super) fn shown_at(&self, p: Piece) -> Option<Rect> {
+        self.shown.get(&p).map(Spring::rect)
+    }
 }
 
 /// What a tile's rect is kept under: a stack goes by its first piece.
@@ -819,6 +824,11 @@ impl App {
         if b.kept.is_some() {
             return;
         }
+        // The charts' own bars need charts.
+        let lone = |p: Piece| p.of_charts() && b.tree.as_ref().is_none_or(|n| !n.takes(p));
+        if let Some(p) = put.map(|(p, _)| p).or(take.map(|(p, _)| p)).filter(|p| lone(*p)) {
+            return self.bar_needs_charts(p);
+        }
         if let Some((p, on)) = put {
             b.undo.push(b.tree.clone());
             if on {
@@ -917,6 +927,8 @@ fn with_held(h: &Held, main: bool) -> Option<Node> {
             n.place(h.load.clone(), place);
             n.tidy(true).map(|n| if main { n } else { n.gathered() })
         }
+        // (The charts gone, their bars go too.)
+        None if h.load.has(Piece::Charts) && !main => h.base.as_ref().and_then(|n| n.dropped(Piece::Charts)),
         None => h.base.clone(),
     }
 }

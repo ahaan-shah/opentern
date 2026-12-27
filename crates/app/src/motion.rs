@@ -87,9 +87,62 @@ pub fn tween(ctx: &Context, id: Id, target: f32, dur: f32) -> f32 {
 /// opens, folds or makes room with them (`glide`, `widgets::unfold`).
 pub const GLIDE: f32 = 0.24;
 
-/// `toggle` with the tiles' motion: 0 folded, 1 open.
+/// The tiles' curve: off gently (with `ease_out` a fifth of the way was gone
+/// in the first frame), quick, and a long soft landing.
+pub fn ease_glide(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3) * (1.0 + 3.0 * t)
+}
+
+/// How far a glide has come, 0 to 1 (`ease_glide` it), a frame at a time: a
+/// frame that took long holds it up, it doesn't leap over what was missed.
+#[derive(Clone, Copy, Debug)]
+pub struct Pace {
+    k: f32,
+    seen: f64,
+}
+
+impl Pace {
+    /// The most one frame moves it by: a frame at 30 a second.
+    const STEP: f64 = 1.0 / 30.0;
+    /// Not drawn for so long, it's there.
+    const GONE: f64 = 0.5;
+
+    pub fn new(now: f64) -> Pace {
+        Pace { k: 0.0, seen: now }
+    }
+
+    pub fn step(&mut self, now: f64) -> f32 {
+        let dt = (now - self.seen).max(0.0);
+        self.seen = now;
+        self.k = match dt > Self::GONE {
+            true => 1.0,
+            false => (self.k + (dt.min(Self::STEP) as f32) / GLIDE).min(1.0),
+        };
+        self.k
+    }
+}
+
+/// `toggle` with the tiles' motion: 0 folded, 1 open. Turned round on its
+/// way, it goes back from where it is.
 pub fn glide(ctx: &Context, id: Id, on: bool) -> f32 {
-    tween(ctx, id, if on { 1.0 } else { 0.0 }, GLIDE)
+    let (now, id) = (ctx.input(|i| i.time), key(ctx, id));
+    let to = if on { 1.0 } else { 0.0 };
+    let was: Option<(f32, f32, Pace)> = ctx.data(|d| d.get_temp(id));
+    let there = Pace { k: 1.0, seen: now };
+    let (mut from, mut goal, mut pace) = was.unwrap_or((to, to, there));
+    let k = pace.step(now);
+    let mut value = lerp(from, goal, ease_glide(k));
+    if goal != to {
+        (from, goal, pace) = (value, to, Pace::new(now));
+    } else if k >= 1.0 {
+        value = to;
+    }
+    if value != to {
+        ctx.request_repaint();
+    }
+    ctx.data_mut(|d| d.insert_temp(id, (from, goal, pace)));
+    value
 }
 
 /// Where a tween is kept. Windows share egui's memory, and the same thing
@@ -147,7 +200,10 @@ fn tween_eased(ctx: &Context, id: Id, target: f32, dur: f32, ease: fn(f32) -> f3
 /// to the target (for changes made out of sight).
 pub fn snap(ctx: &Context, id: Id) {
     let id = key(ctx, id);
-    ctx.data_mut(|d| d.remove::<Tween>(id));
+    ctx.data_mut(|d| {
+        d.remove::<Tween>(id);
+        d.remove::<(f32, f32, Pace)>(id);
+    });
 }
 
 /// Like [`tween`] but starts from `from` the first time it's seen — used for

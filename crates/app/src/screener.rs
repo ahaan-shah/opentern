@@ -1061,7 +1061,7 @@ impl Rows {
 
     /// How open row `k` is, with the tiles' glide.
     fn open(&self, k: usize, now: f64) -> f32 {
-        let done = |at: f64| crate::motion::ease_out(((now - at) as f32 / crate::motion::GLIDE).clamp(0.0, 1.0));
+        let done = |at: f64| crate::motion::ease_glide((now - at) as f32 / crate::motion::GLIDE);
         match (self.going, self.coming) {
             (Some((g, at)), _) if g == k => 1.0 - done(at),
             // Never quite shut: it's measured as it's first drawn.

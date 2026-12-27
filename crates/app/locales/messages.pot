@@ -367,6 +367,12 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
+msgid "Add a chart to have the chart toolbar"
+msgstr ""
+
+msgid "Add a chart to have the date ranges"
+msgstr ""
+
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr ""
 

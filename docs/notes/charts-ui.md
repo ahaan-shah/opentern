@@ -945,6 +945,16 @@ runs `shortcuts` and the drawing bar for its chart. Saved in
 viewports are drawn in the root's frame: with the main window minimized
 (Windows, macOS) they wait. `OPENTERN_STILL=window` opens one.
 
+**Its bars** (27 Dec 2026, the maintainer: "cant they go with it?"): a window opens with
+whichever of the chart toolbar and date ranges its desk has, over and under the chart, and
+the desk keeps its own. They're `top_bar` and `range_bar` themselves, run on the window's
+slot (`App::window_bar`); `Multi::own_bar` says whose is being drawn, so ids are apart
+(`bar_id`) and what belongs to the desk is left out: the layout menu, the multi-chart menu
+and the button that hides the drawing tools. Its camera pictures its own chart. A
+right-click on a bar's empty part, or on the window's chart, takes either off and puts it
+back. Kept in `WindowState::bars`; windows saved before have neither. The clock's timezone
+is every chart's, there as everywhere.
+
 ## Red up, green down (Dec 2026, from pull request #60)
 - Settings → Chart, and Chart settings' Symbol tab under Color bars based on
   previous close (`chart_settings.rs::direction_settings`; it sat in General
@@ -1162,6 +1172,20 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
 - **What's in a gliding tile** (`dock.rs` `Drawn::body`) has its full size from the start
   only while the panel opens; one that's open already follows its edges both ways. (Growing,
   a chart was laid out at its new width at once, and jumped when a panel beside it closed.)
+- **A glide's frames are cheap and even** (27 Dec 2026, the sidebar felt choppy). Two causes:
+  the curve covered a third of the way in the first frames, and everything with text beside
+  the panel was wrapped again at each new width (23–32 ms a frame for a long note).
+  `motion::ease_glide` starts gently, and `motion::Pace` counts at most 1/30 s per frame, so
+  a slow frame holds the glide up instead of skipping part of it; turned round half way it
+  goes on from where it is. While its tile glides a panel finds how much wider or taller it
+  will be in `Desks::settled`: **anything that wraps text or lays out many rows is laid out
+  once for that size**, then only moved (`editor/live.rs` `Kept` and `Column`, `claude/mod.rs`
+  `Heights`). A note also wraps only the lines in sight until it's still, and keeps the words
+  at its top where they are; the last two widths are kept, so there and back costs nothing.
+  Kept text goes when egui makes its fonts anew (`theme::fonts_made`). No disk or database
+  read per frame (`App::list_files`). Tests in `desk/glide_tests.rs` count the layouts;
+  `glide_frame_times` there measures (its command is above it). Stills `desk:closing` and
+  `desk:opening` stop one part way.
 - **Docks** (`dock.rs`): a stack's tabs. Beside the charts (upright) they're a strip of
   icons at the right edge; below, they're names, then icons when short of room. A click on the
   tab in front folds the panel to its icons (`Node::Stack::away`), one on any icon opens
@@ -1191,6 +1215,12 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
 - **The builder** (`build.rs`) works on a copy of the tree; Enter saves, Esc drops it.
   Middle of a panel or its tabs = another tab, near an edge = beside it. The charts bring
   the toolbar and date ranges with them; either can be taken off.
+- **The chart toolbar and date ranges need the charts** (the maintainer, 27 Dec 2026):
+  `Node::takes` is the one rule, and `Node::gathered` takes them out of any tree without
+  charts, so taking the charts off takes them too and an old file opens without them.
+  Charts behind a tab or folded count; a chart only in its own window doesn't. Adding one
+  without charts changes nothing and says so (`App::bar_needs_charts`); the agent's
+  `desk_add` and `desk_new` say it in their answer. The drawing tools bring the charts instead.
 - **A panel that isn't on the desk** still opens when something asks for it (a shortcut,
   an alert, the agent): as a drawer over the desk, resizable, with "Add to desk".
 - **The chart over a desk without one** (`glance.rs`, the maintainer, 23 Dec 2026): Run

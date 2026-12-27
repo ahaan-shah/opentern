@@ -293,11 +293,11 @@ impl App {
             ui.set_width(220.0);
             ui.spacing_mut().item_spacing.y = 1.0;
             if w::menu_item(ui, t, Some(ph::DOWNLOAD_SIMPLE), tr("Download image"), "", false).clicked() {
-                self.take_snapshot(crate::snapshot::Snap::Save);
+                self.bar_snapshot(crate::snapshot::Snap::Save);
                 ui.close();
             }
             if w::menu_item(ui, t, Some(ph::COPY), tr("Copy image"), "", false).clicked() {
-                self.take_snapshot(crate::snapshot::Snap::Copy);
+                self.bar_snapshot(crate::snapshot::Snap::Copy);
                 ui.close();
             }
             if w::menu_item(ui, t, Some(ph::FOLDER_OPEN), tr("Open snapshots folder"), "", false).clicked() {
@@ -307,6 +307,10 @@ impl App {
                 ui.close();
             }
         });
+        // A chart in its own window has no grid, and the layout is the desk's.
+        if self.multi.own_bar.is_some() {
+            return;
+        }
         // The layout's name with a caret, as on TradingView; a folder
         // icon when the bar is short of room.
         let name = elide(&self.layout_name, 18);
@@ -332,6 +336,22 @@ impl App {
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| self.grid_menu(ui, t));
+    }
+
+    /// A picture of the charts, or of the one whose window's bar this is.
+    fn bar_snapshot(&mut self, kind: crate::snapshot::Snap) {
+        match self.multi.own_bar {
+            Some(_) => self.snapshot_charts(kind),
+            None => self.take_snapshot(kind),
+        }
+    }
+
+    /// The id of something in the chart toolbar: a chart window's has its own.
+    fn bar_id(&self, name: &'static str) -> Id {
+        match self.multi.own_bar {
+            Some(key) => Id::new((name, key)),
+            None => Id::new(name),
+        }
     }
 
     /// The app's own buttons, in the title row before the window's: the
@@ -396,7 +416,7 @@ impl App {
                 // the current one go first (styles, then intervals, from the
                 // right), then the tools one by one from the right, down to
                 // the ticker and the interval. Tools that went are under "…".
-                let widths_id = Id::new("top-bar-widths");
+                let widths_id = self.bar_id("top-bar-widths");
                 let mut widths: std::collections::HashMap<String, f32> =
                     ui.data(|d| d.get_temp(widths_id)).unwrap_or_default();
                 let intervals = self.intervals();
@@ -491,7 +511,7 @@ impl App {
                         .filter(|(_, on)| **on)
                         .map(|((k, _), _)| k.clone())
                         .collect();
-                    ui.data_mut(|d| d.insert_temp(Id::new("top-bar-shown"), keys));
+                    ui.data_mut(|d| d.insert_temp(self.bar_id("top-bar-shown"), keys));
                 }
                 let show = |k: &str| plan.iter().zip(&shown).any(|((key, _), on)| *on && key == k);
                 let group_shown = |g: &[&str]| plan.iter().zip(&shown).any(|((k, _), on)| *on && in_group(k, g));
@@ -545,7 +565,7 @@ impl App {
                 });
                 // The chart's own controls stand down while the overview
                 // shows (search stays: picking a symbol opens its chart).
-                if self.overview_open() {
+                if self.overview_open() && self.multi.own_bar.is_none() {
                     ui.disable();
                 }
                 if show("compare") {
@@ -720,7 +740,7 @@ impl App {
     /// The toolbar's tools there's no room for, under one button.
     fn more_tools(&mut self, ui: &mut Ui, t: &Theme, more: &[&str]) {
         let resp = w::bar_square(ui, t, ph::DOTS_THREE, tr("More"), false);
-        let id = Id::new("more-tools");
+        let id = self.bar_id("more-tools");
         // Which of its lists is open in its place, if any.
         let list_id = id.with("list");
         self.still_open(ui, &resp, "more");
@@ -790,7 +810,7 @@ impl App {
         let resp = w::bar_button(ui, t, Some(ph::CARET_DOWN), "", tr("Intervals"), false);
         // A fixed id: starring or unstarring changes the buttons before
         // this one, and the menu must stay open (as the bars style menu).
-        let menu_id = Id::new("interval-menu");
+        let menu_id = self.bar_id("interval-menu");
         if self.still_menu.as_deref() == Some("interval") {
             self.still_menu = None;
             egui::Popup::open_id(ui.ctx(), menu_id);
@@ -910,7 +930,7 @@ impl App {
         let resp = w::bar_button(ui, t, Some(ph::CARET_DOWN), "", tr("Bars style"), false);
         // A fixed id: starring changes the buttons before this one, and the
         // menu must stay open.
-        let menu_id = Id::new("bars-style-menu");
+        let menu_id = self.bar_id("bars-style-menu");
         if self.still_menu.as_deref() == Some("type") {
             self.still_menu = None;
             egui::Popup::open_id(ui.ctx(), menu_id);
@@ -1562,7 +1582,7 @@ impl App {
                 // with it. (A desk of one's own has the toolbar where it was
                 // put.)
                 let out = self.tools_out(ui.ctx());
-                if self.desks.docked && out > 0.01 {
+                if self.desks.docked && out > 0.01 && self.multi.own_bar.is_none() {
                     let col = vec2((TOOLBAR_W - 8.0) * out, ui.available_height());
                     let (col, _) = ui.allocate_exact_size(col, Sense::hover());
                     let mut col_ui = ui.new_child(egui::UiBuilder::new().id_salt("tools-hide").max_rect(col));
@@ -1580,7 +1600,10 @@ impl App {
                         self.show_range(r);
                     }
                 }
-                let open = std::mem::take(&mut self.go_to_open);
+                // Its shortcut opens the calendar where it was pressed.
+                let own = self.active_window().map(|k| &self.multi.windows[k]);
+                let own = own.filter(|w| w.bars.ranges).map(|w| w.key);
+                let open = own == self.multi.own_bar && std::mem::take(&mut self.go_to_open);
                 crate::chart::goto::button(ui, &mut self.chart, t, open);
             });
         });

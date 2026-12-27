@@ -135,6 +135,11 @@ pub struct Editor {
     caret: (usize, usize),
     /// The explorer is showing (Ctrl+B).
     sidebar: bool,
+    /// What's in the scripts folder, as `list_files` read it: the files and
+    /// folders the explorer shows, and all its files but the hidden ones.
+    pub(crate) listed: (Vec<String>, Vec<String>, Vec<String>),
+    /// The explorer is folding or opening.
+    pub(crate) files_moving: bool,
     /// The explorer's filter field is open.
     filtering: bool,
     scripts_open: bool,
@@ -151,7 +156,7 @@ pub struct Editor {
     /// Its height while open (dragged by its top edge).
     panel_h: f32,
     /// Scroll the code here next frame (a minimap click).
-    minimap_to: Option<f32>,
+    pub(crate) minimap_to: Option<f32>,
     /// The code as last scrolled: how far down, and how tall its view is.
     scrolled: (f32, f32),
     /// Where Page Up or Down last put the cursor and the column it keeps to,
@@ -243,6 +248,8 @@ impl Default for Editor {
             explorer_w: 250.0,
             caret: (1, 1),
             sidebar: true,
+            listed: Default::default(),
+            files_moving: false,
             filtering: false,
             scripts_open: true,
             outline_open: true,
@@ -299,6 +306,11 @@ impl Editor {
         if let Some(i) = self.docs.iter().position(|d| Some(&d.key) == open.as_ref()) {
             self.active = i;
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn show_files(&mut self, on: bool) {
+        self.sidebar = on;
     }
 
     /// Another window's: nothing open, laid out like this one.
@@ -1840,7 +1852,8 @@ impl App {
     pub(crate) fn editor_tab(&mut self, ui: &mut Ui, t: &Theme) {
         self.sync_editor_files();
         self.editor.hidden = Some(self.shows_hidden_files());
-        let (files, _) = self.explorer_shows();
+        self.list_files();
+        let files = self.editor.listed.0.clone();
         if !self.editor.started {
             self.editor.started = true;
             if self.editor.docs.is_empty()
@@ -1952,28 +1965,39 @@ impl App {
         ui.painter().rect_filled(full, CornerRadius::ZERO, c.bg);
         let status = Rect::from_min_max(pos2(full.left(), full.bottom() - STATUS_H), full.max);
         let work = Rect::from_min_max(full.min, pos2(full.right(), status.top()));
-        let ew = if self.editor.sidebar {
-            self.editor.explorer_w.clamp(170.0, (work.width() * 0.45).max(170.0))
-        } else {
-            0.0
-        };
-        let main = Rect::from_min_max(pos2(work.left() + ew, work.top()), work.max);
-        if self.editor.sidebar {
+        // The files fold and open as the panels do: uncovered at their width.
+        let files_w = |of: f32| self.editor.explorer_w.clamp(170.0, (of * 0.45).max(170.0));
+        let ew = files_w(work.width());
+        let out = motion::glide(ui.ctx(), Id::new("editor-files-fold"), self.editor.sidebar);
+        let main = Rect::from_min_max(pos2(work.left() + ew * out, work.top()), work.max);
+        // What the code beside them will have in the end.
+        let panel = self.desks.settled;
+        let to = work.width() + panel.map_or(0.0, |s| s.x);
+        let to = to - if self.editor.sidebar { files_w(to) } else { 0.0 };
+        let moving = panel.is_some() || (out > 0.0 && out < 1.0);
+        self.desks.settled = moving.then(|| vec2(to - main.width(), panel.map_or(0.0, |s| s.y)));
+        self.editor.files_moving = out > 0.0 && out < 1.0;
+        if out > 0.0 {
             let side = Rect::from_min_size(work.min, vec2(ew, work.height()));
-            ui.painter().rect_filled(side, CornerRadius::ZERO, c.side);
+            let seen = side.with_max_x(main.left());
+            ui.painter().rect_filled(seen, CornerRadius::ZERO, c.side);
             ui.painter()
-                .vline(side.right() - 0.5, side.y_range(), Stroke::new(1.0, c.line));
+                .vline(seen.right() - 0.5, seen.y_range(), Stroke::new(1.0, c.line));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(side));
-            child.set_clip_rect(side.intersect(ui.clip_rect()));
+            child.set_clip_rect(seen.with_max_x(seen.right() - 1.0).intersect(ui.clip_rect()));
+            if !self.editor.sidebar {
+                child.disable();
+            }
             self.explorer(&mut child, t, &files);
         }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(main));
         child.set_clip_rect(main.intersect(ui.clip_rect()));
-        self.editor_main(&mut child, t);
+        self.editor_main(&mut child, t, 1.0 - out);
+        self.desks.settled = panel;
         self.drop_on_code(ui, t, main);
         // After the explorer and the code, so its line shows whole (as the
         // Problems panel's does) and it takes the pointer over them.
-        if self.editor.sidebar {
+        if out >= 1.0 {
             let edge = Rect::from_min_max(
                 pos2(main.left() - 3.0, work.top()),
                 pos2(main.left() + 3.0, work.bottom()),
@@ -2207,7 +2231,7 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 // The scripts folder as a tree; with a filter, matching
                 // scripts as a flat list of paths.
-                let dirs = self.explorer_shows().1;
+                let dirs = self.editor.listed.1.clone();
                 // One row is lit: the one last clicked or moved to with the
                 // keys, else the open script.
                 let lit = match &self.editor.cursor {
@@ -2548,7 +2572,7 @@ impl App {
             });
 
         // A script being dragged follows the pointer as a small chip.
-        let dirs = self.explorer_shows().1;
+        let dirs = &self.editor.listed.1;
         if let Some(l) = egui::DragAndDrop::payload::<Lifted>(ui.ctx())
             && let Some(f) = l.0.first()
             && (files.contains(f) || dirs.contains(f))
@@ -2887,7 +2911,8 @@ impl App {
         }
     }
 
-    fn editor_main(&mut self, ui: &mut Ui, t: &Theme) {
+    /// `alone`: how far the files are folded, 1 all the way.
+    fn editor_main(&mut self, ui: &mut Ui, t: &Theme, alone: f32) {
         let c = code_colors(t);
         let full = ui.max_rect();
         self.editor.live.area = None;
@@ -2905,21 +2930,20 @@ impl App {
         });
         let tools_w = 28.0 * tools as f32 + 12.0 + self.desks.corner;
         let tabs_rect = Rect::from_min_max(bar.min, pos2(bar.right() - tools_w, bar.bottom()));
-        if !self.editor.sidebar {
+        if alone > 0.0 {
             // A way back to the files.
             let tip = self.keys.tip(tr("Show files"), Action::Editor(Ed::Files));
             let (at, id) = (bar.min + vec2(18.0, 18.0), ui.id().with("show-files"));
-            if fold_button(ui, t, id, at, Side::Left, false, &tip).clicked() {
+            let mut place = ui.new_child(egui::UiBuilder::new().max_rect(bar));
+            place.multiply_opacity(alone);
+            if self.editor.sidebar {
+                place.disable();
+            }
+            if fold_button(&place, t, id, at, Side::Left, false, &tip).clicked() {
                 self.editor.sidebar = true;
             }
-            self.doc_tabs(
-                ui,
-                t,
-                Rect::from_min_max(pos2(tabs_rect.left() + 36.0, bar.top()), tabs_rect.max),
-            );
-        } else {
-            self.doc_tabs(ui, t, tabs_rect);
         }
+        self.doc_tabs(ui, t, tabs_rect.with_min_x(tabs_rect.left() + 36.0 * alone));
         let mut tools = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(Rect::from_min_max(

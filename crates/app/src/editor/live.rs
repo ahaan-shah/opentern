@@ -664,6 +664,7 @@ fn unseen(line: f32) -> TextFormat {
 }
 
 /// A table laid out: its columns, and each row's top, height and cells.
+#[derive(Clone)]
 struct Grid {
     widths: Vec<f32>,
     rows: Vec<(f32, Vec<Arc<Galley>>)>,
@@ -679,6 +680,204 @@ pub(crate) struct Laid {
     /// markup is showing) or in place of it.
     pics: Vec<(usize, Vec2, bool)>,
     width: f32,
+    /// Each line on its own, and the room round it (`lay`'s `places`).
+    lines: Vec<(Arc<Galley>, Place)>,
+    /// Only some lines are wrapped at this width: the others, out of sight,
+    /// are as they were at another.
+    partly: bool,
+}
+
+/// The room above a line and below it, and its rows' indents (the first
+/// one's, the others').
+type Place = (f32, f32, f32, f32);
+
+/// What a page was laid out from: the same, and it's the same layout.
+#[derive(Clone, PartialEq)]
+struct LaidFrom {
+    /// (Which `Page` it is, kept alive in `Kept`.)
+    page: usize,
+    sel: Option<(usize, usize)>,
+    width: f32,
+    pics: Vec<Option<Vec2>>,
+    /// The picture being sized.
+    sizing: Option<(usize, f32)>,
+    theme: Theme,
+    ppp: f32,
+}
+
+/// The last layouts (a panel folded and opened again needs both of its
+/// widths). They're good while egui has the same fonts (`theme::fonts_made`).
+#[derive(Default)]
+struct Kept {
+    all: Vec<(LaidFrom, Arc<Page>, Arc<Laid>)>,
+    fonts: u64,
+    /// How many were made, for tests: a page takes long.
+    #[cfg(test)]
+    made: usize,
+    /// How many of a few lines only.
+    #[cfg(test)]
+    parts: usize,
+}
+
+impl Kept {
+    /// `sight`: the lines that are enough for now (with the rest from the
+    /// last layout, if that was of the same page).
+    fn get(
+        &mut self,
+        ui: &Ui,
+        from: LaidFrom,
+        page: &Arc<Page>,
+        sight: Option<Range<usize>>,
+        make: impl FnOnce(Option<(&Laid, Range<usize>)>) -> Laid,
+    ) -> Arc<Laid> {
+        let fonts = theme::fonts_made(ui.ctx());
+        if self.fonts != fonts {
+            self.all.clear();
+            self.fonts = fonts;
+        }
+        if let Some(k) = self.all.iter().position(|(f, ..)| *f == from) {
+            let found = self.all.remove(k);
+            if sight.is_some() || !found.2.partly {
+                let laid = found.2.clone();
+                self.all.push(found);
+                return laid;
+            }
+        }
+        let last = self.all.last().filter(|(f, ..)| {
+            LaidFrom {
+                width: from.width,
+                ..f.clone()
+            } == from
+        });
+        let last = last.map(|l| l.2.clone());
+        let part = last.as_deref().zip(sight);
+        #[cfg(test)]
+        match part {
+            Some(_) => self.parts += 1,
+            None => self.made += 1,
+        }
+        let laid = Arc::new(make(part));
+        // (A width it's dragged through isn't come back to.)
+        while self.all.len() > 1 {
+            self.all.remove(0);
+        }
+        self.all.push((from, page.clone(), laid.clone()));
+        laid
+    }
+}
+
+/// Where the page is across its panel, and what was at the top of it, while
+/// the panel gets wider or narrower.
+#[derive(Default)]
+struct Column {
+    of: String,
+    /// The room it will have, and had last, and the margin left of it then.
+    to: f32,
+    full: f32,
+    side: f32,
+    /// Those last two as it set off.
+    from: (f32, f32),
+    /// How far it's scrolled, and what's drawn.
+    y: f32,
+    drawn: Option<(Arc<Page>, Arc<Laid>)>,
+    /// It was on its way last frame.
+    moving: bool,
+    /// The width it had before, where it was scrolled to then, and to where
+    /// the same words are now: there again while it's still there.
+    before: Option<(f32, f32, f32)>,
+}
+
+/// The room over a page.
+const TOP: f32 = 22.0;
+
+impl Column {
+    /// The width text wraps at in `full`, and the margin beside it.
+    fn at(full: f32) -> (f32, f32) {
+        let body = (full - 2.0 * 24.0).clamp(80.0, MEASURE);
+        (body, ((full - body) / 2.0).max(24.0))
+    }
+
+    /// The width text wraps at, and the margin beside it, in `full` of room
+    /// on the way to `to`: even, from wherever it was. True when it just set
+    /// off.
+    fn go(&mut self, key: &str, full: f32, to: f32) -> (f32, f32, bool) {
+        // (The same but for rounding: wrapping it anew for that is dear.)
+        let same = |a: f32, b: f32| (a - b).abs() < 0.1;
+        let to = if self.of == key && same(self.to, to) {
+            self.to
+        } else {
+            to
+        };
+        let there = same(full, to);
+        let (body, rest) = Column::at(to);
+        if self.of != key {
+            *self = Column {
+                of: key.to_string(),
+                to,
+                full,
+                side: rest,
+                from: (full, rest),
+                ..Column::default()
+            };
+        }
+        let off = self.to != to;
+        if off {
+            (self.from, self.to) = ((self.full, self.side), to);
+        }
+        let (was, side) = self.from;
+        let way = to - was;
+        let k = if there || way.abs() < 1.0 {
+            1.0
+        } else {
+            ((full - was) / way).clamp(0.0, 1.0)
+        };
+        (self.full, self.side) = (full, egui::lerp(side..=rest, k));
+        (body, self.side, off && !there)
+    }
+
+    /// Where to scroll `laid` so the words at the top stay there.
+    fn stay(&mut self, laid: &Laid) -> Option<f32> {
+        let (_, old) = self.drawn.as_ref()?;
+        // (Whole at last at the width it has.)
+        let same = old.width == laid.width;
+        if (same && !old.partly) || self.y <= TOP {
+            return None;
+        }
+        let back = self.before.filter(|b| b.0 == laid.width && (b.2 - self.y).abs() < 1.0);
+        let y = match back {
+            Some((_, y, _)) => y,
+            None => {
+                let top = self.y - TOP;
+                let n = old.galley.rows.partition_point(|r| r.max_y() <= top);
+                let row = old.galley.rows.get(n)?;
+                let c = old.galley.cursor_from_pos(vec2(0.0, row.rect().center().y));
+                let now = laid.galley.layout_from_cursor(CCursor {
+                    index: c.index,
+                    prefer_next_row: true,
+                });
+                let now = laid.galley.rows.get(now.row)?;
+                now.min_y() + (top - row.min_y()).clamp(-LINE, now.size.y) + TOP
+            }
+        };
+        self.before = match self.before {
+            Some((w, from, _)) if same => Some((w, from, y)),
+            _ => Some((old.width, self.y, y)),
+        };
+        Some(y)
+    }
+
+    /// The lines in sight, and well beyond (wider, more of them are).
+    fn sight(&self, high: f32) -> Option<Range<usize>> {
+        let (_, old) = self.drawn.as_ref()?;
+        let top = self.y - TOP;
+        let first = old
+            .rows
+            .partition_point(|r| r.start < old.galley.rows.len() && old.galley.rows[r.start].max_y() < top - high);
+        let last = old.rows.partition_point(|r| {
+            r.start < old.galley.rows.len() && old.galley.rows[r.start].min_y() < top + 4.0 * high
+        });
+        Some(first.saturating_sub(1)..last)
+    }
 }
 
 /// A run of bytes in one format, after `space`.
@@ -798,10 +997,19 @@ fn lay(
     width: f32,
     pic: &dyn Fn(&str) -> Option<Vec2>,
     wide: &dyn Fn(usize) -> Option<f32>,
+    part: Option<(&Laid, Range<usize>)>,
 ) -> Laid {
     let t = ink.t;
+    let old = |i: usize| part.as_ref().filter(|(_, r)| !r.contains(&i)).map(|(l, _)| *l);
     let mut grids = Vec::new();
-    for tb in &page.tables {
+    for (k, tb) in page.tables.iter().enumerate() {
+        // (A table is wrapped whole or not at all.)
+        if let Some((was, r)) = &part
+            && (tb.lines.end <= r.start || tb.lines.start >= r.end)
+        {
+            grids.push(was.grids[k].clone());
+            continue;
+        }
         grids.push((!touches(sel, &tb.at)).then(|| {
             let first = &page.lines[tb.lines.start];
             let avail = width - first.quote as f32 * QUOTE - first.depth as f32 * LIST;
@@ -853,11 +1061,20 @@ fn lay(
 
     let mut pics = Vec::new();
     let mut galleys = Vec::with_capacity(page.lines.len());
-    // Each line: the room above it, below it, and its rows' indents (the
-    // first one's, the others').
-    let mut places: Vec<(f32, f32, f32, f32)> = Vec::with_capacity(page.lines.len());
+    let mut places: Vec<Place> = Vec::with_capacity(page.lines.len());
     for (i, l) in page.lines.iter().enumerate() {
         let r = l.at.clone();
+        let table = match l.kind {
+            Kind::Table(k) => page.tables[k].lines.clone(),
+            _ => i..i + 1,
+        };
+        if let Some(was) = table.clone().all(|i| old(i).is_some()).then(|| old(i)).flatten() {
+            galleys.push(was.lines[i].0.clone());
+            places.push(was.lines[i].1);
+            let here = |p: &&(usize, Vec2, bool)| r.contains(&page.pics[p.0].at.start);
+            pics.extend(was.pics.iter().filter(here).copied());
+            continue;
+        }
         let quote = l.quote as f32 * QUOTE;
         let col = quote + l.depth as f32 * LIST;
         let (mut above, mut below) = (0.0, 0.0);
@@ -1035,7 +1252,7 @@ fn lay(
     let (mut k, mut down) = (0, 0.0);
     g.rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 0.0));
     g.mesh_bounds = Rect::NOTHING;
-    for (line, (above, below, x0, x1)) in galleys.iter().zip(places) {
+    for (line, (above, below, x0, x1)) in galleys.iter().zip(places.iter().copied()) {
         down += above;
         let n = line.rows.len();
         for (j, row) in g.rows[k..k + n].iter_mut().enumerate() {
@@ -1058,6 +1275,8 @@ fn lay(
         grids,
         pics,
         width,
+        lines: galleys.into_iter().zip(places).collect(),
+        partly: part.is_some(),
     }
 }
 
@@ -1337,6 +1556,8 @@ fn size_handles(ui: &Ui, p: &egui::Painter, t: &Theme, id: Id, r: Rect, most: f3
 
 pub(crate) struct Live {
     page: Option<(u64, Arc<Page>)>,
+    kept: Kept,
+    column: Column,
     /// Whose markup shows (characters): the cursor's. It stays as it is while
     /// the mouse is down, just after a click (it may be a double click) and
     /// while something is selected, so the text never moves under a
@@ -1375,10 +1596,30 @@ pub(crate) struct Live {
     pub(crate) asked_clipboard: usize,
 }
 
+#[cfg(test)]
+impl Live {
+    /// How many times a page was laid out; how far down the note is scrolled,
+    /// the words there, and the left edge of its text.
+    pub(crate) fn seen(&self) -> (usize, f32, String, f32) {
+        let c = &self.column;
+        let words = c.drawn.as_ref().map(|(page, laid)| {
+            let rows = &laid.galley.rows;
+            let n = rows.partition_point(|r| r.max_y() <= c.y - TOP);
+            let at = laid.galley.cursor_from_pos(vec2(0.0, rows[n].rect().center().y));
+            let text: String = laid.galley.text().chars().skip(at.index.0).take(24).collect();
+            let _ = page;
+            text
+        });
+        (self.kept.made, c.y, words.unwrap_or_default(), c.side)
+    }
+}
+
 impl Default for Live {
     fn default() -> Self {
         Live {
             page: None,
+            kept: Kept::default(),
+            column: Column::default(),
             near: None,
             sizing: None,
             edges: false,
@@ -2237,7 +2478,7 @@ impl App {
         let rise = std::mem::take(&mut self.editor.rise);
         let gone_to = self.line_gone_to(id);
         let covered = self.find_covers();
-        let scripts = self.explorer_files();
+        let scripts = self.listed_files();
         if let Some(line) = self.editor.docs[a].jump.take() {
             let text = &self.editor.docs[a].text;
             let ci: usize = text.split('\n').take(line).map(|l| l.chars().count() + 1).sum();
@@ -2313,10 +2554,50 @@ impl App {
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt(("live-scroll", &key))
             .auto_shrink([false; 2]);
+        let ink = Ink { t, c };
+        let lay_out = |ui: &Ui, live: &mut Live, page: &Arc<Page>, text: &str, body: f32, all: bool| {
+            // Typed since: the cursor moved along.
+            let moved = page.bytes.len() as isize - len as isize;
+            let to = |c: usize| page.byte_of((c as isize + moved).max(0) as usize);
+            let sel = near.map(|(a, b)| (to(a), to(b)));
+            let pic = |to: &str| sizes.get(to).map(|(_, s)| *s);
+            let wide = |at: usize| sizing.as_ref().filter(|s| s.at == at).map(|s| s.wide);
+            let from = LaidFrom {
+                page: Arc::as_ptr(page) as usize,
+                sel,
+                width: body,
+                pics: page.pics.iter().map(|p| pic(&p.to)).collect(),
+                sizing: sizing.as_ref().map(|s| (s.at, s.wide)),
+                theme: *t,
+                ppp: ui.ctx().pixels_per_point(),
+            };
+            let sight = if all { None } else { live.column.sight(rect.height()) };
+            live.kept.get(ui, from, page, sight, |part| {
+                lay(ui, &ink, page, text, sel, body, &pic, &wide, part)
+            })
+        };
+        // While its panel moves, it's wrapped as it will be at the end, and
+        // only its margin goes along. The words at the top stay there. What's
+        // out of sight waits until it's still.
+        let to = rect.width() + self.desks.settled.map_or(0.0, |s| s.x);
+        let (body, side, off) = self.editor.live.column.go(&key, rect.width(), to);
+        let live = &mut self.editor.live;
+        let partly = live.column.drawn.as_ref().is_some_and(|(_, l)| l.partly);
+        let whole = self.desks.settled.is_none() && !(partly && std::mem::take(&mut live.column.moving));
+        live.column.moving |= self.desks.settled.is_some();
+        if partly && !whole {
+            ui.ctx().request_repaint();
+        }
+        if off || (whole && partly) {
+            let laid = lay_out(&child, live, &page, &self.editor.docs[a].text, body, whole);
+            if let Some(y) = live.column.stay(&laid) {
+                child.data_mut(|d| d.insert_temp(id.with("tall"), laid.galley.size().y));
+                scroll = scroll.vertical_scroll_offset(y);
+            }
+        }
         if let Some(y) = self.editor.minimap_to.take() {
             scroll = scroll.vertical_scroll_offset(y);
         }
-        let ink = Ink { t, c };
         let mut follow: Option<String> = None;
         let mut tick: Option<(usize, bool)> = None;
         let mut caret = None;
@@ -2329,20 +2610,12 @@ impl App {
         let hits = &editor.find.hits;
         let out = scroll.show(&mut child, |ui| {
             let view = ui.clip_rect();
-            let full = ui.available_width();
-            let body = (full - 2.0 * 24.0).clamp(80.0, MEASURE);
-            let side = ((full - body) / 2.0).max(24.0);
             ui.horizontal_top(|ui| {
                 ui.add_space(side);
                 let mut layouter = |ui: &Ui, text: &dyn egui::TextBuffer, _: f32| {
-                    let page = live.borrow_mut().page(text.as_str(), &scripts);
-                    // Typed since: the cursor moved along.
-                    let moved = page.bytes.len() as isize - len as isize;
-                    let to = |c: usize| page.byte_of((c as isize + moved).max(0) as usize);
-                    let sel = near.map(|(a, b)| (to(a), to(b)));
-                    let pic = |to: &str| sizes.get(to).map(|(_, s)| *s);
-                    let wide = |at: usize| sizing.as_ref().filter(|s| s.at == at).map(|s| s.wide);
-                    let l = Arc::new(lay(ui, &ink, &page, text.as_str(), sel, body, &pic, &wide));
+                    let mut live = live.borrow_mut();
+                    let page = live.page(text.as_str(), &scripts);
+                    let l = lay_out(ui, &mut live, &page, text.as_str(), body, whole);
                     let g = l.galley.clone();
                     *laid.borrow_mut() = Some((page, l));
                     g
@@ -2350,14 +2623,14 @@ impl App {
                 // As tall as the page was last frame (a new one isn't known:
                 // tall enough for wherever it was scrolled to).
                 let tall = ui.data(|d| d.get_temp::<f32>(id.with("tall"))).unwrap_or(1e5);
-                let height = super::with_room(22.0 + tall, view.height());
+                let height = super::with_room(TOP + tall, view.height());
                 fn edit(text: &mut dyn egui::TextBuffer, id: Id, width: f32, height: f32) -> egui::TextEdit<'_> {
                     egui::TextEdit::multiline(text)
                         .id(id)
                         .frame(egui::Frame::NONE.inner_margin(egui::Margin {
                             left: 0,
                             right: 0,
-                            top: 22,
+                            top: TOP as i8,
                             bottom: 0,
                         }))
                         .font(theme::regular(SIZE))
@@ -2384,6 +2657,7 @@ impl App {
                 let Some((page, laid)) = laid.borrow_mut().take() else {
                     return;
                 };
+                live.borrow_mut().column.drawn = Some((page.clone(), laid.clone()));
                 let now_tall = laid.galley.size().y;
                 if now_tall != tall {
                     ui.data_mut(|d| d.insert_temp(id.with("tall"), now_tall));
@@ -2782,6 +3056,14 @@ impl App {
             });
         });
         self.editor.scrolled = (out.state.offset.y, out.inner_rect.height());
+        let column = &mut self.editor.live.column;
+        column.y = out.state.offset.y;
+        if (off || (whole && partly))
+            && let Some(b) = &mut column.before
+        {
+            // (As far as it goes.)
+            b.2 = column.y;
+        }
         if let Some(cr) = caret {
             self.editor.caret = cr;
         }
@@ -3089,7 +3371,17 @@ mod tests {
             for part in [&text[..e], &text[e..]] {
                 let p = Page::read(part, &[]);
                 for sel in [None, Some((0, 0)), Some((part.len(), part.len()))] {
-                    let l = lay(&ui, &ink, &p, part, sel, 300.0, &|_| Some(vec2(40.0, 20.0)), &|_| None);
+                    let l = lay(
+                        &ui,
+                        &ink,
+                        &p,
+                        part,
+                        sel,
+                        300.0,
+                        &|_| Some(vec2(40.0, 20.0)),
+                        &|_| None,
+                        None,
+                    );
                     assert_eq!(l.galley.end().index.0, part.chars().count(), "{part:?}");
                     assert_eq!(l.rows.len(), p.lines.len());
                 }

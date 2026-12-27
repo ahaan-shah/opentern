@@ -2320,9 +2320,11 @@ impl App {
             Drawings,
             Studies,
             Window,
+            Bar(crate::desk::Piece),
             Settings,
         }
         let mut pick = None;
+        let bars = self.active_window().map(|k| self.multi.windows[k].bars);
         let area = egui::Area::new(egui::Id::new("chart-menu"))
             .order(egui::Order::Foreground)
             .fixed_pos(pos + egui::vec2(2.0, 2.0))
@@ -2410,6 +2412,10 @@ impl App {
                         pick = Some(Pick::Studies);
                     }
                     w::menu_rule(ui, &t);
+                    // What a chart in its own window has round it.
+                    if let Some(p) = bars.and_then(|b| crate::windows::bar_rows(ui, &t, b)) {
+                        pick = Some(Pick::Bar(p));
+                    }
                     if w::menu_item(ui, &t, Some(ph::ARROW_SQUARE_OUT), tr("Open in new window"), "", false).clicked() {
                         pick = Some(Pick::Window);
                     }
@@ -2453,6 +2459,11 @@ impl App {
                 }
             }
             Some(Pick::Window) => self.open_chart_window(),
+            Some(Pick::Bar(p)) => {
+                if let Some(k) = self.active_window() {
+                    self.toggle_window_bar(k, p);
+                }
+            }
             Some(Pick::Settings) => {
                 self.modal = Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self)));
             }
@@ -3677,6 +3688,7 @@ impl App {
         crate::listnav::block(&ctx, self.modal.is_some());
         self.theme.tick(&ctx);
         theme::tick_scrollbars(&ctx);
+        theme::fonts_made(&ctx);
         // The computer's fallback fonts were found: put them behind ours.
         if crate::sysfonts::take_ready() {
             theme::install_fonts(&ctx, &self.store.settings().font);

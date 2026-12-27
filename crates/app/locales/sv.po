@@ -367,6 +367,12 @@ msgstr "Tvärs över"
 msgid "Active"
 msgstr "Aktivt"
 
+msgid "Add a chart to have the chart toolbar"
+msgstr "Lägg till ett diagram för att ha diagramfältet"
+
+msgid "Add a chart to have the date ranges"
+msgstr "Lägg till ett diagram för att ha datumintervallen"
+
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "Lägg först till en strategi i diagrammet. En strategi är ett skript som börjar med strategy(…)."
 

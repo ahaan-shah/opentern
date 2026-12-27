@@ -474,7 +474,11 @@ pub struct Claude {
     /// Each message's (or box of steps') height when last shown: (chat,
     /// first item) → (what it showed, height). One far out of view takes
     /// its room without being laid out again.
-    heights: HashMap<(u64, usize), (u64, f32)>,
+    heights: HashMap<(u64, usize), Heights>,
+    column: Column,
+    /// How many messages (or boxes of steps) were laid out, for tests.
+    #[cfg(test)]
+    laid: usize,
     /// The scripts folder's files, for links (looked at every 2 s).
     scripts: Option<(std::time::Instant, Vec<String>)>,
     cli: Option<Option<PathBuf>>,
@@ -1305,6 +1309,31 @@ impl App {
             }
         }
         self.claude.dirty = false;
+    }
+
+    /// How many messages were laid out so far, which one is at the top (and
+    /// how much of it is above), and how far down it's scrolled.
+    #[cfg(test)]
+    pub(crate) fn chat_seen(&self) -> (usize, Option<(usize, f32)>, f32) {
+        let c = &self.claude;
+        (c.laid, c.column.top, c.column.y)
+    }
+
+    /// A chat of `n` questions, each with a reply of every kind of block.
+    #[cfg(test)]
+    pub(crate) fn long_chat(&mut self, n: usize) {
+        self.claude_load();
+        self.claude.agent = Some(Agent::Claude);
+        self.claude.added = Agent::ALL.to_vec();
+        self.claude.cli = Some(Some(PathBuf::from("claude")));
+        self.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        let id = self.new_chat();
+        let c = self.claude.chat_mut(id).unwrap();
+        let reply = "Here is what I found about **momentum**, which goes on for long enough to wrap at any width the panel can have:\n\n- RSI is above 70\n- MACD crossed up\n\n```pine\nplot(ta.rsi(close, 14))\n```\n\n| Metric | Value |\n|---|---|\n| Net profit | 12% |\n\nThat should do it.";
+        for k in 0..n {
+            c.items.push(Item::User(format!("question {k}")));
+            c.items.push(Item::Assistant(reply.to_string()));
+        }
     }
 
     fn new_chat(&mut self) -> u64 {
@@ -2997,6 +3026,8 @@ impl App {
     // ----------------------------------------------------------- chats
 
     fn claude_chats_view(&mut self, ui: &mut Ui, t: &Theme) {
+        // A row's corners.
+        const CHAT_ROW: u8 = 10;
         let mut back = false;
         let mut new = false;
         ui.horizontal(|ui| {
@@ -3070,6 +3101,13 @@ impl App {
         if nav.enter.is_some() {
             open = nav.enter;
         }
+        // The list opened just now: no row is still easing out from last time.
+        let seen = egui::Id::new("claude-chats-seen");
+        let pass = ui.ctx().cumulative_pass_nr();
+        let opened = ui
+            .data(|d| d.get_temp::<u64>(seen))
+            .is_none_or(|p| pass.saturating_sub(p) > 1);
+        ui.data_mut(|d| d.insert_temp(seen, pass));
         egui::ScrollArea::vertical()
             .id_salt("claude-chats")
             .auto_shrink([false, false])
@@ -3097,20 +3135,26 @@ impl App {
                     let on = Some(c.id) == self.claude.active;
                     let hovered = ui.rect_contains_pointer(r);
                     let editing = self.claude.renaming.as_ref().is_some_and(|(id, _)| *id == c.id);
-                    let p = ui.painter();
-                    if on {
-                        p.rect_filled(r, 10, style::tint(t));
-                    } else {
-                        let lit = crate::motion::hover_if(&resp, hovered || editing);
-                        let fill = crate::motion::lerp_color(style::surface(t), style::raised(t), lit);
-                        p.rect_filled(r, 10, fill);
+                    let keyed = keys.marked(ui, c.id, r, on);
+                    // Only the row under the pointer is lit, by its own
+                    // name: the rows' places change as chats do.
+                    let light = egui::Id::new(("chat-row", c.id));
+                    if opened {
+                        crate::motion::snap(ui.ctx(), light);
                     }
+                    let lit = crate::motion::toggle(ui.ctx(), light, hovered, crate::motion::MICRO);
+                    let p = ui.painter();
+                    p.rect_filled(r, CHAT_ROW, crate::motion::with_alpha(t.hover_wash(), lit));
                     let pad = 12.0;
                     // Whose chat it is, turning while it works; a dot when
                     // it waits for an answer.
                     let badge =
                         egui::Rect::from_center_size(egui::pos2(r.left() + 29.0, r.center().y), vec2(32.0, 32.0));
-                    p.circle_filled(badge.center(), 16.0, crate::motion::with_alpha(t.bg, 0.7));
+                    // (Ringed, it's where the arrow keys are.)
+                    p.circle_filled(badge.center(), 16.0, t.hover_wash());
+                    if keyed {
+                        p.circle_stroke(badge.center(), 15.25, Stroke::new(1.5, t.accent));
+                    }
                     let asks = c.busy && c.items.iter().any(is_waiting);
                     let angle = if c.busy && !asks {
                         crate::motion::while_working(ui.ctx());
@@ -3154,7 +3198,8 @@ impl App {
                             egui::Align2::LEFT_CENTER,
                             title,
                             font,
-                            t.text,
+                            // The open chat's is in its agent's colour.
+                            if on { t.accent_ink() } else { t.text },
                         );
                         if !tools {
                             p.galley(
@@ -3174,7 +3219,6 @@ impl App {
                         pf,
                         t.text2,
                     );
-                    keys.row(ui, t, c.id, r, on);
                     let mut on_tool = false;
                     if tools {
                         for (rect, glyph, what) in [(pen, ph::PENCIL_SIMPLE, 0), (bin, ph::TRASH, 1)] {
@@ -3269,6 +3313,25 @@ impl App {
             .id_salt(("claude-msgs", chat.id))
             .auto_shrink([false, false])
             .stick_to_bottom(true);
+        // While the panel gets wider or narrower they're wrapped as they
+        // will be at the end, once (the user's own keep to its edge).
+        let slot = ui.max_rect();
+        let width = (slot.width() + self.desks.settled.map_or(0.0, |s| s.x)).max(40.0);
+        let column = &mut self.claude.column;
+        // (The same but for rounding.)
+        let width = match (column.width - width).abs() < 0.1 {
+            true => column.width,
+            false => width,
+        };
+        let turned = (column.chat == chat.id && column.width != width && self.desks.settled.is_some()).then_some((
+            column.width,
+            column.top,
+            column.y,
+        ));
+        (column.chat, column.width) = (chat.id, width);
+        if let Some(y) = column.go.take() {
+            area = area.vertical_scroll_offset(y);
+        }
         // At the end, it sticks there as more comes.
         if std::mem::take(&mut self.claude.to_end) && self.claude.end_y > 0.0 {
             area = area.vertical_scroll_offset(self.claude.end_y);
@@ -3277,7 +3340,6 @@ impl App {
         // never covers them. It shows while scrolling, as everywhere, or
         // with the pointer right on it (to grab it).
         const BESIDE: f32 = 9.0;
-        let slot = ui.max_rect();
         let wide = slot.with_max_x(slot.right() + BESIDE);
         let mut beside = ui.new_child(egui::UiBuilder::new().max_rect(wide));
         // (Never past what's in sight of the panel: closing, that's less.)
@@ -3298,13 +3360,20 @@ impl App {
             s.active_handle_opacity = 0.35 * shown;
             s.interact_handle_opacity = 0.5;
         }
-        let scrolled = area.show(&mut beside, |ui| {
-            let width = slot.width();
-            ui.set_max_width(width);
-            let seen = ui.clip_rect();
+        let mut top_now = None;
+        let mut top_then = None;
+        let scrolled = area.show(&mut beside, |view| {
+            let seen = view.clip_rect();
+            // (Its own place, so what's wider than the panel for now doesn't
+            // widen the list.)
+            let start = view.cursor().min;
+            let place = egui::Rect::from_min_size(start, vec2(width, f32::INFINITY));
+            let mut column = view.new_child(egui::UiBuilder::new().id_salt("column").max_rect(place));
+            let ui = &mut column;
             ui.set_clip_rect(seen.with_max_x(slot.right().min(seen.right())));
             ui.spacing_mut().item_spacing.y = 8.0;
             let items = &chat.items;
+            let origin = start.y;
             let mut i = 0;
             while i < items.len() {
                 let it = &items[i];
@@ -3332,13 +3401,28 @@ impl App {
                 );
                 let top = ui.cursor().top();
                 let clip = ui.clip_rect();
-                if let Some(&(was, h)) = self.claude.heights.get(&(chat.id, start))
-                    && was == sig
+                let begins = start;
+                let mut mark = |h: f32| {
+                    if top <= clip.top() {
+                        top_now = Some((begins, (clip.top() - top) / h.max(1.0)));
+                    }
+                    if let Some((_, Some((k, share)), _)) = turned
+                        && k == begins
+                    {
+                        top_then = Some(top - origin + share * h);
+                    }
+                };
+                if let Some(h) = self.claude.heights.get(&(chat.id, start)).and_then(|x| x.get(sig))
                     && (top + h < clip.top() - OFFSCREEN || top > clip.bottom() + OFFSCREEN)
                 {
+                    mark(h);
                     ui.add_space(h);
                     i = end;
                     continue;
+                }
+                #[cfg(test)]
+                {
+                    self.claude.laid += 1;
                 }
                 // A run of tool calls (and answered prompts) is one box of steps.
                 if is_step(it) {
@@ -3364,7 +3448,8 @@ impl App {
                         toggle = Some(k);
                     }
                     let h = ui.cursor().top() - top;
-                    self.claude.heights.insert((chat.id, start), (sig, h));
+                    mark(h);
+                    self.claude.heights.entry((chat.id, start)).or_default().set(sig, h);
                     continue;
                 }
                 match it {
@@ -3375,12 +3460,12 @@ impl App {
                         ) {
                             ui.add_space(10.0);
                         }
-                        user_bubble(ui, t, text, width);
+                        user_bubble(ui, t, text, width, slot.right());
                         ui.add_space(6.0);
                     }
                     Item::Attached(files) => {
                         ui.add_space(10.0);
-                        if let Chip::Open(k) = file_chips(ui, t, files, width, true, false) {
+                        if let Chip::Open(k) = file_chips(ui, t, files, width, Some(slot.right()), false) {
                             open_attachment = Some(files[k].clone());
                         }
                     }
@@ -3439,7 +3524,8 @@ impl App {
                 }
                 i += 1;
                 let h = ui.cursor().top() - top;
-                self.claude.heights.insert((chat.id, start), (sig, h));
+                mark(h);
+                self.claude.heights.entry((chat.id, start)).or_default().set(sig, h);
             }
             if chat.busy {
                 ui.add_space(2.0);
@@ -3449,12 +3535,27 @@ impl App {
 
             // Sent while it works: they wait, dimmed, until the turn ends.
             for (k, q) in chat.queued.iter().enumerate() {
-                if queued_bubble(ui, t, q, width, (chat.id, k)) {
+                if queued_bubble(ui, t, q, width, slot.right(), (chat.id, k)) {
                     unqueue = Some(k);
                 }
             }
             ui.add_space(6.0);
+            let tall = ui.min_rect().bottom() - start.y;
+            view.allocate_space(vec2(slot.width(), tall));
         });
+        let column = &mut self.claude.column;
+        if let Some((was, _, y)) = turned {
+            // Seen only once it's scrolled to where it belongs (at the end,
+            // it goes there by itself).
+            let back = column.before.filter(|b| b.0 == width && (b.2 - y).abs() < 1.0);
+            let to = back.map(|b| b.1).or(top_then).unwrap_or(y);
+            (column.before, column.go) = (Some((was, y, to)), column.top.is_some().then_some(to));
+            ui.ctx().request_discard("the chat was wrapped anew");
+        } else {
+            let end = scrolled.content_size.y - scrolled.inner_rect.height();
+            let away = scrolled.state.offset.y < end - 1.0;
+            (column.top, column.y) = (top_now.filter(|_| away), scrolled.state.offset.y);
+        }
         // Scrolled up: a button back to the end.
         self.claude.end_y = (scrolled.content_size.y - scrolled.inner_rect.height()).max(0.0);
         let below = scrolled.content_size.y - scrolled.state.offset.y - scrolled.inner_rect.height();
@@ -3524,7 +3625,7 @@ impl App {
     /// count, which a line count of the text misses), else an estimate.
     fn claude_composer_height(&self, width: f32) -> f32 {
         if let Some(r) = self.claude.composer
-            && (r.width() - width).abs() < 1.0
+            && ((r.width() - width).abs() < 1.0 || self.desks.settled.is_some())
         {
             return r.height();
         }
@@ -3725,7 +3826,7 @@ impl App {
                 }
                 if !self.claude.attached.is_empty() {
                     let files = self.claude.attached.clone();
-                    match file_chips(ui, t, &files, ui.available_width(), false, true) {
+                    match file_chips(ui, t, &files, ui.available_width(), None, true) {
                         Chip::Remove(k) => {
                             self.claude.attached.remove(k);
                         }
@@ -5266,6 +5367,39 @@ fn is_waiting(i: &Item) -> bool {
 /// into view while scrolling is never a frame late).
 const OFFSCREEN: f32 = 600.0;
 
+/// How tall a message was, as it last was and the time before: a panel beside
+/// the chat that folds and opens again takes it back to a width it had.
+#[derive(Default)]
+struct Heights([(u64, f32); 2]);
+
+impl Heights {
+    fn get(&self, sig: u64) -> Option<f32> {
+        self.0.iter().find(|(s, _)| *s == sig).map(|(_, h)| *h)
+    }
+
+    fn set(&mut self, sig: u64, h: f32) {
+        if self.0[0].0 != sig {
+            self.0[1] = self.0[0];
+        }
+        self.0[0] = (sig, h);
+    }
+}
+
+/// How wide the messages are wrapped, and the message at the top while
+/// they're scrolled up: it stays there as the panel gets wider or narrower.
+#[derive(Default)]
+struct Column {
+    chat: u64,
+    width: f32,
+    /// Which one, and how much of it is out of view (a share of it).
+    top: Option<(usize, f32)>,
+    y: f32,
+    /// The width before, how far it was scrolled, and what became of that.
+    before: Option<(f32, f32, f32)>,
+    /// Scroll there first.
+    go: Option<f32>,
+}
+
 /// What decides a message's (or a box of steps') height: its texts'
 /// lengths, the width, whether it's the last and the turn is under way,
 /// and what's opened in it. Cheap: it's taken for every one each frame.
@@ -5556,7 +5690,7 @@ enum Chip {
 
 /// Attached files as chips that wrap: right-aligned under a message, or
 /// left-aligned with a remove button in the composer.
-fn file_chips(ui: &mut Ui, t: &Theme, files: &[String], width: f32, right: bool, removable: bool) -> Chip {
+fn file_chips(ui: &mut Ui, t: &Theme, files: &[String], width: f32, right: Option<f32>, removable: bool) -> Chip {
     let font = theme::regular(12.0);
     let (h, gap) = (28.0, 6.0);
     // Sizes, then rows.
@@ -5585,7 +5719,7 @@ fn file_chips(ui: &mut Ui, t: &Theme, files: &[String], width: f32, right: bool,
     let mut out = Chip::None;
     for (r, row) in rows.iter().enumerate() {
         let row_w: f32 = row.iter().map(|k| sizes[*k].1).sum::<f32>() + gap * (row.len().saturating_sub(1)) as f32;
-        let mut x = if right { area.right() - row_w } else { area.left() };
+        let mut x = right.map_or(area.left(), |r| (r - row_w).max(area.left()));
         let y = area.top() + r as f32 * (h + gap);
         for &k in row {
             let (name, w) = &sizes[k];
@@ -5649,7 +5783,7 @@ fn file_chips(ui: &mut Ui, t: &Theme, files: &[String], width: f32, right: bool,
 }
 
 /// The user's message: a soft bubble at the right, text left-aligned.
-fn user_bubble(ui: &mut Ui, t: &Theme, text: &str, width: f32) {
+fn user_bubble(ui: &mut Ui, t: &Theme, text: &str, width: f32, right: f32) {
     let pad = vec2(14.0, 10.0);
     let max_text = (width * 0.82 - pad.x * 2.0).max(60.0);
     let mut job = LayoutJob::single_section(
@@ -5665,7 +5799,7 @@ fn user_bubble(ui: &mut Ui, t: &Theme, text: &str, width: f32) {
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let size = galley.size() + pad * 2.0;
     let (row, _) = ui.allocate_exact_size(vec2(width, size.y), Sense::hover());
-    let r = egui::Rect::from_min_size(egui::pos2(row.right() - size.x, row.top()), size);
+    let r = egui::Rect::from_min_size(egui::pos2((right - size.x).max(row.left()), row.top()), size);
     ui.painter().rect_filled(r, style::CARD, style::tint(t));
     // A selectable label, so part of the message can be copied.
     let text_rect = egui::Rect::from_min_size(r.min + pad, galley.size());
@@ -5685,7 +5819,7 @@ fn user_bubble(ui: &mut Ui, t: &Theme, text: &str, width: f32) {
 
 /// A message waiting for the turn to end: a dimmed, outlined bubble with an
 /// × on hover that takes it back out. True when it was removed.
-fn queued_bubble(ui: &mut Ui, t: &Theme, q: &Queued, width: f32, key: (u64, usize)) -> bool {
+fn queued_bubble(ui: &mut Ui, t: &Theme, q: &Queued, width: f32, right: f32, key: (u64, usize)) -> bool {
     let pad = vec2(14.0, 10.0);
     let max_text = (width * 0.82 - pad.x * 2.0).max(60.0);
     let mut text = q.text.trim().to_string();
@@ -5708,7 +5842,7 @@ fn queued_bubble(ui: &mut Ui, t: &Theme, q: &Queued, width: f32, key: (u64, usiz
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let size = galley.size() + pad * 2.0;
     let (row, _) = ui.allocate_exact_size(vec2(width, size.y), Sense::hover());
-    let r = egui::Rect::from_min_size(egui::pos2(row.right() - size.x, row.top()), size);
+    let r = egui::Rect::from_min_size(egui::pos2((right - size.x).max(row.left()), row.top()), size);
     ui.interact(r, ui.id().with(("queued", key)), Sense::hover()).tip({
         let ctrl = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
         trf!("↑ to edit, {ctrl} Enter to send now")
@@ -8015,6 +8149,97 @@ for line in sys.stdin:
         d.frame(vec![]);
         d.key(Key::Enter, Modifiers::COMMAND);
         assert_eq!(d.app.scripts.len(), 1);
+    }
+
+    /// Nothing in the list of chats is lit but the row under the pointer, and
+    /// that's one shape: not the open chat's, not one the pointer left, not
+    /// where the arrow keys are, not one that scrolled away.
+    #[test]
+    fn only_the_chat_under_the_pointer_is_lit() {
+        use egui::{Event, Key, Modifiers, PointerButton, pos2};
+        let mut d = crate::drive::Driver::new("agent-lit-list");
+        d.app.onboarding = None;
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude_switch(Agent::Claude, None, 0.0);
+        for k in 0..30 {
+            let id = d.app.new_chat();
+            let c = d.app.claude.chat_mut(id).unwrap();
+            c.title = format!("Chat {k:02}");
+            c.items.push(Item::User("hello".into()));
+            c.updated = jiff::Timestamp::now().as_millisecond() + id as i64;
+        }
+        d.app.claude.view = View::Chats;
+        let frames = |d: &mut crate::drive::Driver| (0..40).for_each(|_| d.frame(vec![]));
+        // Whatever is filled as tall as a row.
+        let lit = |d: &mut crate::drive::Driver| -> Vec<egui::Rect> {
+            let all = d.filled_rects();
+            let row = all
+                .into_iter()
+                .filter(|(r, c)| (r.height() - 58.0).abs() < 1.0 && r.width() > 150.0 && c.a() > 0);
+            row.map(|x| x.0).collect()
+        };
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "the open chat, with the pointer elsewhere");
+
+        let on = d.text_rect("Chat 27").expect("in the list").center();
+        d.move_to(on);
+        frames(&mut d);
+        let one = lit(&mut d);
+        assert!(one.len() == 1 && one[0].contains(on), "{one:?}");
+        // The open chat's row, as any other.
+        let open = d.text_rect("Chat 29").expect("the open one").center();
+        d.move_to(open);
+        frames(&mut d);
+        let one = lit(&mut d);
+        assert!(one.len() == 1 && one[0].contains(open), "{one:?}");
+
+        // Scrolled: the row now under the pointer, and only that.
+        d.scroll(on, -200.0);
+        frames(&mut d);
+        let one = lit(&mut d);
+        assert!(one.len() <= 1 && one.iter().all(|r| r.contains(on)), "{one:?}");
+
+        // Off the list, and out of the window.
+        d.move_to(pos2(400.0, 400.0));
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "the pointer left");
+        d.move_to(on);
+        frames(&mut d);
+        d.frame(vec![Event::PointerGone]);
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "it left the window");
+
+        // The arrow keys: a ring, no fill.
+        d.key(Key::ArrowDown, Modifiers::NONE);
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "the keys");
+
+        // Opened by a click and the list opened again.
+        d.move_to(on);
+        frames(&mut d);
+        for pressed in [true, false] {
+            d.frame(vec![Event::PointerButton {
+                pos: on,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        assert_eq!(d.app.claude.view, View::Chat);
+        d.move_to(pos2(400.0, 400.0));
+        d.app.claude.view = View::Chats;
+        d.frame(vec![]);
+        assert!(lit(&mut d).is_empty(), "nothing eases out from last time");
+
+        // Covered by a dialog.
+        d.move_to(on);
+        frames(&mut d);
+        assert_eq!(lit(&mut d).len(), 1);
+        d.app.modal = Some(crate::dialogs::Modal::PythonNotice);
+        frames(&mut d);
+        assert!(lit(&mut d).is_empty(), "a dialog is over it");
+        assert_eq!(d.app.panics, 0);
     }
 
     /// Renaming a chat in the list leaves the ones below where they were.
