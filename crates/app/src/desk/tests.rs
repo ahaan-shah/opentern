@@ -1344,6 +1344,7 @@ fn an_added_indicator_opens_its_list() {
 mod agent {
     //! The agent's `desk` tool.
     use super::*;
+    use crate::saving::tests::{break_table, mend};
     use serde_json::{Value, json};
 
     #[track_caller]
@@ -1615,6 +1616,47 @@ mod agent {
         assert_eq!(d.app.panics, 0);
     }
 
+    // ------------------------------------------- what the user can see
+
+    /// Charts and the Editor share a tab stack, and the agent just wrote a
+    /// script: the Editor is in front, and is the panel last asked for.
+    fn charts_behind(name: &str) -> Driver {
+        let mut d = plain(name, &[Piece::Charts, AGENT]);
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("glance.pine"), STRAT).unwrap();
+        ok(
+            &mut d,
+            json!({"action": "add", "panel": "editor", "where": "tab", "beside": "charts"}),
+        );
+        let (went, t) = call(&mut d, "open_in_editor", json!({"file": "glance.pine"}));
+        assert!(went, "{t}");
+        settle(&mut d, 20);
+        d.wait(|a| !a.chart.bars.is_empty());
+        assert!(d.app.desk_tree().unwrap().in_front(EDITOR));
+        d
+    }
+
+    /// Asking for Charts brings its tab forward, and it stays there.
+    #[test]
+    fn it_brings_the_charts_out_from_behind_the_editor() {
+        let mut d = charts_behind("desk-agent-behind");
+        ok(&mut d, json!({"action": "unfold", "panel": "charts"}));
+        assert!(
+            d.app.desk_tree().unwrap().in_front(Piece::Charts),
+            "the charts are in front"
+        );
+        ok(&mut d, json!({"action": "unfold", "panel": "editor"}));
+        assert!(d.app.desk_tree().unwrap().in_front(EDITOR));
+        ok(&mut d, json!({"action": "maximize", "panel": "charts"}));
+        assert_eq!(d.app.desks.max, Some(Piece::Charts));
+        assert!(
+            d.app.desk_tree().unwrap().in_front(Piece::Charts),
+            "and with the whole desk"
+        );
+        assert_eq!(d.app.panics, 0);
+    }
+
     // ----------------------------------------------- issue #169, 6 and 12
 
     /// "Layout 1" on two desks: deleting it on one leaves the other's alone.
@@ -1707,6 +1749,376 @@ mod agent {
         assert_eq!(d.app.store.layout_json(old).unwrap(), was, "New is as it was saved");
         let names: Vec<_> = d.app.store.layouts().iter().map(|l| l.name.clone()).collect();
         assert!(names.contains(&"New".to_string()) && !names.contains(&"Old".to_string()));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// `delete` answers with what happened: a desk whose charts can't be
+    /// saved stays, and one deleted from a window is gone by then.
+    #[test]
+    fn deleting_a_desk_says_what_became_of_it() {
+        let mut d = plain("desk-agent-delete", &[Piece::Charts]);
+        d.app.save_as_layout(Some("Kept"));
+        d.app.set_interval(opentern_core::Timeframe::parse("4h").unwrap());
+        break_table(&d, "layouts");
+        let (went, t) = call(
+            &mut d,
+            "desk",
+            json!({"action": "delete", "desk": "Mine", "confirm": true}),
+        );
+        assert_eq!(d.app.desks.list.len(), 2, "it can't be saved, so it stays");
+        assert!(!went, "it's still there, but: {t}");
+        mend(&d, "layouts");
+        d.app.retry_saves(true);
+
+        d.app.add_desk("Other", Node::one(Piece::Charts));
+        let k = d.app.desks.current;
+        d.app.open_desk_window(k);
+        settle(&mut d, 3);
+        let a = json!({"action": "delete", "desk": "Mine", "confirm": true});
+        let r = d.app.with_window(0, |x| x.claude_tool(1, "r", &json!(1), "desk", &a));
+        let said = r.is_some();
+        let there = d.app.desks.list.iter().any(|x| x.title() == "Mine");
+        assert!(!(said && there), "said it's gone before it was: {r:?}");
+        d.wait(|a| !a.desks.list.iter().any(|x| x.title() == "Mine"));
+        if !said {
+            d.wait(|a| !a.claude.answers.is_empty());
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+
+    // -------------------------------------------- pictures of the charts
+
+    fn picture(d: &mut Driver, a: Value) -> (Value, String) {
+        let n = d.app.claude.answers.len();
+        assert!(d.app.claude_tool(1, "r", &json!(1), "snapshot", &a).is_none());
+        d.wait(|a| a.claude.answers.len() > n);
+        let r = d.app.claude.answers[n].clone();
+        let t = r["content"].as_array().unwrap().last().unwrap()["text"]
+            .as_str()
+            .unwrap();
+        (r.clone(), t.to_string())
+    }
+
+    /// A picture is of the charts whatever has their place, says when the
+    /// user can't see them, and moves nothing on the desk.
+    #[test]
+    fn a_picture_is_of_the_charts_whatever_covers_them() {
+        let mut d = charts_behind("desk-agent-picture");
+        let ticker = d.app.chart.symbol.id.clone();
+        let look = |d: &mut Driver, why: &str| {
+            let was = (
+                d.app.desk_tree().cloned(),
+                d.app.desks.max,
+                d.app.layout.tab,
+                d.app.settings.is_some(),
+            );
+            let (grid, glance) = (d.app.grid_rect, d.app.desks.glance);
+            let (r, t) = picture(d, json!({}));
+            assert_eq!(r["content"][0]["type"], "image", "{t}");
+            assert!(t.contains(&ticker) && t.contains("Mine"), "{t}");
+            match why {
+                "" => assert!(!t.contains("can't see"), "{t}"),
+                _ => assert!(t.contains(why), "{why}: {t}"),
+            }
+            settle(d, 5);
+            let now = (
+                d.app.desk_tree().cloned(),
+                d.app.desks.max,
+                d.app.layout.tab,
+                d.app.settings.is_some(),
+            );
+            assert!(was == now, "nothing moved ({why})");
+            assert_eq!((grid, glance), (d.app.grid_rect, d.app.desks.glance));
+            assert!(!d.app.desks.beneath && d.app.shot.is_none() && d.app.snap.is_none());
+        };
+        look(&mut d, "a tab behind Editor");
+        let ctx = d.ctx.clone();
+        assert!(!d.app.chart_in_sight(&ctx), "still behind it");
+        ok(&mut d, json!({"action": "unfold", "panel": "charts"}));
+        look(&mut d, "");
+        ok(&mut d, json!({"action": "fold", "panel": "charts"}));
+        settle(&mut d, 40);
+        look(&mut d, "collapsed");
+        ok(&mut d, json!({"action": "maximize", "panel": "agent"}));
+        settle(&mut d, 40);
+        look(&mut d, "has the whole desk");
+        ok(&mut d, json!({"action": "restore"}));
+        d.app.open_settings(crate::settings::Cat::General);
+        settle(&mut d, 5);
+        look(&mut d, "Settings is open over it");
+        d.app.settings = None;
+        d.app.set_overview(true);
+        settle(&mut d, 5);
+        look(&mut d, "the market overview is open over it");
+        d.app.set_overview(false);
+        ok(&mut d, json!({"action": "remove", "panel": "charts"}));
+        settle(&mut d, 40);
+        look(&mut d, "isn't on the desk");
+
+        // The desk itself is as the user sees it; a file is one once it's there.
+        let (_, t) = picture(&mut d, json!({"of": "desk"}));
+        assert!(t.contains("the desk \"Mine\" as the user sees it"), "{t}");
+        let (_, t) = picture(&mut d, json!({"to": "file"}));
+        let file = t.split("It's ").nth(1).unwrap_or_default().trim_end_matches('.');
+        assert!(std::path::Path::new(file).is_file(), "{t}");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A chart in a window of its own is the one in the picture.
+    #[test]
+    fn a_picture_of_a_chart_in_its_own_window() {
+        let mut d = Driver::new("desk-agent-picture-window");
+        d.wait(|a| !a.chart.bars.is_empty());
+        d.app.open_chart_window();
+        d.app.activate(1);
+        settle(&mut d, 5);
+        assert!(d.app.active_in_window());
+        let (r, t) = picture(&mut d, json!({}));
+        assert_eq!(r["content"][0]["type"], "image", "{t}");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    // --------------------------------------------------- the chart pops out
+
+    /// On a desk without charts, a script gets one over it: the agent works
+    /// on it as on any other and puts it away; the desk stays as it was.
+    #[test]
+    fn it_pops_a_chart_out_over_a_desk_without_one() {
+        let mut d = with_script("desk-agent-pop", &[EDITOR]);
+        d.app.claude.at_work(true);
+        let tree = d.app.desk_tree().cloned();
+        let ctx = d.ctx.clone();
+        let (went, t) = call(&mut d, "add_script_to_chart", json!({"file": "glance.pine"}));
+        assert!(went && t.contains("open over the desk \"Mine\""), "{t}");
+        settle(&mut d, 60);
+        assert!(d.app.glancing() && d.app.chart_in_sight(&ctx));
+        d.wait(|a| !a.chart.bars.is_empty());
+        let (went, t) = call(&mut d, "add_indicator", json!({"id": "rsi"}));
+        assert!(went && !t.contains("open over"), "said once: {t}");
+        let (_, t) = picture(&mut d, json!({}));
+        assert!(!t.contains("can't see"), "{t}");
+        assert!(d.app.desk_context().contains("A chart is open over it"));
+        let t = ok(&mut d, json!({"action": "fold", "panel": "charts"}));
+        assert!(t.contains("away"), "{t}");
+        settle(&mut d, 60);
+        assert!(!d.app.glancing() && !d.app.chart_in_sight(&ctx));
+        fails(&mut d, json!({"action": "fold", "panel": "charts"}));
+        // Asked for by itself.
+        ok(&mut d, json!({"action": "unfold", "panel": "charts"}));
+        settle(&mut d, 60);
+        assert!(d.app.glancing() && d.app.chart_in_sight(&ctx));
+        assert_eq!(d.app.desk_tree().cloned(), tree, "the desk stays as it was");
+        // Another panel the desk doesn't have goes the same way.
+        ok(&mut d, json!({"action": "unfold", "panel": "watchlist"}));
+        assert_eq!(d.app.layout.widget, Some(Widget::Watchlist));
+        ok(&mut d, json!({"action": "fold", "panel": "watchlist"}));
+        assert_eq!(d.app.layout.widget, None);
+        assert_eq!(d.app.desk_tree().cloned(), tree);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    // --------------------------------------------------- the Editor's tabs
+
+    #[test]
+    fn it_works_the_editors_tabs() {
+        let mut d = with_script("desk-agent-tabs", &[EDITOR, AGENT]);
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        for f in ["a.csv", "b.csv", "sub/c.csv", "note.md"] {
+            std::fs::write(dir.join(f), "x,y\n1,2\n").unwrap();
+        }
+        let editor = |d: &mut Driver, a: Value| call(d, "editor", a);
+        for f in ["a.csv", "b.csv", "sub/c.csv", "note.md"] {
+            let (went, t) = editor(&mut d, json!({"action": "open", "file": f}));
+            assert!(went, "{t}");
+        }
+        assert!(!editor(&mut d, json!({"action": "open", "file": "gone.csv"})).0);
+        let tabs = |d: &Driver| d.app.editor.docs.iter().map(|x| x.key.clone()).collect::<Vec<_>>();
+        assert_eq!(tabs(&d), ["glance.pine", "a.csv", "b.csv", "sub/c.csv", "note.md"]);
+        d.app.editor.docs[4].text.push_str("mine\n");
+        let (_, t) = editor(&mut d, json!({"action": "list"}));
+        let v: Value = serde_json::from_str(&t).unwrap();
+        assert_eq!(
+            v["tabs"][4],
+            json!({"file": "note.md", "in_front": true, "unsaved": true})
+        );
+
+        let (went, t) = editor(&mut d, json!({"action": "switch", "file": "c.csv"}));
+        assert!(went, "by its name: {t}");
+        assert_eq!(d.app.editor.doc().unwrap().key, "sub/c.csv");
+        // A wrong name among them: nothing closes.
+        let (went, t) = editor(&mut d, json!({"action": "close", "files": ["a.csv", "nope.csv"]}));
+        assert!(!went && t.contains("Nothing was closed"), "{t}");
+        let (went, t) = editor(
+            &mut d,
+            json!({"action": "close", "files": ["a.csv", "b.csv", "note.md"]}),
+        );
+        assert!(
+            went && t.contains("Closed a.csv, b.csv") && t.contains("unsaved changes: note.md"),
+            "{t}"
+        );
+        assert_eq!(tabs(&d), ["glance.pine", "sub/c.csv", "note.md"]);
+        assert_eq!(
+            d.app.editor.doc().unwrap().key,
+            "sub/c.csv",
+            "the front one stays in front"
+        );
+        assert!(dir.join("a.csv").is_file(), "the file stays");
+        let (went, t) = editor(&mut d, json!({"action": "close", "file": "note.md"}));
+        assert!(!went && t.contains("Ask the user"), "{t}");
+        let (went, t) = editor(&mut d, json!({"action": "close", "file": "note.md", "unsaved": "save"}));
+        assert!(went, "{t}");
+        assert!(
+            std::fs::read_to_string(dir.join("note.md"))
+                .unwrap()
+                .ends_with("mine\n")
+        );
+        d.app.editor.docs[0].text.push_str("// no\n");
+        let (went, t) = editor(&mut d, json!({"action": "close", "files": "all", "unsaved": "discard"}));
+        assert!(went && tabs(&d).is_empty(), "{t}");
+        assert_eq!(std::fs::read_to_string(dir.join("glance.pine")).unwrap(), STRAT);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    // ------------------------------------------------ nothing in the way
+
+    /// Its own work doesn't take what the user looks at away from them: not
+    /// the charts whose stack it shares, nor a panel over the whole desk.
+    #[test]
+    fn its_work_doesnt_cover_the_charts() {
+        let screener = Piece::Tab(Tab::Screener);
+        let mut d = charts_behind("desk-agent-way");
+        ok(
+            &mut d,
+            json!({"action": "add", "panel": "screener", "where": "tab", "beside": "charts"}),
+        );
+        ok(&mut d, json!({"action": "unfold", "panel": "charts"}));
+        let (went, t) = call(&mut d, "screener", json!({"action": "run"}));
+        settle(&mut d, 10);
+        assert!(
+            went && t.contains("in the background") && t.contains("a tab behind Charts"),
+            "{t}"
+        );
+        assert!(d.app.desk_tree().unwrap().in_front(Piece::Charts));
+        d.app.toggle_whole(AGENT);
+        settle(&mut d, 5);
+        call(&mut d, "screener", json!({"action": "run"}));
+        settle(&mut d, 10);
+        assert_eq!(d.app.desks.max, Some(AGENT));
+        // Asked to show it, it does.
+        let (went, t) = call(&mut d, "open_panel", json!({"tab": "screener"}));
+        assert!(went && t.contains("in front"), "{t}");
+        settle(&mut d, 10);
+        assert!(d.app.desks.max.is_none() && d.app.desk_tree().unwrap().in_front(screener));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// `open_panel` on a desk of the user's own says what it did there.
+    #[test]
+    fn panels_open_on_a_desk_of_ones_own() {
+        let mut d = plain("desk-agent-open", &[Piece::Charts, WATCH, EDITOR]);
+        let open = |d: &mut Driver, a: Value| {
+            let r = call(d, "open_panel", a);
+            settle(d, 10);
+            r.1
+        };
+        let tree = d.app.desk_tree().cloned();
+        let t = open(&mut d, json!({"tab": "screener"}));
+        assert!(t.contains("over the desk"), "{t}");
+        assert_eq!(d.app.layout.tab, Some(Tab::Screener));
+        let t = open(&mut d, json!({"tab": "none"}));
+        assert!(t.contains("Screener is away") && d.app.layout.tab.is_none(), "{t}");
+        assert_eq!(d.app.desk_tree().cloned(), tree);
+        let t = open(&mut d, json!({"tab": "none"}));
+        assert!(t.contains("its own panels stay"), "{t}");
+        ok(&mut d, json!({"action": "fold", "panel": "watchlist"}));
+        let t = open(&mut d, json!({"side": "watchlist"}));
+        assert!(
+            t.contains("in front") && !d.app.desk_tree().unwrap().is_folded(WATCH),
+            "{t}"
+        );
+        open(&mut d, json!({"tab": "editor", "size": "max"}));
+        assert_eq!(d.app.desks.max, Some(EDITOR));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    // ----------------------------------------------- other desks, windows
+
+    /// The user goes to another desk while the agent works: what it would
+    /// have done to the chart isn't done to the one they went to.
+    #[test]
+    fn it_stops_when_the_user_goes_to_another_desk() {
+        let mut d = plain("desk-agent-gone", &[Piece::Charts]);
+        d.app.claude.at_work(true);
+        d.wait(|a| !a.chart.bars.is_empty());
+        d.app.chat_goes_here(1);
+        let (went, t) = call(&mut d, "add_indicator", json!({"id": "rsi"}));
+        assert!(went, "{t}");
+        // Its own changes aren't the user going anywhere.
+        let (went, t) = call(&mut d, "set_timeframe", json!({"timeframe": "4h"}));
+        assert!(went, "{t}");
+        settle(&mut d, 5);
+        d.app.switch_desk(0);
+        d.wait(|a| !a.chart.bars.is_empty());
+        let had = d.app.chart.studies.len();
+        let (went, t) = call(&mut d, "add_indicator", json!({"id": "ema"}));
+        assert!(!went && t.contains("the user went from") && t.contains("Mine"), "{t}");
+        assert_eq!(d.app.chart.studies.len(), had);
+        // Called again, it's meant.
+        let (went, t) = call(&mut d, "add_indicator", json!({"id": "ema"}));
+        assert!(went, "{t}");
+        // A read goes ahead, and says where it is.
+        d.app.switch_desk(1);
+        let (went, t) = call(&mut d, "get_chart", json!({}));
+        assert!(went && t.contains("The user went somewhere else"), "{t}");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The tools stay in the window the message came from, and `desk` reaches
+    /// a desk in another one.
+    #[test]
+    fn its_tools_keep_to_their_window() {
+        let mut d = plain("desk-agent-windows", &[Piece::Charts, WATCH]);
+        d.app.claude.at_work(true);
+        d.app.switch_desk(0);
+        d.app.open_desk_window(1);
+        settle(&mut d, 5);
+        let who = d.app.with_window(0, |a| a.desks.who);
+        // Written to in the window; the user clicks in the main one.
+        d.app.in_window(who, |a| a.chat_goes_here(1));
+        assert_eq!(d.app.chat_window(1), who);
+        // From the main one, the other desk's panels.
+        ok(&mut d, json!({"action": "fold", "panel": "watchlist", "desk": "Mine"}));
+        assert!(d.app.desks.list[1].tree.as_ref().unwrap().is_folded(WATCH));
+        ok(
+            &mut d,
+            json!({"action": "unfold", "panel": "watchlist", "desk": "Mine"}),
+        );
+        assert!(!d.app.desks.list[1].tree.as_ref().unwrap().is_folded(WATCH));
+        // One that isn't on screen can't show anything.
+        d.app.add_desk("Third", Node::one(Piece::Charts));
+        d.app.switch_desk(0);
+        let t = fails(&mut d, json!({"action": "unfold", "panel": "charts", "desk": "Third"}));
+        assert!(t.contains("isn't on screen"), "{t}");
+        // Gone to the desk in the window, the chat's tools are there too.
+        d.app.chat_goes_here(1);
+        ok(&mut d, json!({"action": "switch", "desk": "Mine"}));
+        assert_eq!(d.app.chat_window(1), who);
+        // The window closed: back to the one there is.
+        assert!(d.app.close_window(0));
+        assert_eq!(d.app.chat_window(1), None);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
+    fn a_desks_name_is_its_own() {
+        let mut d = plain("desk-agent-names", &[Piece::Charts]);
+        ok(&mut d, json!({"action": "duplicate", "name": "Copy"}));
+        fails(&mut d, json!({"action": "duplicate", "desk": "Mine", "name": "copy"}));
+        fails(&mut d, json!({"action": "rename", "desk": "Copy", "name": "Mine"}));
+        ok(&mut d, json!({"action": "rename", "desk": "Copy", "name": "Second"}));
+        ok(&mut d, json!({"action": "window", "desk": "Mine"}));
+        assert_eq!(d.app.desks.list.len(), 3);
         assert_eq!(d.app.panics, 0);
     }
 }

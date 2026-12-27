@@ -1675,6 +1675,9 @@ msgstr "点击将其中最佳应用到图表"
 msgid "Close"
 msgstr "关闭"
 
+msgid "Close files in the editor"
+msgstr "关闭编辑器中的文件"
+
 msgid "Close others"
 msgstr "关闭其他"
 
@@ -1698,6 +1701,9 @@ msgstr "休市"
 
 msgid "Closed bars"
 msgstr "仅已收盘的 K 线"
+
+msgid "Closed files in the editor"
+msgstr "已关闭编辑器中的文件"
 
 msgid "Closed the market overview"
 msgstr "已关闭市场概览"
@@ -1937,6 +1943,9 @@ msgstr "无法复制：{e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "无法删除：{e}"
+
+msgid "Couldn't delete this layout"
+msgstr "无法删除此布局"
 
 msgid "Couldn't export."
 msgstr "无法导出。"
@@ -3675,6 +3684,10 @@ msgstr "它能设置指标的所有选项，读取任意品种的 K 线和数值
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "它在图表上。删除后也会从图表上移除。"
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "它在工作台 {desk} 中打开。"
+
 msgid "Italic"
 msgstr "斜体"
 
@@ -4131,6 +4144,9 @@ msgstr "查看工作台"
 msgid "Look at the drawings"
 msgstr "查看绘图"
 
+msgid "Look at the editor's tabs"
+msgstr "查看编辑器的标签页"
+
 msgid "Look at the paper account"
 msgstr "查看模拟账户"
 
@@ -4167,6 +4183,9 @@ msgstr "已查看工作台"
 
 msgid "Looked at the drawings"
 msgstr "已查看绘图"
+
+msgid "Looked at the editor's tabs"
+msgstr "已查看编辑器的标签页"
 
 msgid "Looked at the paper account"
 msgstr "已查看模拟账户"
@@ -7663,8 +7682,16 @@ msgid "Switch to {0}"
 msgstr "切换到 {0}"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "在编辑器中切换到 {0}"
+
+#, message
 msgid "Switched to {0}"
 msgstr "已切换到 {0}"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "已在编辑器中切换到 {0}"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "切换品种不再重连整个自选列表，交易所不会再限制你，价格也持续更新。"

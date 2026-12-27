@@ -472,12 +472,17 @@ impl App {
                 if let Err(e) = self.index_view(a) {
                     return Some(error(e));
                 }
-                self.layout.tab = Some(crate::shell::Tab::Indices);
-                self.last_tab = crate::shell::Tab::Indices;
-                if name.is_empty() || norm(name) == "compare" {
-                    if self.indices.defs.len() < 2 {
-                        return Some(error("Compare needs two indices or more."));
-                    }
+                let compare = name.is_empty() || norm(name) == "compare";
+                if compare && self.indices.defs.len() < 2 {
+                    return Some(error("Compare needs two indices or more."));
+                }
+                if !compare && def.is_none() {
+                    return Some(self.no_index(name));
+                }
+                if let Err(e) = self.reveal(crate::desk::Piece::Tab(crate::shell::Tab::Indices)) {
+                    return Some(error(e));
+                }
+                if compare {
                     self.indices.compare = true;
                     return Some(text("The Indices tab shows every index side by side."));
                 }

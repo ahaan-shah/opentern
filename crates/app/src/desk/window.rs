@@ -90,6 +90,8 @@ struct Live {
     panel_rect: Option<Rect>,
     snap: Option<crate::snapshot::Snap>,
     snap_read: crate::snapshot::Read,
+    shot: Option<crate::snapshot::Shot>,
+    snap_desk: bool,
     grid_rect: Rect,
     favbar: crate::favbar::FavBar,
     editor: crate::editor::Editor,
@@ -159,6 +161,8 @@ impl Live {
             panel_rect: None,
             snap: None,
             snap_read: Default::default(),
+            shot: None,
+            snap_desk: false,
             grid_rect: Rect::NOTHING,
             favbar: Default::default(),
             editor: a.editor.another(),
@@ -200,7 +204,7 @@ impl Live {
         }
         swap_all!(a; chart, chart_ui, scripts, strategies, drawings_saved, slots, active, multi, layout_drawings,
             layout_id, layout_name, layout_clean, saved, saved_layout, saves, last_save, last_style_edit, ws, layout,
-            last_tab, settings, titlebar_drag, typing_last, panel_rect, snap, snap_read, grid_rect, favbar, editor,
+            last_tab, settings, titlebar_drag, typing_last, panel_rect, snap, snap_read, shot, snap_desk, grid_rect, favbar, editor,
             dom, side, seasonal, screener, active_list, flag_view);
         swap_all!(a.desks; who, current, shown_at, seam, drawer, tabs, area, max, before, view, docked, asked_for,
             last_widget, glide, clicked, renaming, build, building, glance);
@@ -308,6 +312,21 @@ impl Desks {
         !self.in_a_window(k) && (k != self.main_shows() || self.free().is_some())
     }
 
+    /// That window is open (none: the main one).
+    pub(super) fn has_window(&self, who: Option<u64>) -> bool {
+        who.is_none() || self.windows.iter().any(|w| Some(w.at.key) == who)
+    }
+
+    /// Something about that desk is still to be done (`Ask`).
+    pub(super) fn asked_about(&self, desk: u64) -> bool {
+        (self.asked.iter()).any(|x| matches!(x, Ask::Open(id) | Ask::Delete(id) if *id == desk))
+    }
+
+    /// The window last worked in, if it's still there.
+    pub(super) fn front_window(&self) -> Option<u64> {
+        self.front.filter(|k| self.has_window(Some(*k)))
+    }
+
     /// The main window was clicked.
     pub(crate) fn main_in_front(&mut self) {
         self.front = None;
@@ -387,6 +406,21 @@ impl App {
                 let anim = std::mem::take(&mut self.agent_anim);
                 self.with_desk(k, f);
                 self.agent_anim = anim;
+            }
+            None => f(self),
+        }
+    }
+
+    /// Runs `f` with the desk of window `who` (none: the main one's).
+    pub(crate) fn in_window<R>(&mut self, who: Option<u64>, f: impl FnOnce(&mut App) -> R) -> R {
+        // (Its state is with the window it was swapped for.)
+        let there = self.desks.windows.iter().position(|w| w.live.who == who);
+        match there.filter(|_| self.desks.who != who) {
+            Some(k) => {
+                let anim = std::mem::take(&mut self.agent_anim);
+                let r = self.with_desk(k, f);
+                self.agent_anim = anim;
+                r
             }
             None => f(self),
         }

@@ -16,14 +16,16 @@ mod glance;
 mod pen;
 pub(crate) use pen::Pen;
 mod reach;
+mod sight;
 mod tree;
 mod wall;
 mod window;
 
-pub(crate) use agent::Visit;
+pub(crate) use agent::{Settles, Visit};
 pub(crate) use build::Builder;
 pub(crate) use dock::fold_button;
 pub(crate) use reach::ChartAt;
+pub(crate) use sight::{NOT_DONE, Place, acts_here, not_there, said_there};
 pub(crate) use tree::Side;
 pub use tree::{Node, Piece};
 pub(crate) use window::{charts, charts_mut};
@@ -245,6 +247,8 @@ pub struct Desks {
     pub(crate) unreadable: bool,
     /// The chart is over the desk, which has none (`glance.rs`).
     pub(crate) glance: bool,
+    /// The charts are being drawn beneath the desk, for a picture of them.
+    pub(crate) beneath: bool,
     /// Scripts for charts on other desks, by the chart's key (`reach.rs`).
     to_run: Vec<(u64, String)>,
 }
@@ -336,6 +340,7 @@ impl Desks {
             to_open: saved.windows,
             visit: None,
             glance: false,
+            beneath: false,
             to_run: Vec::new(),
             unreadable,
         }
@@ -790,6 +795,16 @@ impl App {
                     self.with_desk(0, |a| a.take_snapshot(crate::snapshot::Snap::Save));
                 }
             }
+            // The charts behind the Editor, and a picture of them saved all
+            // the same (`Shot`): the desk doesn't change for it.
+            "behind" => {
+                let mut n = Node::one(Piece::Charts);
+                n.put(EDITOR, &Place::Into(Vec::new(), tree::LAST));
+                n.put(WATCH, &Place::Beside(Vec::new(), Side::Right));
+                self.add_desk("Strategies", n);
+                let _ = self.reveal(EDITOR);
+                self.snapshot_charts(crate::snapshot::Snap::Save);
+            }
             // The main desk's docks moved: the side panel below, or the
             // bottom one at the side; or both.
             "below" | "side" | "swap" => {
@@ -858,6 +873,7 @@ impl App {
             .frame(egui::Frame::new().fill(t.sidebar))
             .show(ui, |ui| {
                 self.panel_rect = None;
+                self.charts_beneath(ui, t);
                 // Settings and the overview take the desk's place for now
                 // (on the main one, the charts': its icons stay).
                 let page = self.settings.is_some() || self.overview_open();

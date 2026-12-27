@@ -12,6 +12,9 @@
 - **Text on a rectangle has its own colour** (issue #167), apart from the outline, in its Text panel. The outline can be fully transparent with the text still there. A callout's text has one too.
 - **Paper trading's take profit and stop loss show what they'd bring** (issue #167), on their labels on the chart, and take profit is green.
 - **Auto and Log for each indicator pane** (issue #170): right-click the pane's price scale.
+- **The agent sees your charts wherever they are:** behind another tab, collapsed, or not on the desk at all. Its pictures are of the chart, and nothing on your desk moves for them.
+- **The agent can pop a chart out over a desk that has none**, for a script or when you ask, work on it like any other, and put it away again. The desk stays as it was.
+- **The agent can tidy the Editor's tabs:** it sees which files are open, switches between them and closes the ones it no longer needs. A file with unsaved changes stays open until you've said what to do with it.
 
 ### Changed
 - **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
@@ -24,6 +27,11 @@
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
 
 ### Fixed
+- **The agent no longer mixes up layouts with the same name on two desks** (issue #169). Asked to delete, rename or open "Layout 1", it could take the one of another desk. A layout that a workspace on any desk has open can't be deleted now, from the menu either.
+- **A deleted layout can't come back over a new one** (issue #169): reopening a workspace closed with it could save its old charts over the layout made next.
+- **The agent says a desk is deleted only once it is** (issue #169).
+- **Asking the agent for a panel brings it to the front and keeps it there.** With Charts and the Editor in one group of tabs, it said the charts were open while the Editor stayed in front. Its own work no longer covers the charts, its chat or a maximized panel either.
+- **The agent keeps to the desk you're talking about.** If you go to another desk while it works, it no longer changes the chart you went to, and with desks in several windows it stays in the one you wrote in.
 - **The layout menu lists your saved layout even when it's the only one** (issue #168). From a new, unsaved layout there was no way back to it.
 - **Earnings, dividend and split marks sit on the right candle** (issue #165): they could be a candle late on daily and longer charts of US stocks, missing on monthly ones, and the next earnings years too far ahead.
 - **Streaming prices and loading spinners take less of the processor.** A new price still shows within a thirtieth of a second, and paper orders and price alerts now see every price that comes in, also a short spike between two redraws.

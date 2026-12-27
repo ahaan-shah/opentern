@@ -1715,6 +1715,7 @@ impl App {
             && self.chart_menu.is_none()
             && self.interval_menu.is_none()
             && !self.desks.building
+            && !self.desks.beneath
             && !egui::Popup::is_any_open(ui.ctx());
         let saved = self.draw_styles.clone();
         let styles = move |tool| {

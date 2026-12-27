@@ -1675,6 +1675,9 @@ msgstr "Щёлкните, чтобы применить лучшие на гра
 msgid "Close"
 msgstr "Закрыть"
 
+msgid "Close files in the editor"
+msgstr "Закрыть файлы в редакторе"
+
 msgid "Close others"
 msgstr "Закрыть остальные"
 
@@ -1698,6 +1701,9 @@ msgstr "Закрыто"
 
 msgid "Closed bars"
 msgstr "Только закрытые бары"
+
+msgid "Closed files in the editor"
+msgstr "Файлы в редакторе закрыты"
 
 msgid "Closed the market overview"
 msgstr "Обзор рынка закрыт"
@@ -1937,6 +1943,9 @@ msgstr "Не удалось скопировать: {e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "Не удалось удалить: {e}"
+
+msgid "Couldn't delete this layout"
+msgstr "Не удалось удалить этот макет"
 
 msgid "Couldn't export."
 msgstr "Не удалось экспортировать."
@@ -3675,6 +3684,10 @@ msgstr "Он настраивает всё в параметрах индика�
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Он на графике. При удалении он будет убран и с графика."
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "Он открыт на столе {desk}."
+
 msgid "Italic"
 msgstr "Курсив"
 
@@ -4131,6 +4144,9 @@ msgstr "Посмотреть стол"
 msgid "Look at the drawings"
 msgstr "Посмотреть рисунки"
 
+msgid "Look at the editor's tabs"
+msgstr "Посмотреть вкладки редактора"
+
 msgid "Look at the paper account"
 msgstr "Посмотреть демосчёт"
 
@@ -4167,6 +4183,9 @@ msgstr "Стол просмотрен"
 
 msgid "Looked at the drawings"
 msgstr "Просмотрены рисунки"
+
+msgid "Looked at the editor's tabs"
+msgstr "Просмотрены вкладки редактора"
 
 msgid "Looked at the paper account"
 msgstr "Просмотрен демосчёт"
@@ -7663,8 +7682,16 @@ msgid "Switch to {0}"
 msgstr "Перейти на {0}"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "Перейти на {0} в редакторе"
+
+#, message
 msgid "Switched to {0}"
 msgstr "Выполнен переход на {0}"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "Выполнен переход на {0} в редакторе"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "Смена символа больше не переподключает весь список, поэтому биржи вас не блокируют, а цены продолжают идти."

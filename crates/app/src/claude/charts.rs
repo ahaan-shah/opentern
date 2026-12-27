@@ -493,12 +493,24 @@ impl App {
         let action = norm(st(a, "action"));
         match action.as_str() {
             "close" => {
+                let was = self.overview_open();
                 self.set_overview(false);
-                return Some(text("The charts are showing again."));
+                return Some(match (was, self.covered(crate::desk::Piece::Charts)) {
+                    (true, None) => text("The charts are showing again."),
+                    (true, Some(why)) => text(format!(
+                        "The overview is closed. The charts still aren't in sight: {why}."
+                    )),
+                    (false, _) if self.on_desk(crate::desk::Piece::Overview) && self.desk_tree().is_some() => {
+                        error("On this desk the overview is a panel: desk fold or remove puts it away.")
+                    }
+                    (false, _) => text("The overview wasn't open."),
+                });
             }
             "open" | "show" | "set" => {
                 self.overview_apply(&plan);
-                self.set_overview(true);
+                if let Err(e) = self.reveal(crate::desk::Piece::Overview) {
+                    return Some(error(e));
+                }
                 // A sector's name and the lines are the board's.
                 let lines = ["lines", "show", "hide", "best", "worst"];
                 let needs = plan.sector.is_some_and(|s| s.is_some()) || lines.iter().any(|k| a.get(*k).is_some());

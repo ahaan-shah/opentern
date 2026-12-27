@@ -1020,6 +1020,7 @@ impl App {
             if self.chart_count() > 1 {
                 self.sync_views(None);
             }
+            self.grid_was_drawn(ui, full);
             return;
         }
         let unit = self.unit_cells();
@@ -1030,8 +1031,8 @@ impl App {
             None => cells_in(&unit, full),
         };
         ui.painter().rect_filled(full, CornerRadius::ZERO, t.border);
-        let pointer = ui.ctx().pointer_hover_pos();
-        let pressed = ui.input(|i| i.pointer.any_pressed());
+        let pointer = ui.ctx().pointer_hover_pos().filter(|_| !self.desks.beneath);
+        let pressed = ui.input(|i| i.pointer.any_pressed()) && !self.desks.beneath;
         // The edges between charts, a few pixels either side.
         let edges = if self.multi.maximized.is_some() {
             Vec::new()
@@ -1214,6 +1215,14 @@ impl App {
             }
         }
         self.sync_views(over);
+        self.grid_was_drawn(ui, full);
+    }
+
+    /// For a picture of the charts (the active one's own window has its own).
+    fn grid_was_drawn(&mut self, ui: &Ui, full: Rect) {
+        if !self.active_in_window() {
+            self.charts_were_drawn(ui.painter(), full);
+        }
     }
 
     fn chart_cell(&mut self, ui: &mut Ui, t: &Theme, rect: Rect, _i: usize) {
@@ -1231,7 +1240,7 @@ impl App {
             return;
         }
         let alone = self.multi.maximized.is_some();
-        let hovered = ui.ctx().pointer_hover_pos().is_some_and(|p| cell.contains(p));
+        let hovered = !self.desks.beneath && ui.ctx().pointer_hover_pos().is_some_and(|p| cell.contains(p));
         if !alone && !hovered {
             return;
         }

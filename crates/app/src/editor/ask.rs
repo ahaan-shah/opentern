@@ -214,7 +214,7 @@ impl App {
     }
 
     /// Files with changes that aren't on disk, by their place in the tabs.
-    fn unsaved_files(&self) -> Vec<usize> {
+    pub(super) fn unsaved_files(&self) -> Vec<usize> {
         let docs = self.editor.docs.iter().enumerate();
         docs.filter(|(_, d)| d.dirty() && d.lang != Lang::Image && self.typing_view(&d.key).is_none())
             .map(|(i, _)| i)

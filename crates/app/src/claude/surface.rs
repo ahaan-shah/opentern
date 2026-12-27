@@ -25,7 +25,7 @@ struct Public {
 const PUBLIC: &[Public] = &[
     Public {
         name: "get_chart",
-        short: "What the active chart shows now: symbol, interval, type, last bars, indicators and scripts with their latest values and errors, the Editor's open file.",
+        short: "What the active chart shows now: symbol, interval, type, last bars, indicators and scripts with values and errors, the Editor's open file.",
         from: &["get_chart"],
     },
     Public {
@@ -40,7 +40,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "search_symbols",
-        short: "Finds symbol ids (BINANCE:BTCUSDT, NASDAQ:AAPL, NSE:RELIANCE) by ticker or name.",
+        short: "Finds symbol ids (BINANCE:BTCUSDT, NASDAQ:AAPL) by ticker or name.",
         from: &["search_symbols"],
     },
     Public {
@@ -55,13 +55,18 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "chart_view",
-        short: "View and grid: chart_type, go_to, view, pan, zoom, price_range, reset, range (1D to All), scale, layout {charts}, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync {symbol?}, new_charts, drawings_visible, lock_drawings, magnet.",
+        short: "View and grid: chart_type, go_to, view, pan, zoom, price_range, reset, range, scale, layout {charts}, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync {symbol?}, new_charts, drawings_visible, lock_drawings, magnet.",
         from: &["chart_view"],
     },
     Public {
         name: "snapshot",
-        short: "A picture of the charts as the user sees them, or one saved for them (to: file or clipboard).",
+        short: "A picture of the charts, or of: desk as the user sees it; to: file or clipboard saves one for them.",
         from: &["snapshot"],
+    },
+    Public {
+        name: "editor",
+        short: "The Editor's open files: list, open, switch, close.",
+        from: &["editor"],
     },
     Public {
         name: "indicator",
@@ -76,12 +81,12 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "check_script",
-        short: "Compiles a script: errors with line numbers, or what it declares. Run it after an edit.",
+        short: "Compiles a script: errors with line numbers, or what it declares. Run after an edit.",
         from: &["check_script"],
     },
     Public {
         name: "debug_script",
-        short: "A Pine script's variables bar by bar (the Editor's debugger), and where it failed.",
+        short: "A Pine script's variables bar by bar, and where it failed.",
         from: &["debug_script"],
     },
     Public {
@@ -91,7 +96,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "drawings",
-        short: "Draws on the chart (lines, channels, fibs, positions, patterns, text). Actions: add {drawings: [{tool: horizontal_line, points: [{price}]}]} (points: time or bars_ago; price), list, edit, remove, clear, group, ungroup, defaults, templates, template.",
+        short: "Draws on the chart (lines, fibs, positions, text, …). Actions: add {drawings: [{tool: horizontal_line, points: [{price}]}]} (points: time or bars_ago; price), list, edit, remove, clear, group, ungroup, defaults, templates, template.",
         from: &["drawings"],
     },
     Public {
@@ -131,7 +136,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "workspaces",
-        short: "Workspaces (the numbered pills, each its own charts). Actions: list, switch, new, close, reopen, rename, duplicate, move.",
+        short: "Workspaces (each its own charts). Actions: list, switch, new, close, reopen, rename, duplicate, move.",
         from: &["workspaces"],
     },
     Public {
@@ -151,7 +156,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "settings",
-        short: "Chart settings (status line, scales, margins, precision, timezone, session, …) and app ones (symbol logos, large numbers, alert sound, alerts while closed). Actions: get, set (e.g. {chart: {countdown: false}}).",
+        short: "Chart settings (scales, precision, timezone, session, …) and app ones (logos, alert sound, alerts while closed). Actions: get, set (e.g. {chart: {countdown: false}}).",
         from: &["settings"],
     },
     Public {
@@ -191,7 +196,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "custom_index",
-        short: "The user's custom indices (weighted baskets). Actions: list, get, compare, create, edit, exclude, include, rebalance, delete, open.",
+        short: "The user's custom indices. Actions: list, get, compare, create, edit, exclude, include, rebalance, delete, open.",
         from: &["custom_index"],
     },
     Public {
@@ -201,7 +206,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "help",
-        short: "How to use one of these tools: every action and argument. Topic \"scripting\": the script API for Luau, JavaScript, TypeScript and Python, and Pine notes.",
+        short: "How to use one of these tools: every action and argument. Topic \"scripting\": the script API and Pine notes.",
         from: &["help"],
     },
 ];

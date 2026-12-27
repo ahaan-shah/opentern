@@ -23,6 +23,22 @@ impl App {
         }
     }
 
+    /// The agent put something on the chart (`r` says what): on a desk that
+    /// has none it shows over it, as after Run in the Editor.
+    pub(crate) fn chart_pops_out(&mut self, mut r: serde_json::Value) -> serde_json::Value {
+        if self.desk_has_charts() || self.active_in_window() || self.desks.glance {
+            return r;
+        }
+        self.glance_at_chart();
+        if let Some(t) = r["content"][0]["text"].as_str() {
+            r["content"][0]["text"] = serde_json::json!(format!(
+                "{t} The chart is open over the desk \"{}\", which has none and stays as it was; desk fold Charts puts it away.",
+                self.desks.now().title()
+            ));
+        }
+        r
+    }
+
     /// A click asked for something on the chart, so it comes into view: over
     /// a desk that has none, else out from under Settings, the overview, the
     /// tab in front of it, a fold or the panel that fills the window.

@@ -497,10 +497,10 @@ impl App {
         if !file.is_empty() {
             let open = self.editor.doc().is_some_and(|d| d.key == file);
             if !open {
-                let Some(file) = self.script_at(&file) else {
-                    return Some(error(format!("No script {file} in the scripts folder.")));
-                };
-                self.open_in_editor(&file);
+                // (Not the file that was in front, when this one can't open.)
+                if let Err(e) = self.opened_in_editor(&file) {
+                    return Some(error(e));
+                }
             }
         }
         let Some(doc) = self.editor.doc() else {

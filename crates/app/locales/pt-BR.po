@@ -1675,6 +1675,9 @@ msgstr "Clique para levar o melhor ao gráfico"
 msgid "Close"
 msgstr "Fechar"
 
+msgid "Close files in the editor"
+msgstr "Fechar arquivos no editor"
+
 msgid "Close others"
 msgstr "Fechar os outros"
 
@@ -1698,6 +1701,9 @@ msgstr "Fechado"
 
 msgid "Closed bars"
 msgstr "Só barras fechadas"
+
+msgid "Closed files in the editor"
+msgstr "Fechou arquivos no editor"
 
 msgid "Closed the market overview"
 msgstr "Fechou a visão do mercado"
@@ -1937,6 +1943,9 @@ msgstr "Não foi possível copiar: {e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "Não foi possível excluir: {e}"
+
+msgid "Couldn't delete this layout"
+msgstr "Não foi possível excluir este layout"
 
 msgid "Couldn't export."
 msgstr "Não foi possível exportar."
@@ -3675,6 +3684,10 @@ msgstr "Ele ajusta tudo nas configurações de um indicador, lê candles e valor
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Está no gráfico. Excluí-lo também o tira do gráfico."
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "Ele está aberto na mesa {desk}."
+
 msgid "Italic"
 msgstr "Itálico"
 
@@ -4131,6 +4144,9 @@ msgstr "Ver a mesa"
 msgid "Look at the drawings"
 msgstr "Ver os desenhos"
 
+msgid "Look at the editor's tabs"
+msgstr "Ver as abas do editor"
+
 msgid "Look at the paper account"
 msgstr "Ver a conta simulada"
 
@@ -4167,6 +4183,9 @@ msgstr "Viu a mesa"
 
 msgid "Looked at the drawings"
 msgstr "Viu os desenhos"
+
+msgid "Looked at the editor's tabs"
+msgstr "Viu as abas do editor"
 
 msgid "Looked at the paper account"
 msgstr "Viu a conta simulada"
@@ -7663,8 +7682,16 @@ msgid "Switch to {0}"
 msgstr "Mudar para {0}"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "Mudar para {0} no editor"
+
+#, message
 msgid "Switched to {0}"
 msgstr "Mudou para {0}"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "Mudou para {0} no editor"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "Trocar de símbolo não reconecta mais a lista inteira, então as corretoras não bloqueiam você e os preços continuam chegando."

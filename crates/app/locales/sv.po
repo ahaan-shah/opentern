@@ -1675,6 +1675,9 @@ msgstr "Klicka för att använda de bästa i diagrammet"
 msgid "Close"
 msgstr "Stäng"
 
+msgid "Close files in the editor"
+msgstr "Stäng filer i redigeraren"
+
 msgid "Close others"
 msgstr "Stäng andra"
 
@@ -1698,6 +1701,9 @@ msgstr "Stängd"
 
 msgid "Closed bars"
 msgstr "Bara stängda staplar"
+
+msgid "Closed files in the editor"
+msgstr "Stängde filer i redigeraren"
 
 msgid "Closed the market overview"
 msgstr "Stängde marknadsöversikten"
@@ -1937,6 +1943,9 @@ msgstr "Det gick inte att kopiera: {e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "Det gick inte att ta bort: {e}"
+
+msgid "Couldn't delete this layout"
+msgstr "Det gick inte att ta bort layouten"
 
 msgid "Couldn't export."
 msgstr "Det gick inte att exportera."
@@ -3675,6 +3684,10 @@ msgstr "Den ställer in allt i en indikators inställningar, läser staplar och 
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Det finns i diagrammet. Tar du bort det försvinner det även från diagrammet."
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "Den är öppen på skrivbordet {desk}."
+
 msgid "Italic"
 msgstr "Kursiv"
 
@@ -4131,6 +4144,9 @@ msgstr "Titta på skrivbordet"
 msgid "Look at the drawings"
 msgstr "Titta på ritningarna"
 
+msgid "Look at the editor's tabs"
+msgstr "Titta på redigerarens flikar"
+
 msgid "Look at the paper account"
 msgstr "Titta på övningskontot"
 
@@ -4167,6 +4183,9 @@ msgstr "Tittade på skrivbordet"
 
 msgid "Looked at the drawings"
 msgstr "Tittade på ritningarna"
+
+msgid "Looked at the editor's tabs"
+msgstr "Tittade på redigerarens flikar"
 
 msgid "Looked at the paper account"
 msgstr "Tittade på övningskontot"
@@ -7663,8 +7682,16 @@ msgid "Switch to {0}"
 msgstr "Byt till {0}"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "Byt till {0} i redigeraren"
+
+#, message
 msgid "Switched to {0}"
 msgstr "Bytte till {0}"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "Bytte till {0} i redigeraren"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "Att byta symbol kopplar inte längre om hela bevakningslistan, så börserna spärrar dig inte och priserna fortsätter strömma."

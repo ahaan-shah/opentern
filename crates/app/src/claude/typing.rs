@@ -392,7 +392,9 @@ impl App {
     /// it can't be shown (unsaved changes there).
     fn typing_open(&mut self, file: &str) -> bool {
         // Not over a desk without the Editor: the file is just written.
-        if !self.on_desk(crate::desk::Piece::Tab(crate::shell::Tab::Editor)) {
+        // Nor in the place of what they look at.
+        let editor = crate::desk::Piece::Tab(crate::shell::Tab::Editor);
+        if !self.on_desk(editor) || self.in_the_way(editor) {
             return false;
         }
         self.open_in_editor(file);

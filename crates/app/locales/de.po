@@ -1675,6 +1675,9 @@ msgstr "Klicken, um die besten davon auf den Chart zu übernehmen"
 msgid "Close"
 msgstr "Schließen"
 
+msgid "Close files in the editor"
+msgstr "Dateien im Editor schließen"
+
 msgid "Close others"
 msgstr "Andere schließen"
 
@@ -1698,6 +1701,9 @@ msgstr "Geschlossen"
 
 msgid "Closed bars"
 msgstr "Nur abgeschlossene Bars"
+
+msgid "Closed files in the editor"
+msgstr "Dateien im Editor geschlossen"
 
 msgid "Closed the market overview"
 msgstr "Marktübersicht geschlossen"
@@ -1937,6 +1943,9 @@ msgstr "Kopieren nicht möglich: {e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "Löschen nicht möglich: {e}"
+
+msgid "Couldn't delete this layout"
+msgstr "Dieses Layout konnte nicht gelöscht werden"
 
 msgid "Couldn't export."
 msgstr "Export nicht möglich."
@@ -3675,6 +3684,10 @@ msgstr "Er stellt alles in den Einstellungen eines Indikators ein, liest Kerzen 
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Es ist auf dem Chart. Beim Löschen wird es auch vom Chart entfernt."
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "Es ist auf dem Desk {desk} geöffnet."
+
 msgid "Italic"
 msgstr "Kursiv"
 
@@ -4131,6 +4144,9 @@ msgstr "Desk ansehen"
 msgid "Look at the drawings"
 msgstr "Zeichnungen ansehen"
 
+msgid "Look at the editor's tabs"
+msgstr "Tabs im Editor ansehen"
+
 msgid "Look at the paper account"
 msgstr "Papierkonto ansehen"
 
@@ -4167,6 +4183,9 @@ msgstr "Desk angesehen"
 
 msgid "Looked at the drawings"
 msgstr "Zeichnungen angesehen"
+
+msgid "Looked at the editor's tabs"
+msgstr "Tabs im Editor angesehen"
 
 msgid "Looked at the paper account"
 msgstr "Papierkonto angesehen"
@@ -7663,8 +7682,16 @@ msgid "Switch to {0}"
 msgstr "Zu {0} wechseln"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "Im Editor zu {0} wechseln"
+
+#, message
 msgid "Switched to {0}"
 msgstr "Zu {0} gewechselt"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "Im Editor zu {0} gewechselt"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "Beim Symbolwechsel wird nicht mehr die ganze Watchlist neu verbunden, sodass Börsen dich nicht sperren und die Kurse weiterlaufen."
