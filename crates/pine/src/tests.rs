@@ -551,6 +551,23 @@ fn strategy_exits_and_variables() {
     assert!(e.message.contains("strategy("), "{}", e.message);
 }
 
+/// `risk_free_rate` is a % a year, 2 when it isn't given.
+#[test]
+fn strategies_carry_their_risk_free_rate() {
+    for (arg, want) in [
+        ("", 2.0),
+        (", risk_free_rate = 0", 0.0),
+        (", risk_free_rate = 4.5", 4.5),
+    ] {
+        let src = format!("//@version=6\nstrategy(\"RF\"{arg})\nplot(close)");
+        let mut st = compile(&src, "rf.pine", Env::default())
+            .unwrap()
+            .study(&Inputs::default());
+        st.run(&bars(10), H1);
+        assert_eq!(st.broker().unwrap().props.risk_free_rate, want, "{arg}");
+    }
+}
+
 /// Runs `body` and returns what it drew at the end.
 fn drawn(head: &str, body: &str, n: usize) -> opentern_series::drawings::Drawings {
     let src = format!("//@version=6\n{head}\n{body}");

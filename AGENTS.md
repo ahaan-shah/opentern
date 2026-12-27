@@ -375,8 +375,9 @@ A release still needs their go.
 
 ## Open questions for the maintainer / to verify
 - Default inputs/colours under "Defaults to double-check" in `docs/indicators.md`.
-- Strategy Report formulas still marked "to verify" in `docs/metrics.md` (Sharpe,
-  Sortino, account size, margin efficiency: paid features on TradingView).
+- Strategy Report formulas still marked "to verify" in `docs/metrics.md` (account
+  size, margin efficiency: paid features on TradingView). Sharpe and Sortino are settled:
+  ours count open trades, by the month (the maintainer, 28 Dec 2026).
 - Seasonality follows TradingView's behaviour as remembered (its open questions are
   in `docs/indicators.md`).
 
