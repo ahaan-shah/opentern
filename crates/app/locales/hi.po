@@ -1675,6 +1675,9 @@ msgstr "इनमें से सर्वोत्तम चार्ट प�
 msgid "Close"
 msgstr "बंद करें"
 
+msgid "Close files in the editor"
+msgstr "एडिटर में फ़ाइलें बंद करें"
+
 msgid "Close others"
 msgstr "बाकी बंद करें"
 
@@ -1698,6 +1701,9 @@ msgstr "बंद"
 
 msgid "Closed bars"
 msgstr "केवल बंद बार"
+
+msgid "Closed files in the editor"
+msgstr "एडिटर में फ़ाइलें बंद कीं"
 
 msgid "Closed the market overview"
 msgstr "बाज़ार अवलोकन बंद किया"
@@ -1937,6 +1943,9 @@ msgstr "कॉपी नहीं हो सका: {e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "हटाया नहीं जा सका: {e}"
+
+msgid "Couldn't delete this layout"
+msgstr "यह लेआउट हटाया नहीं जा सका"
 
 msgid "Couldn't export."
 msgstr "निर्यात नहीं हो सका।"
@@ -3678,6 +3687,10 @@ msgstr "यह खराब है या Opentern के नए संस्क
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "यह चार्ट पर है। हटाने से यह चार्ट से भी हट जाएगा।"
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "यह डेस्क {desk} पर खुला है।"
+
 msgid "Italic"
 msgstr "इटैलिक"
 
@@ -4134,6 +4147,9 @@ msgstr "डेस्क देखें"
 msgid "Look at the drawings"
 msgstr "ड्रॉइंग देखें"
 
+msgid "Look at the editor's tabs"
+msgstr "एडिटर के टैब देखें"
+
 msgid "Look at the paper account"
 msgstr "पेपर खाता देखें"
 
@@ -4170,6 +4186,9 @@ msgstr "डेस्क देखा"
 
 msgid "Looked at the drawings"
 msgstr "ड्रॉइंग देखीं"
+
+msgid "Looked at the editor's tabs"
+msgstr "एडिटर के टैब देखे"
 
 msgid "Looked at the paper account"
 msgstr "पेपर खाता देखा"
@@ -7669,8 +7688,16 @@ msgid "Switch to {0}"
 msgstr "{0} पर जाएँ"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "एडिटर में {0} पर जाएँ"
+
+#, message
 msgid "Switched to {0}"
 msgstr "{0} पर गए"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "एडिटर में {0} पर गए"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "सिंबल बदलने पर अब पूरी वॉचलिस्ट दोबारा कनेक्ट नहीं होती, इसलिए एक्सचेंज आपको ब्लॉक नहीं करते और भाव आते रहते हैं।"

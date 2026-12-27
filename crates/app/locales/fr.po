@@ -1675,6 +1675,9 @@ msgstr "Cliquez pour appliquer les meilleurs au graphique"
 msgid "Close"
 msgstr "Fermer"
 
+msgid "Close files in the editor"
+msgstr "Fermer des fichiers dans l'éditeur"
+
 msgid "Close others"
 msgstr "Fermer les autres"
 
@@ -1698,6 +1701,9 @@ msgstr "Fermé"
 
 msgid "Closed bars"
 msgstr "Barres clôturées"
+
+msgid "Closed files in the editor"
+msgstr "Fichiers fermés dans l'éditeur"
 
 msgid "Closed the market overview"
 msgstr "Vue du marché fermée"
@@ -1937,6 +1943,9 @@ msgstr "Copie impossible : {e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "Suppression impossible : {e}"
+
+msgid "Couldn't delete this layout"
+msgstr "Impossible de supprimer cette disposition"
 
 msgid "Couldn't export."
 msgstr "Exportation impossible."
@@ -3678,6 +3687,10 @@ msgstr "Elles sont endommagées ou ont été enregistrées par une version plus 
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Il est sur le graphique. Le supprimer le retire aussi du graphique."
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "Elle est ouverte sur le bureau {desk}."
+
 msgid "Italic"
 msgstr "Italique"
 
@@ -4134,6 +4147,9 @@ msgstr "Regarder le bureau"
 msgid "Look at the drawings"
 msgstr "Regarder les dessins"
 
+msgid "Look at the editor's tabs"
+msgstr "Regarder les onglets de l'éditeur"
+
 msgid "Look at the paper account"
 msgstr "Regarder le compte fictif"
 
@@ -4170,6 +4186,9 @@ msgstr "A regardé le bureau"
 
 msgid "Looked at the drawings"
 msgstr "A regardé les dessins"
+
+msgid "Looked at the editor's tabs"
+msgstr "A regardé les onglets de l'éditeur"
 
 msgid "Looked at the paper account"
 msgstr "A regardé le compte fictif"
@@ -7669,8 +7688,16 @@ msgid "Switch to {0}"
 msgstr "Passer à {0}"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "Passer à {0} dans l'éditeur"
+
+#, message
 msgid "Switched to {0}"
 msgstr "Passé à {0}"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "Passé à {0} dans l'éditeur"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "Changer de symbole ne reconnecte plus toute votre liste : les plateformes ne vous bloquent plus et les prix continuent d’arriver."

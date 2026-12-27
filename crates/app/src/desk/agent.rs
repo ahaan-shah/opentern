@@ -7,7 +7,7 @@
 use super::tree::{LAST, Place, Side, usual_place};
 use super::{MAIN, Node, Piece};
 use crate::app::App;
-use crate::claude::control::{flag, norm, st};
+use crate::claude::control::{PanelPlan, PanelSize, Wait, Waiting, flag, norm, st};
 use crate::claude::tools::{error, json_text, text};
 use crate::claude::undo::Kept;
 use crate::i18n::{tr, trf};
@@ -39,6 +39,17 @@ pub(crate) struct Visit {
     was: (Option<u64>, usize),
     /// When the agent was done.
     over: Option<Instant>,
+}
+
+/// A desk that's to be gone, or in a window, before the call that asked for
+/// it is answered.
+#[derive(Clone, Debug)]
+pub struct Settles {
+    desk: u64,
+    name: String,
+    gone: bool,
+    /// The chat was on it.
+    along: bool,
 }
 
 /// Where a panel is asked to go.
@@ -235,11 +246,12 @@ impl App {
         self.desk_tree().is_none_or(|n| n.has(p))
     }
 
-    /// A call works in `p`: the user sees it there when the desk has it.
-    /// Otherwise it works out of sight, and the answer says so.
+    /// A call works in `p`: the user sees it there when the desk has it and
+    /// nothing they look at goes for it. Otherwise it works out of sight, and
+    /// the answer says so. (One asked to be shown is for `reveal`.)
     pub(crate) fn agent_opens(&mut self, chat: u64, p: Piece) {
-        if !self.on_desk(p) {
-            self.claude.aside.push((chat, p));
+        self.claude.aside.push((chat, p));
+        if !self.on_desk(p) || self.in_the_way(p) {
             return;
         }
         match p {
@@ -249,6 +261,94 @@ impl App {
             }
             Piece::Widget(x) => self.layout.widget = Some(x),
             _ => {}
+        }
+        if self.desk_tree().is_some() && !p.is_bar() {
+            self.fold_panel(p, false);
+        }
+    }
+
+    /// `open_panel` on a desk of the user's own, which has no bottom or side
+    /// panel but tiles: what's asked for comes into sight where it is, or
+    /// over the desk when it isn't on it.
+    pub(crate) fn open_on_desk(&mut self, plan: PanelPlan) -> Value {
+        let mut said = Vec::new();
+        if plan.bottom {
+            match plan.tab {
+                None => said.push(self.put_drawer_away(true)),
+                Some(x) => match self.open_sized(Piece::Tab(x), plan.size) {
+                    Ok(s) => said.push(s),
+                    Err(e) => return error(e),
+                },
+            }
+        }
+        match plan.widget {
+            Some(Some(x)) => {
+                if x == Widget::ObjectTree {
+                    use crate::side::ObjTab;
+                    self.side.obj_tab = if plan.data { ObjTab::Data } else { ObjTab::Tree };
+                }
+                if x == Widget::Watchlist && !self.widget_shows(x) {
+                    self.show_flagged(None);
+                }
+                let share = plan.side.map(|w| w / self.egui_ctx.content_rect().width().max(1.0));
+                match self.open_sized(Piece::Widget(x), share.map(PanelSize::Share)) {
+                    Ok(s) => said.push(s),
+                    Err(e) => return error(e),
+                }
+            }
+            Some(None) => said.push(self.put_drawer_away(false)),
+            None if plan.side.is_some() => {
+                said.push("This desk has no side panel to size: desk resize sizes one of its panels.".into());
+            }
+            None => {}
+        }
+        text(said.join(" "))
+    }
+
+    fn open_sized(&mut self, p: Piece, size: Option<PanelSize>) -> Result<String, String> {
+        self.reveal(p)?;
+        let (title, on) = (p.title(), self.on_desk(p));
+        let mut s = match on {
+            true => format!("{title} is open, in front."),
+            false => format!(
+                "{title} is open over the desk, which doesn't have it and stays as it was (desk fold puts it away)."
+            ),
+        };
+        match size {
+            None => {}
+            Some(_) if !on => s.push_str(" Its size there is the user's."),
+            Some(PanelSize::Max) => {
+                if self.desks.max.is_none() {
+                    self.toggle_whole(p);
+                }
+                s.push_str(" It has the whole desk for now; desk restore brings the rest back.");
+            }
+            Some(PanelSize::Share(v)) => match self.size_on_desk(self.desks.current, p, None, v) {
+                Ok(()) => s.push_str(&format!(
+                    " It takes {}% of the desk's way it's sized in.",
+                    (v * 100.0).round()
+                )),
+                Err(e) => s.push_str(&format!(" It keeps its size: {e}")),
+            },
+        }
+        Ok(s)
+    }
+
+    /// The panel from below (or from the side) that's open over the desk.
+    fn put_drawer_away(&mut self, below: bool) -> String {
+        let open = match below {
+            true => self.layout.tab.map(Piece::Tab),
+            false => self.layout.widget.map(Piece::Widget),
+        };
+        match open.filter(|p| !self.on_desk(*p)) {
+            Some(p) => {
+                match below {
+                    true => self.layout.tab = None,
+                    false => self.layout.widget = None,
+                }
+                format!("{} is away.", p.title())
+            }
+            None => "Nothing is open over the desk; its own panels stay (desk fold or remove puts one away).".into(),
         }
     }
 
@@ -265,10 +365,21 @@ impl App {
         let desk = self.desks.now();
         let (id, name) = (desk.id, desk.title());
         for p in mine {
-            if self.on_desk(p) || !self.claude.told.insert((chat, id, p)) {
+            let title = p.title();
+            if self.on_desk(p) {
+                if let Some(why) = self.covered(p)
+                    && self.claude.told.insert((chat, id, p))
+                    && let Some(t) = r["content"][0]["text"].as_str()
+                {
+                    r["content"][0]["text"] = json!(format!(
+                        "{t}\n\n(Done in the background: the user can't see {title} now, {why}. Give them the results here; desk unfold brings it forward if they'd want it.)"
+                    ));
+                }
                 continue;
             }
-            let title = p.title();
+            if !self.claude.told.insert((chat, id, p)) {
+                continue;
+            }
             let there = self.desks_with(p);
             let there = match there.first() {
                 Some(d) => format!(" The desk \"{d}\" has it: desk visit takes them there."),
@@ -302,6 +413,11 @@ impl App {
         let n = self.ws.list.len();
         if n > 1 {
             s.push_str(&format!(" Workspace {} of {n}.", self.ws.current + 1));
+        }
+        match self.covered(Piece::Charts) {
+            None if self.glancing() => s.push_str(" A chart is open over it (desk fold Charts puts it away)."),
+            Some(why) if self.desk_has_charts() => s.push_str(&format!(" The user can't see the charts now: {why}.")),
+            _ => {}
         }
         let others: Vec<String> = d
             .list
@@ -437,24 +553,38 @@ impl App {
             ));
         }
         let action = norm(st(a, "action"));
+        // About panels on a desk in another window: done there.
+        const PANELS: [&str; 17] = [
+            "", "get", "list", "add", "put", "move", "remove", "takeoff", "resize", "size", "fold", "collapse",
+            "close", "unfold", "expand", "open", "maximize",
+        ];
+        if (PANELS.contains(&action.as_str()) || matches!(action.as_str(), "focus" | "restore"))
+            && let Ok(k) = self.desk_named(a)
+            && let Some(w) = self.window_with(k)
+        {
+            return self.with_desk(w, |app| app.tool_desk((chat, request, id), a));
+        }
         let r = match action.as_str() {
             "" | "get" | "list" => self.desk_get(a),
-            "add" | "put" | "move" => self.desk_add(chat, a),
+            "add" | "put" | "move" => self.desk_add(a),
             "remove" | "takeoff" => self.desk_remove(a),
             "resize" | "size" => self.desk_resize(a),
             "fold" | "collapse" | "close" => self.desk_fold(a, true),
             "unfold" | "expand" | "open" => self.desk_fold(a, false),
             "maximize" | "focus" => self.desk_maximize(a),
-            "restore" => {
-                self.leave_whole();
-                Ok("Every panel is back.".to_string())
-            }
+            "restore" => self.desk_restore(a),
             "switch" | "show" | "go" => self.desk_switch(chat, a),
             "new" | "create" => self.desk_new(chat, a),
             "rename" => self.desk_name(a),
-            "duplicate" | "copy" => self.desk_copy(a),
-            "delete" => self.desk_delete(a),
-            "window" => self.desk_window_of(a),
+            "duplicate" | "copy" => self.desk_copy(chat, a),
+            "delete" => match self.desk_delete(a) {
+                Ok(gone) => return self.desk_settles((chat, request, id), gone),
+                Err(e) => Err(e),
+            },
+            "window" => match self.desk_window_of(a) {
+                Ok(there) => return self.desk_settles((chat, request, id), there),
+                Err(e) => Err(e),
+            },
             "back" => match self.desks.visit.is_some() {
                 true => {
                     self.end_visit();
@@ -564,7 +694,7 @@ impl App {
     }
 
     /// `add` and `move`: a panel that's on the desk already moves.
-    fn desk_add(&mut self, chat: u64, a: &Value) -> Result<String, String> {
+    fn desk_add(&mut self, a: &Value) -> Result<String, String> {
         let k = self.desk_named(a)?;
         let name = self.desks.list[k].title();
         let tree = self.tree_of(k);
@@ -590,9 +720,8 @@ impl App {
         }
         if tree.has(p) {
             if spot.is_none() && beside.is_none() {
-                if k == self.desks.current {
-                    self.fold_panel(p, false);
-                    self.agent_opens(chat, p);
+                if k == self.desks.current && !p.is_bar() {
+                    self.reveal(p)?;
                 }
                 if let Some(share) = share {
                     self.size_on_desk(k, p, None, share)?;
@@ -617,9 +746,10 @@ impl App {
             new.place(Node::fresh(p, Some(&tree)), &place);
             let new = new.tidy(false).ok_or("That can't go there.")?;
             self.arrange_desk(k, new);
-            if k == self.desks.current {
+            if k == self.desks.current && !p.is_bar() {
                 // It was open over the desk.
-                self.agent_opens(chat, p);
+                self.desks.glance &= p != Piece::Charts;
+                self.reveal(p)?;
             }
         }
         if let Some(share) = share {
@@ -643,6 +773,11 @@ impl App {
             self.take_off(p);
         } else if let Some(n) = self.tree_of(k).dropped(p).filter(Node::has_panel) {
             self.arrange_desk(k, n);
+            // It was the open one there: it doesn't come up over that desk.
+            let open = &mut self.desks.list[k].open;
+            open.tab = open.tab.filter(|x| Piece::Tab(*x) != p);
+            open.widget = open.widget.filter(|x| Piece::Widget(*x) != p);
+            self.save_desks();
         }
         if self.tree_of(k).has(p) {
             return Err(format!(
@@ -661,8 +796,59 @@ impl App {
         Ok(format!("{} takes {}% of the desk.", p.title(), (share * 100.0).round()))
     }
 
+    /// What's open, folded or whole is only told of a desk that's on screen.
+    fn on_screen_here(&self, a: &Value) -> Result<(), String> {
+        let k = self.desk_named(a)?;
+        if k == self.desks.current {
+            return Ok(());
+        }
+        let name = self.desks.list[k].title();
+        Err(format!("{name} isn't on screen: switch or visit first."))
+    }
+
+    fn desk_restore(&mut self, a: &Value) -> Result<String, String> {
+        self.on_screen_here(a)?;
+        if self.desks.max.is_none() {
+            return Ok("No panel had the whole desk.".into());
+        }
+        self.leave_whole();
+        Ok("Every panel is back.".into())
+    }
+
+    /// Opens a panel over the desk that doesn't have it, or puts it away
+    /// again. The desk stays as it is.
+    fn desk_over(&mut self, p: Piece, away: bool) -> Result<String, String> {
+        let (name, title) = (self.desks.now().title(), p.title());
+        if !away {
+            self.reveal(p)?;
+            return Ok(format!(
+                "{title} is open over {name}, which doesn't have it and stays as it was. fold puts it away again; add puts it on the desk."
+            ));
+        }
+        let open = match p {
+            Piece::Charts => std::mem::take(&mut self.desks.glance),
+            Piece::Tab(x) => self.layout.tab.take_if(|t| *t == x).is_some(),
+            Piece::Widget(x) => self.layout.widget.take_if(|w| *w == x).is_some(),
+            _ => {
+                let was = self.overview_open();
+                self.set_overview(false);
+                was
+            }
+        };
+        match open {
+            true => Ok(format!("{title} is away; {name} is as it was.")),
+            false => Err(format!("{title} isn't on {name}, and isn't open over it.")),
+        }
+    }
+
     fn desk_fold(&mut self, a: &Value, away: bool) -> Result<String, String> {
-        let p = found(&self.arrangement(), st(a, "panel"))?;
+        self.on_screen_here(a)?;
+        let word = st(a, "panel");
+        let p = match (found(&self.arrangement(), word), piece_named(word)) {
+            (Ok(p), _) => p,
+            (Err(_), Some(p)) if !p.is_bar() && !self.on_desk(p) => return self.desk_over(p, away),
+            (Err(e), _) => return Err(e),
+        };
         if p == Piece::DrawBar {
             self.show_tools(!away);
             return match (self.tools_away(), away) {
@@ -677,38 +863,28 @@ impl App {
                 p.title()
             ));
         }
-        if p == Piece::Charts && self.desk_tree().is_none() {
+        if away && p == Piece::Charts && self.desk_tree().is_none() {
             return Err("The charts stay open on the main desk; maximize gives another panel all of it.".into());
         }
-        if away {
-            self.fold_panel(p, true);
-        } else {
-            self.fold_panel(p, false);
-            match p {
-                Piece::Tab(x) => self.layout.tab = Some(x),
-                Piece::Widget(x) => self.layout.widget = Some(x),
-                _ => {}
-            }
+        if !away {
+            self.reveal(p)?;
+            return Ok(format!("{} is open, in front.", p.title()));
         }
-        match (away, self.arrangement().is_folded(p)) {
-            (true, false) => Err(format!("{} is the only open panel, so it stays open.", p.title())),
-            (true, true) => Ok(format!("{} is collapsed to its icons.", p.title())),
-            _ => Ok(format!("{} is open.", p.title())),
+        self.fold_panel(p, true);
+        match self.arrangement().is_folded(p) {
+            false => Err(format!("{} is the only open panel, so it stays open.", p.title())),
+            true => Ok(format!("{} is collapsed to its icons.", p.title())),
         }
     }
 
     fn desk_maximize(&mut self, a: &Value) -> Result<String, String> {
+        self.on_screen_here(a)?;
         let p = found(&self.arrangement(), st(a, "panel"))?;
         if p.is_bar() {
             return Err("A bar can't have the whole desk.".into());
         }
         self.leave_whole();
-        self.fold_panel(p, false);
-        match p {
-            Piece::Tab(x) => self.layout.tab = Some(x),
-            Piece::Widget(x) => self.layout.widget = Some(x),
-            _ => {}
-        }
+        self.reveal(p)?;
         self.toggle_whole(p);
         Ok(format!(
             "{} has the whole desk; restore brings the rest back.",
@@ -725,9 +901,11 @@ impl App {
             let away = self.desks.elsewhere(k);
             self.switch_desk(k);
             if away {
-                let there = self.desks.windows.iter().position(|w| w.shows(k));
-                if let Some(w) = there.filter(|_| self.desks.who.is_none()) {
-                    self.with_desk(w, |a| a.agent_in_sight(chat));
+                if let Some(w) = self.window_with(k) {
+                    self.with_desk(w, |a| {
+                        a.agent_in_sight(chat);
+                        a.chat_goes_here(chat);
+                    });
                 }
                 return Ok(format!(
                     "{name} is in a window of its own, in front now. The next calls work there."
@@ -799,9 +977,7 @@ impl App {
             "" => self.next_desk_name(),
             n => n.to_string(),
         };
-        if self.desks.list.iter().any(|d| norm(&d.title()) == norm(&name)) {
-            return Err(format!("There's a desk called {name} already."));
-        }
+        self.name_is_free(&name, None)?;
         self.desks.visit = None;
         let before = self.desks.list.len();
         self.add_desk(&name, tree);
@@ -827,11 +1003,24 @@ impl App {
             .find(|n| !n.is_empty())
             .ok_or("Give its new name.")?;
         let was = self.desks.list[k].title();
+        self.name_is_free(name, Some(k))?;
         self.rename_desk(k, name);
-        Ok(format!("{was} is called {name} now."))
+        match self.desks.list[k].title() {
+            now if now == name => Ok(format!("{was} is called {now} now.")),
+            now => Err(format!("It's still called {now}.")),
+        }
     }
 
-    fn desk_copy(&mut self, a: &Value) -> Result<String, String> {
+    /// Calls name desks by what they're called: no two the same.
+    fn name_is_free(&self, name: &str, but: Option<usize>) -> Result<(), String> {
+        let mut others = self.desks.list.iter().enumerate().filter(|(i, _)| Some(*i) != but);
+        match others.any(|(_, d)| norm(&d.title()) == norm(name)) {
+            true => Err(format!("There's a desk called {name} already.")),
+            false => Ok(()),
+        }
+    }
+
+    fn desk_copy(&mut self, chat: u64, a: &Value) -> Result<String, String> {
         let k = self.desk_named(a)?;
         let tree = match &self.desks.list[k].tree {
             Some(n) => n.clone(),
@@ -841,13 +1030,68 @@ impl App {
             "" => self.next_desk_name(),
             n => n.to_string(),
         };
+        self.name_is_free(&name, None)?;
         self.desks.visit = None;
+        let before = self.desks.list.len();
         self.add_desk(&name, tree);
+        if self.desks.list.len() == before {
+            return Err("The desk on screen couldn't be saved, so no copy was made.".into());
+        }
+        self.agent_in_sight(chat);
         let brief = brief(&self.tree_of(self.desks.current));
         Ok(format!("The user is on {name}, a copy: {brief}."))
     }
 
-    fn desk_delete(&mut self, a: &Value) -> Result<String, String> {
+    /// The answer to a delete or a new window, once it's happened: from a
+    /// desk in a window of its own it's done between frames.
+    fn desk_settles(&mut self, (chat, request, id): (u64, &str, &Value), what: Settles) -> Option<Value> {
+        if let Some(r) = self.desk_settled(chat, &what) {
+            return Some(r);
+        }
+        self.claude.waiting.push(Waiting {
+            chat,
+            request: request.to_string(),
+            id: id.clone(),
+            wait: Wait::Desk(what),
+            since: Instant::now(),
+        });
+        self.egui_ctx.request_repaint();
+        None
+    }
+
+    /// What became of it; none while it's still to be done.
+    pub(crate) fn desk_settled(&mut self, chat: u64, what: &Settles) -> Option<Value> {
+        let k = self.desks.list.iter().position(|d| d.id == what.desk);
+        let name = &what.name;
+        let done = match (what.gone, k) {
+            (true, k) => k.is_none(),
+            (false, Some(k)) => self.desks.in_a_window(k),
+            (false, None) => return Some(error(format!("{name} was deleted meanwhile."))),
+        };
+        if !done {
+            if self.desks.asked_about(what.desk) {
+                return None;
+            }
+            return Some(error(match what.gone {
+                true => {
+                    format!("{name} is still there: what's on it couldn't be saved, and deleting it would lose that.")
+                }
+                false => format!("{name} couldn't get a window of its own."),
+            }));
+        }
+        if what.gone {
+            return Some(text(format!("{name} is gone.")));
+        }
+        // The chat's desk went to the window: its tools go along.
+        if what.along
+            && let Some(w) = k.and_then(|k| self.window_with(k))
+        {
+            self.with_desk(w, |a| a.chat_goes_here(chat));
+        }
+        Some(text(format!("{name} is in a window of its own.")))
+    }
+
+    fn desk_delete(&mut self, a: &Value) -> Result<Settles, String> {
         let k = self.desk_named(a)?;
         if st(a, "desk").is_empty() {
             return Err("Say which desk.".into());
@@ -861,20 +1105,32 @@ impl App {
                 "This deletes the desk {name} and its workspaces (their saved layouts go to the main desk), and can't be undone. Ask the user first, then call again with \"confirm\": true."
             ));
         }
+        let desk = self.desks.list[k].id;
         self.desks.visit = None;
         self.delete_desk(k);
-        Ok(format!("{name} is gone."))
+        Ok(Settles {
+            desk,
+            name,
+            gone: true,
+            along: false,
+        })
     }
 
-    fn desk_window_of(&mut self, a: &Value) -> Result<String, String> {
+    fn desk_window_of(&mut self, a: &Value) -> Result<Settles, String> {
         let k = self.desk_named(a)?;
         if !self.desks.elsewhere(k) && !self.desks.may_have_window(k) {
             return Err("There's no other desk to leave in this window: make one first.".into());
         }
         self.desks.visit = None;
-        let name = self.desks.list[k].title();
+        let (desk, name) = (self.desks.list[k].id, self.desks.list[k].title());
+        let along = k == self.desks.current;
         self.open_desk_window(k);
-        Ok(format!("{name} is in a window of its own."))
+        Ok(Settles {
+            desk,
+            name,
+            gone: false,
+            along,
+        })
     }
 
     // --------------------------------------------------------- visits

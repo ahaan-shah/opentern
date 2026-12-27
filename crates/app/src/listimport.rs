@@ -455,7 +455,7 @@ impl App {
         true
     }
 
-    fn import_copied(&mut self, list: i64, text: &str) {
+    pub(crate) fn import_copied(&mut self, list: i64, text: &str) {
         // (Untrusted, as a file is.)
         if text.len() as u64 > MAX_BYTES {
             let much = tr("That's too much text for a list.");

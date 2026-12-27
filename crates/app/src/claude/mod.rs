@@ -170,6 +170,9 @@ pub struct Chat {
     /// `help`, or with its first wrong call): it isn't sent again.
     #[serde(skip)]
     pub helped: std::collections::HashSet<String>,
+    /// Where its tools work, from its first message in this run on.
+    #[serde(skip)]
+    pub(crate) at: Option<crate::desk::Place>,
 }
 
 /// A message waiting for the agent to finish its turn.
@@ -177,6 +180,8 @@ pub struct Chat {
 pub struct Queued {
     pub text: String,
     pub files: Vec<String>,
+    /// The window it was written in (none: the main one).
+    pub window: Option<u64>,
 }
 
 impl Chat {
@@ -208,6 +213,7 @@ impl Chat {
             alerts: Vec::new(),
             fired: Vec::new(),
             helped: Default::default(),
+            at: None,
         }
     }
 }
@@ -439,7 +445,7 @@ pub struct Claude {
     pub batches: HashMap<u64, control::Batch>,
     pub batch_seq: u64,
     /// The `snapshot` tool's picture (PNG, base64) once it's taken.
-    pub picture: Option<String>,
+    pub picture: Option<crate::snapshot::Taken>,
     /// Tests: tool answers that had no running CLI to go to.
     #[cfg(test)]
     pub answers: Vec<Value>,
@@ -1501,8 +1507,9 @@ impl App {
         let files = std::mem::take(&mut self.claude.attached);
         self.claude.input.clear();
         self.claude.dirty = true;
+        let window = self.desks.who;
         let chat = self.claude.chat_mut(id).expect("active chat");
-        chat.queued.push(Queued { text, files });
+        chat.queued.push(Queued { text, files, window });
         if !chat.busy {
             self.claude_send_queued(id);
         }
@@ -1547,7 +1554,9 @@ impl App {
             .collect::<Vec<_>>()
             .join("\n\n");
         let files: Vec<String> = queued.iter().flat_map(|q| q.files.clone()).collect();
-        if !self.claude_dispatch(id, text, files) {
+        // (Its tools work where it was written, wherever the last turn did.)
+        let window = queued.last().and_then(|q| q.window);
+        if !self.in_window(window, |a| a.claude_dispatch(id, text, files)) {
             // Not sent (no CLI, or it couldn't start): keep it.
             if let Some(chat) = self.claude.chat_mut(id) {
                 chat.queued.splice(0..0, queued);
@@ -1617,6 +1626,7 @@ impl App {
         if let Some(c) = self.claude.clients.get(&id) {
             c.send(&context, &files, &text);
         }
+        self.chat_goes_here(id);
         // Told once.
         if let Some(c) = self.claude.chat_mut(id) {
             c.fired.clear();
@@ -1805,8 +1815,9 @@ impl App {
 
     /// Reads every running chat's events; answers the app's tool calls.
     pub(crate) fn poll_claude(&mut self) {
-        self.poll_tool_waits();
-        self.typing_tick();
+        self.poll_calls();
+        // (It's only played in the main window, whichever was clicked since.)
+        self.in_window(None, App::typing_tick);
         if self.claude.clients.is_empty() {
             if self.claude.dirty {
                 self.claude_save();
@@ -1818,7 +1829,7 @@ impl App {
             evs.extend(c.events().try_iter().map(|e| (*id, e)));
         }
         for (id, e) in evs {
-            self.claude_event(id, e);
+            self.in_window(self.chat_window(id), |a| a.claude_event(id, e));
         }
         // A chat in the background that's done its turn gives its process
         // back (sending again resumes it).
@@ -1835,6 +1846,22 @@ impl App {
         }
         if self.claude.dirty && !self.claude.chats.iter().any(|c| c.busy) {
             self.claude_save();
+        }
+    }
+
+    /// The calls that wait, each in the window its chat works in.
+    fn poll_calls(&mut self) {
+        let waiting = self.claude.waiting.iter().map(|w| w.chat);
+        let chats: Vec<u64> = waiting.chain(self.claude.leads.iter().map(|l| l.chat)).collect();
+        let mut windows = vec![self.desks.who];
+        for c in chats {
+            let w = self.chat_window(c);
+            if !windows.contains(&w) {
+                windows.push(w);
+            }
+        }
+        for w in windows {
+            self.in_window(w, App::poll_tool_waits);
         }
     }
 
@@ -4533,6 +4560,24 @@ pub fn tool_label(name: &str, input: &Value, asking: bool) -> Option<String> {
             msg!("Opened {} in the editor", file()),
             msg!("Open {} in the editor", file()),
         ),
+        "editor" => match s("action").as_str() {
+            "open" => (
+                msg!("Opened {} in the editor", file()),
+                msg!("Open {} in the editor", file()),
+            ),
+            "switch" => (
+                msg!("Switched to {} in the editor", file()),
+                msg!("Switch to {} in the editor", file()),
+            ),
+            "close" => (
+                nt!("Closed files in the editor").into(),
+                nt!("Close files in the editor").into(),
+            ),
+            _ => (
+                nt!("Looked at the editor's tabs").into(),
+                nt!("Look at the editor's tabs").into(),
+            ),
+        },
         "scripting_guide" => (
             nt!("Read the scripting guide").into(),
             nt!("Read the scripting guide").into(),
@@ -4856,7 +4901,7 @@ fn tool_icon(name: &str) -> &'static str {
         "remove_from_chart" => ph::MINUS_CIRCLE,
         "list_indicators" | "add_indicator" => ph::FUNCTION,
         "strategy_report" => ph::CHART_BAR,
-        "open_in_editor" => ph::CODE,
+        "open_in_editor" | "editor" => ph::CODE,
         "scripting_guide" => ph::BOOK_OPEN,
         "chart_view" => ph::SLIDERS_HORIZONTAL,
         "indicator" => ph::FUNCTION,
@@ -7002,6 +7047,7 @@ mod tests {
             .map(|t| Queued {
                 text: (*t).into(),
                 files: Vec::new(),
+                window: None,
             })
             .collect();
         let mut sent = Vec::new();

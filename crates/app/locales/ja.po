@@ -1675,6 +1675,9 @@ msgstr "クリックで最良の値をチャートに適用"
 msgid "Close"
 msgstr "閉じる"
 
+msgid "Close files in the editor"
+msgstr "エディターでファイルを閉じる"
+
 msgid "Close others"
 msgstr "他を閉じる"
 
@@ -1698,6 +1701,9 @@ msgstr "休場"
 
 msgid "Closed bars"
 msgstr "確定足のみ"
+
+msgid "Closed files in the editor"
+msgstr "エディターでファイルを閉じました"
 
 msgid "Closed the market overview"
 msgstr "マーケット概要を閉じました"
@@ -1937,6 +1943,9 @@ msgstr "コピーできません: {e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "削除できません: {e}"
+
+msgid "Couldn't delete this layout"
+msgstr "このレイアウトを削除できません"
 
 msgid "Couldn't export."
 msgstr "エクスポートできません。"
@@ -3678,6 +3687,10 @@ msgstr "破損しているか、新しいバージョンの Opentern で保存�
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "チャート上にあります。削除するとチャートからも外れます。"
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "デスク {desk} で開いています。"
+
 msgid "Italic"
 msgstr "斜体"
 
@@ -4134,6 +4147,9 @@ msgstr "デスクを見る"
 msgid "Look at the drawings"
 msgstr "描画を見る"
 
+msgid "Look at the editor's tabs"
+msgstr "エディターのタブを見る"
+
 msgid "Look at the paper account"
 msgstr "デモ口座を見る"
 
@@ -4170,6 +4186,9 @@ msgstr "デスクを見ました"
 
 msgid "Looked at the drawings"
 msgstr "描画を見ました"
+
+msgid "Looked at the editor's tabs"
+msgstr "エディターのタブを見ました"
 
 msgid "Looked at the paper account"
 msgstr "デモ口座を見ました"
@@ -7669,8 +7688,16 @@ msgid "Switch to {0}"
 msgstr "{0}に切り替え"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "エディターで{0}に切り替え"
+
+#, message
 msgid "Switched to {0}"
 msgstr "{0}に切り替えました"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "エディターで{0}に切り替えました"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "銘柄を切り替えてもウォッチリスト全体が再接続されなくなりました。取引所に制限されず、価格も途切れません。"

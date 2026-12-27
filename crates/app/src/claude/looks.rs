@@ -7,6 +7,7 @@ use super::more::hex;
 use super::tools::{error, pretty, text};
 use crate::app::App;
 use crate::chart::style::{ChartStyle, ThemeColors};
+use crate::desk::NotDeleted;
 use crate::dialogs::{Modal, TemplateKind};
 use crate::screener::ScreenTemplate;
 use crate::shell::{TEMPLATE_FAVS, Tab};
@@ -636,15 +637,55 @@ impl App {
 
     // ---------------------------------------------------------- layouts
 
+    /// The saved layouts a call can mean: this desk's, and any its
+    /// workspaces have open. Another desk's can share a name with one.
+    fn layouts_in_reach(&self) -> Vec<opentern_core::LayoutInfo> {
+        let mut all = self.layouts_here();
+        let open = self
+            .store
+            .layouts()
+            .iter()
+            .filter(|l| !self.workspaces_with(l.id).is_empty());
+        let more: Vec<_> = open.filter(|l| all.iter().all(|x| x.id != l.id)).cloned().collect();
+        all.extend(more);
+        all
+    }
+
+    fn layouts_called(&self, name: &str) -> Vec<opentern_core::LayoutInfo> {
+        let all = self.layouts_in_reach();
+        let by = |f: &dyn Fn(&str) -> bool| all.iter().filter(|l| f(&l.name)).cloned().collect::<Vec<_>>();
+        match by(&|n| n == name) {
+            same if !same.is_empty() => same,
+            _ => by(&|n| norm(n) == norm(name)),
+        }
+    }
+
+    /// The one layout a call names.
+    fn layout_named(&self, name: &str) -> Result<(i64, String), String> {
+        if name.is_empty() {
+            return Err("Say which layout: name (see list).".into());
+        }
+        let found = self.layouts_called(name);
+        match &found[..] {
+            [l] => Ok((l.id, l.name.clone())),
+            [] => {
+                let away = self.store.layouts().iter().find(|l| norm(&l.name) == norm(name));
+                Err(match away.map(|l| self.desk_of_layout(l.id)) {
+                    Some(desk) => format!(
+                        "{name} is saved on the desk \"{desk}\": layouts work on the desk the user is on (desk switch goes there)."
+                    ),
+                    None => format!("No saved layout called \"{name}\" (see list)."),
+                })
+            }
+            _ => Err(format!(
+                "{} layouts here are called {name}, so it isn't clear which one is meant. The user can rename one in the layout menu.",
+                found.len()
+            )),
+        }
+    }
+
     pub(crate) fn tool_layouts(&mut self, a: &Value) -> Value {
         let name = st(a, "name");
-        let named = |app: &App, n: &str| {
-            let l = app.store.layouts();
-            l.iter()
-                .find(|l| l.name == n)
-                .or_else(|| l.iter().find(|l| norm(&l.name) == norm(n)))
-                .map(|l| (l.id, l.name.clone()))
-        };
         let action = st(a, "action");
         // Opening another one with unsaved changes (Autosave off) asks the
         // user, as the menu does.
@@ -652,9 +693,12 @@ impl App {
         const ASKING: &str = "The open layout has unsaved changes: Opentern is asking the user whether to save them.";
         match action {
             "list" | "" => {
-                let list: Vec<Value> = self
-                    .store
-                    .layouts()
+                let mine = self.layouts_in_reach();
+                let others: Vec<Value> = (self.store.layouts().iter())
+                    .filter(|l| mine.iter().all(|m| m.id != l.id))
+                    .map(|l| json!({"name": l.name, "desk": self.desk_of_layout(l.id)}))
+                    .collect();
+                let list: Vec<Value> = mine
                     .iter()
                     .map(|l| {
                         json!({
@@ -665,12 +709,16 @@ impl App {
                         })
                     })
                     .collect();
-                pretty(&json!({
+                let mut o = json!({
                     "open": if self.untitled() { json!("Untitled (not saved yet)") } else { json!(self.layout_name) },
                     "autosave": self.layout_autosave,
                     "unsaved_changes": self.untitled() || self.layout_unsaved(),
                     "layouts": list,
-                }))
+                });
+                if !others.is_empty() {
+                    o["on_other_desks"] = json!(others);
+                }
+                pretty(&o)
             }
             "save" if !self.untitled() && (name.is_empty() || name == self.layout_name) => {
                 if self.save_layout_now() {
@@ -683,7 +731,7 @@ impl App {
                 if name.is_empty() {
                     return error("This layout has no name yet: save needs \"name\".");
                 }
-                if let Some((_, n)) = named(self, name) {
+                if let Some(n) = self.layouts_called(name).first().map(|l| &l.name) {
                     return error(format!(
                         "There's already a layout called {n}. Pick another name, or open it and save."
                     ));
@@ -701,8 +749,9 @@ impl App {
                 ))
             }
             "open" => {
-                let Some((id, n)) = named(self, name) else {
-                    return error(format!("No saved layout called \"{name}\" (see list)."));
+                let (id, n) = match self.layout_named(name) {
+                    Ok(l) => l,
+                    Err(e) => return error(e),
                 };
                 self.load_layout(id);
                 if asks(self) {
@@ -738,16 +787,19 @@ impl App {
                 if new.is_empty() {
                     return error("rename needs \"new_name\".");
                 }
-                let (id, n) = match named(self, name) {
+                let (id, n) = match self.layout_named(name) {
                     _ if name.is_empty() => (self.layout_id, self.layout_name.clone()),
-                    Some(l) => l,
-                    None => return error(format!("No saved layout called \"{name}\" (see list).")),
+                    Ok(l) => l,
+                    Err(e) => return error(e),
                 };
-                if named(self, new).is_some_and(|(i, _)| i != id) {
+                if self.layouts_called(new).iter().any(|l| l.id != id) {
                     return error(format!("There's already a layout called {new}."));
                 }
                 if id == self.layout_id {
                     self.rename_layout(new);
+                    if self.layout_name != new {
+                        return error("The layout couldn't be renamed.");
+                    }
                     self.ws.changed += 1;
                 } else {
                     // Unread, it would be saved empty: its charts gone.
@@ -768,8 +820,9 @@ impl App {
                 text(format!("{n} is called {new} now."))
             }
             "delete" => {
-                let Some((id, n)) = named(self, name) else {
-                    return error(format!("No saved layout called \"{name}\" (see list)."));
+                let (id, n) = match self.layout_named(name) {
+                    Ok(l) => l,
+                    Err(e) => return error(e),
                 };
                 if let Some(k) = self.workspaces_with(id).first() {
                     return error(format!("{n} is open in workspace {k}, so it can't be deleted."));
@@ -779,11 +832,13 @@ impl App {
                         "This deletes {n} with its charts and drawings, and can't be undone. Ask the user first, then call again with \"confirm\": true."
                     ));
                 }
-                if let Err(e) = self.store.delete_layout(id) {
-                    self.couldnt_save(e);
-                    return error("The layout couldn't be deleted.");
+                match self.delete_layout(id) {
+                    Ok(()) => text(format!("Deleted the layout {n}.")),
+                    Err(NotDeleted::OpenOn(desk)) => {
+                        error(format!("{n} is open on the desk \"{desk}\", so it can't be deleted."))
+                    }
+                    Err(NotDeleted::Failed) => error("The layout couldn't be deleted."),
                 }
-                text(format!("Deleted the layout {n}."))
             }
             "autosave" => {
                 if let Some(on) = flag(a, "on") {
@@ -826,6 +881,9 @@ impl App {
         let items = found.into_iter().map(Item::Symbol).collect();
         let k = match at {
             Some(k) if flag(a, "replace") == Some(true) => {
+                // An import still coming into it ends there.
+                let id = self.watchlists[k].id;
+                self.list_import.take_if(|i| i.list() == id);
                 self.watchlists[k].items = items;
                 k
             }

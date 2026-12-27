@@ -975,6 +975,8 @@ pub struct ThemeState {
     pictures: crate::crossfade::Pictures,
     /// Whether pictures can be taken (OpenGL).
     can_picture: bool,
+    /// The windows are drawn with OpenGL, whose pixels can be read back.
+    pub(crate) gl: bool,
     /// How strongly the pictures cover their windows.
     cover: f32,
     /// Screenshots: stop halfway (`theme-fade:<name>`).
@@ -1010,6 +1012,7 @@ impl ThemeState {
             step: Step::Still,
             pictures: Default::default(),
             can_picture: false,
+            gl: false,
             cover: 0.0,
             hold: false,
         }
@@ -1037,6 +1040,7 @@ impl ThemeState {
 
     /// Before the app's frame, with the window's renderer.
     pub(crate) fn renderer(&mut self, frame: &mut eframe::Frame) {
+        self.gl = frame.gl().is_some();
         self.can_picture = self.pictures.register(frame);
     }
 

@@ -646,7 +646,7 @@ descriptions) sent with every request, about 9k tokens.
   `timezone` and `hidden_files`, desk fold/unfold of the drawing tools.
 - **chart_view** gained sync, new_charts, drawings_visible, lock_drawings and
   magnet; **snapshot** takes `to: file|clipboard` (the camera's own Save and
-  Copy).
+  Copy) and `of: desk` (→ Desks, Pictures).
 - **Benchmark** (`claude/bench.rs`, ignored; uses the accounts, run by hand):
   9 prompts (read RSI, symbol + interval, two EMAs, a line at the 100-bar
   high, an alert, an EMA-cross strategy, chart settings, three watchlist
@@ -934,6 +934,41 @@ never takes it off screen for a job.
   says so once per chat (`aside`), with the desks that have the panel, so the agent can
   read out the results, offer to add the panel, or visit. New tools that open a panel call
   `agent_opens(chat, piece)`, never set `layout.tab` themselves.
+  On the desk it comes forward, unless that takes away what the user looks at: a panel over
+  the whole desk, or the charts or the chat it shares a tab stack with (`in_the_way`). Then
+  it's done in the background too, and said.
+- **In sight or not** (`desk/sight.rs`): `covered(piece)` says why the user can't see a
+  panel (behind a tab, collapsed, another over the whole desk, Settings or the overview
+  open, not on the desk), `reveal(piece)` brings it forward because that was asked for, and
+  returns why if it still isn't there. Answers say what `covered` says after the fact, never
+  what the call hoped to do. The cause of "Charts is open" with the Editor in front:
+  `fold_panel` brought Charts forward while `layout.tab` still asked for the Editor (every
+  file the agent writes sets it), so `desk_follow` pulled the Editor back a frame later.
+  Opening a panel now lets go of the ones it covers.
+- **Panels the desk doesn't have**: `unfold` opens one over the desk (charts as the popup of
+  `glance.rs`, others as drawers), `fold` puts it away; the desk's arrangement never
+  changes. A script or indicator added on a desk without charts pops the chart out
+  (`chart_pops_out`).
+- **Pictures** (`snapshot.rs`, `Shot`): the agent's `snapshot` is of the charts and only
+  them, read back with OpenGL right after they're drawn, before anything over them is.
+  When something has their place they're drawn beneath the desk for those few frames
+  (`charts_beneath`), at the size they last had: nothing moves. Without OpenGL (Direct3D
+  on Windows) they show over the desk for a moment instead. `of: desk` is the desk as the
+  user sees it. A save or a copy answers once it's done.
+- **Where a chat's tools work** (`Chat::at`, `Place`): in the window its message was sent
+  from, whichever is clicked meanwhile (`chat_window`). When the user has gone to another
+  desk or chart since the chat's last call, one that would change the chart there is held
+  back and says so (`acts_here`); reads go ahead and say where they were done. The agent's
+  own moves don't count. `desk` reaches a desk in another window, and what's folded or
+  whole is only told of a desk that's on screen.
+- **Typing** plays in the main window only: `typing_tick` goes there whichever window is in front,
+  and a workspace that's left gets its file as it is on disk (`typing_over`).
+- **`editor` tool** (`editor/agent.rs`): list, open, switch and close the Editor's tabs.
+  One with unsaved changes stays open until the call says `unsaved: save|discard`, which is
+  only for what the user answered (with Autosave on, it's saved first, as the × does).
+- **`delete` and `window`** answer once it's happened (`Wait::Desk`): from a desk in a
+  window of its own they're done between frames, and a desk whose charts can't be saved
+  stays.
 - **A visit** (`Visit`) opens a workspace of its own on the other desk with a copy of the
   chart, and goes home 2.5 s after the turn ends, taking changes to the chart along. A chip
   in the title row goes home at once. If the user went elsewhere meanwhile, nobody is moved.

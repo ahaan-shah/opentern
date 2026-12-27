@@ -2,6 +2,7 @@
 //! panes) saved under a name, autosaved, and switchable from the top bar.
 
 use crate::app::App;
+use crate::desk::NotDeleted;
 use crate::i18n::{msg, nt, tr, trf};
 use crate::icons::ph;
 use crate::multi::LayoutState;
@@ -214,8 +215,11 @@ impl App {
         let name = match name.map(str::trim).filter(|n| !n.is_empty()) {
             Some(n) => n.to_string(),
             None => {
-                let n = self.layouts_here().len() + 1;
-                trf!("Layout {n}")
+                // The next number (past any still used after a delete).
+                let here = self.layouts_here();
+                let mut names = (here.len() + 1..).map(|n| trf!("Layout {n}"));
+                let free = names.find(|n| here.iter().all(|l| l.name != *n));
+                free.unwrap_or_default()
             }
         };
         let state = self.layout_state();
@@ -390,9 +394,10 @@ impl App {
             ui.close();
         }
         if let Some(id) = delete
-            && let Err(e) = self.store.delete_layout(id)
+            && let Err(NotDeleted::OpenOn(desk)) = self.delete_layout(id)
         {
-            self.couldnt_save(e);
+            let title = nt!("Couldn't delete this layout");
+            self.notify(ph::WARNING, title, &msg!("It's open on the desk {desk}."), None);
         }
     }
 }

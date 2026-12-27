@@ -989,6 +989,9 @@ impl App {
             "switch" => match pick("number") {
                 Some(i) => {
                     self.switch_workspace(i);
+                    if self.ws.current != i {
+                        return error(format!("Workspace {} is still the one shown.", self.ws.current + 1));
+                    }
                     text(format!(
                         "Workspace {} ({}) is shown; the tools act on its charts.",
                         i + 1,
@@ -1017,6 +1020,9 @@ impl App {
                 Some(i) => {
                     let name = self.ws_title(i);
                     self.close_workspace(i);
+                    if self.ws.list.len() == n {
+                        return error(format!("{name} is still open: it couldn't be closed."));
+                    }
                     text(format!("Closed {name} (the user can reopen it with Ctrl+Shift+T)."))
                 }
                 None => out_of_range(),
@@ -1040,6 +1046,9 @@ impl App {
             "duplicate" => match pick("number").or(a.get("number").is_none().then_some(self.ws.current)) {
                 Some(i) => {
                     self.duplicate_workspace(i);
+                    if self.ws.list.len() == n {
+                        return error("It couldn't be copied.");
+                    }
                     text(format!("Copied it to workspace {}, now shown.", self.ws.current + 1))
                 }
                 None => out_of_range(),

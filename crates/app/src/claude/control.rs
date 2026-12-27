@@ -35,7 +35,10 @@ pub enum Wait {
     },
     Screener,
     Lab,
-    Snapshot,
+    /// A picture of the charts, or of the whole desk.
+    Snapshot {
+        desk: bool,
+    },
     /// The Seasonality tab's monthly bars.
     Seasonal {
         from: Option<i16>,
@@ -71,6 +74,8 @@ pub enum Wait {
         symbol: String,
         args: Value,
     },
+    /// A desk that's being deleted, or getting a window of its own.
+    Desk(crate::desk::Settles),
     /// The Pine debugger's run of `file`.
     Debug {
         file: String,
@@ -95,7 +100,7 @@ const STEP_MOVES: usize = 20;
 pub(super) const WATCH_SHOWN: usize = 10;
 
 /// What an `open_panel` call comes to.
-pub(super) struct PanelPlan {
+pub(crate) struct PanelPlan {
     /// It's about the bottom panel (else only the side one).
     pub bottom: bool,
     /// The tab that's open after it (none: closed).
@@ -189,7 +194,7 @@ pub(crate) fn st<'a>(a: &'a Value, k: &str) -> &'a str {
 }
 
 /// A list argument given as an array or as one comma-separated string.
-pub(super) fn list(a: &Value, k: &str) -> Vec<String> {
+pub(crate) fn list(a: &Value, k: &str) -> Vec<String> {
     match a.get(k) {
         Some(Value::Array(v)) => v
             .iter()
@@ -257,6 +262,9 @@ impl App {
 
     pub(crate) fn tool_answer(&mut self, chat: u64, request: &str, id: &Value, result: Value) {
         let result = self.aside(chat, result);
+        let left = self.chat_left(chat);
+        self.chat_was_here(chat);
+        let result = crate::desk::said_there(result, left.as_ref());
         self.undo_after(chat, request, id);
         match self.claude.clients.get(&chat) {
             Some(c) => c.mcp_reply(request, json!({"jsonrpc": "2.0", "id": id, "result": result})),
@@ -273,8 +281,10 @@ impl App {
         if self.claude.waiting.is_empty() {
             return;
         }
-        let waiting = std::mem::take(&mut self.claude.waiting);
-        let mut keep = Vec::new();
+        let all = std::mem::take(&mut self.claude.waiting);
+        // (The others are answered in the windows their chats work in.)
+        let (waiting, mut keep): (Vec<Waiting>, Vec<Waiting>) =
+            (all.into_iter()).partition(|w| self.chat_window(w.chat) == self.desks.who);
         for mut w in waiting {
             let age = w.since.elapsed();
             let result = match &mut w.wait {
@@ -433,19 +443,23 @@ impl App {
                         r => r,
                     }
                 }
-                Wait::Snapshot => match self.claude.picture.take() {
-                    Some(png) => Some(json!({"content": [
-                        {"type": "image", "data": png, "mimeType": "image/png"},
-                        {"type": "text", "text": "The charts as the user sees them now."},
-                    ]})),
-                    None if age > Duration::from_secs(5) => {
-                        self.snap = None;
-                        Some(error(
-                            "Couldn't take a picture of the chart (is the window minimised?).",
-                        ))
+                Wait::Desk(what) => {
+                    let what = what.clone();
+                    self.desk_settled(w.chat, &what)
+                }
+                Wait::Snapshot { desk } => {
+                    let desk = *desk;
+                    match self.claude.picture.take() {
+                        Some(p) => Some(self.pictured(p, desk)),
+                        None if age > Duration::from_secs(8) => {
+                            (self.snap, self.shot) = (None, None);
+                            Some(error(
+                                "Couldn't take a picture: Opentern's window isn't being drawn (minimised, perhaps).",
+                            ))
+                        }
+                        None => None,
                     }
-                    None => None,
-                },
+                }
             };
             match result {
                 Some(r) => self.tool_answer(w.chat, &w.request, &w.id, r),
@@ -1188,42 +1202,89 @@ impl App {
     // --------------------------------------------------------- snapshot
 
     pub(crate) fn tool_snapshot(&mut self, (chat, request, id): (u64, &str, &Value), a: &Value) -> Option<Value> {
+        use crate::snapshot::Snap;
         // For the user, as the camera button's menu does: a file in the
         // snapshots folder (they get a notification) or the clipboard.
-        match norm(st(a, "to")).as_str() {
-            "" | "agent" | "me" => {}
-            "file" | "folder" | "download" | "save" => {
-                self.take_snapshot(crate::snapshot::Snap::Save);
-                return Some(text(format!(
-                    "Saved a picture of the charts in the snapshots folder ({}).",
-                    self.snapshots_dir().display()
-                )));
-            }
-            "clipboard" | "copy" => {
-                self.take_snapshot(crate::snapshot::Snap::Copy);
-                return Some(text("Copied a picture of the charts to the clipboard."));
-            }
+        let kind = match norm(st(a, "to")).as_str() {
+            "" | "agent" | "me" => Snap::Agent,
+            "file" | "folder" | "download" | "save" => Snap::Save,
+            "clipboard" | "copy" => Snap::Copy,
             o => {
                 return Some(error(format!(
                     "to is file or clipboard, not \"{o}\" (none: a picture for you)."
                 )));
             }
-        }
+        };
+        let desk = match norm(st(a, "of")).as_str() {
+            "" | "charts" | "chart" => false,
+            "desk" | "window" | "screen" | "app" | "all" => true,
+            o => return Some(error(format!("of is charts or desk, not \"{o}\"."))),
+        };
         // The agent looks at the window: all of it has to be there.
         self.cursor.finish();
-        if crate::app::headless() && std::env::var_os("OPENTERN_CLAUDE").is_none() {
+        if crate::app::headless() && !cfg!(test) && std::env::var_os("OPENTERN_CLAUDE").is_none() {
             return Some(error("There's no window to take a picture of."));
         }
+        if self
+            .claude
+            .waiting
+            .iter()
+            .any(|w| matches!(w.wait, Wait::Snapshot { .. }))
+        {
+            return Some(error("Another picture is being taken. Call it again in a moment."));
+        }
         self.claude.picture = None;
-        self.take_snapshot(crate::snapshot::Snap::Agent);
+        if desk {
+            self.snapshot_desk(kind);
+        } else {
+            self.snapshot_charts(kind);
+        }
         self.claude.waiting.push(Waiting {
             chat,
             request: request.to_string(),
             id: id.clone(),
-            wait: Wait::Snapshot,
+            wait: Wait::Snapshot { desk },
             since: Instant::now(),
         });
         None
+    }
+
+    /// The answer to a picture that was asked for: what's in it, and whether
+    /// the user sees that too.
+    fn pictured(&self, p: crate::snapshot::Taken, desk: bool) -> Value {
+        use crate::snapshot::Taken;
+        let on = self.desks.now().title();
+        let what = if desk {
+            format!("the desk \"{on}\" as the user sees it now")
+        } else {
+            let one = |c: &crate::chart::Chart| match c.symbol.ticker() {
+                "" => "a blank chart".to_string(),
+                _ => format!("{} {}", c.symbol.id, c.tf.label()),
+            };
+            let shown = match self.active_in_window() {
+                true => 1,
+                false => self.grid_count(),
+            };
+            let others = self.slots.iter().take(shown).flatten().filter(|_| shown > 1);
+            let all: Vec<String> = std::iter::once(one(&self.chart))
+                .chain(others.map(|s| one(&s.chart)))
+                .collect();
+            let seen = match self.covered(crate::desk::Piece::Charts) {
+                Some(why) => format!(". The user can't see it now: {why}"),
+                None => String::new(),
+            };
+            let many = if all.len() > 1 { "the charts" } else { "the chart" };
+            format!("{many} on the desk \"{on}\": {}{seen}", all.join(", "))
+        };
+        match p {
+            Taken::Png(png) => json!({"content": [
+                {"type": "image", "data": png, "mimeType": "image/png"},
+                {"type": "text", "text": format!("This is {what}.")},
+            ]}),
+            Taken::Saved(path) => text(format!("Saved a picture of {what}. It's {}.", path.display())),
+            Taken::Copied => text(format!("Copied a picture to the clipboard: {what}.")),
+            Taken::Failed(e) => error(format!("Couldn't take the picture: {e}")),
+        }
     }
 
     // -------------------------------------------------------- watchlist
@@ -2345,8 +2406,17 @@ impl App {
             Ok(p) => p,
             Err(e) => return error(e),
         };
+        if self.desk_tree().is_some() {
+            return self.open_on_desk(plan);
+        }
         let now = self.egui_ctx.input(|i| i.time);
         let mut said = Vec::new();
+        if (plan.bottom && plan.tab.is_some()) || plan.widget.flatten().is_some() {
+            self.settings = None;
+        }
+        if plan.bottom && plan.tab.is_some() {
+            self.layout.overview = false;
+        }
         if plan.bottom {
             let was = (self.layout.tab, self.panel_shown());
             self.layout.tab = plan.tab;

@@ -180,6 +180,9 @@ pub struct App {
     /// A snapshot waiting for the window's screenshot.
     pub(crate) snap: Option<crate::snapshot::Snap>,
     pub(crate) snap_read: crate::snapshot::Read,
+    pub(crate) shot: Option<crate::snapshot::Shot>,
+    /// The picture asked for is of the whole desk, charts or not.
+    pub(crate) snap_desk: bool,
     /// Where the charts were drawn last frame (snapshots cut this out).
     pub(crate) grid_rect: egui::Rect,
     /// For screenshots: a menu to open at launch (`OPENTERN_STILL=menu:<name>`).
@@ -509,6 +512,8 @@ impl App {
             own_titlebar: !headless() && !crate::titlebar::system_wanted(),
             snap: None,
             snap_read: Default::default(),
+            shot: None,
+            snap_desk: false,
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
             still_hover: None,

@@ -1184,6 +1184,10 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   (TernDesk's is still `workspaces`). A layout belongs to the desk in whose `layouts` it
   is, else to TernDesk. In an export layouts go by name, as their ids change
   (`core/src/transfer.rs` → `apply_desks`).
+  Names repeat across desks, so a layout is looked up by name only among `layouts_here`, and
+  deleting goes through `App::delete_layout`: not while a workspace on any desk has it open
+  (`layout_open_on`, desks not shown yet too). Ids are used again after a delete, so it also
+  lets go of the id everywhere: closed workspaces reopen as Untitled (issue #169).
 - **The builder** (`build.rs`) works on a copy of the tree; Enter saves, Esc drops it.
   Middle of a panel or its tabs = another tab, near an edge = beside it. The charts bring
   the toolbar and date ranges with them; either can be taken off.

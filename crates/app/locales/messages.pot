@@ -1675,6 +1675,9 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
+msgid "Close files in the editor"
+msgstr ""
+
 msgid "Close others"
 msgstr ""
 
@@ -1697,6 +1700,9 @@ msgid "Closed"
 msgstr ""
 
 msgid "Closed bars"
+msgstr ""
+
+msgid "Closed files in the editor"
 msgstr ""
 
 msgid "Closed the market overview"
@@ -1936,6 +1942,9 @@ msgstr ""
 
 #, message
 msgid "Couldn't delete it: {e}"
+msgstr ""
+
+msgid "Couldn't delete this layout"
 msgstr ""
 
 msgid "Couldn't export."
@@ -3678,6 +3687,10 @@ msgstr ""
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr ""
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr ""
+
 msgid "Italic"
 msgstr ""
 
@@ -4134,6 +4147,9 @@ msgstr ""
 msgid "Look at the drawings"
 msgstr ""
 
+msgid "Look at the editor's tabs"
+msgstr ""
+
 msgid "Look at the paper account"
 msgstr ""
 
@@ -4169,6 +4185,9 @@ msgid "Looked at the desk"
 msgstr ""
 
 msgid "Looked at the drawings"
+msgstr ""
+
+msgid "Looked at the editor's tabs"
 msgstr ""
 
 msgid "Looked at the paper account"
@@ -7669,7 +7688,15 @@ msgid "Switch to {0}"
 msgstr ""
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr ""
+
+#, message
 msgid "Switched to {0}"
+msgstr ""
+
+#, message
+msgid "Switched to {0} in the editor"
 msgstr ""
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."

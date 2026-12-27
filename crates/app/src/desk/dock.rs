@@ -510,6 +510,11 @@ impl App {
             self.layout.widget = self.layout.widget.filter(|x| !stack.contains(&Piece::Widget(*x)));
         } else {
             tree.bring(p);
+            // What it goes in front of isn't the open panel any more, or it
+            // would come straight back (`desk_follow`).
+            let behind = |x: Piece| x != p && stack.contains(&x);
+            self.layout.tab = self.layout.tab.filter(|x| !behind(Piece::Tab(*x)));
+            self.layout.widget = self.layout.widget.filter(|x| !behind(Piece::Widget(*x)));
             self.editor.home = p == Piece::Tab(Tab::Editor);
         }
         tree.fold(p, away);

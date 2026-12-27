@@ -243,6 +243,7 @@ impl App {
         if self.layout_id == id {
             self.layout_name = name.to_string();
         }
+        self.desks.shown_layout_renamed(id, name);
         for w in self.away().filter(|w| w.layout_id == id) {
             w.layout_name = name.to_string();
         }

@@ -1675,6 +1675,9 @@ msgstr "Haz clic para llevar el mejor al gráfico"
 msgid "Close"
 msgstr "Cerrar"
 
+msgid "Close files in the editor"
+msgstr "Cerrar archivos en el editor"
+
 msgid "Close others"
 msgstr "Cerrar los demás"
 
@@ -1698,6 +1701,9 @@ msgstr "Cerrado"
 
 msgid "Closed bars"
 msgstr "Solo barras cerradas"
+
+msgid "Closed files in the editor"
+msgstr "Cerró archivos en el editor"
 
 msgid "Closed the market overview"
 msgstr "Cerró el panorama del mercado"
@@ -1937,6 +1943,9 @@ msgstr "No se pudo copiar: {e}"
 #, message
 msgid "Couldn't delete it: {e}"
 msgstr "No se pudo eliminar: {e}"
+
+msgid "Couldn't delete this layout"
+msgstr "No se pudo eliminar este diseño"
 
 msgid "Couldn't export."
 msgstr "No se pudo exportar."
@@ -3678,6 +3687,10 @@ msgstr "Están dañados o se guardaron con una versión más reciente de Openter
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Está en el gráfico. Al eliminarlo, también se quita del gráfico."
 
+#, message
+msgid "It's open on the desk {desk}."
+msgstr "Está abierto en el escritorio {desk}."
+
 msgid "Italic"
 msgstr "Cursiva"
 
@@ -4134,6 +4147,9 @@ msgstr "Mirar el escritorio"
 msgid "Look at the drawings"
 msgstr "Mirar los dibujos"
 
+msgid "Look at the editor's tabs"
+msgstr "Mirar las pestañas del editor"
+
 msgid "Look at the paper account"
 msgstr "Mirar la cuenta simulada"
 
@@ -4170,6 +4186,9 @@ msgstr "Miró el escritorio"
 
 msgid "Looked at the drawings"
 msgstr "Miró los dibujos"
+
+msgid "Looked at the editor's tabs"
+msgstr "Miró las pestañas del editor"
 
 msgid "Looked at the paper account"
 msgstr "Miró la cuenta simulada"
@@ -7669,8 +7688,16 @@ msgid "Switch to {0}"
 msgstr "Cambiar a {0}"
 
 #, message
+msgid "Switch to {0} in the editor"
+msgstr "Cambiar a {0} en el editor"
+
+#, message
 msgid "Switched to {0}"
 msgstr "Cambió a {0}"
+
+#, message
+msgid "Switched to {0} in the editor"
+msgstr "Cambió a {0} en el editor"
 
 msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
 msgstr "Al cambiar de símbolo ya no se reconecta toda tu lista, así que los exchanges no te bloquean y los precios siguen llegando."

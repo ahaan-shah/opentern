@@ -181,9 +181,20 @@ pub fn specs() -> Value {
         ),
         tool(
             "open_in_editor",
-            "Opens a script in Opentern's Editor so the user can see it.",
+            "Opens a file in Opentern's Editor so the user can see it: a script, a note, a CSV, a picture.",
             json!({"file": s("Path relative to the scripts folder.")}),
             &["file"]
+        ),
+        tool(
+            "editor",
+            "The Editor's tabs in this workspace. Actions: list (the default: every open file, which is in front, unsaved, read-only); open {file} (brings the Editor into view); switch {file} (the front tab); close {file, or files}. Close the ones you opened once they're not needed (exported CSVs). A tab with unsaved changes stays open: ask the user what becomes of them first. Closing deletes nothing.",
+            json!({
+                "action": s("list, open, switch or close."),
+                "file": s("Path relative to the scripts folder, or an open tab's name."),
+                "files": {"type": "array", "items": {"type": "string"}, "description": "For close: several, or [\"all\"] or [\"others\"] (all but the front one)."},
+                "unsaved": s("For close, only as the user said: save or discard."),
+            }),
+            &[]
         ),
         tool(
             "workspaces",
@@ -311,8 +322,8 @@ pub fn specs() -> Value {
         ),
         tool(
             "snapshot",
-            "A picture of the charts as the user sees them now (drawings, indicators, replay), for you to look at: to check your drawings or a pattern. to: file saves one for the user in their snapshots folder instead (they get a notification), clipboard copies it.",
-            json!({"to": s("Optional: file or clipboard, for the user.")}),
+            "A picture of the charts as they are now (drawings, indicators, replay), for you to look at: to check your drawings or a pattern. The charts are what's in it even when the user has another panel over them or none on the desk; nothing moves for it, and the answer says when they can't see them. of: desk is the whole desk instead, just as the user sees it. to: file saves one for the user in their snapshots folder (they get a notification), clipboard copies it.",
+            json!({"of": s("Optional: charts (the default) or desk."), "to": s("Optional: file or clipboard, for the user.")}),
             &[]
         ),
         tool(
@@ -517,7 +528,7 @@ pub(crate) fn json_text(v: &Value) -> Value {
     text(serde_json::to_string(v).unwrap_or_default())
 }
 
-pub(super) fn pretty(v: &Value) -> Value {
+pub(crate) fn pretty(v: &Value) -> Value {
     json_text(v)
 }
 
@@ -581,7 +592,13 @@ impl App {
     pub(super) fn run_tool(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
         let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
         Some(match name {
-            "get_chart" => pretty(&self.chart_summary()),
+            "get_chart" => {
+                let mut o = self.chart_summary();
+                if let Some(why) = self.covered(crate::desk::Piece::Charts) {
+                    o["the_user_cant_see_it"] = json!(why);
+                }
+                pretty(&o)
+            }
             "get_bars" => {
                 if let Some(r) = self.bars_elsewhere((chat, request, id), a) {
                     return r;
@@ -678,13 +695,15 @@ impl App {
                 }
                 self.agent_adds_study();
                 if self.add_script(&f) {
-                    return Some(self.dress_added(None, format!("Confirm the inputs for {f} in Opentern."), a));
+                    let r = self.dress_added(None, format!("Confirm the inputs for {f} in Opentern."), a);
+                    return Some(self.chart_pops_out(r));
                 }
                 match self.editor.broken.get(&f) {
                     Some(e) => error(format!("{f} doesn't compile, so it wasn't added: {e}")),
                     None => {
                         let uid = self.scripts.iter().rev().find(|r| r.file == f).and_then(|r| r.uid);
-                        self.dress_added(uid, format!("{f} is on the chart."), a)
+                        let r = self.dress_added(uid, format!("{f} is on the chart."), a);
+                        self.chart_pops_out(r)
                     }
                 }
             }
@@ -726,7 +745,8 @@ impl App {
                         let had: Vec<u64> = self.chart.studies.iter().map(|s| s.uid).collect();
                         self.add_study(m);
                         let uid = self.chart.studies.iter().map(|s| s.uid).find(|u| !had.contains(u));
-                        self.dress_added(uid, format!("Added {} to the chart.", m.name), a)
+                        let r = self.dress_added(uid, format!("Added {} to the chart.", m.name), a);
+                        self.chart_pops_out(r)
                     }
                     None => error(format!(
                         "There's no built-in called \"{}\". Try list_indicators.",
@@ -765,16 +785,8 @@ impl App {
                 }
                 None => error("There's no strategy on the chart. Add a strategy script first."),
             },
-            "open_in_editor" => {
-                let f = self.script_arg(a);
-                if !self.script_files().contains(&f) {
-                    return Some(error(format!("There's no {f} in the scripts folder.")));
-                }
-                self.open_in_editor(&f);
-                self.layout.tab = Some(crate::shell::Tab::Editor);
-                self.last_tab = crate::shell::Tab::Editor;
-                text(format!("{f} is open in the Editor."))
-            }
+            "open_in_editor" => self.tool_open_in_editor(a),
+            "editor" => self.tool_editor(chat, a),
             "scripting_guide" => text(GUIDE),
             "help" => self.tool_help(chat, a),
             "settings" => self.tool_settings(a),
@@ -857,6 +869,10 @@ impl App {
         if !r["isError"].as_bool().unwrap_or(false) || !super::surface::is_public(public) {
             return r;
         }
+        // (Nothing was wrong with how it was called.)
+        if (r["content"][0]["text"].as_str()).is_some_and(|t| t.starts_with(crate::desk::NOT_DONE)) {
+            return r;
+        }
         let key = super::control::norm(public);
         let Some(c) = self.claude.chat_mut(chat) else { return r };
         if !c.helped.insert(key) {
@@ -873,7 +889,7 @@ impl App {
 
     /// A script argument, however Claude names it (`file`, `path`,
     /// `file_path`), relative to the scripts folder.
-    pub(super) fn script_arg(&self, a: &Value) -> String {
+    pub(crate) fn script_arg(&self, a: &Value) -> String {
         let raw = ["file", "path", "file_path", "name"]
             .iter()
             .find_map(|k| a.get(*k).and_then(Value::as_str))
@@ -885,7 +901,7 @@ impl App {
     /// The scripts folder's file `file` (as `script_arg` gives it), by the
     /// name it has there: one key per file, or the Editor opens it twice.
     /// `None`: there's no such file, or it's outside the folder.
-    pub(super) fn script_at(&self, file: &str) -> Option<String> {
+    pub(crate) fn script_at(&self, file: &str) -> Option<String> {
         let root = self.scripts_dir();
         let key = in_scripts(&root, file)?;
         let path = root.join(&key);

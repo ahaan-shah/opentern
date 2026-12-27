@@ -17,15 +17,17 @@ mod kept;
 mod pen;
 pub(crate) use pen::Pen;
 mod reach;
+mod sight;
 mod tree;
 mod wall;
 mod window;
 
-pub(crate) use agent::Visit;
+pub(crate) use agent::{Settles, Visit};
 pub(crate) use build::Builder;
 pub(crate) use dock::fold_button;
 pub(crate) use kept::{kind, rows_kinds};
 pub(crate) use reach::ChartAt;
+pub(crate) use sight::{NOT_DONE, Place, acts_here, not_there, said_there};
 pub(crate) use tree::Side;
 pub use tree::{Node, Piece};
 pub(crate) use window::{charts, charts_mut};
@@ -247,14 +249,35 @@ pub struct Desks {
     pub(crate) unreadable: bool,
     /// The chart is over the desk, which has none (`glance.rs`).
     pub(crate) glance: bool,
+    /// The charts are being drawn beneath the desk, for a picture of them.
+    pub(crate) beneath: bool,
     /// Scripts for charts on other desks, by the chart's key (`reach.rs`).
     to_run: Vec<(u64, String)>,
+}
+
+/// Why a layout is still there.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum NotDeleted {
+    /// A workspace of that desk has it open.
+    OpenOn(String),
+    /// It couldn't be written (they've been told).
+    Failed,
 }
 
 impl Desks {
     /// How far the shown desk has faded in.
     pub(crate) fn faded_in(&self, ctx: &egui::Context) -> f32 {
         motion::appear(ctx, self.shown_at, 0.0, 0.25)
+    }
+
+    /// No desk has layout `id` any more. Whether one had.
+    fn forget_layout(&mut self, id: i64) -> bool {
+        let mut had = false;
+        for d in &mut self.list {
+            had |= d.layouts.contains(&id);
+            d.layouts.retain(|l| *l != id);
+        }
+        had
     }
 
     /// A desk other than the main one has this layout.
@@ -310,12 +333,13 @@ impl Desks {
             to_open: saved.windows,
             visit: None,
             glance: false,
+            beneath: false,
             to_run: Vec::new(),
             unreadable: false,
         }
     }
 
-    fn now(&self) -> &Desk {
+    pub(crate) fn now(&self) -> &Desk {
         &self.list[self.current]
     }
 
@@ -400,10 +424,61 @@ impl App {
     /// A layout just made belongs to the desk it was made on.
     pub(crate) fn layout_made(&mut self, id: i64) {
         let k = self.desks.current;
+        // (A deleted one's number is used again: it's nobody else's now.)
+        let had = self.desks.forget_layout(id);
         if self.desks.list[k].id != MAIN {
             self.desks.list[k].layouts.push(id);
             self.save_desks();
+        } else if had {
+            self.save_desks();
         }
+    }
+
+    /// The desk a saved layout is on.
+    pub(crate) fn desk_of_layout(&self, id: i64) -> String {
+        let k = self.desks.list.iter().position(|d| d.layouts.contains(&id));
+        self.desks.list[k.unwrap_or(0)].title()
+    }
+
+    /// The desk with a workspace that has saved layout `id` open, whether or
+    /// not that desk was shown in this run.
+    fn layout_open_on(&mut self, id: i64) -> Option<String> {
+        if !self.workspaces_with(id).is_empty() {
+            return Some(self.desks.now().title());
+        }
+        for k in 0..self.desks.list.len() {
+            if k == self.desks.current {
+                continue;
+            }
+            let open = match self.window_with(k) {
+                Some(w) => self.with_desk(w, |a| !a.workspaces_with(id).is_empty()),
+                None => {
+                    let row = self.parked_row(k);
+                    row.is_some_and(|r| r.list.iter().any(|w| w.layout_id == id))
+                }
+            };
+            if open {
+                return Some(self.desks.list[k].title());
+            }
+        }
+        None
+    }
+
+    /// Deletes a saved layout, unless a workspace of any desk has it open.
+    pub(crate) fn delete_layout(&mut self, id: i64) -> Result<(), NotDeleted> {
+        if let Some(desk) = self.layout_open_on(id) {
+            return Err(NotDeleted::OpenOn(desk));
+        }
+        if let Err(e) = self.store.delete_layout(id) {
+            self.couldnt_save(e);
+            return Err(NotDeleted::Failed);
+        }
+        self.ws.layout_gone(id);
+        self.desks.layout_gone(id);
+        if self.desks.forget_layout(id) {
+            self.save_desks();
+        }
+        Ok(())
     }
 
     // -------------------------------------------------------- switching
@@ -713,6 +788,16 @@ impl App {
                     self.with_desk(0, |a| a.take_snapshot(crate::snapshot::Snap::Save));
                 }
             }
+            // The charts behind the Editor, and a picture of them saved all
+            // the same (`Shot`): the desk doesn't change for it.
+            "behind" => {
+                let mut n = Node::one(Piece::Charts);
+                n.put(EDITOR, &Place::Into(Vec::new(), tree::LAST));
+                n.put(WATCH, &Place::Beside(Vec::new(), Side::Right));
+                self.add_desk("Strategies", n);
+                let _ = self.reveal(EDITOR);
+                self.snapshot_charts(crate::snapshot::Snap::Save);
+            }
             // The main desk's docks moved: the side panel below, or the
             // bottom one at the side; or both.
             "below" | "side" | "swap" => {
@@ -781,6 +866,7 @@ impl App {
             .frame(egui::Frame::new().fill(t.sidebar))
             .show(ui, |ui| {
                 self.panel_rect = None;
+                self.charts_beneath(ui, t);
                 // Settings and the overview take the desk's place for now
                 // (on the main one, the charts': its icons stay).
                 let page = self.settings.is_some() || self.overview_open();

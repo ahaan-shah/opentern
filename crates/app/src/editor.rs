@@ -19,6 +19,7 @@ use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Sense, Stroke, Ui, pos2, vec2};
 use std::time::SystemTime;
 
+mod agent;
 mod arrange;
 pub(crate) mod ask;
 mod broken;
@@ -1154,6 +1155,7 @@ impl App {
     /// Opens these files, in this order, and puts the others aside: another
     /// workspace's (`work.rs`).
     pub(crate) fn show_files(&mut self, files: &[String], shown: Option<&str>) {
+        self.typing_over();
         let e = &mut self.editor;
         e.aside.append(&mut e.docs);
         (e.active, e.complete, e.renaming) = (0, None, None);

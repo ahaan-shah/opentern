@@ -90,6 +90,8 @@ struct Live {
     panel_rect: Option<Rect>,
     snap: Option<crate::snapshot::Snap>,
     snap_read: crate::snapshot::Read,
+    shot: Option<crate::snapshot::Shot>,
+    snap_desk: bool,
     grid_rect: Rect,
     favbar: crate::favbar::FavBar,
     editor: crate::editor::Editor,
@@ -159,6 +161,8 @@ impl Live {
             panel_rect: None,
             snap: None,
             snap_read: Default::default(),
+            shot: None,
+            snap_desk: false,
             grid_rect: Rect::NOTHING,
             favbar: Default::default(),
             editor: a.editor.another(),
@@ -200,7 +204,7 @@ impl Live {
         }
         swap_all!(a; chart, chart_ui, scripts, strategies, drawings_saved, slots, active, multi, layout_drawings,
             layout_id, layout_name, layout_clean, saved, saved_layout, saves, last_save, last_style_edit, ws, layout,
-            last_tab, settings, titlebar_drag, typing_last, panel_rect, snap, snap_read, grid_rect, favbar, editor,
+            last_tab, settings, titlebar_drag, typing_last, panel_rect, snap, snap_read, shot, snap_desk, grid_rect, favbar, editor,
             dom, side, seasonal, screener, active_list, flag_view);
         swap_all!(a.desks; who, current, shown_at, seam, drawer, tabs, area, max, before, view, docked, asked_for,
             last_widget, glide, clicked, renaming, build, building, glance);
@@ -273,7 +277,20 @@ impl Desks {
     /// Every other desk's workspaces, as far as they were read.
     pub(crate) fn other_rows(&mut self) -> impl Iterator<Item = &mut crate::workspaces::Ws> {
         let away = self.windows.iter_mut().map(|w| &mut w.live.ws);
-        self.parked.values_mut().chain(away).flat_map(|w| w.list.iter_mut())
+        self.parked.values_mut().chain(away).flat_map(Workspaces::all_mut)
+    }
+
+    /// The other desks' closed workspaces let go of a deleted layout.
+    pub(super) fn layout_gone(&mut self, id: i64) {
+        let away = self.windows.iter_mut().map(|w| &mut w.live.ws);
+        self.parked.values_mut().chain(away).for_each(|w| w.layout_gone(id));
+    }
+
+    /// The names of the layouts that the desks in other windows show.
+    pub(crate) fn shown_layout_renamed(&mut self, id: i64, name: &str) {
+        for w in self.windows.iter_mut().filter(|w| w.live.layout_id == id) {
+            w.live.layout_name = name.to_string();
+        }
     }
 
     /// The workspaces of desk `k`, on screen in another window, and the
@@ -293,6 +310,21 @@ impl Desks {
     /// left without a desk.
     pub(super) fn may_have_window(&self, k: usize) -> bool {
         !self.in_a_window(k) && (k != self.main_shows() || self.free().is_some())
+    }
+
+    /// That window is open (none: the main one).
+    pub(super) fn has_window(&self, who: Option<u64>) -> bool {
+        who.is_none() || self.windows.iter().any(|w| Some(w.at.key) == who)
+    }
+
+    /// Something about that desk is still to be done (`Ask`).
+    pub(super) fn asked_about(&self, desk: u64) -> bool {
+        (self.asked.iter()).any(|x| matches!(x, Ask::Open(id) | Ask::Delete(id) if *id == desk))
+    }
+
+    /// The window last worked in, if it's still there.
+    pub(super) fn front_window(&self) -> Option<u64> {
+        self.front.filter(|k| self.has_window(Some(*k)))
     }
 
     /// The main window was clicked.
@@ -339,6 +371,11 @@ impl App {
         r.unwrap_or_else(|p| std::panic::resume_unwind(p))
     }
 
+    /// The other window that has desk `k` on screen, for `with_desk`.
+    pub(super) fn window_with(&self, k: usize) -> Option<usize> {
+        self.desks.windows.iter().position(|w| w.shows(k))
+    }
+
     fn swap_desk(&mut self, k: usize) {
         // Out of the list only for the swap: `charts` finds what was swapped
         // out there while `f` runs.
@@ -369,6 +406,21 @@ impl App {
                 let anim = std::mem::take(&mut self.agent_anim);
                 self.with_desk(k, f);
                 self.agent_anim = anim;
+            }
+            None => f(self),
+        }
+    }
+
+    /// Runs `f` with the desk of window `who` (none: the main one's).
+    pub(crate) fn in_window<R>(&mut self, who: Option<u64>, f: impl FnOnce(&mut App) -> R) -> R {
+        // (Its state is with the window it was swapped for.)
+        let there = self.desks.windows.iter().position(|w| w.live.who == who);
+        match there.filter(|_| self.desks.who != who) {
+            Some(k) => {
+                let anim = std::mem::take(&mut self.agent_anim);
+                let r = self.with_desk(k, f);
+                self.agent_anim = anim;
+                r
             }
             None => f(self),
         }

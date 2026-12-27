@@ -190,7 +190,7 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::drive::Driver;
     use crate::layouts::Then;
@@ -202,14 +202,14 @@ mod tests {
     }
 
     /// Makes writes to `table` fail, from a second connection, until `mend`.
-    fn break_table(d: &Driver, table: &str) {
+    pub(crate) fn break_table(d: &Driver, table: &str) {
         let sql = format!(
             "CREATE TRIGGER broken_{table} BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'write failed'); END;"
         );
         sql_on(d, &sql);
     }
 
-    fn mend(d: &Driver, table: &str) {
+    pub(crate) fn mend(d: &Driver, table: &str) {
         sql_on(d, &format!("DROP TRIGGER broken_{table};"));
     }
 

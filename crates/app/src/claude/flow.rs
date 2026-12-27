@@ -203,7 +203,11 @@ impl App {
                 Some(t) => return Some(error(format!("No tab \"{t}\". Tabs: book, delta, dom."))),
             };
             self.dom_open(tab);
-            return Some(text("The Order flow panel is open."));
+            let dom = crate::desk::Piece::Widget(crate::shell::Widget::Dom);
+            return Some(match self.reveal(dom) {
+                Ok(()) => text("The Order flow panel is open."),
+                Err(e) => error(e),
+            });
         }
         if !matches!(action.as_str(), "book" | "delta" | "traded" | "trades") {
             return Some(error("Actions: book, delta, traded, trades or open."));

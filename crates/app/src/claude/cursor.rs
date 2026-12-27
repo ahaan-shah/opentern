@@ -962,7 +962,7 @@ pub fn wash(ui: &Ui, t: &Theme, rect: Rect, alpha: f32) {
 /// A tool call waiting for the cursor to press what it's about to change,
 /// or for the calls before it.
 pub struct LeadCall {
-    chat: u64,
+    pub(super) chat: u64,
     request: String,
     id: Value,
     name: String,
@@ -1045,6 +1045,7 @@ impl App {
             "strategy_report" if !self.writing_script() && self.strategy_for(a).is_some() => tab(Tab::Report),
             "strategy_settings" if on == Some(Tab::Report) && (has("set") || has("reset")) => one(Spot::ReportSettings),
             "open_in_editor" => tab(Tab::Editor),
+            "editor" if action == "open" => tab(Tab::Editor),
             "custom_index" if action == "open" => match self.index_named(st(a, "name")) {
                 _ if on != Some(Tab::Indices) => tab(Tab::Indices),
                 Some(d) if self.indices.open.as_ref() != Some(&d.ticker) || self.indices.compare => {
@@ -1205,7 +1206,7 @@ impl App {
             "strategy_report" | "strategy_settings" => Tab::Report,
             "custom_index" => Tab::Indices,
             "paper_trading" => Tab::Paper,
-            "open_in_editor" => Tab::Editor,
+            "open_in_editor" | "editor" => Tab::Editor,
             "seasonality" => Tab::Seasonality,
             _ => return self.layout.tab,
         };
@@ -1290,7 +1291,7 @@ impl App {
 
     /// Whether the watchlist on screen is list `k`.
     pub(crate) fn agent_sees_list(&self, k: usize) -> bool {
-        self.layout.widget == Some(Widget::Watchlist) && self.flag_view.is_none() && self.active_list == k
+        self.widget_shows(Widget::Watchlist) && self.flag_view.is_none() && self.active_list == k
     }
 
     /// Runs a tool call, or has it wait for the cursor (or for the calls
@@ -1341,7 +1342,9 @@ impl App {
 
     /// Runs the calls whose press has come. Every logic pass.
     pub(crate) fn poll_leads(&mut self) {
-        while let Some(l) = self.claude.leads.front().filter(|_| !self.stepping()) {
+        while let Some(l) =
+            (self.claude.leads.front()).filter(|l| !self.stepping() && self.chat_window(l.chat) == self.desks.who)
+        {
             match l.started {
                 Some((at, frames)) => {
                     // A hidden window draws no frames, so no cursor either.
@@ -1398,12 +1401,19 @@ impl App {
     }
 
     fn tool_now(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
+        let left = self.chat_left(chat);
+        if left.is_some() && crate::desk::acts_here(name, a) {
+            self.chat_was_here(chat);
+            return Some(crate::desk::not_there(left.as_ref()));
+        }
         let before = self.agent_before(name, a);
         let tab = self.layout.tab;
         if name != "undo" {
             self.undo_before(chat, request, id, name, a);
         }
         let answer = self.run_tool(chat, request, id, name, a);
+        let answer = answer.map(|r| crate::desk::said_there(r, left.as_ref()));
+        self.chat_was_here(chat);
         if answer.is_some() {
             self.undo_after(chat, request, id);
         }
