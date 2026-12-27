@@ -1,6 +1,6 @@
 //! Desks and their workspaces this version can't read (`crate::kept`).
 
-use super::{Desk, Desks, KEY, MAIN, Node, Saved, tree::Piece};
+use super::{Desk, Desks, KEY, MAIN, Node, Saved};
 use crate::app::App;
 use crate::kept::{Kind, entry_reads, reads_as};
 use crate::workspaces::{Row, Rows, UNTITLED};
@@ -57,7 +57,7 @@ impl App {
     }
 
     #[cfg(test)]
-    pub(crate) fn desks_for_tests(&self, all: &[Piece]) -> Node {
+    pub(crate) fn desks_for_tests(&self, all: &[super::Piece]) -> Node {
         let tree = all.iter().fold(None, |n, p| Node::with_usual(n, *p));
         tree.expect("a piece")
     }

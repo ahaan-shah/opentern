@@ -752,10 +752,8 @@ impl Alerts {
         result
     }
 
-    /// Feeds every active alert what it sees now (`probe`; a watchlist
-    /// alert asks the watcher for each of its symbols) and returns the ones
-    /// that fire, with a script's message if it has one. Expired alerts are
-    /// switched off and saved.
+    /// `evaluate_some` for every alert.
+    #[cfg(test)]
     pub fn evaluate(
         &mut self,
         store: &mut opentern_core::Store,
@@ -769,7 +767,10 @@ impl Alerts {
         !self.snoozed && self.list.iter().any(|(a, _)| a.active && a.condition.on_price())
     }
 
-    /// [`Alerts::evaluate`]; `prices`: only the alerts on the price itself.
+    /// Feeds every active alert what it sees now (`probe`; a watchlist
+    /// alert asks the watcher for each of its symbols) and returns the ones
+    /// that fire, with a script's message if it has one. Expired alerts are
+    /// switched off and saved. `prices`: only the alerts on the price itself.
     pub fn evaluate_some(
         &mut self,
         store: &mut opentern_core::Store,

@@ -67,7 +67,8 @@ fn another_symbol_is_fitted_once_and_auto_stays() {
 #[test]
 fn log_and_percent_leave_auto_alone() {
     let mut d = Driver::new("log-fit");
-    let flips: [(&str, fn(&mut crate::app::App)); 4] = [
+    type Flip = (&'static str, fn(&mut crate::app::App));
+    let flips: [Flip; 4] = [
         ("log on", |a| a.toggle_log_scale()),
         ("log off", |a| a.toggle_log_scale()),
         ("percent on", |a| a.toggle_percent_scale()),

@@ -33,8 +33,11 @@ pub(crate) struct Kind {
     pub(crate) named: Option<&'static str>,
 }
 
+/// A setting's key, and whether its text can be read.
+type Reads = (&'static str, fn(&str) -> bool);
+
 /// The settings that are one thing, not a list of them.
-const WHOLE: [(&str, fn(&str) -> bool); 3] = [
+const WHOLE: [Reads; 3] = [
     ("screener", reads_as::<crate::screener::ScreenSetup>),
     ("lab", reads_as::<crate::lab::LabSetup>),
     ("shortcuts", reads_as::<std::collections::HashMap<String, String>>),
@@ -144,14 +147,14 @@ impl Kind {
                 Some(j) if (self.opens)(&j) => {
                     let mut v: Value = serde_json::from_str(&j).unwrap_or_default();
                     let new = self.entries(&mut kept).map(std::mem::take).unwrap_or_default();
-                    self.entries(&mut v).map(|l| {
+                    if let Some(l) = self.entries(&mut v) {
                         for mut e in new {
                             if !l.iter().any(|x| (self.same)(x, &e)) {
                                 self.free_name(l, &mut e);
                                 l.push(e);
                             }
                         }
-                    });
+                    }
                     Some(v.to_string())
                 }
                 Some(_) => None,
