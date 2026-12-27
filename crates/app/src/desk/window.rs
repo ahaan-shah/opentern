@@ -470,6 +470,7 @@ impl App {
             rect,
             maximized,
             opened: (rect, maximized),
+            bars: Default::default(),
         };
         self.desks.windows.push(DeskWindow { at, live });
         let last = self.desks.windows.len() - 1;

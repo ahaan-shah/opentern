@@ -327,6 +327,23 @@ pub struct WindowState {
     /// It was maximized.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub maximized: bool,
+    /// (None in windows saved before they had any.)
+    #[serde(default, skip_serializing_if = "WindowBars::is_none")]
+    pub bars: WindowBars,
+}
+
+/// Which of a desk's two chart bars a chart window has.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WindowBars {
+    pub toolbar: bool,
+    pub ranges: bool,
+}
+
+impl WindowBars {
+    fn is_none(&self) -> bool {
+        *self == WindowBars::default()
+    }
 }
 
 /// A chart window on screen (its chart is the matching slot after the
@@ -344,6 +361,8 @@ pub struct ChartWindow {
     /// builder changes, and one fed its own maximized size every frame
     /// could never be restored (issue #74).
     pub opened: (Option<[f32; 4]>, bool),
+    /// The chart toolbar and date ranges it has.
+    pub bars: WindowBars,
 }
 
 impl LayoutState {
@@ -450,6 +469,9 @@ pub struct Multi {
     pub(crate) menu_pass: u64,
     /// Charts in their own windows (`App::slots` after the grid's).
     pub windows: Vec<ChartWindow>,
+    /// The window (its `key`) whose own toolbar or date ranges are being
+    /// drawn; none for the desk's.
+    pub(crate) own_bar: Option<u64>,
     /// The window (or `ROOT`) that menus and dialogs show in: where the
     /// last one was opened.
     pub overlay_in: egui::ViewportId,
@@ -663,6 +685,7 @@ impl App {
                     chart: state(grid + k)?,
                     rect: w.rect,
                     maximized: w.maximized,
+                    bars: w.bars,
                 })
             })
             .collect();
@@ -740,6 +763,7 @@ impl App {
                 rect: w.rect,
                 maximized: w.maximized,
                 opened: (w.rect, w.maximized),
+                bars: w.bars,
             });
         }
         self.multi.overlay_in = egui::ViewportId::ROOT;

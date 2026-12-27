@@ -945,6 +945,16 @@ runs `shortcuts` and the drawing bar for its chart. Saved in
 viewports are drawn in the root's frame: with the main window minimized
 (Windows, macOS) they wait. `OPENTERN_STILL=window` opens one.
 
+**Its bars** (27 Dec 2026, the maintainer: "cant they go with it?"): a window opens with
+whichever of the chart toolbar and date ranges its desk has, over and under the chart, and
+the desk keeps its own. They're `top_bar` and `range_bar` themselves, run on the window's
+slot (`App::window_bar`); `Multi::own_bar` says whose is being drawn, so ids are apart
+(`bar_id`) and what belongs to the desk is left out: the layout menu, the multi-chart menu
+and the button that hides the drawing tools. Its camera pictures its own chart. A
+right-click on a bar's empty part, or on the window's chart, takes either off and puts it
+back. Kept in `WindowState::bars`; windows saved before have neither. The clock's timezone
+is every chart's, there as everywhere.
+
 ## Red up, green down (Dec 2026, from pull request #60)
 - Settings → Chart, and Chart settings' Symbol tab under Color bars based on
   previous close (`chart_settings.rs::direction_settings`; it sat in General

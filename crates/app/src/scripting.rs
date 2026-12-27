@@ -1115,6 +1115,7 @@ mod bar_time_tests {
             chart: chart.clone(),
             rect: None,
             maximized: false,
+            bars: Default::default(),
         }];
         d.app.new_workspace();
         d.app.ws.list[0].saved = Some(state);

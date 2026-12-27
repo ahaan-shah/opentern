@@ -1486,6 +1486,7 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().id_salt(("desk", p)).max_rect(inner));
         child.set_clip_rect(rect.intersect(inner.expand(2.0)).intersect(ui.clip_rect()));
         child.multiply_opacity(shown);
+        self.multi.own_bar = None;
         match p {
             Piece::ChartBar => {
                 self.top_bar(&mut child, t);
