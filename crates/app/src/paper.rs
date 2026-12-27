@@ -13,6 +13,8 @@ use egui::{Align, Align2, Color32, CornerRadius, Layout, Sense, Stroke, Ui, pos2
 use opentern_engine::paper::{Account, Kind, Ticket, same_money};
 use std::collections::HashMap;
 
+mod hours;
+
 /// Before several accounts: one account under this key (migrated).
 const OLD_KEY: &str = "paper_account";
 const KEY: &str = "paper_accounts";
@@ -92,10 +94,23 @@ pub struct Paper {
     /// have to be filled in from its price (it may not be in yet).
     priced: (String, bool),
     pub status: String,
-    /// The last price fed per symbol (only new prices are fed).
-    fed: HashMap<String, f64>,
+    /// The last price fed per symbol, and what it was good for (only new
+    /// ones are fed).
+    fed: HashMap<String, hours::Price>,
+    /// Each quote as its source gave it, and when it traded at the earliest
+    /// (`Event::Quote`).
+    pub(crate) quoted: HashMap<String, (f64, Option<i64>)>,
+    seen: hours::SeenPrices,
     subscribed: Vec<String>,
     confirm_reset: bool,
+    /// The time it goes by, for tests and stills (ms); else the clock's.
+    pub(crate) clock: Option<i64>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The time a test's app opens at, instead of now.
+    static OPENS_AT: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
 }
 
 impl Paper {
@@ -139,14 +154,20 @@ impl Paper {
             priced: Default::default(),
             status: String::new(),
             fed: HashMap::new(),
+            quoted: HashMap::new(),
+            seen: HashMap::new(),
             subscribed: Vec::new(),
             confirm_reset: false,
+            #[cfg(not(test))]
+            clock: None,
+            #[cfg(test)]
+            clock: OPENS_AT.get(),
         }
     }
-}
 
-fn now() -> i64 {
-    jiff::Timestamp::now().as_millisecond()
+    pub(crate) fn now(&self) -> i64 {
+        self.clock.unwrap_or_else(|| jiff::Timestamp::now().as_millisecond())
+    }
 }
 
 /// Below this width a panel's two halves stack.
@@ -300,23 +321,31 @@ impl App {
     /// an order filled.
     pub(crate) fn feed_paper(&mut self, symbols: &[String]) -> bool {
         let mut changed = false;
+        let now = self.paper.now();
         for s in symbols {
-            let Some(p) = self.last_price(s) else { continue };
-            if self.paper.fed.get(s) == Some(&p) {
+            let at = self.paper_price(s);
+            let paper = &mut self.paper;
+            for acc in std::iter::once(&mut paper.account).chain(paper.others.iter_mut()) {
+                acc.wait(s, at.waits());
+            }
+            let Some(p) = at.price else { continue };
+            if paper.fed.get(s) == Some(&at) {
                 continue;
             }
-            let paper = &mut self.paper;
             // An account still waiting for an exchange rate gets the price
             // again once it's in.
             if std::iter::once(&paper.account)
                 .chain(&paper.others)
                 .all(|a| a.knows_rates(s))
             {
-                paper.fed.insert(s.clone(), p);
+                paper.fed.insert(s.clone(), at);
             }
             let many = !paper.others.is_empty();
             for acc in std::iter::once(&mut paper.account).chain(paper.others.iter_mut()) {
-                let fills = acc.on_price(s, p, now());
+                let fills = match at.when {
+                    hours::When::Closing(closed) => acc.on_closing_price(s, p, now, closed),
+                    _ => acc.on_price(s, p, now),
+                };
                 for f in &fills {
                     let (account, qty, sym, price) = (&acc.name, qty_text(f.qty), short(&f.symbol), num(f.price));
                     paper.status = match (many, f.buy) {
@@ -339,14 +368,18 @@ impl App {
         let mut lines = Vec::new();
         if let Some(p) = self.paper.account.position(&id) {
             let pnl = self.last_price(&id).map(|l| (l - p.avg) * p.qty).unwrap_or(0.0);
+            let mut label = format!(
+                "{} {}  {}",
+                if p.qty > 0.0 { tr("Long") } else { tr("Short") },
+                qty_text(p.qty),
+                signed(pnl)
+            );
+            if self.paper.account.closes_later(&id) {
+                label = format!("{label}  {}", tr("closes at the open"));
+            }
             lines.push(PaperLine {
                 price: p.avg,
-                label: format!(
-                    "{} {}  {}",
-                    if p.qty > 0.0 { tr("Long") } else { tr("Short") },
-                    qty_text(p.qty),
-                    signed(pnl)
-                ),
+                label,
                 buy: p.qty > 0.0,
                 position: true,
                 order: None,
@@ -406,7 +439,32 @@ impl App {
             take_profit: Some(last + reach),
             stop_loss: Some(last - reach),
         };
-        let _ = self.paper.account.place(ticket, Some(last), now());
+        let _ = self.paper.account.place(ticket, Some(last), self.paper.now());
+    }
+
+    /// `OPENTERN_STILL=paper-waits`: a stock position that closes at the open
+    /// and a market order that waits for it, on a Saturday (not saved).
+    pub(crate) fn still_paper_waits(&mut self) {
+        let id = self.chart.symbol.id.clone();
+        let Some(last) = self.last_price(&id) else { return };
+        let now = self.paper.now();
+        let ticket = |buy, qty, kind| Ticket {
+            symbol: id.clone(),
+            currency: String::new(),
+            buy,
+            qty,
+            kind,
+            take_profit: None,
+            stop_loss: None,
+        };
+        let a = &mut self.paper.account;
+        let _ = a.place(ticket(true, 5.0, Kind::Market), Some(last * 0.99), now);
+        a.wait(&id, true);
+        let _ = a.close_position(&id, last, now);
+        let _ = a.place(ticket(true, 3.0, Kind::Market), Some(last), now);
+        let _ = a.place(ticket(true, 2.0, Kind::Limit(last * 0.98)), Some(last), now);
+        self.paper.view = View::Orders;
+        self.paper.status = nt!("Waits for the market to open.").into();
     }
 
     /// Chart trading: an order's line was dragged.
@@ -427,17 +485,46 @@ impl App {
         }
     }
 
-    pub(crate) fn paper_close(&mut self, symbol: &str) {
-        match self.last_price(symbol) {
-            Some(l) => {
-                self.paper.status = match self.paper.account.close_position(symbol, l, now()) {
-                    Ok(()) => msg!("Closed {}.", short(symbol)),
-                    Err(e) => e,
-                };
-                self.save_paper();
-            }
-            None => self.paper.status = nt!("No price yet for this symbol.").into(),
+    /// A symbol's price for an order placed now. Where its market is shut,
+    /// or nothing traded since it opened, the account holds the order.
+    fn paper_ready(&mut self, symbol: &str) -> Option<f64> {
+        let at = self.paper_price(symbol);
+        self.paper.account.wait(symbol, at.waits());
+        if at.waits() {
+            // Whatever comes next is a new price to it.
+            self.paper.fed.remove(symbol);
         }
+        at.price
+    }
+
+    /// Places an order in the account in use, whoever asks. Its id, and
+    /// whether it's a market order that waits for the market to open.
+    pub(crate) fn paper_place(&mut self, ticket: Ticket) -> Result<(u64, bool), String> {
+        let last = self.paper_ready(&ticket.symbol);
+        let paper = &mut self.paper;
+        let id = paper.account.place(ticket, last, paper.now())?;
+        self.save_paper();
+        Ok((id, self.paper.account.is_waiting(id)))
+    }
+
+    /// Closes a position in the account in use, whoever asks: at this price,
+    /// or (`None`) when its market opens.
+    pub(crate) fn paper_flatten(&mut self, symbol: &str) -> Result<Option<f64>, String> {
+        let Some(last) = self.paper_ready(symbol) else {
+            return Err(nt!("No price yet for this symbol.").into());
+        };
+        let paper = &mut self.paper;
+        paper.account.close_position(symbol, last, paper.now())?;
+        self.save_paper();
+        Ok((!self.paper.account.closes_later(symbol)).then_some(last))
+    }
+
+    pub(crate) fn paper_close(&mut self, symbol: &str) {
+        self.paper.status = match self.paper_flatten(symbol) {
+            Ok(Some(_)) => msg!("Closed {}.", short(symbol)),
+            Ok(None) => nt!("Waits for the market to open.").into(),
+            Err(e) => e,
+        };
     }
 
     /// Makes account `k` of the others the one in use.
@@ -765,17 +852,15 @@ impl App {
                 take_profit: self.paper.tp,
                 stop_loss: self.paper.sl,
             };
-            match self.paper.account.place(ticket, last, now()) {
-                Ok(_) => {
-                    self.paper.status = match self.paper.kind {
-                        OrderType::Market if self.paper.buy => nt!("Buy order filled.").into(),
-                        OrderType::Market => nt!("Sell order filled.").into(),
-                        _ => nt!("Order placed.").into(),
-                    };
-                    self.save_paper();
-                }
-                Err(e) => self.paper.status = e,
-            }
+            self.paper.status = match self.paper_place(ticket) {
+                Ok((_, true)) => nt!("Waits for the market to open.").into(),
+                Ok(_) => match self.paper.kind {
+                    OrderType::Market if self.paper.buy => nt!("Buy order filled.").into(),
+                    OrderType::Market => nt!("Sell order filled.").into(),
+                    _ => nt!("Order placed.").into(),
+                },
+                Err(e) => e,
+            };
         }
         if !self.paper.status.is_empty() {
             ui.add_space(6.0);
@@ -1051,7 +1136,8 @@ impl App {
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 for o in &rows {
-                    let kind = if o.reduce_only {
+                    let waits = o.kind == Kind::Market;
+                    let kind = if o.reduce_only && !waits {
                         if matches!(o.kind, Kind::Limit(_)) {
                             tr("Take profit")
                         } else {
@@ -1068,7 +1154,10 @@ impl App {
                         ),
                         (kind.to_string(), t.text2),
                         (qty_text(o.qty), t.text),
-                        (o.kind.price(o.buy).map(num).unwrap_or("—".into()), t.text),
+                        match o.kind.price(o.buy) {
+                            Some(p) => (num(p), t.text),
+                            None => (tr("At the open").to_string(), t.text2),
+                        },
                         (time_text(o.placed, &self.chart.tz), t.text2),
                     ];
                     if row_with_action(ui, t, &cols, &cells, tr("Cancel")) {
@@ -1323,6 +1412,225 @@ mod tests {
         assert_eq!((app.paper.price, app.paper.tp, app.paper.sl), (0.0, None, None));
         app.price_ticket("BINANCE:ETHUSDT", Some(3_000.0));
         assert_eq!((app.paper.price, app.paper.limit), (3_000.0, 3_000.0));
+    }
+
+    fn ms(s: &str) -> i64 {
+        s.parse::<jiff::Zoned>().unwrap().timestamp().as_millisecond()
+    }
+
+    /// The agent's answer to a paper trading call.
+    fn ask(d: &mut crate::drive::Driver, a: serde_json::Value) -> String {
+        d.app.tool_paper(&a).to_string()
+    }
+
+    /// Placed on a Saturday, a market order on a stock is there to see and
+    /// to cancel, and fills on Monday at the first price from after the open.
+    #[test]
+    fn a_market_order_waits_for_the_open() {
+        use serde_json::json;
+        let mut d = crate::drive::Driver::new("paper-waits");
+        d.frame(vec![]);
+        d.app.paper.clock = Some(ms("2026-12-19T12:00[America/New_York]"));
+        quote(&mut d, 200.0, "2026-12-18T09:30[America/New_York]");
+        let buy = json!({"action": "order", "symbol": AAPL, "side": "buy", "qty": 3});
+        let said = ask(&mut d, buy.clone());
+        assert!(said.contains("waits for the market to open"), "{said}");
+        d.frame(vec![]);
+        assert!(d.app.paper.account.fills.is_empty(), "filled while shut");
+        assert_eq!(d.app.paper.account.orders.len(), 1);
+        // Seen in the tab, and cancelled there.
+        d.app.layout.tab = Some(crate::shell::Tab::Paper);
+        d.app.paper.view = View::Orders;
+        // (The panel slides open.)
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        assert!(d.text_rect("At the open").is_some());
+        let row = d.text_rect("At the open").unwrap().center().y;
+        let cancel = d.text_rects("Cancel");
+        let cancel = cancel
+            .iter()
+            .find(|r| (r.center().y - row).abs() < 4.0)
+            .expect("its button");
+        d.click(cancel.center());
+        assert!(d.app.paper.account.orders.is_empty(), "cancelled");
+        // Another; Opentern is closed over the weekend.
+        ask(&mut d, buy);
+        let path = d.dir.clone();
+        std::mem::forget(d);
+        OPENS_AT.set(Some(ms("2026-12-20T12:00[America/New_York]")));
+        let mut d = crate::drive::Driver::open(path);
+        OPENS_AT.set(None);
+        quote(&mut d, 201.0, "2026-12-18T09:30[America/New_York]");
+        d.frame(vec![]);
+        assert_eq!(d.app.paper.account.orders.len(), 1);
+        // Monday, just open: a quote that's still Friday's fills nothing.
+        d.app.paper.clock = Some(ms("2026-12-21T09:30:10[America/New_York]"));
+        quote(&mut d, 201.0, "2026-12-18T09:30[America/New_York]");
+        d.frame(vec![]);
+        assert_eq!(
+            (d.app.paper.account.orders.len(), d.app.paper.account.fills.len()),
+            (1, 0)
+        );
+        // Today's does, at its own price.
+        quote(&mut d, 212.5, "2026-12-21T09:30[America/New_York]");
+        d.frame(vec![]);
+        let f = &d.app.paper.account.fills;
+        assert_eq!((f.len(), f[0].qty, f[0].price), (1, 3.0, 212.5));
+        assert!(d.app.paper.account.orders.is_empty());
+        // Closing it after the close waits for Tuesday, from the chart's ×
+        // and the tab as from the agent.
+        d.app.paper.clock = Some(ms("2026-12-21T17:00[America/New_York]"));
+        d.app.paper_close(AAPL);
+        assert!(ask(&mut d, json!({"action": "close", "symbol": AAPL})).contains("once its market opens"));
+        let a = &d.app.paper.account;
+        assert_eq!((a.orders.len(), a.positions.len()), (1, 1));
+        d.app.paper.clock = Some(ms("2026-12-22T09:31[America/New_York]"));
+        quote(&mut d, 205.0, "2026-12-22T09:30[America/New_York]");
+        d.frame(vec![]);
+        assert!(d.app.paper.account.positions.is_empty());
+        assert_eq!(d.app.paper.account.fills[1].price, 205.0);
+    }
+
+    const AAPL: &str = "NASDAQ:AAPL";
+
+    /// A quote for AAPL that traded at `at` at the earliest, once the made-up
+    /// feed has sent its own.
+    fn quote(d: &mut crate::drive::Driver, price: f64, at: &str) {
+        if d.app.paper.followed().iter().any(|s| s == AAPL) {
+            d.wait(|a| a.paper.quoted.contains_key(AAPL));
+        }
+        d.app.on_quote(AAPL.into(), price, price);
+        d.app.paper.quoted.insert(AAPL.into(), (price, Some(ms(at))));
+    }
+
+    /// What an order on `id` could fill on at `at`, its quote being `price`
+    /// from `traded`.
+    fn fills_on(d: &mut crate::drive::Driver, id: &str, at: &str, price: f64, traded: Option<&str>) -> hours::When {
+        d.app.paper.clock = Some(ms(at));
+        d.app.on_quote(id.into(), price, price);
+        d.app.paper.quoted.insert(id.into(), (price, traded.map(ms)));
+        d.app.paper_price(id).when
+    }
+
+    /// Every kind of market, at fixed times.
+    #[test]
+    fn paper_orders_keep_market_hours() {
+        use hours::When::*;
+        let mut d = crate::drive::Driver::new("paper-hours");
+        d.frame(vec![]);
+        let d = &mut d;
+        // US: a session, a holiday, an early close, and no extended hours.
+        let day = Some("2026-12-24T09:30[America/New_York]");
+        let open = ms("2026-12-24T09:30[America/New_York]");
+        assert_eq!(
+            fills_on(d, AAPL, "2026-12-24T12:59[America/New_York]", 1.0, day),
+            Now(open)
+        );
+        let shut = ms("2026-12-24T13:00[America/New_York]");
+        assert_eq!(
+            fills_on(d, AAPL, "2026-12-24T13:00:30[America/New_York]", 1.0, day),
+            Closing(shut)
+        );
+        for t in [
+            "2026-12-24T13:02",
+            "2026-12-24T16:30",
+            "2026-12-25T11:00",
+            "2026-12-28T08:00",
+            "2026-12-28T03:00",
+        ] {
+            let t = format!("{t}[America/New_York]");
+            assert_eq!(fills_on(d, AAPL, &t, 1.0, day), Waits, "{t}");
+        }
+        // India, and its holiday.
+        let nse = Some("2026-12-24T09:15[Asia/Kolkata]");
+        let open = ms("2026-12-24T09:15[Asia/Kolkata]");
+        assert_eq!(
+            fills_on(d, "NSE:RELIANCE", "2026-12-24T15:29[Asia/Kolkata]", 1.0, nse),
+            Now(open)
+        );
+        assert_eq!(
+            fills_on(d, "BSE:RELIANCE", "2026-12-24T15:32[Asia/Kolkata]", 1.0, nse),
+            Waits
+        );
+        assert_eq!(
+            fills_on(d, "NSE:RELIANCE", "2026-12-25T11:00[Asia/Kolkata]", 1.0, nse),
+            Waits
+        );
+        // Tokyo's lunch: today's bar doesn't tell whether it traded since, a
+        // new price does.
+        let tse = "TVC:NI225";
+        let today = Some("2026-12-21T09:00[Asia/Tokyo]");
+        assert!(matches!(
+            fills_on(d, tse, "2026-12-21T11:00[Asia/Tokyo]", 5.0, today),
+            Now(_)
+        ));
+        assert_eq!(fills_on(d, tse, "2026-12-21T12:00[Asia/Tokyo]", 6.0, today), Waits);
+        assert_eq!(fills_on(d, tse, "2026-12-21T12:30:20[Asia/Tokyo]", 6.0, today), Waits);
+        assert!(matches!(
+            fills_on(d, tse, "2026-12-21T12:31[Asia/Tokyo]", 7.0, today),
+            Now(_)
+        ));
+        // (Back at the price before it: it's trading all the same.)
+        assert!(matches!(
+            fills_on(d, tse, "2026-12-21T12:32[Asia/Tokyo]", 6.0, today),
+            Now(_)
+        ));
+        // Forex: the weekend, and no break between its days.
+        let fx = "FX:EURUSD";
+        let fri = Some("2026-12-18T16:59[America/New_York]");
+        assert!(matches!(
+            fills_on(
+                d,
+                fx,
+                "2026-12-16T17:00:05[America/New_York]",
+                1.1,
+                Some("2026-12-16T16:59[America/New_York]")
+            ),
+            Now(_)
+        ));
+        assert_eq!(fills_on(d, fx, "2026-12-19T12:00[America/New_York]", 1.1, fri), Waits);
+        assert_eq!(
+            fills_on(d, fx, "2026-12-20T17:00:10[America/New_York]", 1.1, fri),
+            Waits
+        );
+        let sunday = Some("2026-12-20T17:00:20[America/New_York]");
+        assert!(matches!(
+            fills_on(d, fx, "2026-12-20T17:00:30[America/New_York]", 1.1, sunday),
+            Now(_)
+        ));
+        // Futures: the daily break.
+        let gold = "COMEX:GC1!";
+        let monday = Some("2026-12-21T00:00[America/New_York]");
+        assert!(matches!(
+            fills_on(d, gold, "2026-12-21T16:00[America/New_York]", 9.0, monday),
+            Now(_)
+        ));
+        assert_eq!(
+            fills_on(d, gold, "2026-12-21T17:30[America/New_York]", 9.0, monday),
+            Waits
+        );
+        assert_eq!(
+            fills_on(d, gold, "2026-12-21T18:01[America/New_York]", 9.0, monday),
+            Waits
+        );
+        assert!(matches!(
+            fills_on(d, gold, "2026-12-21T18:02[America/New_York]", 9.5, monday),
+            Now(_)
+        ));
+        // Crypto never shuts, a formula of coins neither; one with a stock
+        // keeps the stock's hours.
+        for id in ["BINANCE:ETHUSDT", "BINANCE:BTCUSDT/BINANCE:ETHUSDT", "CME:BTC1!"] {
+            assert_eq!(
+                fills_on(d, id, "2026-12-26T03:00[UTC]", 3.0, None),
+                Now(i64::MIN),
+                "{id}"
+            );
+        }
+        assert_eq!(
+            fills_on(d, "BINANCE:BTCUSDT/NASDAQ:AAPL", "2026-12-26T03:00[UTC]", 3.0, None),
+            Waits
+        );
     }
 
     /// An order's currency comes from any open chart that has the symbol's

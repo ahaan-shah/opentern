@@ -126,6 +126,8 @@ pub(crate) struct Quote {
     pub volume: Option<f64>,
     /// The close before, if the day's change came.
     pub prev: Option<f64>,
+    /// When that price traded (ms), if it came.
+    pub traded: Option<i64>,
     /// When it was asked for (ms).
     pub at: i64,
 }
@@ -141,6 +143,7 @@ pub(crate) fn parse_quotes(v: &serde_json::Value, at: i64) -> HashMap<String, Qu
             last,
             volume: num(&q["volume"]).filter(|v| v.is_finite() && *v >= 0.0),
             prev: num(&q["net_change"]).map(|c| last - c).filter(good),
+            traded: num(&q["last_trade_time"]).and_then(|t| provider::sane_ms(t as i64)),
             at,
         };
         Some((q["instrument_token"].as_str()?.to_string(), quote))
@@ -455,9 +458,10 @@ impl Upstox {
         Ok(keys.iter().filter_map(|k| Some((k.clone(), *b.seen.get(k)?))).collect())
     }
 
-    /// Last price and previous close of these symbols, at most `age` ms
-    /// old, by id. One Upstox has no quote for isn't in it.
-    pub fn prices(&self, syms: &[&Symbol], age: i64) -> Result<HashMap<String, (f64, f64)>> {
+    /// Last price, previous close and when it traded of these symbols, at most
+    /// `age` ms old, by id. One Upstox has no quote for isn't in it.
+    #[allow(clippy::type_complexity)]
+    pub fn prices(&self, syms: &[&Symbol], age: i64) -> Result<HashMap<String, (f64, f64, Option<i64>)>> {
         let mut keys = Vec::new();
         for s in syms {
             match self.key(s) {
@@ -471,7 +475,7 @@ impl Upstox {
         let got = self.quotes(&ask, age)?;
         let price = |(id, k): (String, String)| {
             let q = got.get(&k)?;
-            Some((id, (q.last, q.prev?)))
+            Some((id, (q.last, q.prev?, q.traded)))
         };
         Ok(keys.into_iter().filter_map(price).collect())
     }
@@ -671,7 +675,8 @@ mod tests {
         assert_eq!(m.get("NSE:RELIANCE").map(|s| s.as_str()), Some("NSE_EQ|INE002A01018"));
         assert_eq!(m.len(), 1);
         let q = serde_json::json!({"status":"success","data":{
-                "NSE_EQ:RELIANCE":{"instrument_token":"NSE_EQ|INE002A01018","last_price":1255.5,"volume":123456,"net_change":-4.5},
+                "NSE_EQ:RELIANCE":{"instrument_token":"NSE_EQ|INE002A01018","last_price":1255.5,"volume":123456,"net_change":-4.5,
+                    "last_trade_time":"1735789500000"},
                 "NSE_EQ:NHPC":{"instrument_token":"NSE_EQ|INE848E01016","last_price":52.05},
                 "NSE_EQ:GONE":{"instrument_token":"NSE_EQ|X","last_price":0}}});
         let q = parse_quotes(&q, 7);
@@ -679,10 +684,15 @@ mod tests {
             last,
             volume,
             prev,
+            traded: None,
             at: 7,
         };
         assert_eq!(q.len(), 2);
-        assert_eq!(q["NSE_EQ|INE002A01018"], of(1255.5, Some(123456.0), Some(1260.0)));
+        let traded = Quote {
+            traded: Some(1_735_789_500_000),
+            ..of(1255.5, Some(123456.0), Some(1260.0))
+        };
+        assert_eq!(q["NSE_EQ|INE002A01018"], traded);
         assert_eq!(q["NSE_EQ|INE848E01016"], of(52.05, None, None));
         assert_eq!(encode("NSE_INDEX|Nifty 50"), "NSE_INDEX%7CNifty%2050");
     }
@@ -696,6 +706,7 @@ mod tests {
             last: 1.0,
             volume: None,
             prev: None,
+            traded: None,
             at,
         };
         let mut b = Board::default();
@@ -753,6 +764,7 @@ mod tests {
             last: 1.0,
             volume: None,
             prev: None,
+            traded: None,
             at,
         };
         let answer = |batch: &[String]| Ok(batch.iter().map(|k| (k.clone(), quote(1))).collect());
@@ -870,7 +882,7 @@ mod tests {
             }
             let got = up.prices(&syms.iter().collect::<Vec<_>>(), 15_000).unwrap();
             assert_eq!(got.len(), 60);
-            assert!(got.values().all(|p| *p == (102.0, 100.0)));
+            assert!(got.values().all(|p| (p.0, p.1) == (102.0, 100.0)));
         });
         let asked = asked.lock().unwrap().clone();
         assert!(asked.iter().any(|n| *n >= 56), "the list in one: {asked:?}");

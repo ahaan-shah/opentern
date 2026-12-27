@@ -13,12 +13,22 @@
 //! closed at market (a margin call). An account can keep its money in one
 //! currency: each symbol's profit and loss is converted at the rate the
 //! app feeds in (`Account::fx`) when it's realised.
+//!
+//! Market hours: the app says which symbols have no price from their
+//! market's open yet (`Account::wait`). A market order on one, a position's
+//! close included, works like any other order until `on_price` brings the
+//! first price after the open.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Equity below this share of the margin in use calls the margin.
 pub const MAINTENANCE: f64 = 0.5;
+
+/// What a margin call says; the second when a position's market is shut.
+pub const MARGIN_CALL: &str = "Margin call: equity fell below half the margin in use, so every position was closed.";
+pub const MARGIN_CALL_LATER: &str =
+    "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open.";
 
 /// Whether two currency codes are the same money (stablecoins count as
 /// the dollar).
@@ -144,6 +154,9 @@ pub struct Account {
     /// fed by the app from live exchange rates.
     #[serde(skip)]
     pub fx: HashMap<String, f64>,
+    /// The symbols whose orders wait for their market to open.
+    #[serde(skip)]
+    waits: HashSet<String>,
     /// Why orders were refused or positions closed since the app last
     /// looked (it shows and clears them).
     #[serde(skip)]
@@ -185,6 +198,7 @@ impl Account {
             next_id: 1,
             marks: HashMap::new(),
             fx: HashMap::new(),
+            waits: HashSet::new(),
             notices: Vec::new(),
         }
     }
@@ -301,7 +315,37 @@ impl Account {
         v
     }
 
-    /// Places an order; a market order fills now at `last`. Returns its id.
+    /// Whether `symbol`'s orders wait for its market to open: nothing fills
+    /// on its price until then.
+    pub fn wait(&mut self, symbol: &str, waits: bool) {
+        if !waits {
+            self.waits.remove(symbol);
+        } else if !self.waits.contains(symbol) {
+            self.waits.insert(symbol.to_string());
+        }
+    }
+
+    /// Whether order `id` is a market order waiting for the open.
+    pub fn is_waiting(&self, id: u64) -> bool {
+        self.orders.iter().any(|o| o.id == id && o.kind == Kind::Market)
+    }
+
+    /// Whether an order to close `symbol`'s position waits for the open.
+    pub fn closes_later(&self, symbol: &str) -> bool {
+        self.orders
+            .iter()
+            .any(|o| o.symbol == symbol && o.reduce_only && o.kind == Kind::Market)
+    }
+
+    /// The last price seen, for the margin; it fills nothing.
+    pub fn mark(&mut self, symbol: &str, price: f64) {
+        if price > 0.0 && price.is_finite() {
+            self.marks.insert(symbol.to_string(), price);
+        }
+    }
+
+    /// Places an order; a market order fills now at `last`, or waits for the
+    /// market to open (`wait`). Returns its id.
     pub fn place(&mut self, t: Ticket, last: Option<f64>, now: i64) -> Result<u64, String> {
         if !(t.qty > 0.0 && t.qty.is_finite()) {
             return Err("Enter a quantity above zero.".into());
@@ -375,7 +419,11 @@ impl Account {
                 self.next_id = id;
                 return Err(e);
             }
-            self.fill(o, l, now);
+            if self.waits.contains(&o.symbol) {
+                self.orders.push(o);
+            } else {
+                self.fill(o, l, now);
+            }
         } else {
             self.orders.push(o);
         }
@@ -414,8 +462,9 @@ impl Account {
         Ok(())
     }
 
-    /// Closes a position at market (and cancels its bracket legs); an
-    /// error while its exchange rate isn't known.
+    /// Closes a position at market (and cancels its bracket legs), once its
+    /// market opens if it's shut; an error while its exchange rate isn't
+    /// known.
     pub fn close_position(&mut self, symbol: &str, last: f64, now: i64) -> Result<(), String> {
         let Some(p) = self.position(symbol).cloned() else {
             return Ok(());
@@ -426,7 +475,14 @@ impl Account {
                 p.currency, self.currency
             ));
         }
-        self.orders.retain(|o| !(o.symbol == symbol && o.reduce_only));
+        let waits = self.waits.contains(symbol);
+        if waits && self.closes_later(symbol) {
+            return Ok(());
+        }
+        // (Its bracket stays until a waiting close fills.)
+        if !waits {
+            self.orders.retain(|o| !(o.symbol == symbol && o.reduce_only));
+        }
         let id = self.next_id.max(1);
         self.next_id = id + 1;
         let o = PaperOrder {
@@ -443,7 +499,11 @@ impl Account {
             currency: p.currency.clone(),
         };
         self.marks.insert(symbol.to_string(), last);
-        self.fill(o, last, now);
+        if waits {
+            self.orders.push(o);
+        } else {
+            self.fill(o, last, now);
+        }
         Ok(())
     }
 
@@ -480,8 +540,8 @@ impl Account {
         Ok(())
     }
 
-    /// Closes every position at its last price when equity is below
-    /// `MAINTENANCE` of the margin in use. Not while a position's exchange
+    /// Closes every position at its last price (one in a shut market when that
+    /// opens) when equity is below `MAINTENANCE` of the margin in use. Not while a position's exchange
     /// rate is missing: its margin can't be told (₹100 isn't $100).
     fn margin_call(&mut self, now: i64) -> Vec<PaperFill> {
         if self.positions.iter().any(|p| self.rate(&p.currency).is_none()) {
@@ -497,20 +557,44 @@ impl Account {
             .iter()
             .map(|p| (p.symbol.clone(), self.marks.get(&p.symbol).copied().unwrap_or(p.avg)))
             .collect();
+        let later = held.iter().filter(|(s, _)| self.waits.contains(s)).count();
+        // Said once: they're all on their way out already.
+        if later == held.len() && held.iter().all(|(s, _)| self.closes_later(s)) {
+            return out;
+        }
         for (sym, px) in held {
             let before = self.fills.len();
             let _ = self.close_position(&sym, px, now);
             out.extend(self.fills[before..].iter().cloned());
         }
-        self.notices
-            .push("Margin call: equity fell below half the margin in use, so every position was closed.".into());
+        self.notices.push(
+            match later {
+                0 => MARGIN_CALL,
+                _ => MARGIN_CALL_LATER,
+            }
+            .into(),
+        );
         out
     }
 
     /// A new price for `symbol`: triggers what it reaches. Returns the
     /// fills it caused (none while its exchange rate is missing:
-    /// [`Account::knows_rates`]).
+    /// [`Account::knows_rates`], or its orders wait for the open).
     pub fn on_price(&mut self, symbol: &str, price: f64, now: i64) -> Vec<PaperFill> {
+        if self.waits.contains(symbol) {
+            self.mark(symbol, price);
+            return Vec::new();
+        }
+        self.trigger(symbol, price, now, i64::MAX)
+    }
+
+    /// One of the session's last prices, coming in after the market closed at
+    /// `closed`: only for the orders placed before that.
+    pub fn on_closing_price(&mut self, symbol: &str, price: f64, now: i64, closed: i64) -> Vec<PaperFill> {
+        self.trigger(symbol, price, now, closed)
+    }
+
+    fn trigger(&mut self, symbol: &str, price: f64, now: i64, placed_before: i64) -> Vec<PaperFill> {
         if !(price > 0.0 && price.is_finite()) {
             return Vec::new();
         }
@@ -524,7 +608,8 @@ impl Account {
         let mut out = Vec::new();
         let mut i = 0;
         while i < self.orders.len() {
-            if self.orders[i].symbol != symbol || (!known && !self.orders[i].reduce_only) {
+            let o = &self.orders[i];
+            if o.symbol != symbol || o.placed >= placed_before || (!known && !o.reduce_only) {
                 i += 1;
                 continue;
             }
@@ -757,6 +842,105 @@ mod tests {
         assert!(a.on_price("X", 12.1, 4).is_empty());
         assert_eq!(a.on_price("X", 11.4, 5).len(), 1);
         assert_eq!(a.position("X").unwrap().qty, 3.0);
+    }
+
+    /// While the market is shut nothing fills; the first price after the open
+    /// fills what waited, the gap included.
+    #[test]
+    fn orders_wait_for_the_open_and_take_its_gap() {
+        let mut a = Account::new("t", 100_000.0);
+        a.place(ticket(true, 10.0, Kind::Market), Some(100.0), 0).unwrap();
+        a.wait("X", true);
+        let id = a.place(ticket(true, 1.0, Kind::Market), Some(100.0), 1).unwrap();
+        assert!(a.is_waiting(id));
+        a.place(ticket(true, 2.0, Kind::Limit(98.0)), Some(100.0), 1).unwrap();
+        a.place(ticket(false, 3.0, Kind::Stop(97.0)), Some(100.0), 1).unwrap();
+        // Shut: a price that would fill them all doesn't.
+        assert!(a.on_price("X", 90.0, 2).is_empty());
+        assert_eq!((a.orders.len(), a.position("X").unwrap().qty), (3, 10.0));
+        // Saved and loaded, they still wait.
+        let mut a: Account = serde_json::from_str(&serde_json::to_string(&a).unwrap()).unwrap();
+        a.wait("X", true);
+        assert!(a.on_price("X", 90.0, 3).is_empty());
+        a.wait("X", false);
+        let f = a.on_price("X", 95.0, 4);
+        // The market order, the limit at a better price, the stop at a worse.
+        let got: Vec<_> = f.iter().map(|f| (f.buy, f.qty, f.price)).collect();
+        assert_eq!(got, [(true, 1.0, 95.0), (true, 2.0, 95.0), (false, 3.0, 95.0)]);
+        assert!(a.orders.is_empty());
+        // One that's cancelled doesn't fill.
+        a.wait("X", true);
+        let id = a.place(ticket(true, 1.0, Kind::Market), Some(95.0), 5).unwrap();
+        assert!(a.cancel(id));
+        a.wait("X", false);
+        assert!(a.on_price("X", 96.0, 6).is_empty());
+    }
+
+    /// A position closed while its market is shut keeps its bracket until
+    /// the close fills; asking twice places one order.
+    #[test]
+    fn a_close_waits_for_the_open() {
+        let mut a = Account::new("t", 10_000.0);
+        let mut t = ticket(true, 10.0, Kind::Market);
+        (t.take_profit, t.stop_loss) = (Some(120.0), Some(90.0));
+        a.place(t, Some(100.0), 0).unwrap();
+        a.wait("X", true);
+        a.close_position("X", 100.0, 1).unwrap();
+        a.close_position("X", 100.0, 2).unwrap();
+        assert!(a.closes_later("X"));
+        assert_eq!((a.orders.len(), a.position("X").unwrap().qty), (3, 10.0));
+        a.wait("X", false);
+        // Gaps past the stop: sold once, at the opening price.
+        let f = a.on_price("X", 80.0, 3);
+        assert_eq!(f.len(), 1);
+        assert_eq!((f[0].qty, f[0].price), (10.0, 80.0));
+        assert!(a.positions.is_empty() && a.orders.is_empty());
+        // Reversing: a waiting sell of twice the size.
+        a.place(ticket(true, 5.0, Kind::Market), Some(80.0), 4).unwrap();
+        a.wait("X", true);
+        a.place(ticket(false, 10.0, Kind::Market), Some(80.0), 5).unwrap();
+        a.wait("X", false);
+        a.on_price("X", 82.0, 6);
+        assert_eq!(
+            (a.position("X").unwrap().qty, a.position("X").unwrap().avg),
+            (-5.0, 82.0)
+        );
+    }
+
+    /// The last prices of a session can come in after its close (futures' are
+    /// ten minutes late): only for what was placed before it.
+    #[test]
+    fn closing_prices_fill_only_earlier_orders() {
+        let mut a = Account::new("t", 10_000.0);
+        a.place(ticket(true, 1.0, Kind::Limit(95.0)), Some(100.0), 5).unwrap();
+        a.wait("X", true);
+        a.place(ticket(true, 2.0, Kind::Limit(95.0)), Some(100.0), 12).unwrap();
+        a.place(ticket(true, 3.0, Kind::Market), Some(100.0), 12).unwrap();
+        let f = a.on_closing_price("X", 94.0, 13, 10);
+        assert_eq!(f.iter().map(|f| f.qty).collect::<Vec<_>>(), [1.0]);
+        assert_eq!(a.orders.len(), 2);
+    }
+
+    /// A margin call closes what trades now, and the rest at its open; it's
+    /// said once.
+    #[test]
+    fn a_margin_call_waits_for_a_shut_market() {
+        let mut a = Account::new("t", 1000.0);
+        a.leverage = 10.0;
+        let mut y = ticket(true, 40.0, Kind::Market);
+        y.symbol = "Y".into();
+        a.place(y, Some(100.0), 0).unwrap();
+        a.place(ticket(true, 50.0, Kind::Market), Some(100.0), 0).unwrap();
+        a.wait("Y", true);
+        let f = a.on_price("X", 84.0, 1);
+        assert_eq!(f.iter().map(|f| f.symbol.as_str()).collect::<Vec<_>>(), ["X"]);
+        assert!(a.closes_later("Y"));
+        assert_eq!(a.notices.len(), 1);
+        a.on_price("X", 83.0, 2);
+        assert_eq!((a.notices.len(), a.orders.len()), (1, 1));
+        a.wait("Y", false);
+        assert_eq!(a.on_price("Y", 99.0, 3).len(), 1);
+        assert!(a.positions.is_empty());
     }
 
     #[test]

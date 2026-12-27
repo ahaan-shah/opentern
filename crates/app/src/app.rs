@@ -915,6 +915,10 @@ impl App {
                 self.still_select = Some(id.to_string());
             } else if matches!(part, "scale-menu" | "scale-menu:pane") {
                 self.still_scale_menu = Some(part.ends_with(":pane"));
+            } else if part == "paper-waits" {
+                self.open_symbol(Symbol::bare("NASDAQ:AAPL"));
+                self.paper.clock = Some(1_797_699_600_000);
+                self.still_paper = true;
             } else if part == "paper-lines" {
                 self.still_paper = true;
             } else if part == "legend-fold" {
@@ -2962,7 +2966,10 @@ impl App {
         }
         if self.still_paper && self.last_price(&self.chart.symbol.id.clone()).is_some() && !self.chart.bars.is_empty() {
             self.still_paper = false;
-            self.still_paper_lines();
+            match self.paper.clock {
+                Some(_) => self.still_paper_waits(),
+                None => self.still_paper_lines(),
+            }
         }
         if self.still_legend_interval
             && !self.chart.bars.is_empty()
@@ -3319,7 +3326,13 @@ impl App {
                         None => self.extended.remove(&id),
                     };
                 }
-                Event::Quote { id, last, prev } => self.on_quote(id, last, prev),
+                Event::Quote { id, last, prev, traded } => {
+                    // (A session that hasn't begun yet: a daily bar dated
+                    // today before the open says nothing.)
+                    let traded = traded.filter(|t| *t <= self.paper.now());
+                    self.paper.quoted.insert(id.clone(), (last, traded));
+                    self.on_quote(id, last, prev)
+                }
                 Event::Replaced { from, to } => self.pair_replaced(from, to),
                 // The legend reads `hub::is_delisted`; this only redraws it.
                 Event::Delisted { .. } => self.egui_ctx.request_repaint(),

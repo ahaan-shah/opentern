@@ -846,6 +846,39 @@ pub fn last_close_in(m: Market, start: i64, end: i64) -> Option<i64> {
     None
 }
 
+/// The unbroken trading `t` is in (UTC ms, its end not included), `None`
+/// while the market is shut: a session, one side of a lunch break, forex's
+/// whole week; crypto's never starts or ends.
+pub fn stretch(m: Market, t: i64) -> Option<(i64, i64)> {
+    const DAY: i64 = 86_400_000;
+    match m {
+        Market::Crypto => return Some((i64::MIN, i64::MAX)),
+        Market::Other => {
+            // 1970 began on a Thursday.
+            let monday = (t.div_euclid(DAY) + 3).div_euclid(7) * 7 - 3;
+            let (from, to) = (monday * DAY, (monday + 5) * DAY);
+            return (t < to).then_some((from, to));
+        }
+        _ => {}
+    }
+    let d = jiff::Timestamp::from_millisecond(t).ok()?.to_zoned(m.tz()).date();
+    // Only forex goes on from one day into the next. An evening is the next
+    // day's.
+    let (back, ahead) = if m == Market::Forex { (6, 6) } else { (0, 1) };
+    let mut run: Option<(i64, i64)> = None;
+    for k in -back..=ahead {
+        let day = d.checked_add(jiff::Span::new().days(k)).ok()?;
+        for (open, close) in windows_on(m, day) {
+            run = match run {
+                Some((from, to)) if open <= to => Some((from, to.max(close))),
+                Some((from, to)) if t < to => return (t >= from).then_some((from, to)),
+                _ => Some((open, close)),
+            };
+        }
+    }
+    run.filter(|(from, to)| (*from..*to).contains(&t))
+}
+
 pub fn state(m: Market, t: i64) -> State {
     let Ok(ts) = jiff::Timestamp::from_millisecond(t) else {
         return State::Open;
@@ -1576,6 +1609,90 @@ mod tests {
         // Free prices are late: asked for a while after the close too.
         assert!(near_trading(of(corn), ms("2026-12-22T19:45:00Z")));
         assert!(!near_trading(of(corn), ms("2026-12-22T20:00:00Z")));
+    }
+
+    #[test]
+    fn a_stretch_of_trading() {
+        let grains = Market::Futures(Pit::Grains);
+        let gold = Market::Futures(Pit::Commodity);
+        let tokyo = Market::Exchange(Venue::Tokyo);
+        for (m, t, want) in [
+            (
+                Market::Us,
+                "2026-12-21T10:00[America/New_York]",
+                Some((
+                    "2026-12-21T09:30[America/New_York]",
+                    "2026-12-21T16:00[America/New_York]",
+                )),
+            ),
+            // Pre-market, a weekend, Christmas, and after an early close.
+            (Market::Us, "2026-12-21T09:29[America/New_York]", None),
+            (Market::Us, "2026-12-19T12:00[America/New_York]", None),
+            (Market::Us, "2026-12-25T12:00[America/New_York]", None),
+            (Market::Us, "2026-12-24T13:00[America/New_York]", None),
+            (
+                Market::India,
+                "2026-12-21T09:15[Asia/Kolkata]",
+                Some(("2026-12-21T09:15[Asia/Kolkata]", "2026-12-21T15:30[Asia/Kolkata]")),
+            ),
+            (Market::India, "2026-12-21T15:30[Asia/Kolkata]", None),
+            // The daily break, and the evening after it.
+            (gold, "2026-12-21T17:30[America/New_York]", None),
+            (
+                gold,
+                "2026-12-21T18:30[America/New_York]",
+                Some((
+                    "2026-12-21T18:00[America/New_York]",
+                    "2026-12-22T17:00[America/New_York]",
+                )),
+            ),
+            (grains, "2026-12-22T09:00[America/New_York]", None),
+            (
+                grains,
+                "2026-12-22T09:30[America/New_York]",
+                Some((
+                    "2026-12-22T09:30[America/New_York]",
+                    "2026-12-22T14:20[America/New_York]",
+                )),
+            ),
+            (tokyo, "2026-12-21T12:00[Asia/Tokyo]", None),
+            // Forex runs from Sunday evening to Friday's.
+            (
+                Market::Forex,
+                "2026-12-16T17:00[America/New_York]",
+                Some((
+                    "2026-12-13T17:00[America/New_York]",
+                    "2026-12-18T17:00[America/New_York]",
+                )),
+            ),
+            (Market::Forex, "2026-12-19T12:00[America/New_York]", None),
+            (
+                Market::Other,
+                "2026-12-18T12:00[UTC]",
+                Some(("2026-12-14T00:00[UTC]", "2026-12-19T00:00[UTC]")),
+            ),
+            (Market::Other, "2026-12-20T12:00[UTC]", None),
+        ] {
+            let at = |s: &str| s.parse::<jiff::Zoned>().unwrap().timestamp().as_millisecond();
+            assert_eq!(stretch(m, at(t)), want.map(|(a, b)| (at(a), at(b))), "{m:?} {t}");
+        }
+        assert_eq!(stretch(Market::Crypto, 0), Some((i64::MIN, i64::MAX)));
+        // It says what `state` does, whatever the hour of the year.
+        let from = "2026-01-01T00:07[UTC]".parse::<jiff::Zoned>().unwrap().timestamp();
+        for m in [
+            Market::Us,
+            Market::India,
+            Market::Forex,
+            Market::Other,
+            gold,
+            grains,
+            tokyo,
+        ] {
+            for k in 0..(365 * 24 * 2) {
+                let t = from.as_millisecond() + k * 30 * 60_000;
+                assert_eq!(stretch(m, t).is_some(), state(m, t) == State::Open, "{m:?} {t}");
+            }
+        }
     }
 
     #[test]

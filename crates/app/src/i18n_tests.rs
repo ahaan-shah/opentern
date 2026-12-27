@@ -354,6 +354,8 @@ fn texts() -> Texts {
         }
     }
     add(&mut all, opentern_data::provider::NO_INTERNET, true);
+    add(&mut all, opentern_engine::paper::MARGIN_CALL, true);
+    add(&mut all, opentern_engine::paper::MARGIN_CALL_LATER, true);
     add(&mut all, opentern_data::provider::KEY_REFUSED, true);
     add(&mut all, opentern_data::provider::UNREACHABLE, true);
     add(&mut all, opentern_data::provider::REGION_BLOCKED, true);

@@ -791,6 +791,9 @@ msgstr "Offres"
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "Offres ajoutées (+) ou retirées (−) sur les {win} dernières"
 
+msgid "At the open"
+msgstr "À l'ouverture"
+
 msgid "Athens"
 msgstr "Athènes"
 
@@ -4414,6 +4417,14 @@ msgstr "mars"
 
 msgid "Margin"
 msgstr "Marge"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open."
+msgstr "Appel de marge : les capitaux propres sont passés sous la moitié de la marge utilisée, toutes les positions sont donc fermées, à l'ouverture pour les marchés fermés."
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position was closed."
+msgstr "Appel de marge : les capitaux propres sont passés sous la moitié de la marge utilisée, toutes les positions ont donc été fermées."
 
 msgid "Margin calls"
 msgstr "Appels de marge"
@@ -8821,6 +8832,9 @@ msgstr "En attente de vente"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "En attente de vente. Cliquez sur une ligne ici pour vendre à ce prix."
 
+msgid "Waits for the market to open."
+msgstr "En attente de l'ouverture du marché."
+
 msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
 msgstr "Parcourez la liste, le filtre de valeurs et chaque menu avec ↑ ↓, ouvrez un symbole avec Entrée et retirez-en un de la liste avec Suppr."
 
@@ -9233,6 +9247,9 @@ msgstr "vue du graphique"
 
 msgid "close"
 msgstr "clôture"
+
+msgid "closes at the open"
+msgstr "se ferme à l'ouverture"
 
 msgid "crossed above"
 msgstr "a croisé au-dessus"

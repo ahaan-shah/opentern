@@ -187,6 +187,9 @@ pub enum Event {
         id: String,
         last: f64,
         prev: f64,
+        /// When `last` traded, at the earliest (ms), where the source tells:
+        /// the start of its daily bar's session, or the trade's own time.
+        traded: Option<i64>,
     },
     /// A perpetual's funding rate (a fraction per period, e.g. 0.0001 =
     /// 0.01%) and when it's next paid (ms).
@@ -1361,23 +1364,30 @@ fn daily_snapshot(sym: &Symbol) -> Option<crate::pricefeed::Snapshot> {
     })
 }
 
-/// Last price and previous close from the source's daily bars (for
-/// sources without a quote API).
-fn daily_quote(sym: &Symbol) -> Option<(f64, f64)> {
+/// Last price and previous close, and when that price traded at the
+/// earliest (`Event::Quote`).
+type Priced = (f64, f64, Option<i64>);
+
+/// A quote from the source's daily bars (for sources without a quote API).
+fn daily_quote(sym: &Symbol) -> Option<Priced> {
     let p = provider_for(sym, false);
-    let bars = p.latest(sym, Timeframe::parse("1D")?, 2).ok()?;
+    let day = Timeframe::parse("1D")?;
+    let bars = p.latest(sym, day, 2).ok()?;
     let last = bars.last()?;
+    let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
+    let market = opentern_core::calendar::Market::of(sym);
+    let opened = opentern_core::bartime::bar_opens(day, last.time, &tz, market);
     let prev = if bars.len() >= 2 {
         bars[bars.len() - 2].close
     } else {
         last.open
     };
-    Some((last.close, prev))
+    Some((last.close, prev, Some(opened)))
 }
 
 /// Last price and previous close of symbols Upstox serves, in one request.
 /// None when it didn't answer.
-fn upstox_prices(syms: &[&Symbol], age: i64) -> Option<HashMap<String, (f64, f64)>> {
+fn upstox_prices(syms: &[&Symbol], age: i64) -> Option<HashMap<String, Priced>> {
     let c = creds().read().unwrap_or_else(|e| e.into_inner()).clone();
     crate::upstox::Upstox::new(c.upstox.as_ref()?).prices(syms, age).ok()
 }
@@ -1450,12 +1460,15 @@ fn peek(seq: u64, symbols: Vec<Symbol>, demo: bool, out: &Out) {
                 return;
             }
             let prices = upstox_prices(&upstox, QUOTE_EVERY).unwrap_or_default();
-            let quotes = prices.into_iter().map(|(id, (last, prev))| (id, last, prev)).collect();
+            let quotes = prices
+                .into_iter()
+                .map(|(id, (last, prev, _))| (id, last, prev))
+                .collect();
             out.send(Event::Peek { seq, quotes });
         });
         for s in rest {
             sc.spawn(move || {
-                if let Some((last, prev)) = daily_quote(s) {
+                if let Some((last, prev, _)) = daily_quote(s) {
                     out.send(Event::Peek {
                         seq,
                         quotes: vec![(s.id.clone(), last, prev)],
@@ -2058,7 +2071,7 @@ impl Session {
 struct Quoter {
     out: Out,
     exprs: Vec<(String, crate::expr::Expr, Vec<String>)>,
-    last: HashMap<String, (f64, f64)>,
+    last: HashMap<String, Priced>,
     /// The symbols followed now (None: any): a late answer for one taken
     /// off the list isn't sent.
     wanted: Option<std::collections::HashSet<String>>,
@@ -2073,19 +2086,20 @@ impl Quoter {
         }
     }
 
-    fn send(&mut self, id: String, last: f64, prev: f64) {
-        self.set(id.clone(), last, prev);
+    fn send(&mut self, id: String, q: Priced) {
+        self.set(id.clone(), q);
         self.formulas(&[id]);
     }
 
     /// A symbol's quote, without working out the formulas that use it (a
     /// batch does that once, at the end).
-    fn set(&mut self, id: String, last: f64, prev: f64) {
+    fn set(&mut self, id: String, q: Priced) {
         if self.wanted.as_ref().is_some_and(|w| !w.contains(&id)) {
             return;
         }
-        self.last.insert(id.clone(), (last, prev));
-        self.emit(Event::Quote { id, last, prev });
+        self.last.insert(id.clone(), q);
+        let (last, prev, traded) = q;
+        self.emit(Event::Quote { id, last, prev, traded });
     }
 
     /// Quotes for the formulas (custom indices) using any of `changed`.
@@ -2094,7 +2108,7 @@ impl Quoter {
             if !legs.iter().any(|l| changed.contains(l)) {
                 continue;
             }
-            let qs: Option<Vec<(f64, f64)>> = legs.iter().map(|l| self.last.get(l).copied()).collect();
+            let qs: Option<Vec<Priced>> = legs.iter().map(|l| self.last.get(l).copied()).collect();
             if let Some(qs) = qs {
                 let l: Vec<f64> = qs.iter().map(|q| q.0).collect();
                 let p: Vec<f64> = qs.iter().map(|q| q.1).collect();
@@ -2102,6 +2116,8 @@ impl Quoter {
                     id: eid.clone(),
                     last: e.eval(&l),
                     prev: e.eval(&p),
+                    // As old as its oldest leg.
+                    traded: qs.iter().map(|q| q.2).min().flatten(),
                 });
             }
         }
@@ -2268,7 +2284,7 @@ impl YahooQuotes {
             self.seen.insert(t.clone(), *at);
             self.tried.insert(s.id.clone(), now - at.elapsed().as_millis() as i64);
             if let Some((last, prev)) = sp.quote(matches!(s.exchange(), "NSE" | "BSE")) {
-                lock(q).set(s.id.clone(), last, prev);
+                lock(q).set(s.id.clone(), (last, prev, sp.traded()));
                 sent.push(s.id.clone());
             }
             if opentern_core::calendar::has_extended_hours(s) && !opentern_core::calendar::us_night(now) {
@@ -2302,16 +2318,19 @@ impl YahooQuotes {
             self.tried.insert(s.id.clone(), now);
             let spark = sparks.get(t);
             let quote = match spark {
-                Some(sp) => sp.quote(matches!(s.exchange(), "NSE" | "BSE")),
+                Some(sp) => {
+                    let q = sp.quote(matches!(s.exchange(), "NSE" | "BSE"));
+                    q.map(|(last, prev)| (last, prev, sp.traded()))
+                }
                 // Nothing came back at all: the network, not the ticker.
                 None if sparks.is_empty() && !batched.is_empty() => None,
-                None => yahoo.quote(s).ok(),
+                None => yahoo.quote_at(s).ok(),
             };
             if generation != QUOTE_GENERATION.load(Ordering::Acquire) {
                 return;
             }
-            if let Some((last, prev)) = quote {
-                lock(q).set(s.id.clone(), last, prev);
+            if let Some(quote) = quote {
+                lock(q).set(s.id.clone(), quote);
                 sent.push(s.id.clone());
             }
             if opentern_core::calendar::has_extended_hours(s)
@@ -2387,7 +2406,7 @@ fn quote_worker(demo: bool, dir: PathBuf, cmds: Receiver<QuoteCmd>, out: Out) {
             let mut q = lock(&q);
             for s in &plain {
                 let (last, prev) = demo::quote(s);
-                q.send(s.id.clone(), last, prev);
+                q.send(s.id.clone(), (last, prev, Some(now)));
                 // US stocks and funds: extended-hours prices beside the
                 // regular ones.
                 if opentern_core::calendar::has_extended_hours(s) {
@@ -2525,7 +2544,8 @@ fn hand_on(q: &Mutex<Quoter>, rx: &Receiver<(String, f64, f64)>, stop: &mut dyn 
             if !changed.contains(&id) {
                 changed.push(id.clone());
             }
-            q.set(id, last, prev);
+            // (Streamed: it has just traded, in a market that never shuts.)
+            q.set(id, (last, prev, Some(crate::provider::now_ms())));
         }
         q.formulas(&changed);
     }
@@ -2610,8 +2630,8 @@ fn keyed_quotes(part: &str, list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool
                 && generation == QUOTE_GENERATION.load(Ordering::Acquire)
             {
                 let without: Vec<&Symbol> = upstox.into_iter().filter(|s| !prices.contains_key(&s.id)).collect();
-                for (id, (last, prev)) in prices {
-                    lock(q).send(id, last, prev);
+                for (id, quote) in prices {
+                    lock(q).send(id, quote);
                 }
                 let every = 60_000.max(without.len() as i64 * 10_000);
                 for s in without {
@@ -2622,8 +2642,8 @@ fn keyed_quotes(part: &str, list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool
                         continue;
                     }
                     alone.insert(s.id.clone(), now);
-                    if let Some((last, prev)) = daily_quote(s) {
-                        lock(q).send(s.id.clone(), last, prev);
+                    if let Some(quote) = daily_quote(s) {
+                        lock(q).send(s.id.clone(), quote);
                     }
                 }
             }
@@ -2636,10 +2656,10 @@ fn keyed_quotes(part: &str, list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool
                 continue;
             }
             tried.insert(s.id.clone(), now);
-            if let Some((last, prev)) = daily_quote(s)
+            if let Some(quote) = daily_quote(s)
                 && generation == QUOTE_GENERATION.load(Ordering::Acquire)
             {
-                lock(q).send(s.id.clone(), last, prev);
+                lock(q).send(s.id.clone(), quote);
             }
         }
         std::thread::sleep(Duration::from_millis(200));
@@ -3553,7 +3573,7 @@ mod tests {
             let q = q.clone();
             std::thread::spawn(move || {
                 for price in answered {
-                    lock(&q).send("NASDAQ:AAPL".into(), price, 190.0);
+                    lock(&q).send("NASDAQ:AAPL".into(), (price, 190.0, None));
                 }
             })
         };

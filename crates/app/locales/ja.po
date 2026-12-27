@@ -791,6 +791,9 @@ msgstr "売り板"
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "直近{win}に追加 (+) または取り消し (−) された売り注文"
 
+msgid "At the open"
+msgstr "寄り付き"
+
 msgid "Athens"
 msgstr "アテネ"
 
@@ -4414,6 +4417,14 @@ msgstr "3月"
 
 msgid "Margin"
 msgstr "証拠金"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position closes, in shut markets once they open."
+msgstr "マージンコール: 有効証拠金が使用中の証拠金の半分を下回ったため、すべてのポジションを決済します。閉場中の市場では開いたときに決済します。"
+
+#, message
+msgid "Margin call: equity fell below half the margin in use, so every position was closed."
+msgstr "マージンコール: 有効証拠金が使用中の証拠金の半分を下回ったため、すべてのポジションを決済しました。"
 
 msgid "Margin calls"
 msgstr "マージンコール"
@@ -8821,6 +8832,9 @@ msgstr "売り待ち"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "売り待ち。ここの行をクリックするとその価格で売ります。"
 
+msgid "Waits for the market to open."
+msgstr "市場が開くのを待っています。"
+
 msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
 msgstr "ウォッチリスト、スクリーナー、すべてのメニューを ↑ ↓ で移動し、Enter で銘柄を開き、Delete でウォッチリストから外せます。"
 
@@ -9233,6 +9247,9 @@ msgstr "チャート表示"
 
 msgid "close"
 msgstr "終値"
+
+msgid "closes at the open"
+msgstr "寄り付きで決済"
 
 msgid "crossed above"
 msgstr "上抜け"

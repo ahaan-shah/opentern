@@ -688,6 +688,13 @@ pub(crate) struct Spark {
 }
 
 impl Spark {
+    /// When its price traded at the earliest (ms): the open of the newest day
+    /// with one.
+    pub(crate) fn traded(&self) -> Option<i64> {
+        let newest = self.closes.iter().rposition(|c| c.is_finite())?;
+        self.times.get(newest).copied().and_then(provider::secs_ms)
+    }
+
     /// The watchlist's quote, (last, previous close), as `Yahoo::quote`
     /// gives it: the regular session's price against the session before.
     /// Indian stocks take Yahoo's own day change (see above).
