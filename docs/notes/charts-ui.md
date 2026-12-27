@@ -1205,6 +1205,12 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
 - **The builder** (`build.rs`) works on a copy of the tree; Enter saves, Esc drops it.
   Middle of a panel or its tabs = another tab, near an edge = beside it. The charts bring
   the toolbar and date ranges with them; either can be taken off.
+- **The chart toolbar and date ranges need the charts** (the maintainer, 27 Dec 2026):
+  `Node::takes` is the one rule, and `Node::gathered` takes them out of any tree without
+  charts, so taking the charts off takes them too and an old file opens without them.
+  Charts behind a tab or folded count; a chart only in its own window doesn't. Adding one
+  without charts changes nothing and says so (`App::bar_needs_charts`); the agent's
+  `desk_add` and `desk_new` say it in their answer. The drawing tools bring the charts instead.
 - **A panel that isn't on the desk** still opens when something asks for it (a shortcut,
   an alert, the agent): as a drawer over the desk, resizable, with "Add to desk".
 - **The chart over a desk without one** (`glance.rs`, the maintainer, 23 Dec 2026): Run

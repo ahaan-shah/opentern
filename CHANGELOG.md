@@ -25,6 +25,7 @@
 - **The agent's chat stays with you** when you go to another workspace or desk, new ones too, with what's typed in its box. It used to change to the chat that workspace had open. A new chat starts when you ask for one.
 - **"Steered."** instead of "Stopped." in the agent's chat when you interrupt it with `Ctrl Enter` to send your message at once.
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
+- **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
 
 ### Fixed
 - **Side panels open and close smoothly**, and so do the bottom panel, the Editor's file list and folded panels on your own desks. Notes and chats beside them no longer stutter or jump, and a note stays at the words you were reading.

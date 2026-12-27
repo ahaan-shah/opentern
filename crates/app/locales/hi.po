@@ -367,6 +367,12 @@ msgstr "क्षैतिज अक्ष"
 msgid "Active"
 msgstr "सक्रिय"
 
+msgid "Add a chart to have the chart toolbar"
+msgstr "चार्ट टूलबार के लिए एक चार्ट जोड़ें"
+
+msgid "Add a chart to have the date ranges"
+msgstr "तारीख की सीमाओं के लिए एक चार्ट जोड़ें"
+
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "पहले चार्ट पर स्ट्रैटेजी जोड़ें। स्ट्रैटेजी वह स्क्रिप्ट है जो strategy(…) से शुरू होती है।"
 

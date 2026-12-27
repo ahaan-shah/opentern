@@ -367,6 +367,12 @@ msgstr "横轴"
 msgid "Active"
 msgstr "启用"
 
+msgid "Add a chart to have the chart toolbar"
+msgstr "添加图表后才能使用图表工具栏"
+
+msgid "Add a chart to have the date ranges"
+msgstr "添加图表后才能使用日期范围"
+
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "请先向图表添加策略。策略是以 strategy(…) 开头的脚本。"
 

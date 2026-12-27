@@ -110,6 +110,13 @@ impl Piece {
         matches!(self, Piece::ChartBar | Piece::DrawBar | Piece::RangeBar)
     }
 
+    /// The chart toolbar and the date ranges are part of the charts' panel:
+    /// they're on a desk only with it (`gathered` sees to that, wherever a
+    /// desk is changed or read).
+    pub fn of_charts(self) -> bool {
+        matches!(self, Piece::ChartBar | Piece::RangeBar)
+    }
+
     /// Whether a bar can stand upright (the others only lie flat).
     fn stands(self) -> bool {
         self == Piece::DrawBar
@@ -645,13 +652,23 @@ impl Node {
         }
     }
 
+    /// Whether `p` can go on it: the charts' own bars only with charts
+    /// (behind a tab or folded, they're on it too).
+    pub fn takes(&self, p: Piece) -> bool {
+        !p.of_charts() || self.has(Piece::Charts)
+    }
+
     /// A desk of one's own with the toolbar and the date ranges where they
-    /// go: in the charts' tile, above and below the chart.
+    /// go: in the charts' tile, above and below the chart. Without charts
+    /// they go.
     pub fn gathered(self) -> Node {
         let own = [Piece::ChartBar, Piece::RangeBar];
         let [over, under] = own.map(|b| self.has(b).then_some((0.0, Node::Bar(b))));
-        if !self.has(Piece::Charts) || (over.is_none() && under.is_none()) {
+        if over.is_none() && under.is_none() {
             return self;
+        }
+        if !self.has(Piece::Charts) {
+            return self.without_all(&own).unwrap_or(Node::Empty);
         }
         let Some(mut n) = self.without_all(&own) else {
             return self;
@@ -1781,7 +1798,7 @@ mod tests {
         assert_eq!(n.without(Piece::Charts), None);
         // Bars alone keep room for what's still to come, and aren't a desk.
         let mut d = None;
-        drop(&mut d, Piece::ChartBar, 0.5, 0.1);
+        drop(&mut d, Piece::DrawBar, 0.5, 0.1);
         let n = d.unwrap();
         assert!(!n.has_panel() && n.clone().tidy(false).is_none());
         assert!(matches!(
@@ -1889,7 +1906,10 @@ mod tests {
             for _ in 0..12 {
                 let p = Piece::ALL[next(Piece::ALL.len())];
                 if next(5) == 0 {
-                    d = d.and_then(|n: Node| n.without(p));
+                    d = d.and_then(|n: Node| n.dropped(p));
+                    continue;
+                }
+                if d.as_ref().is_some_and(|n| !n.takes(p)) || (d.is_none() && p.of_charts()) {
                     continue;
                 }
                 drop(&mut d, p, next(100) as f32 / 100.0, next(100) as f32 / 100.0);

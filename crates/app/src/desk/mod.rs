@@ -660,6 +660,14 @@ impl App {
         let build = made(&[Piece::Charts, WATCH, EDITOR]);
         match what {
             "blank" => self.open_builder(None, None),
+            "chartless" => {
+                self.add_desk("Research", made(&[EDITOR, WATCH]).unwrap_or(Node::Empty));
+                self.bar_needs_charts(Piece::ChartBar);
+            }
+            "chartless-build" => {
+                self.open_builder(made(&[EDITOR, WATCH]), None);
+                self.bar_needs_charts(Piece::RangeBar);
+            }
             "build" => self.open_builder(build, None),
             "hold" => {
                 self.open_builder(build, None);
@@ -1885,12 +1893,10 @@ impl App {
             Piece::Widget(x) => self.layout.widget = Some(x),
             Piece::Overview => self.set_overview(true),
             Piece::Charts => self.glance_at_chart(),
-            // The charts' bars come with the charts.
-            _ if p.is_bar() && !self.desk_has_charts() => {
+            // The drawing tools bring the charts they're for.
+            Piece::DrawBar if !self.desk_has_charts() => {
                 self.put_on_desk(Piece::Charts, None);
-                if !self.on_desk(p) {
-                    self.put_on_desk(p, None);
-                }
+                self.put_on_desk(p, None);
             }
             _ => self.put_on_desk(p, None),
         }
@@ -1900,6 +1906,9 @@ impl App {
     /// usually goes.
     pub(crate) fn put_on_desk(&mut self, p: Piece, place: Option<tree::Place>) {
         let k = self.desks.current;
+        if self.desk_tree().is_some_and(|n| !n.takes(p)) {
+            return self.bar_needs_charts(p);
+        }
         let Some(tree) = self.desks.list[k].tree.take() else {
             return;
         };
@@ -1917,6 +1926,17 @@ impl App {
         self.desks.max = None;
         self.ws.changed += 1;
         self.save_desks();
+    }
+
+    /// Someone wants the chart toolbar or the date ranges on a desk with no
+    /// charts: nothing is added, and a message says what it takes.
+    pub(super) fn bar_needs_charts(&mut self, p: Piece) {
+        let title = match p {
+            Piece::RangeBar => nt!("Add a chart to have the date ranges"),
+            _ => nt!("Add a chart to have the chart toolbar"),
+        };
+        // (Asked again while it's up, it stays the one card.)
+        self.notify_once(p.icon(), title);
     }
 
     /// In the title row on a desk of one's own: what isn't on it (the main
