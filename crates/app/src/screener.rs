@@ -989,11 +989,10 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
                 };
                 let mut inst = Instance::with_factory(meta, &ins, script.factory());
                 let plot = if script.kind() != opentern_pine::Kind::Strategy {
-                    inst.recompute(bars, &sess, tf);
+                    inst.recompute_with_last(bars, &sess, tf, forming);
                     inst.out.plots.get(*plot).cloned().unwrap_or_default()
                 } else {
                     // As its Strategy Report has it.
-                    let forming = crate::strategy::last_bar_forming(symbol, tf, bars, false);
                     inst.recompute_with_last(bars, &sess, tf, forming);
                     let mut plot = inst.out.plots.get(*plot).cloned().unwrap_or_default();
                     // A strategy that hasn't run on the forming bar (it
@@ -3000,11 +2999,8 @@ mod tests {
         for (bars, is_forming, strategy_value) in [(&forming, true, 0.0), (&closed, false, 1.0)] {
             let result = measure(bars, tf, &sym("BINANCE:X", AssetKind::Crypto), &jobs).unwrap();
             assert_eq!(result.forming, is_forming);
-            assert_eq!(
-                result.values[&Field::Script(1)],
-                0.0,
-                "indicator keeps its existing behavior"
-            );
+            // An indicator is told too (issue #171; it never was).
+            assert_eq!(result.values[&Field::Script(1)], if is_forming { 0.0 } else { 1.0 });
             assert_eq!(result.values[&Field::Script(0)], strategy_value, "forming={is_forming}");
         }
     }

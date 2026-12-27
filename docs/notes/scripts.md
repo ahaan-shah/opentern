@@ -633,3 +633,10 @@ EXT. Forex's and futures' days are 17:00/18:00 to 17:00 New York (were local mid
 so a day from an hourly chart is finished with its last bar. The market comes from the whole
 ticker (`bartime::market_of`): the prefix alone missed `TVC:` indices, IBKR's foreign listings and
 the futures' own hours. Several-day bars count weekdays (`weekdays_of`), as the chart's do.
+Every script (indicators too, not only strategies) is told whether the newest bar can still
+change (`Chart::last_forming`, `strategy::last_bar_forming`): `barstate.isconfirmed` and
+`ishistory` are true on a closed market's last bar, and `Chart::settle` steps waiting scripts once
+the clock passes the bar's end. A bar revised later (a closing auction) just runs again.
+So on a closed market the last bar reads a longer interval's last *finished* bar
+(`request.security` without lookahead), as every finished bar does and as TradingView's history does;
+it showed the week so far until the next bar came.

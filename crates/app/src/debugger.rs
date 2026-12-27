@@ -124,8 +124,7 @@ fn run(
         feeds: Vec::new(),
         older: Vec::new(),
     };
-    let forming = !crate::strategy::is_pine_strategy(&inst) || on.forming;
-    inst.recompute_watched(bars, &on.sessions, on.tf, forming, stop, &mut |i, st| {
+    inst.recompute_watched(bars, &on.sessions, on.tf, on.forming, stop, &mut |i, st| {
         let Some(st) = st.as_any().and_then(|s| s.downcast_ref::<opentern_pine::PineStudy>()) else {
             return false;
         };

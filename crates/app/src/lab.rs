@@ -540,7 +540,7 @@ fn run_instance(
         lent.lend(&mut inst, bars);
         let sess = opentern_series::study::sessions_from(bars, tf, tz, lent.evening);
         let forming = forming_at.is_some() && bars.last().map(|b| b.time) == forming_at;
-        inst.recompute_with_last(bars, &sess, tf, forming || !crate::strategy::is_pine_strategy(&inst));
+        inst.recompute_with_last(bars, &sess, tf, forming);
         let broker = closed_broker(&inst, bars, forming)?;
         Some((inst, broker))
     }))

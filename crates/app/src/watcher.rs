@@ -589,8 +589,7 @@ impl Watcher {
         }
         let r = self.runs.get_mut(&rk)?;
         let inst = r.inst.as_mut()?;
-        let last_forming = !crate::strategy::is_pine_strategy(inst)
-            || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, f.ext);
+        let last_forming = !inst.runs_elsewhere() || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, f.ext);
         // A whole-history run that's back: kept if the bars it ran on are
         // still there (then stepped over the ticks since, below).
         if let Some(job) = &r.job {
@@ -985,8 +984,9 @@ mod tests {
             Probe::Values(v, _, _) => v,
             _ => panic!("no value"),
         };
-        // Nineteen weeks at 2, the one so far at 5.
-        let w20 = (19.0 * 2.0 + 5.0) / 20.0;
+        // Twenty finished weeks at 2. The last hour is long over, so its week
+        // so far (at 5) doesn't count, as on every finished bar.
+        let w20 = 2.0;
         assert!((value(&mut w) - (7.0 + w20 * 1000.0)).abs() < 1e-6);
         // Nothing more to ask, until a minute is over; then only for ETH.
         ask(&mut w);
