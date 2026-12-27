@@ -108,6 +108,9 @@ agy and OpenCode), so the screen shows real work: Claude writes and backtests
 `trend_rider.pine`, Codex draws a Fib and a 1%-risk long from the last pullback,
 Antigravity marks support and resistance from swing points, OpenCode (on a local
 Ollama model) makes a desk for day trading and sets alerts at yesterday's high and low.
+Each is caught with the agent's cursor at work (the maintainer, 28 Dec 2026): grab a frame
+about every 0.2 s from launch and pick one, as the cursor fades a few seconds after the
+last step (`agents-cursor.sh` beside the stand-ins).
 OpenCode's stand-in must also answer `opencode models` (else the panel asks to sign in)
 and `opencode api model.list|provider.list|model.default`, and give `name: "execute"`
 with the script in an update on its steps. Codex's shot runs with an empty `CODEX_HOME`
