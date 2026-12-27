@@ -63,6 +63,7 @@
 - **Today in the calendars is your chart's timezone's** (issue #169), not the computer's.
 - **Clear list while an import is running** (issue #169) ends the import, and `Ctrl Z` brings the list back.
 - **Sharpe and Sortino count a backtest's first month**, from the initial capital, in the Strategy Report and the Strategy Lab. It was left out, so a strategy that lost 30% in its first month could still show a high ratio and come out first in Optimize. Thanks to the author of pull request #173.
+- **Security update for notifications on Linux** (RUSTSEC-2026-0724): another program on the same computer could stop Opentern's desktop notifications until it was restarted.
 
 ## 0.4.1 (2026-12-26)
 

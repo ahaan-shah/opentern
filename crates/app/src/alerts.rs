@@ -500,12 +500,16 @@ fn show_notification(d: &Delivery) -> Result<(), String> {
         }
     });
     if d.sound.is_none() {
-        let mut n = notify_rust::Notification::new();
-        n.summary(&d.title).body(&d.body).appname("Opentern");
-        return n.show().map(|_| ()).map_err(|e| {
-            crate::diag::crumb(format!("desktop notification failed: {e}"));
-            clip(&e.to_string())
-        });
+        // (Not through notify-rust: since 4.18 it drops the error.)
+        return mac_notification_sys::Notification::new()
+            .title(&d.title)
+            .message(&d.body)
+            .send()
+            .map(|_| ())
+            .map_err(|e| {
+                crate::diag::crumb(format!("desktop notification failed: {e}"));
+                clip(&e.to_string())
+            });
     }
     let (title, body, key, stop) = (d.title.clone(), d.body.clone(), d.alert_id, tr("Stop").to_string());
     std::thread::Builder::new()

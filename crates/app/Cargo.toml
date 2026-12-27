@@ -23,7 +23,7 @@ crossbeam-channel = "0.5.15"
 jiff = "0.2.37"
 lettre = { version = "0.11.23", default-features = false, features = ["smtp-transport", "builder", "rustls-tls", "hostname"] }
 notify = "9.0.0"
-notify-rust = "4"
+notify-rust = "4.19.1"
 opentern-core = { version = "0.4.1", path = "../core" }
 opentern-data = { version = "0.4.1", path = "../data" }
 opentern-engine = { version = "0.4.1", path = "../engine" }
@@ -72,7 +72,7 @@ arboard = "3.6.1"
 # run loop the background helper keeps turning for them. Both already in the
 # tree.
 [target.'cfg(target_os = "macos")'.dependencies]
-mac-notification-sys = "0.6.15"
+mac-notification-sys = "0.6.16"
 objc2 = "0.6.4"
 raw-window-handle = "0.6.2"
 core-foundation-sys = "0.8.7"
@@ -87,7 +87,7 @@ windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_Fou
 raw-window-handle = "0.6.2"
 # Alert notifications that say when they're cleared (to stop the sound);
 # notify-rust uses it underneath but doesn't pass that on.
-tauri-winrt-notification = "0.7.3"
+tauri-winrt-notification = "0.8"
 
 # The exe's icon and version info (build.rs).
 [target.'cfg(windows)'.build-dependencies]
