@@ -53,7 +53,7 @@ document.querySelector(".mode").addEventListener("click", () => {
 
 // Tour: a sidebar of pages, crossfading between screenshots.
 const captions = [
-  "Charts with TradingView’s built-in indicators, and logos for coins and companies. Each workspace up top keeps its own.",
+  "Your chart, your indicators and your strategy’s trades, all in one place. Keep a workspace for each idea and switch between them up top.",
   "Text along your lines, zones, alert lines you drag, and your favourite tools on a bar of their own.",
   "A whole market as a heatmap: the S&P 500, the NIFTY 500 or the top 150 coins, by sector, over a day, a week, a month, six months or a year. Here on a desk with a watchlist and the calendar.",
   "Write Pine Script, Python, Luau, JavaScript or TypeScript. Save, and the chart and its backtest beside it reload.",
