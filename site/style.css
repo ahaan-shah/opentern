@@ -230,8 +230,12 @@ html:not(.js) .hero-shot .play, .hero-shot.playing .play { opacity: 0; pointer-e
 }
 .tabs button:hover { background: var(--wash); color: var(--text); }
 /* The agents' tabs carry each agent's logo. */
-.agents { --tabs: 190px; }
-.agents > .sub { position: relative; left: calc((var(--tabs) + var(--tabs-gap)) / 2); }
+/* They sit in a row above the picture, so the section centres like the rest. */
+.agents > h2 { padding-left: 0; }
+.agents .tour-body { grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 980px; margin: 0 auto; }
+@media (min-width: 861px) {
+  .agent-tabs { flex-direction: row; justify-content: center; gap: 6px; }
+}
 .agent-tabs button { display: flex; align-items: center; gap: 10px; padding: 11px 14px; }
 .agent-tabs img, .agent-tabs svg { flex: none; width: 20px; height: 20px; }
 /* OpenCode shows its wordmark alone (its logo can't sit with words), in the
@@ -385,7 +389,6 @@ footer a { color: var(--text2); }
   .facts { grid-template-columns: 1fr 1fr; }
   .tour { --side: 16px; }
   .tour > h2 { padding-left: 0; }
-  .agents > .sub { left: 0; }
   .tour-body { grid-template-columns: 1fr; gap: 16px; }
   .tabs {
     flex-direction: row; overflow-x: auto; gap: 4px;
