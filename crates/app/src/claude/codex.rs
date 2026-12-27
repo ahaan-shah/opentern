@@ -961,6 +961,12 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
             st.error = None;
             stop(stdin, st);
         }
+        // Codex went on with another model for this turn.
+        "model/rerouted" if p["threadId"].as_str() == st.thread.as_deref() => {
+            if let Some(m) = p["toModel"].as_str() {
+                out.push(Event::Answering(m.to_string()));
+            }
+        }
         "item/started" => {
             let item = &p["item"];
             match item["type"].as_str() {
@@ -1192,6 +1198,8 @@ mod tests {
     tool = {'codex_approval_kind': 'mcp_tool_call', 'persist': ['session', 'always'], 'tool_name': 'write_word', 'tool_params': {'word': 'tern'}}
     if m == 'turn/start':
         say({'method': 'turn/started', 'params': {'turn': {'id': 'u'}}})
+        say({'method': 'model/rerouted', 'params': {'threadId': 'other', 'turnId': 'x', 'fromModel': 'm', 'toModel': 'not this', 'reason': 'highRiskCyberActivity'}})
+        say({'method': 'model/rerouted', 'params': {'threadId': 't', 'turnId': 'u', 'fromModel': 'm', 'toModel': 'm2', 'reason': 'highRiskCyberActivity'}})
         ask(70, tool)
     if m is None and i in (70, 71, 72):
         say({'method': 'item/agentMessage/delta', 'params': {'itemId': 'a', 'delta': json.dumps(q['result'], sort_keys=True)}})
@@ -1205,6 +1213,7 @@ mod tests {
         );
         c.send("", &[], "hello");
         let (mut asked, mut said, mut room, mut context, mut compacted) = (0, Vec::new(), 0, 0, 0);
+        let mut answering = Vec::new();
         loop {
             match c.events.recv_timeout(std::time::Duration::from_secs(20)).unwrap() {
                 Event::Permission {
@@ -1225,6 +1234,7 @@ mod tests {
                 Event::Room(r) => room = r[0].1,
                 Event::Request(u) => context = u.context(),
                 Event::Compacted => compacted += 1,
+                Event::Answering(m) => answering.push(m),
                 Event::Done { error, .. } => {
                     assert!(!error);
                     break;
@@ -1242,6 +1252,7 @@ mod tests {
             ]
         );
         assert_eq!((asked, room, context, compacted), (2, 258_400, 15_522, 1));
+        assert_eq!(answering, ["m2"]);
         drop(c);
         let _ = std::fs::remove_dir_all(&dir);
     }

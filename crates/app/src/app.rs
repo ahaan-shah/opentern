@@ -855,6 +855,9 @@ impl App {
                 // New chats start in Ask first.
                 self.claude_load();
                 self.claude.mode = crate::claude::process::Mode::Manual;
+            } else if let Some(m) = part.strip_prefix("agent-model:") {
+                self.claude_load();
+                self.claude.still_model(m);
             } else if let Some(m) = part.strip_prefix("claude-model:") {
                 self.claude_load();
                 self.claude.model = crate::claude::model_id(m);

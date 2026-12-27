@@ -19,6 +19,7 @@
 - **A button to collapse the bottom panel**, at the right end of its tabs. One click collapses it, at its usual height or filling the window, and one more opens it again.
 
 ### Changed
+- **The agent's cursor says which model is at work**, by its plain name: Opus, Terra, Gemini, Qwen. It used to say Claude, Codex, Antigravity or OpenCode.
 - **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
 - **A new text or callout is typed straight away** (issue #167), without clicking its box first.
 - **Drawing tools remember how you last set them up** (issue #167): colours, line, text size and wrap. **Reset to default** in Settings → Drawings puts one back.

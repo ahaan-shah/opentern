@@ -1018,8 +1018,8 @@ impl App {
                 self.chart.push_undo();
                 let ids: Vec<u64> = made.iter().map(|d| d.id).collect();
                 if self.agent_anim {
-                    let name = self.claude.chat_agent(ctx.0).name();
-                    self.chart.agent.add(name, ids.iter().copied());
+                    let tag = self.claude.tag(ctx.0);
+                    self.chart.agent.add(&tag, ids.iter().copied());
                     self.egui_ctx.request_repaint();
                 }
                 self.chart.drawings.extend(made);

@@ -146,6 +146,11 @@ pub enum Event {
         session: String,
         model: String,
     },
+    /// The session goes on with this model from now on.
+    Model(String),
+    /// The model writing this answer, when that's another than the
+    /// session's (the CLI fell back to it).
+    Answering(String),
     /// A new text block starts (the next `Text` begins a new paragraph run).
     TextStart,
     Text(String),
@@ -821,6 +826,11 @@ pub fn parse(v: &Value) -> Vec<Event> {
         "stream_event" if !nested => {
             let e = &v["event"];
             match e["type"].as_str() {
+                Some("message_start") => {
+                    if let Some(m) = e["message"]["model"].as_str().filter(|m| !m.is_empty()) {
+                        out.push(Event::Answering(m.to_string()));
+                    }
+                }
                 Some("content_block_start") => match e["content_block"]["type"].as_str() {
                     Some("text") => out.push(Event::TextStart),
                     Some("thinking") => out.push(Event::Thinking),
@@ -1255,6 +1265,14 @@ mod tests {
 
     #[test]
     fn parses_the_stream() {
+        // A helper's model isn't the chat's.
+        let start = |by: &str| {
+            p(&format!(
+                r#"{{"type":"stream_event","parent_tool_use_id":{by},"event":{{"type":"message_start","message":{{"model":"claude-opus-5-6"}}}}}}"#
+            ))
+        };
+        assert_eq!(start("null"), vec![Event::Answering("claude-opus-5-6".into())]);
+        assert_eq!(start("\"t9\""), vec![]);
         assert_eq!(
             p(r#"{"type":"system","subtype":"init","session_id":"s1","model":"m"}"#),
             vec![Event::Init {

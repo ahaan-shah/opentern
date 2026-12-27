@@ -1,11 +1,11 @@
 //! The agent's finger on the screen: a small point of light in the agent's
-//! own colour (Claude's coral, …), its name in a box beside it. It has no
+//! own colour (Claude's coral, …), its model's name in a box beside it. It has no
 //! outline, only its glow; it trails a tapering wisp as it moves, and on a
 //! press gives a little and sends out one ripple. The name keeps clear of
 //! what the dot points at (`beside`). The chart's drawing
 //! (`chart/agent.rs`) and the rest of the app (`cursor.rs`) share it.
 
-use super::agent::Agent;
+use super::tag::Tag;
 use crate::chart::agent;
 use crate::motion::{self, with_alpha};
 use crate::theme::Theme;
@@ -27,8 +27,8 @@ const RIPPLE: f64 = 0.45;
 
 /// Where it is and what it's doing.
 pub struct Dot<'a> {
-    /// The agent's name.
-    pub name: &'a str,
+    /// Its model's name and its agent (for the colours).
+    pub tag: &'a Tag,
     pub at: Pos2,
     /// Where it was lately, oldest first.
     pub trail: &'a VecDeque<(f64, Pos2)>,
@@ -43,25 +43,11 @@ pub struct Dot<'a> {
     pub bounds: Rect,
 }
 
-fn called(name: &str) -> Option<Agent> {
-    Agent::ALL.into_iter().find(|a| a.name() == name)
-}
-
-/// The colour of the agent called `name`.
-pub fn ink(name: &str, t: &Theme) -> Color32 {
-    called(name).map_or(t.accent, |a| a.accent(t))
-}
-
-/// Text on that colour.
-pub fn on_ink(name: &str, t: &Theme) -> Color32 {
-    called(name).map_or_else(|| crate::widgets::ink_on(t.accent), |a| a.on_accent(t))
-}
-
 pub fn paint(p: &Painter, t: &Theme, d: Dot) {
     if d.alpha <= 0.0 {
         return;
     }
-    let ink = ink(d.name, t);
+    let ink = d.tag.agent.accent(t);
     let since = d.pressed.map(|(w, _)| (d.now - w).max(0.0));
     let give = since.map_or(0.0, |s| ((s / GIVE).min(1.0) as f32 * PI).sin());
     let mut mesh = Mesh::default();
@@ -95,10 +81,10 @@ pub fn paint(p: &Painter, t: &Theme, d: Dot) {
 /// (`chart::agent::pill_at`). It swings over to another side rather than
 /// jumps.
 fn name(p: &Painter, t: &Theme, d: &Dot) {
-    if d.name.is_empty() {
+    if d.tag.name.is_empty() {
         return;
     }
-    let size = agent::pill_size(p, d.name);
+    let size = agent::pill_size(p, &d.tag.name);
     let want = beside(d.rest, size, d.place, d.bounds);
     let id = Id::new("agent-dot-name");
     let off = match p.ctx().data(|m| m.get_temp::<(Vec2, f64)>(id)) {
@@ -111,7 +97,7 @@ fn name(p: &Painter, t: &Theme, d: &Dot) {
     };
     p.ctx().data_mut(|m| m.insert_temp(id, (off, d.now)));
     let r = Align2::LEFT_CENTER.anchor_size(d.at + round(off, size), size);
-    agent::pill_at(p, t, r.min, d.name, d.alpha);
+    agent::pill_at(p, t, r.min, d.tag, d.alpha);
 }
 
 /// On its way to the other side the name goes round the dot, not over it.
@@ -230,7 +216,13 @@ mod tests {
     #[test]
     fn the_name_keeps_off_what_the_dot_points_at() {
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 640.0));
-        let size = vec2(56.0, 20.0);
+        // "Opus" to "Pneumonoultrami…".
+        for wide in [40.0, 56.0, 130.0] {
+            keeps_off(screen, vec2(wide, 20.0));
+        }
+    }
+
+    fn keeps_off(screen: Rect, size: Vec2) {
         let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(pos2(x, y), vec2(w, h));
         for (place, dot) in [
             // A legend row, a price tag, a button in the top bar, a tab at
@@ -247,7 +239,7 @@ mod tests {
         }
         // Swinging from one side to the other, it never covers the dot.
         for k in 0..=20 {
-            let off = vec2(egui::lerp(-68.0..=12.0, k as f32 / 20.0), 0.0);
+            let off = vec2(egui::lerp(-12.0 - size.x..=12.0, k as f32 / 20.0), 0.0);
             let r = Align2::LEFT_CENTER.anchor_size(round(off, size).to_pos2(), size);
             assert!(!r.contains(Pos2::ZERO), "{off:?}");
         }

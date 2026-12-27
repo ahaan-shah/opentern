@@ -36,6 +36,7 @@ pub mod slash;
 pub mod study;
 pub mod style;
 pub mod surface;
+pub mod tag;
 pub mod tools;
 pub mod typing;
 pub mod undo;
@@ -127,6 +128,9 @@ pub struct Chat {
     /// The model Claude Code reported.
     #[serde(default)]
     pub model_name: String,
+    /// The model writing the answer under way, when the agent says.
+    #[serde(skip)]
+    pub answering: String,
     pub items: Vec<Item>,
     pub usage: Usage,
     pub cost: f64,
@@ -198,6 +202,7 @@ impl Chat {
             model: model.to_string(),
             effort: effort.to_string(),
             model_name: String::new(),
+            answering: String::new(),
             items: Vec::new(),
             usage: Usage::default(),
             cost: 0.0,
@@ -682,6 +687,15 @@ impl Claude {
         self.chats.iter_mut().filter(|c| c.id == 1).for_each(|c| c.busy = on);
     }
 
+    /// Chat `id`, with `agent` on `model`.
+    #[cfg(test)]
+    pub(crate) fn set_chat(&mut self, id: u64, agent: Agent, model: &str) {
+        self.chats.retain(|c| c.id != id);
+        let mut c = Chat::new(id, agent, Mode::default(), "", "");
+        c.model_name = model.to_string();
+        self.chats.push(c);
+    }
+
     /// Shows chat `id`; 0 or one that's gone, a new one's box.
     pub(crate) fn show_chat(&mut self, id: u64) {
         if !self.loaded {
@@ -745,6 +759,27 @@ impl Claude {
             .find(|c| c.id == id)
             .map(|c| c.agent)
             .unwrap_or(self.current())
+    }
+
+    /// The name tag of chat `id`'s agent on what it does: the model doing
+    /// it, else (none reported yet) the agent's own name.
+    pub fn tag(&self, id: u64) -> tag::Tag {
+        let agent = self.chat_agent(id);
+        let model = (self.chats.iter().find(|c| c.id == id))
+            .and_then(|c| {
+                [&c.answering, &c.model_name, &c.model]
+                    .into_iter()
+                    .find(|m| !m.is_empty())
+            })
+            .map_or("", String::as_str);
+        tag::Tag::new(agent, &self.model_label(agent, model), model)
+    }
+
+    /// Stills: the made-up agent at work (chat 0) is the panel's, on `model`.
+    pub(crate) fn still_model(&mut self, model: &str) {
+        let mut c = Chat::new(0, self.current(), Mode::default(), "", "");
+        c.model_name = model.to_string();
+        self.chats.push(c);
     }
 
     /// The agent the panel shows (Claude until one is picked).
@@ -1976,7 +2011,16 @@ impl App {
                     chat.room = 0;
                 }
                 chat.model_name = model;
+                chat.answering.clear();
             }
+            Event::Model(model) => {
+                if !model.is_empty() && chat.model_name != model {
+                    chat.model_name = model;
+                    chat.room = 0;
+                }
+                chat.answering.clear();
+            }
+            Event::Answering(model) => chat.answering = model,
             Event::TextStart => {
                 chat.thinking = false;
                 if !matches!(chat.items.last(), Some(Item::Assistant(t)) if t.is_empty()) {
@@ -2042,6 +2086,7 @@ impl App {
                 chat.cost += cost;
                 chat.busy = false;
                 chat.thinking = false;
+                chat.answering.clear();
                 chat.updated = now_ms();
                 // agy stays up when it finds it isn't signed in.
                 signed_out = error && message.starts_with(&acp::signed_out(agent));
@@ -8057,6 +8102,38 @@ for line in sys.stdin:
             assert_eq!(title(&d), want);
             assert!(d.app.claude.renaming.is_none());
         }
+    }
+
+    /// The name tag follows what the CLI says: the session's model, the one
+    /// answering when that's another, and the one picked next.
+    #[test]
+    fn the_name_tag_is_the_model_at_work() {
+        use crate::drive::Driver;
+        let mut d = Driver::new("agent-tag");
+        let id = 5;
+        d.app.claude.loaded = true;
+        d.app.claude.set_chat(id, Agent::Claude, "");
+        d.app.claude.set_chat(6, Agent::OpenCode, "ollama/qwen3:4b");
+        let name = |d: &Driver, id| d.app.claude.tag(id).name;
+        assert_eq!(name(&d, id), "Claude", "nothing known yet");
+        let init = |m: &str| Event::Init {
+            session: "s".into(),
+            model: m.into(),
+        };
+        d.app.claude_event(id, init("claude-opus-5-6[1m]"));
+        assert_eq!(name(&d, id), "Opus");
+        d.app.claude_event(id, Event::Answering("claude-sonnet-5-6".into()));
+        assert_eq!(name(&d, id), "Sonnet", "the CLI fell back to it");
+        d.app.claude_event(id, init("claude-opus-5-6[1m]"));
+        assert_eq!(name(&d, id), "Opus", "a new turn");
+        d.app.claude_event(6, Event::Model("deepseek/deepseek-v4".into()));
+        assert_eq!((name(&d, id), name(&d, 6)), ("Opus".into(), "DeepSeek".into()));
+        // A name from the agent's own list counts before the id.
+        d.app.claude.opencode_models = vec![("x/m1".into(), "Mine / Muse Ember 1.1".into())];
+        d.app.claude_event(6, Event::Model("x/m1".into()));
+        assert_eq!(name(&d, 6), "Muse");
+        // No such chat: the panel's agent.
+        assert_eq!(name(&d, 99), d.app.claude.current().name());
     }
 
     /// While an agent works, its turning logo and the ring by its step ask
