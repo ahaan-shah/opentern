@@ -1302,13 +1302,11 @@ pub fn spare(sym: &Symbol) -> std::result::Result<(), Duration> {
     let (_, legs) = quote_legs(vec![sym.clone()]);
     let mut needs: Vec<(&'static crate::limits::Service, i64)> = Vec::new();
     for l in &legs {
-        let source = source_of(l);
-        let s = crate::limits::of_source(&source);
-        // (Upstox has today's bars apart from the days before.)
-        let cost = if source == "upstox" { 2 } else { 1 };
-        match needs.iter_mut().find(|(x, _)| std::ptr::eq(*x, s)) {
-            Some((_, n)) => *n += cost,
-            None => needs.push((s, cost)),
+        for (s, cost) in crate::limits::needs(&source_of(l)) {
+            match needs.iter_mut().find(|(x, _)| std::ptr::eq(*x, s)) {
+                Some((_, n)) => *n += cost,
+                None => needs.push((s, cost)),
+            }
         }
     }
     crate::limits::spare(&needs, crate::provider::now_ms()).map_err(|ms| Duration::from_millis(ms as u64))
@@ -1320,7 +1318,10 @@ fn source_of(sym: &Symbol) -> String {
         return f.to_string();
     }
     if opentern_core::oi_perp(&sym.id).is_some() {
-        return sym.exchange().to_lowercase();
+        return format!("{}-oi", sym.exchange().to_lowercase());
+    }
+    if sym.id == crate::nyfed::ID {
+        return "nyfed".into();
     }
     let c = creds().read().unwrap_or_else(|e| e.into_inner());
     match (sym.exchange(), Market::of_exchange(sym.exchange())) {
@@ -3379,6 +3380,29 @@ mod tests {
         assert_eq!(of("IBKR:AAPL"), "ibkr");
         assert_eq!(of("NASDAQ:AAPL"), "yahoo");
         assert_eq!(of("NSE:TCS"), "yahoo");
+        // Open interest and the Fed's rate come from elsewhere than prices.
+        let needs = |id: &str| crate::limits::needs(&of(id));
+        let at = |url: &str| crate::limits::service(url);
+        let same = |id: &str, urls: &[&str]| {
+            let n = needs(id);
+            n.len() == urls.len() && n.iter().zip(urls).all(|((s, _), u)| std::ptr::eq(*s, at(u)))
+        };
+        let binance = [
+            "https://fapi.binance.com/futures/data/openInterestHist?x",
+            "https://fapi.binance.com/fapi/v1/openInterest?x",
+        ];
+        assert!(same("BINANCE:BTCUSDT.P_OI", &binance));
+        let okx = [
+            "https://www.okx.com/api/v5/rubik/stat/x",
+            "https://www.okx.com/api/v5/public/open-interest?x",
+        ];
+        assert!(same("OKX:BTCUSDT.P_OI", &okx));
+        assert!(same(
+            "BYBIT:BTCUSDT.P_OI",
+            &["https://api.bybit.com/v5/market/open-interest?x"]
+        ));
+        assert!(same(crate::nyfed::ID, &["https://markets.newyorkfed.org/api/x"]));
+        assert!(same("NASDAQ:AAPL", &["https://query1.finance.yahoo.com/x"]));
     }
 
     /// Issue #137: three charts of a symbol opening at once ask once.

@@ -1305,28 +1305,43 @@ pub(crate) fn binance_days(pairs: &[String]) -> HashMap<String, (f64, f64)> {
     let agent = provider::agent();
     let mut out = HashMap::new();
     for chunk in pairs.chunks(100) {
-        days_of(&agent, chunk, &mut out);
+        let mut ask = |pairs: &[String]| {
+            let list: Vec<String> = pairs.iter().map(|p| format!("%22{p}%22")).collect();
+            let path = format!("/api/v3/ticker/tradingDay?type=MINI&symbols=%5B{}%5D", list.join(","));
+            Ok(parse_days(&crate::binance::get(&agent, &path)?))
+        };
+        days_of(chunk, &mut ask, &mut out);
     }
     out
 }
 
+/// The most requests one batch of trading days may take: enough to find a
+/// few unknown pairs among a hundred.
+const DAY_TRIES: usize = 40;
+
 /// One batch of trading days. Binance refuses a whole batch for one pair
-/// it doesn't know ("Invalid symbol"), so a refused batch is asked again
-/// in halves until the unknown pairs are on their own.
-fn days_of(agent: &ureq::Agent, pairs: &[String], out: &mut HashMap<String, (f64, f64)>) {
-    let list: Vec<String> = pairs.iter().map(|p| format!("%22{p}%22")).collect();
-    let path = format!("/api/v3/ticker/tradingDay?type=MINI&symbols=%5B{}%5D", list.join(","));
-    match crate::binance::get(agent, &path) {
-        Ok(v) => out.extend(parse_days(&v)),
-        Err(Error::Offline) => {}
-        Err(_) if pairs.len() > 1 => {
-            let (a, b) = pairs.split_at(pairs.len() / 2);
-            days_of(agent, a, out);
-            days_of(agent, b, out);
+/// it doesn't know ("Invalid symbol", 400), so a refused batch is asked
+/// again in halves until the unknown pairs are on their own. Anything else
+/// (a limit, a region block, its servers down) isn't about the pairs: it
+/// ends there.
+fn days_of(pairs: &[String], ask: &mut dyn FnMut(&[String]) -> provider::Result<Days>, out: &mut Days) {
+    let mut left = vec![pairs];
+    for _ in 0..DAY_TRIES {
+        let Some(batch) = left.pop() else { return };
+        match ask(batch) {
+            Ok(days) => out.extend(days),
+            Err(Error::Bad(m)) if m.contains("(400)") => {
+                if batch.len() > 1 {
+                    let (a, b) = batch.split_at(batch.len() / 2);
+                    left.extend([b, a]);
+                }
+            }
+            Err(_) => return,
         }
-        Err(_) => {}
     }
 }
+
+type Days = HashMap<String, (f64, f64)>;
 
 pub(crate) fn parse_days(v: &serde_json::Value) -> HashMap<String, (f64, f64)> {
     v.as_array()
@@ -1636,6 +1651,35 @@ fn made_up(market: Market) -> Board {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only a refused batch is asked again in halves; a limit or a server
+    /// error is one request, not two for every pair (as issue #169).
+    #[test]
+    fn a_batch_is_halved_only_when_a_pair_is_unknown() {
+        let pairs: Vec<String> = (0..100).map(|k| format!("P{k}")).collect();
+        let run = |refused: &dyn Fn(&[String]) -> Option<Error>| {
+            let (mut calls, mut out) = (0, HashMap::new());
+            let mut ask = |b: &[String]| {
+                calls += 1;
+                match refused(b) {
+                    Some(e) => Err(e),
+                    None => Ok(b.iter().map(|p| (p.clone(), (1.0, 2.0))).collect()),
+                }
+            };
+            days_of(&pairs, &mut ask, &mut out);
+            (calls, out.len())
+        };
+        let bad = |c: u16| Error::Bad(format!("The data service answered with an error ({c})."));
+        let (calls, got) = run(&|b| b.iter().any(|p| p == "P7" || p == "P80").then(|| bad(400)));
+        assert!(calls <= 30 && got == 98, "{calls} {got}");
+        assert_eq!(run(&|_| Some(bad(502))), (1, 0));
+        assert_eq!(
+            run(&|_| Some(Error::Down("Binance is limiting requests.".into()))),
+            (1, 0)
+        );
+        assert_eq!(run(&|_| Some(Error::Blocked)), (1, 0));
+        assert_eq!(run(&|_| Some(bad(400))), (DAY_TRIES, 0));
+    }
 
     #[test]
     fn a_quote_from_elsewhere_moves_its_tile() {

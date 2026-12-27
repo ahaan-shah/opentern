@@ -19,6 +19,7 @@
 use crate::provider::{Error, Result, now_ms};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -69,6 +70,10 @@ pub(crate) struct Service {
     quota: (usize, i64),
     /// When the requests under the quota went (ms, oldest first).
     sent: Mutex<VecDeque<i64>>,
+    /// The service whose own limit these requests count under as well.
+    within: Option<&'static Service>,
+    /// Requests waiting without a turn of their own yet (`wait_for`).
+    waiting: AtomicUsize,
 }
 
 /// The least `spare_gap`, however much a service allows.
@@ -94,11 +99,19 @@ impl Service {
             spare_next: Mutex::new(0),
             quota: (0, 0),
             sent: Mutex::new(VecDeque::new()),
+            within: None,
+            waiting: AtomicUsize::new(0),
         }
     }
 
+    /// Every request here is one of `all`'s too.
+    pub(crate) const fn within(mut self, all: &'static Service) -> Service {
+        self.within = Some(all);
+        self
+    }
+
     /// At most `n` requests in any `ms`.
-    const fn quota(mut self, n: usize, ms: i64) -> Service {
+    pub(crate) const fn quota(mut self, n: usize, ms: i64) -> Service {
         self.quota = (n, ms);
         self
     }
@@ -141,7 +154,13 @@ impl Service {
         // Three fifths of a quota at the most.
         let sent = self.sent.lock().unwrap_or_else(|e| e.into_inner());
         let quota = self.quota_slot(&sent, self.quota.0 * 3 / 5, now) - now;
-        queued.max(turn).max(quota).max(0)
+        let waiting = if self.waiting.load(Ordering::Relaxed) > 0 {
+            1_000
+        } else {
+            0
+        };
+        let all = self.within.map_or(0, |s| s.spare_wait(now));
+        queued.max(turn).max(quota).max(waiting).max(all).max(0)
     }
 
     fn spare_take(&self, now: i64, requests: i64) {
@@ -210,6 +229,39 @@ impl Service {
         // (A list waiting for its quota holds up no chart.)
         *next = (*next).max(now) + gap;
         Ok(slot - now)
+    }
+
+    /// 0 when a request may go now, its turn taken; else how long until one
+    /// may (ms), with nothing taken: for whoever holds something others
+    /// need, and lets go of it to wait. Err as `hold_for`'s.
+    fn take_now(&self, now: i64, chart: bool) -> Result<i64> {
+        for s in self.within.into_iter().chain([self]) {
+            if s.paused(now) {
+                return Err(Error::Down(s.message(now)));
+            }
+        }
+        let until = self.until.load(Ordering::Relaxed);
+        let easing = until != 0 && now < until + EASE;
+        let gap = if easing { self.gap.max(EASE_GAP) } else { self.gap };
+        let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sent = self.sent.lock().unwrap_or_else(|e| e.into_inner());
+        let n = if chart { self.quota.0 } else { self.quota.0 * 3 / 5 };
+        let slot = self.quota_slot(&sent, n, (*next).max(now));
+        if self.quota.0 > 0 && slot - now > QUOTA_WAIT {
+            return Err(Error::Down(self.message_until(slot, now)));
+        }
+        if slot > now {
+            return Ok(slot - now);
+        }
+        if self.quota.0 > 0 {
+            let k = sent.partition_point(|t| *t <= now);
+            sent.insert(k, now);
+            if sent.len() > self.quota.0 {
+                sent.pop_front();
+            }
+        }
+        *next = now + gap;
+        Ok(0)
     }
 
     #[cfg(test)]
@@ -328,9 +380,14 @@ static OANDA: Service = Service::new("OANDA", 10);
 pub(crate) static UPSTOX: Service = Service::new("Upstox", 130).quota(1_900, 30 * 60_000).spare_every(3_000);
 
 /// A gateway on this computer: IBKR allows 10 requests a second in all…
-static GATEWAY: Service = Service::new("IBKR", 110);
-/// …and 50 for history a minute (and 5 at once: `ibkr::Turn`).
-static GATEWAY_HISTORY: Service = Service::new("IBKR", 110).quota(45, 60_000).spare_every(15_000);
+pub(crate) static GATEWAY: Service = Service::new("IBKR", 110);
+/// …and 50 for history a minute (and 5 at once: `ibkr::Turns`).
+pub(crate) static GATEWAY_HISTORY: Service = Service::new("IBKR", 110)
+    .quota(45, 60_000)
+    .spare_every(15_000)
+    .within(&GATEWAY);
+/// The New York Fed's rate, once per run and twice a day.
+static NYFED: Service = Service::new("New York Fed", 200);
 
 /// Whether refreshes nobody is waiting for may go to these services now
 /// (with how many requests each); if so their turns are taken, else how
@@ -346,8 +403,23 @@ pub(crate) fn spare(needs: &[(&'static Service, i64)], now: i64) -> std::result:
     Ok(())
 }
 
+/// The requests a refresh of a symbol's bars takes at each service, by its
+/// source's name.
+pub(crate) fn needs(source: &str) -> Vec<(&'static Service, i64)> {
+    match source {
+        // Open interest: its history, and what it is now (`oi.rs`).
+        "binance-oi" => vec![(&BINANCE_FUTURES_DATA, 1), (&BINANCE_FUTURES, 1)],
+        "okx-oi" => vec![(&OKX_STATS, 1), (&OKX, 1)],
+        "bybit-oi" => vec![(&BYBIT, 2)],
+        "hyperliquid-oi" => vec![(&HYPERLIQUID, 1)],
+        // Today's bars apart from the days before.
+        "upstox" => vec![(&UPSTOX, 2)],
+        s => vec![(of_source(s), 1)],
+    }
+}
+
 /// The service a symbol's bars come from, by its source's name.
-pub(crate) fn of_source(source: &str) -> &'static Service {
+fn of_source(source: &str) -> &'static Service {
     match source {
         "binance" => &BINANCE,
         "binance-perp" => &BINANCE_FUTURES,
@@ -362,6 +434,7 @@ pub(crate) fn of_source(source: &str) -> &'static Service {
         "oanda" => &OANDA,
         "upstox" => &UPSTOX,
         "ibkr" => &GATEWAY_HISTORY,
+        "nyfed" => &NYFED,
         _ => &YAHOO,
     }
 }
@@ -408,6 +481,7 @@ pub(crate) fn service(url: &str) -> &'static Service {
         "data.alpaca.markets" => &ALPACA,
         "api-fxtrade.oanda.com" | "api-fxpractice.oanda.com" => &OANDA,
         "api.upstox.com" => &UPSTOX,
+        "markets.newyorkfed.org" => &NYFED,
         _ => other(h),
     }
 }
@@ -448,11 +522,15 @@ pub(crate) fn wait(s: &Service) -> Result<()> {
     if cancelled() {
         return Err(Error::Down(STOPPED.into()));
     }
-    let chart = cancel_flag().is_some();
-    if std::ptr::eq(s, &GATEWAY_HISTORY) && GATEWAY.paused(now_ms()) {
-        return Err(Error::Down(GATEWAY.message(now_ms())));
+    if s.within.is_some() {
+        return wait_for(s, || Some(()));
     }
-    let mut left = s.hold_for(now_ms(), chart)?;
+    nap(s.hold_for(now_ms(), cancel_flag().is_some())?)
+}
+
+/// Sleeps `ms`; Err once this thread's chart closed.
+pub(crate) fn nap(ms: i64) -> Result<()> {
+    let mut left = ms;
     while left > 0 {
         let step = left.min(100);
         std::thread::sleep(Duration::from_millis(step as u64));
@@ -462,6 +540,70 @@ pub(crate) fn wait(s: &Service) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Waits for this request's turn at `s` (and at the service it's within)
+/// together with something only a few may have at once: `free` takes it, or
+/// gives None while it's taken. It isn't kept while the turn is still to
+/// come, so nobody waits behind a request that can't go yet.
+pub(crate) fn wait_for<T>(s: &Service, mut free: impl FnMut() -> Option<T>) -> Result<T> {
+    let got = wait_until(s, || ControlFlow::Continue(free()))?;
+    got.ok_or_else(|| Error::Down(STOPPED.into()))
+}
+
+/// `wait_for` for something that may stop being needed: None (and no turn
+/// taken) once `free` breaks.
+pub(crate) fn wait_until<T>(s: &Service, mut free: impl FnMut() -> ControlFlow<(), Option<T>>) -> Result<Option<T>> {
+    struct Waiting<'a>(&'a AtomicUsize);
+    impl Drop for Waiting<'_> {
+        fn drop(&mut self) {
+            self.0.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+    s.waiting.fetch_add(1, Ordering::Relaxed);
+    let _waiting = Waiting(&s.waiting);
+    let chart = cancel_flag().is_some();
+    let from = now_ms();
+    loop {
+        if cancelled() {
+            return Err(Error::Down(STOPPED.into()));
+        }
+        let mut left = 50;
+        let ControlFlow::Continue(got) = free() else {
+            return Ok(None);
+        };
+        if let Some(t) = got {
+            let now = now_ms();
+            left = s.take_now(now, chart)?;
+            if left == 0 {
+                if let Some(all) = s.within {
+                    nap(all.hold_for(now, chart)?)?;
+                }
+                return Ok(Some(t));
+            }
+            if now - from > QUOTA_WAIT {
+                return Err(Error::Down(s.message_until(now + left, now)));
+            }
+        }
+        nap(left.min(100))?;
+    }
+}
+
+/// `wait`, for a request made while others stand behind it: Err when its
+/// turn is more than `most` ms off.
+pub(crate) fn wait_briefly(s: &Service, most: i64) -> Result<()> {
+    let from = now_ms();
+    loop {
+        if cancelled() {
+            return Err(Error::Down(STOPPED.into()));
+        }
+        let now = now_ms();
+        match s.take_now(now, cancel_flag().is_some())? {
+            0 => return Ok(()),
+            left if now + left - from > most => return Err(Error::Down(s.message_until(now + left, now))),
+            left => nap(left)?,
+        }
+    }
 }
 
 /// A `Retry-After` header's wait (seconds, or an HTTP date), in ms.
@@ -654,6 +796,80 @@ mod tests {
         assert!(std::ptr::eq(history, &GATEWAY_HISTORY));
         let other = service("https://192.168.1.5:5001/v1/api/iserver/marketdata/snapshot?conids=1");
         assert!(std::ptr::eq(other, &GATEWAY));
+    }
+
+    /// Issue #169: a request with a limit of its own (IBKR's history) also
+    /// counts under everything's, however many threads ask at once.
+    #[test]
+    fn requests_within_a_service_keep_its_pace_too() {
+        static ALL: Service = Service::new("IBKR", 20);
+        static HISTORY: Service = Service::new("IBKR", 20).within(&ALL);
+        let t = std::time::Instant::now();
+        std::thread::scope(|sc| {
+            for k in 0..6 {
+                sc.spawn(move || {
+                    for _ in 0..8 {
+                        wait(if k % 2 == 0 { &HISTORY } else { &ALL }).unwrap();
+                    }
+                });
+            }
+        });
+        let took = t.elapsed();
+        assert!(took >= Duration::from_millis(47 * 20), "{took:?} for 48");
+        assert!(took < Duration::from_secs(8), "{took:?}");
+        assert!(GATEWAY_HISTORY.within.is_some_and(|s| std::ptr::eq(s, &GATEWAY)));
+        // Refreshes stand back for whoever waits, and for the whole's queue.
+        let now = now_ms() + 10_000;
+        assert_eq!(HISTORY.spare_wait(now), 0);
+        HISTORY.waiting.store(1, Ordering::Relaxed);
+        assert!(HISTORY.spare_wait(now) > 0);
+        HISTORY.waiting.store(0, Ordering::Relaxed);
+        (0..30).for_each(|_| assert!(ALL.hold(now).is_ok()));
+        assert!(HISTORY.spare_wait(now) > 0);
+        // A pause of the whole is one here.
+        ALL.limited(now_ms(), None);
+        assert!(wait(&HISTORY).is_err());
+    }
+
+    /// Issue #169: whoever waits for the quota holds nothing others need,
+    /// and a closed chart waits no longer.
+    #[test]
+    fn waiting_for_the_quota_holds_nothing() {
+        static S: Service = Service::new("IBKR", 0).quota(5, 2_000);
+        // (Lists get three of the five.)
+        (0..3).for_each(|_| wait_for(&S, || Some(())).unwrap());
+        static TAKEN: AtomicBool = AtomicBool::new(false);
+        struct Seat;
+        impl Drop for Seat {
+            fn drop(&mut self) {
+                TAKEN.store(false, Ordering::Relaxed);
+            }
+        }
+        let seat = || (!TAKEN.swap(true, Ordering::Relaxed)).then(|| Seat);
+        let t = std::time::Instant::now();
+        std::thread::scope(|sc| {
+            sc.spawn(|| {
+                drop(wait_for(&S, seat).unwrap());
+                assert!(t.elapsed() > Duration::from_millis(1_500), "the list waited");
+            });
+            std::thread::sleep(Duration::from_millis(300));
+            sc.spawn(|| {
+                set_cancel(Arc::new(AtomicBool::new(false)));
+                drop(wait_for(&S, seat).unwrap());
+                assert!(t.elapsed() < Duration::from_millis(1_200), "a chart goes by it");
+            });
+            sc.spawn(|| {
+                let flag = Arc::new(AtomicBool::new(false));
+                set_cancel(flag.clone());
+                let closes = std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(200));
+                    flag.store(true, Ordering::Relaxed);
+                });
+                let e = wait_for(&S, || None::<()>).unwrap_err().to_string();
+                assert_eq!(e, STOPPED);
+                closes.join().unwrap();
+            });
+        });
     }
 
     #[test]
