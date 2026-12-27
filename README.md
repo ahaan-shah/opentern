@@ -60,10 +60,10 @@ its tabs.
 - Up to 8 charts in one layout, with symbol, interval, crosshair and time kept in
   sync. Drag the edges between them to resize, and `Alt Enter` shows one alone.
 - Bar replay: pick a date and play the market forward bar by bar.
-- 40 drawing tools in TradingView's groups: trend lines, Fib, pitchfork, channels,
+- 40 drawing tools: trend lines, Fib, pitchfork, channels,
   Elliott waves and harmonic patterns, long/short positions, measures, anchored VWAP
   and volume profiles. Drawings are saved per symbol. Star your favourites for a bar of their own over the chart.
-- Logos for coins and companies, as on TradingView.
+- Logos for coins and companies.
 
 <img src="site/media/position.webp" alt="A Long position sizing the trade from the account and the risk" width="900">
 
@@ -95,10 +95,10 @@ agreed with its Strategy Report to the cent. Margin calls work like a real
 broker's by default, or exactly like TradingView's (Strategy settings → Margin calls).
 - A broker emulator with TradingView's fill rules: next-open fills, the intrabar
   path for stops and limits, pyramiding, brackets, margin, commission and slippage.
-- The Strategy Report has TradingView's tabs and metric names: Overview,
-  Performance, Trades analysis, Risk/performance ratios, List of trades and
+- A full Strategy Report: Overview, Performance,
+  Trades analysis, Risk/performance ratios, List of trades and
   Properties. The List of trades exports to CSV.
-- Entry and exit arrows on the chart with "Long +1" labels, as TradingView draws them.
+- Entry and exit arrows on the chart with "Long +1" labels.
 - The **Strategy Lab**: a grid, random or Bayesian optimizer with a heatmap,
   walk-forward analysis, Monte Carlo and portfolio backtests across a watchlist or an index.
 
@@ -216,7 +216,7 @@ colours, and colours you set yourself are kept for the theme you set them in.
 - A screener over any of your watchlists or indices, with 1-week to 1-year
   performance, a small chart for every row, and columns and filters from any
   indicator or script.
-- Watchlists with sections, laid out like TradingView's, plus hotlists (crypto,
+- Watchlists with sections, plus hotlists (crypto,
   NYSE · NASDAQ and NSE · BSE), news, a calendar, order flow (depth of market) and an
   object tree.
 - Named layouts, chart templates and indicator templates, all of which you can
@@ -330,7 +330,7 @@ if ta.crossunder(f, s)
 
 ## Keyboard
 
-The shortcuts are TradingView's, and most drawing tools have one. The full list
+Most drawing tools have a shortcut. The full list
 is in Settings → Keyboard shortcuts, where you can change any of them.
 
 | Keys | Does |
