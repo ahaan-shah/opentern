@@ -2741,8 +2741,8 @@ impl Chart {
 
     /// Which of `bars` open a trading day (US stocks: with their night).
     pub(crate) fn day_starts(&self, bars: &[Bar]) -> Vec<bool> {
-        use opentern_core::calendar::{Market, evening};
-        opentern_series::study::sessions_from(bars, self.tf, &self.sym_tz, evening(Market::of(&self.symbol)))
+        let market = opentern_core::calendar::Market::of(&self.symbol);
+        opentern_series::study::sessions_from(bars, self.tf, &self.sym_tz, market)
     }
 
     /// Whether EXT applies here: a US stock or fund, intraday.

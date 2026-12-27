@@ -30,6 +30,7 @@
 - **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
 
 ### Fixed
+- **A new day on futures and currencies starts in the evening** on intraday charts (issue #171): 18:00 New York on ES, 17:00 on EURUSD, as on TradingView. Session VWAP and everything else that restarts daily did so at midnight.
 - **"Once per bar close" alerts fire at the close** (issue #171), about a minute after it so the closing price is in. On a daily candle, Friday's alert came on Monday morning, with the first price of the next candle. In the app and in the background, for price, indicator and script alerts.
 - **`barstate.isconfirmed` is true on the last candle of a closed market** (issue #171), and `is_forming` false in Luau, JavaScript and TypeScript. An indicator that waits for the close drew Friday's signal only when Monday's first candle came. A weekly value it asks for is the last finished week's there too, as on every finished candle.
 - **Strategies know when the last candle is finished** (issue #171). With extended hours on, a pre-market or after-hours candle counted as closed while it still moved, so a strategy that trades at the close could trade halfway through it. So did a week or month at night, and a day over Tokyo's lunch. Futures' and currencies' days counted as open until midnight.

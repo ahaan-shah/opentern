@@ -14,7 +14,7 @@
 //! bricks (Renko and the like), which can't give them.
 
 use crate::compile::{Sec, SecBody};
-use crate::run::{Frame, G, Phase, Place, Ring, Stop, X, bar_closes, bar_opens, day_key, market_of, session_day};
+use crate::run::{Frame, G, Phase, Place, Ring, Stop, X, bar_closes, bar_opens, day_key, market_of};
 use crate::value::V;
 use crate::{
     Cut, Env, Want,
@@ -121,15 +121,13 @@ impl SecState {
 
     /// A new bar of this context.
     fn push(&mut self, b: Bar) {
-        let session = |t: i64| session_day(self.market, self.tf, t, &self.tz);
-        let new = self.raw.replace(b).map(|p| session(p.time)) != Some(session(b.time));
+        // Sessions start with the market's trading day, as the chart's own
+        // (`opentern_series::study::sessions_from`).
+        let day = day_key(self.market, self.tf, b.time, &self.tz);
+        self.new_session = !self.tf.is_intraday() || self.raw.is_none() || day != self.day.0;
+        self.raw = Some(b);
         self.bars.push(self.shown(&b));
         self.count += 1;
-        // Sessions start at local midnight (US stocks: with their night), as
-        // the chart's own (`opentern_series::study::sessions_from`); higher intervals count from
-        // the market's day (17:00 New York for forex), as `G::day_key`.
-        self.new_session = !self.tf.is_intraday() || new;
-        let day = day_key(self.market, self.tf, b.time, &self.tz);
         if day != self.day.0 {
             self.day = (day, b.time);
         }

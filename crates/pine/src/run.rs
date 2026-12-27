@@ -717,23 +717,14 @@ impl G {
     }
 }
 
-/// `G::day_key` for any context (`request.security`'s own).
+/// The trading day a bar is in, for any context (`request.security`'s own):
+/// what its higher intervals and its sessions are counted in
+/// (`bartime::trading_day`).
 pub(crate) fn day_key(market: Market, tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone) -> i64 {
-    if market.opens_evening() && tf.is_intraday() {
-        opentern_core::bartime::forex_day(t)
-    } else {
-        session_day(market, tf, t, tz)
+    match tf.is_intraday() {
+        true => opentern_core::bartime::trading_day(market, t, tz),
+        false => day_of(tf, t, tz),
     }
-}
-
-/// The local trading day a session's bars share: a US stock's night is the
-/// next day's (`calendar::evening`).
-pub(crate) fn session_day(market: Market, tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone) -> i64 {
-    let evening = match tf.is_intraday() {
-        true => opentern_core::calendar::evening(market),
-        false => 0,
-    };
-    day_of(tf, t + evening, tz)
 }
 
 /// Whether a symbol's intraday bars sit on the 17:00 New York grid

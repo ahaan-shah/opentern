@@ -1329,6 +1329,23 @@ fn a_session_ends_with_its_last_bar() {
     assert_eq!(last("FX:EURUSD", "forex", "UTC"), five);
 }
 
+/// A future's evening is the next day's trading day, as TradingView has it,
+/// and a session starts there for what a request runs too.
+#[test]
+fn a_futures_day_starts_in_the_evening() {
+    // Monday 14 Dec 2026, 15:00 New York, to Tuesday 02:00, without 17:00.
+    let t: Vec<i64> = (0..12)
+        .filter(|h| *h != 2)
+        .map(|h| at("2026-12-14T20:00:00Z") + h * 3_600_000)
+        .collect();
+    let body = "plot(time_tradingday)\nplot(request.security(syminfo.tickerid, \"60\", session.isfirstbar ? 1 : 0))";
+    let p = run_on("CME_MINI:ES1!", "futures", "America/New_York", "1h", &t, false, body);
+    let (mon, tue) = (at("2026-12-14T00:00:00Z") as f64, at("2026-12-15T00:00:00Z") as f64);
+    assert_eq!(p[0][..3], [mon, mon, tue]);
+    assert_eq!(p[0][10], tue);
+    assert_eq!(p[1], [1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+}
+
 #[test]
 fn enums() {
     let src = "//@version=6\nindicator(\"T\")\nenum Side\n    long = \"Long only\"\n    short\n    both = \"Both\"\nside = input.enum(Side.both, \"Side\")\nplot(side == Side.both ? 1 : side == Side.long ? 2 : 3)\nplot(str.length(str.tostring(Side.long)))";

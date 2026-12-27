@@ -640,3 +640,6 @@ the clock passes the bar's end. A bar revised later (a closing auction) just run
 So on a closed market the last bar reads a longer interval's last *finished* bar
 (`request.security` without lookahead), as every finished bar does and as TradingView's history does;
 it showed the week so far until the next bar came.
+A new session (`session.isfirstbar`, session VWAP, `time_tradingday`, the `new_session`
+of built-ins) starts with the trading day too (`bartime::trading_day`): futures and pairs at
+17:00/18:00 New York, not at midnight.

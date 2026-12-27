@@ -14,7 +14,7 @@ use crate::{AssetKind, Symbol};
 use jiff::civil::{Date, Time, Weekday, date};
 use jiff::tz::TimeZone;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Market {
     Crypto,
     Forex,
@@ -28,6 +28,7 @@ pub enum Market {
     /// lunch breaks aren't kept).
     Exchange(Venue),
     /// Anything else: assumed open on weekdays.
+    #[default]
     Other,
 }
 
