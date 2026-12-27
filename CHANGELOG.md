@@ -28,7 +28,6 @@
 - **"Steered."** instead of "Stopped." in the agent's chat when you interrupt it with `Ctrl Enter` to send your message at once.
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
 - **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
-
 - **Paper orders keep market hours.** Placed while the market is shut, a market order, or closing a position, now waits for the open and fills at the first price then, gap included, instead of at once at the last price. It's with your other orders until then, so you can cancel it. Limits, stops, take profits and stop losses wait for the open too. US stocks fill in the regular session only, not on pre-market, after-hours or overnight prices. Crypto never shuts, so nothing changes there.
 
 ### Fixed
