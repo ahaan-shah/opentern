@@ -87,9 +87,8 @@ with `grim -T`, then `magick -strip -resize 1880x1175 -quality 86` to WebP. Stil
   (`desk-research`).
 - `text,favbar,alert-lines`, `position` and `fib:levels` without the strategy in the
   folder; `tab:strategy r,max` with it on the chart; `grid-mix,script:trend_rider.pine`;
-  `symbol:NSE:RELIANCE,tf:1D,tab:seasonality,max,season-years:12`;
-  `settings:general,scroll:300` (the themes; never show the Folders rows, their paths
-  would leak).
+  `symbol:NSE:RELIANCE,tf:1D,tab:seasonality,max,season-years:12`.
+  In Settings, never show the Folders rows (their paths would leak).
 - `tab:indices,max`, and the Screener's above, from a database with
   sample indices in the setting `custom_indices` (each with its `mark`: icon and colour).
   Open the Indices tab on it once first: an index not built yet has no card in the Screener.

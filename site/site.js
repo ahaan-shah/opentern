@@ -53,8 +53,7 @@ document.querySelector(".mode").addEventListener("click", () => {
 
 // Tour: a sidebar of pages, crossfading between screenshots.
 const captions = [
-  "Charts laid out the way TradingView has them, with its built-in indicators and logos for every coin and company. Each workspace up top keeps its own.",
-  "Your own arrangement of panels: a chart, its backtest, a watchlist and the order book, or whatever you work with. Drag any of them somewhere else.",
+  "Charts with TradingView’s built-in indicators, and logos for coins and companies. Each workspace up top keeps its own.",
   "Text along your lines, zones, alert lines you drag, and your favourite tools on a bar of their own.",
   "A whole market as a heatmap: the S&P 500, the NIFTY 500 or the top 150 coins, by sector, over a day, a week, a month, six months or a year. Here on a desk with a watchlist and the calendar.",
   "Write Pine Script, Python, Luau, JavaScript or TypeScript. Save, and the chart and its backtest beside it reload.",
@@ -65,7 +64,6 @@ const captions = [
   "Screen your watchlists and indices on price, change, volume, or any indicator or script. An index gets a card of its own, above its members. Keep a chart beside it.",
   "Build your own index, weighted by free float like NSE’s, give it an icon, and see its valuation, growth, margins and returns from a month to a year, member by member.",
   "Every month of every year at a glance, with a slider to pick the years.",
-  "Twelve themes and nine fonts, data providers, symbol logos and updates, all in one calm page.",
 ];
 // Each tabbed section (the tour, the agents): its own tabs, frames and caption.
 function tabbed(section, captions) {
