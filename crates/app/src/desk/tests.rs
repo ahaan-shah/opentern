@@ -1614,6 +1614,101 @@ mod agent {
         assert_eq!(d.app.desks.current, 0);
         assert_eq!(d.app.panics, 0);
     }
+
+    // ----------------------------------------------- issue #169, 6 and 12
+
+    /// "Layout 1" on two desks: deleting it on one leaves the other's alone.
+    #[test]
+    fn a_layout_of_the_same_name_on_another_desk_is_left_alone() {
+        let mut d = plain("desk-agent-layouts", &[Piece::Charts]);
+        let mine = d.app.desks.current;
+        d.app.switch_desk(0);
+        d.app.rename_layout("Layout 1");
+        let here = d.app.layout_id;
+        d.app.copy_layout();
+        d.app.switch_desk(mine);
+        d.app.save_as_layout(Some("Layout 1"));
+        let there = d.app.layout_id;
+        d.app.new_layout();
+        d.app.modal = None;
+        d.app.switch_desk(0);
+        settle(&mut d, 3);
+        let (went, t) = call(
+            &mut d,
+            "layouts",
+            json!({"action": "delete", "name": "Layout 1", "confirm": true}),
+        );
+        let left = |d: &Driver, id: i64| d.app.store.layout_json(id).unwrap().is_some();
+        assert!(left(&d, there), "the other desk's was deleted: {t}");
+        assert!(went && !left(&d, here), "{t}");
+        // Named, another desk's is neither deleted, renamed nor opened here.
+        for a in [
+            json!({"action": "delete", "name": "Layout 1", "confirm": true}),
+            json!({"action": "rename", "name": "Layout 1", "new_name": "Mixed up"}),
+            json!({"action": "open", "name": "Layout 1"}),
+        ] {
+            let (went, t) = call(&mut d, "layouts", a);
+            assert!(!went && t.contains("Mine"), "{t}");
+        }
+        assert!(left(&d, there) && d.app.layout_id != there);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A layout a workspace of another desk has open isn't deleted, also when
+    /// that desk wasn't shown in this run.
+    #[test]
+    fn a_layout_open_on_another_desk_isnt_deleted() {
+        let mut d = plain("desk-agent-layout-open", &[Piece::Charts]);
+        d.app.switch_desk(0);
+        d.app.rename_layout("Both");
+        let both = d.app.layout_id;
+        // (Opened on another desk by an agent, as it could until 0.4.1.)
+        d.app.switch_desk(1);
+        d.app.open_layout_here(both);
+        d.app.save_rows(true);
+        d.app.switch_desk(0);
+        d.app.copy_layout();
+        let mut d = again(&mut d);
+        assert_eq!(d.app.desks.current, 0);
+        let (went, t) = call(
+            &mut d,
+            "layouts",
+            json!({"action": "delete", "name": "Both", "confirm": true}),
+        );
+        assert!(!went, "{t}");
+        assert!(d.app.store.layout_json(both).unwrap().is_some());
+        d.app.switch_desk(1);
+        assert_eq!(d.app.layout_id, both, "its workspace still has it");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A deleted layout's number goes to the next one made: a workspace that
+    /// was closed on the old one doesn't come back onto the new one.
+    #[test]
+    fn a_closed_workspace_doesnt_save_over_a_newer_layout() {
+        let mut d = Driver::new("desk-agent-layout-reused");
+        d.app.save_layout_now();
+        d.app
+            .open_in_new_workspace(opentern_core::starter_watchlist().remove(1));
+        d.app.save_as_layout(Some("Old"));
+        let old = d.app.layout_id;
+        d.app.close_workspace(1);
+        let (went, t) = call(
+            &mut d,
+            "layouts",
+            json!({"action": "delete", "name": "Old", "confirm": true}),
+        );
+        assert!(went, "{t}");
+        d.app.save_as_layout(Some("New"));
+        assert_eq!(d.app.layout_id, old, "the same number");
+        let was = d.app.store.layout_json(old).unwrap();
+        d.app.reopen_workspace();
+        d.app.save_layout_now();
+        assert_eq!(d.app.store.layout_json(old).unwrap(), was, "New is as it was saved");
+        let names: Vec<_> = d.app.store.layouts().iter().map(|l| l.name.clone()).collect();
+        assert!(names.contains(&"New".to_string()) && !names.contains(&"Old".to_string()));
+        assert_eq!(d.app.panics, 0);
+    }
 }
 
 const STRAT: &str = "//@version=6\nstrategy(\"Glance\", overlay = true)\nif bar_index % 20 == 0\n    strategy.entry(\"L\", strategy.long)\nif bar_index % 20 == 10\n    strategy.close(\"L\")\nplot(close)\n";

@@ -231,6 +231,33 @@ fn it_saves_and_applies_templates() {
     );
 }
 
+/// A list replaced while an import still comes into it: the import ends, and
+/// the list has only the Screener's matches.
+#[test]
+fn replacing_a_list_ends_its_import() {
+    let mut d = start("use-replace-import");
+    ok(&mut d, "screener", json!({"action": "run"}));
+    let k = d.app.active_list;
+    let (id, name) = (d.app.watchlists[k].id, d.app.watchlists[k].name.clone());
+    let had = d.app.watchlists[k].items.len();
+    let long: Vec<String> = (0..400).map(|n| format!("NYSE:QZ{n}")).collect();
+    d.app.import_copied(id, &format!("NASDAQ:MSFT,{}", long.join(",")));
+    d.wait(|a| a.watchlists[k].items.len() > had);
+    assert!(d.app.importing_list());
+    ok(
+        &mut d,
+        "screener",
+        json!({"action": "to_watchlist", "name": name, "top": 2, "replace": true}),
+    );
+    for _ in 0..60 {
+        d.frame(vec![]);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(!d.app.importing_list(), "the import went on");
+    assert_eq!(d.app.watchlists[k].items.len(), 2);
+    assert_eq!(d.app.panics, 0);
+}
+
 #[test]
 fn it_saves_and_opens_layouts() {
     let mut d = start("use-layouts");

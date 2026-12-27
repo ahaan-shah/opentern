@@ -249,10 +249,29 @@ pub struct Desks {
     to_run: Vec<(u64, String)>,
 }
 
+/// Why a layout is still there.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum NotDeleted {
+    /// A workspace of that desk has it open.
+    OpenOn(String),
+    /// It couldn't be written (they've been told).
+    Failed,
+}
+
 impl Desks {
     /// How far the shown desk has faded in.
     pub(crate) fn faded_in(&self, ctx: &egui::Context) -> f32 {
         motion::appear(ctx, self.shown_at, 0.0, 0.25)
+    }
+
+    /// No desk has layout `id` any more. Whether one had.
+    fn forget_layout(&mut self, id: i64) -> bool {
+        let mut had = false;
+        for d in &mut self.list {
+            had |= d.layouts.contains(&id);
+            d.layouts.retain(|l| *l != id);
+        }
+        had
     }
 
     /// A desk other than the main one has this layout.
@@ -322,7 +341,7 @@ impl Desks {
         }
     }
 
-    fn now(&self) -> &Desk {
+    pub(crate) fn now(&self) -> &Desk {
         &self.list[self.current]
     }
 
@@ -407,10 +426,61 @@ impl App {
     /// A layout just made belongs to the desk it was made on.
     pub(crate) fn layout_made(&mut self, id: i64) {
         let k = self.desks.current;
+        // (A deleted one's number is used again: it's nobody else's now.)
+        let had = self.desks.forget_layout(id);
         if self.desks.list[k].id != MAIN {
             self.desks.list[k].layouts.push(id);
             self.save_desks();
+        } else if had {
+            self.save_desks();
         }
+    }
+
+    /// The desk a saved layout is on.
+    pub(crate) fn desk_of_layout(&self, id: i64) -> String {
+        let k = self.desks.list.iter().position(|d| d.layouts.contains(&id));
+        self.desks.list[k.unwrap_or(0)].title()
+    }
+
+    /// The desk with a workspace that has saved layout `id` open, whether or
+    /// not that desk was shown in this run.
+    fn layout_open_on(&mut self, id: i64) -> Option<String> {
+        if !self.workspaces_with(id).is_empty() {
+            return Some(self.desks.now().title());
+        }
+        for k in 0..self.desks.list.len() {
+            if k == self.desks.current {
+                continue;
+            }
+            let open = match self.window_with(k) {
+                Some(w) => self.with_desk(w, |a| !a.workspaces_with(id).is_empty()),
+                None => {
+                    let row = self.parked_row(k);
+                    row.is_some_and(|r| r.list.iter().any(|w| w.layout_id == id))
+                }
+            };
+            if open {
+                return Some(self.desks.list[k].title());
+            }
+        }
+        None
+    }
+
+    /// Deletes a saved layout, unless a workspace of any desk has it open.
+    pub(crate) fn delete_layout(&mut self, id: i64) -> Result<(), NotDeleted> {
+        if let Some(desk) = self.layout_open_on(id) {
+            return Err(NotDeleted::OpenOn(desk));
+        }
+        if let Err(e) = self.store.delete_layout(id) {
+            self.couldnt_save(e);
+            return Err(NotDeleted::Failed);
+        }
+        self.ws.layout_gone(id);
+        self.desks.layout_gone(id);
+        if self.desks.forget_layout(id) {
+            self.save_desks();
+        }
+        Ok(())
     }
 
     // -------------------------------------------------------- switching

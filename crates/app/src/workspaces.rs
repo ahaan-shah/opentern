@@ -206,6 +206,17 @@ impl Workspaces {
         self.list.get(self.current)?.work.as_ref()?.chat
     }
 
+    /// Layout `id` was deleted: the workspaces closed with it reopen with
+    /// their charts as Untitled ones.
+    pub(crate) fn layout_gone(&mut self, id: i64) {
+        self.last_layout = self.last_layout.filter(|l| *l != id);
+        for (_, w) in self.closed.iter_mut().filter(|(_, w)| w.layout_id == id) {
+            w.layout_id = UNTITLED;
+            w.layout_name = tr("Untitled").to_string();
+            w.clean = None;
+        }
+    }
+
     /// Every workspace, the closed ones too.
     pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Ws> {
         self.list.iter_mut().chain(self.closed.iter_mut().map(|(_, w)| w))

@@ -273,7 +273,20 @@ impl Desks {
     /// Every other desk's workspaces, as far as they were read.
     pub(crate) fn other_rows(&mut self) -> impl Iterator<Item = &mut crate::workspaces::Ws> {
         let away = self.windows.iter_mut().map(|w| &mut w.live.ws);
-        self.parked.values_mut().chain(away).flat_map(|w| w.list.iter_mut())
+        self.parked.values_mut().chain(away).flat_map(Workspaces::all_mut)
+    }
+
+    /// The other desks' closed workspaces let go of a deleted layout.
+    pub(super) fn layout_gone(&mut self, id: i64) {
+        let away = self.windows.iter_mut().map(|w| &mut w.live.ws);
+        self.parked.values_mut().chain(away).for_each(|w| w.layout_gone(id));
+    }
+
+    /// The names of the layouts that the desks in other windows show.
+    pub(crate) fn shown_layout_renamed(&mut self, id: i64, name: &str) {
+        for w in self.windows.iter_mut().filter(|w| w.live.layout_id == id) {
+            w.live.layout_name = name.to_string();
+        }
     }
 
     /// The workspaces of desk `k`, on screen in another window, and the
@@ -337,6 +350,11 @@ impl App {
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
         self.swap_desk(k);
         r.unwrap_or_else(|p| std::panic::resume_unwind(p))
+    }
+
+    /// The other window that has desk `k` on screen, for `with_desk`.
+    pub(super) fn window_with(&self, k: usize) -> Option<usize> {
+        self.desks.windows.iter().position(|w| w.shows(k))
     }
 
     fn swap_desk(&mut self, k: usize) {
