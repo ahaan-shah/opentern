@@ -2110,6 +2110,53 @@ mod agent {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// The user clicks another window, or goes to another workspace, while the
+    /// agent types into a file: it's never left half typed.
+    #[test]
+    fn a_file_isnt_left_half_typed() {
+        for (k, window) in [true, false].into_iter().enumerate() {
+            let mut d = plain(&format!("desk-agent-typing-{k}"), &[Piece::Charts]);
+            d.app.switch_desk(0);
+            if window {
+                d.app.open_desk_window(1);
+            } else {
+                // Another workspace, with a file of its own open.
+                let sym = opentern_core::starter_watchlist().remove(1);
+                d.app.open_in_new_workspace(sym);
+                std::fs::create_dir_all(d.app.scripts_dir()).unwrap();
+                std::fs::write(d.app.scripts_dir().join("m.md"), "m").unwrap();
+                d.app.open_in_editor("m.md");
+                d.app.switch_workspace(0);
+            }
+            settle(&mut d, 5);
+            d.app.agent_anim = true;
+            let path = d.app.scripts_dir().join("n.md");
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            d.app.typing_call(0, "t", "Write", &json!({"file_path": path}));
+            let whole = "a longer line of text\n".repeat(200);
+            std::fs::write(&path, &whole).unwrap();
+            d.app.typing_answer(0, "t", false);
+            settle(&mut d, 4);
+            assert!(d.app.typing.now.is_some());
+            assert!(d.app.editor.doc().unwrap().dirty(), "under way");
+            if window {
+                let who = d.app.with_window(0, |a| a.desks.who);
+                d.app.desks.front = who;
+                settle(&mut d, 400);
+            } else {
+                d.app.switch_workspace(1);
+                settle(&mut d, 5);
+                assert_eq!(d.app.editor.unsaved_aside(), 0);
+                d.app.switch_workspace(0);
+                settle(&mut d, 5);
+            }
+            assert!(d.app.typing.now.is_none(), "window: {window}");
+            let doc = d.app.editor.docs.iter().find(|x| x.key == "n.md").expect("its tab");
+            assert!(doc.text == whole && !doc.dirty(), "window: {window}");
+            assert_eq!(d.app.panics, 0);
+        }
+    }
+
     #[test]
     fn a_desks_name_is_its_own() {
         let mut d = plain("desk-agent-names", &[Piece::Charts]);

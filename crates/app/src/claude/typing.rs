@@ -590,6 +590,15 @@ impl App {
         }
     }
 
+    /// Its workspace's files are put away: they go as they are on disk, not
+    /// half typed.
+    pub(crate) fn typing_over(&mut self) {
+        if self.desks.who.is_none() {
+            self.typing.next.clear();
+            self.typing_finish();
+        }
+    }
+
     /// Ends the typing under way: the editor shows the file as it is on
     /// disk (as it was, when the agent's write didn't go through).
     pub(crate) fn typing_finish(&mut self) {

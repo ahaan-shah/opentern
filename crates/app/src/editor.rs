@@ -1155,6 +1155,7 @@ impl App {
     /// Opens these files, in this order, and puts the others aside: another
     /// workspace's (`work.rs`).
     pub(crate) fn show_files(&mut self, files: &[String], shown: Option<&str>) {
+        self.typing_over();
         let e = &mut self.editor;
         e.aside.append(&mut e.docs);
         (e.active, e.complete, e.renaming) = (0, None, None);

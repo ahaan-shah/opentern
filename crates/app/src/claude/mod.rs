@@ -1816,7 +1816,8 @@ impl App {
     /// Reads every running chat's events; answers the app's tool calls.
     pub(crate) fn poll_claude(&mut self) {
         self.poll_calls();
-        self.typing_tick();
+        // (It's only played in the main window, whichever was clicked since.)
+        self.in_window(None, App::typing_tick);
         if self.claude.clients.is_empty() {
             if self.claude.dirty {
                 self.claude_save();

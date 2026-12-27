@@ -961,6 +961,8 @@ never takes it off screen for a job.
   back and says so (`acts_here`); reads go ahead and say where they were done. The agent's
   own moves don't count. `desk` reaches a desk in another window, and what's folded or
   whole is only told of a desk that's on screen.
+- **Typing** plays in the main window only: `typing_tick` goes there whichever window is in front,
+  and a workspace that's left gets its file as it is on disk (`typing_over`).
 - **`editor` tool** (`editor/agent.rs`): list, open, switch and close the Editor's tabs.
   One with unsaved changes stays open until the call says `unsaved: save|discard`, which is
   only for what the user answered (with Autosave on, it's saved first, as the × does).

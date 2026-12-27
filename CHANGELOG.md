@@ -31,6 +31,7 @@
 - **A deleted layout can't come back over a new one** (issue #169): reopening a workspace closed with it could save its old charts over the layout made next.
 - **The agent says a desk is deleted only once it is** (issue #169).
 - **Asking the agent for a panel brings it to the front and keeps it there.** With Charts and the Editor in one group of tabs, it said the charts were open while the Editor stayed in front. Its own work no longer covers the charts, its chat or a maximized panel either.
+- **A file the agent is writing is never left half typed in its tab** when you click another window or go to another workspace meanwhile.
 - **The agent keeps to the desk you're talking about.** If you go to another desk while it works, it no longer changes the chart you went to, and with desks in several windows it stays in the one you wrote in.
 - **The layout menu lists your saved layout even when it's the only one** (issue #168). From a new, unsaved layout there was no way back to it.
 - **Earnings, dividend and split marks sit on the right candle** (issue #165): they could be a candle late on daily and longer charts of US stocks, missing on monthly ones, and the next earnings years too far ahead.
