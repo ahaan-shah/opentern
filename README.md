@@ -6,11 +6,12 @@
 
 **A fast, local-first market analysis terminal.**
 
-TradingView-style charts, TradingView's built-in indicators, Pine Script®-compatible
-scripting (plus Python, Luau, JavaScript and TypeScript), backtests with
-TradingView's Strategy Report, alerts, paper trading and a coding agent beside
-the chart. It's for analysis: it never places real orders. A native Rust app for Linux, macOS and Windows, with no account and no
-telemetry. Your data stays on your computer.
+TradingView-style charts, 100+ built-in indicators, Pine Script®-compatible
+scripting (plus Python, Luau, JavaScript and TypeScript), backtests with a
+Strategy Report and Strategy Lab, alerts, paper trading and a coding agent
+beside the chart. It's for analysis: it never places real orders. A native Rust
+app for Linux, macOS and Windows, with no account and no telemetry. Your data
+stays on your computer.
 
 [Website](https://ahaan-shah.github.io/opentern/) · [Install](#install) · [Features](#features) · [Scripting](#scripting) · [Your data](#your-data) · [Discussions](https://github.com/ahaan-shah/opentern/discussions)
 
