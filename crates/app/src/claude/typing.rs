@@ -1,6 +1,6 @@
 //! The agent writing in the Editor: when it writes or edits a file there (a
 //! script, a note, data), the file opens and the text types itself in at the
-//! agent's caret (its name in a pill beside it), the replaced lines lit red
+//! agent's caret (its model's name in a pill beside it), the replaced lines lit red
 //! for a moment first. Several files written at once play one after another.
 //!
 //! Claude Code streams its tool calls (`--include-partial-messages`), so its
@@ -15,6 +15,7 @@
 //! file can't be edited here; at the end the editor holds exactly what's on
 //! disk. Settings → General → "Agent animations" turns it off.
 
+use super::tag::Tag;
 use crate::app::App;
 use crate::editor::encoding;
 use crate::scripting::Lang;
@@ -49,7 +50,7 @@ pub struct Typing {
     pub file: String,
     /// The tool call writing it.
     tool: String,
-    pub agent: &'static str,
+    pub agent: Tag,
     /// The text before and after the part being written.
     prefix: String,
     suffix: String,
@@ -75,7 +76,7 @@ pub struct View {
     pub typed: (usize, usize),
     /// The text about to go (char range), lit red.
     pub doomed: Option<(usize, usize)>,
-    pub agent: &'static str,
+    pub agent: Tag,
 }
 
 impl Typing {
@@ -100,7 +101,7 @@ impl Typing {
                 caret: p,
                 typed: (p, p),
                 doomed: Some((p, p + n)),
-                agent: self.agent,
+                agent: self.agent.clone(),
             };
         }
         let k = self.shown as usize;
@@ -108,7 +109,7 @@ impl Typing {
             caret: p + k,
             typed: (p, p + k),
             doomed: None,
-            agent: self.agent,
+            agent: self.agent.clone(),
         }
     }
 
@@ -375,7 +376,7 @@ impl App {
         self.typing.next.push_back(Typing {
             file,
             tool: id.to_string(),
-            agent: self.claude.chat_agent(chat).name(),
+            agent: self.claude.tag(chat),
             prefix: old[..pre].to_string(),
             suffix: old[old.len() - suf..].to_string(),
             old: gone.to_string(),
@@ -471,7 +472,7 @@ impl App {
         if !self.typing_open(&file) {
             return;
         }
-        let agent = self.claude.chat_agent(chat).name();
+        let agent = self.claude.tag(chat);
         self.typing.now = Some(Typing {
             file,
             tool: id.to_string(),

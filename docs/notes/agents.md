@@ -768,6 +768,21 @@ General → "Agent animations" (`App::agent_anim`, store key
     edge, never on it (`cursor::tip`), and the name takes the first side
     that's clear of the place (`dot::beside`). The
     Editor's caret keeps its name tag, at the end of the line.
+  - **The name is the model's, without its version** (`claude/tag.rs`; the
+    maintainer, 28 Dec 2026): Opus, Terra, Gemini, Qwen. `Claude::tag(chat)`
+    gives it for the dot and the caret alike, with the agent apart from it:
+    the colours come from `Tag::agent`, never from the text. The model is what
+    the CLI says is answering (`Event::Answering`: Claude Code's
+    `message_start`, Codex's `model/rerouted`), else the session's
+    (`Chat::model_name`: `Init`, and `Event::Model` after an ACP agent
+    switched), else the one picked, else the agent's name. Each step and
+    drawing carries its own tag, so two chats at once keep theirs.
+    `short_name`: Claude and GPT go by the name after the family (a plain GPT
+    is "GPT", `gpt-5-codex` "Codex"), others by their family (`FAMILIES`, with
+    its makers' capitals), unknown ones by their first two words before any
+    version, size or date, 16 characters at most. Not translated. The panel,
+    the picker, Settings and the model menu keep the agent and the full name.
+    A helper Claude starts on another model shows the chat's own.
   - **Motion has to mean something** (the maintainer, 22 Dec 2026: not "just
     doing some motion randomly"). The cursor goes only to what changes, or to
     the button the user would press for it, and the change happens there as it
@@ -839,7 +854,7 @@ General → "Agent animations" (`App::agent_anim`, store key
   looked over at the call and at its answer (`look_over`: 400 files, text kept up to 64 KB;
   the user's own saves don't count, `State::mine`). Several files queue (4), and only
   the first 3,000 bytes of a change are typed.
-- Stills: `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
+- Stills (`agent:<agent>,agent-model:<model id>` before them names the model): `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
   `agent-type` (a made-up Write, then an Edit);
   `agent-use:<screener|columns|lab|walk|report|indices|overview|panel|side|paint|settings|hide|bars|alert|replay|remove>`
   for the rest.

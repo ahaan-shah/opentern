@@ -3669,7 +3669,7 @@ impl App {
                 ui.painter().add(egui::Shape::Vec(over));
                 if let (Some((r, eol)), Some(v)) = (agent_caret, &typing) {
                     let p = ui.painter().with_clip_rect(view);
-                    crate::chart::agent::pill_at(&p, t, pos2(eol + 14.0, r.center().y - 10.0), v.agent, 1.0);
+                    crate::chart::agent::pill_at(&p, t, pos2(eol + 14.0, r.center().y - 10.0), &v.agent, 1.0);
                     // Keep it in sight, clear of the gutter.
                     let near = Rect::from_min_max(
                         pos2(r.left() - gutter_w - 24.0, r.top() - row_h * 3.0),
@@ -6197,6 +6197,7 @@ mod tests {
         use serde_json::json;
         let mut d = editor_with("editor-agent-types", &[("a.txt", "one\n")]);
         d.app.agent_anim = true;
+        d.app.claude.set_chat(0, crate::claude::Agent::Codex, "gpt-6.1-terra");
         let root = d.app.scripts_dir();
         let big: String = (0..4000).map(|i| format!("{i},{}\n", i * 2)).collect();
         for (k, (tool, input, file, text)) in [
@@ -6233,8 +6234,8 @@ mod tests {
             assert_eq!(d.app.editor.doc().unwrap().key, file);
             frames(&mut d, 4);
             assert!(
-                d.all_texts().iter().any(|(t, _)| t.contains("Claude")),
-                "{file}: its name"
+                d.all_texts().iter().any(|(t, _)| t == "Terra"),
+                "{file}: its model's name"
             );
             frames(&mut d, 300);
             assert!(d.app.typing.now.is_none(), "{file}");

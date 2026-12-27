@@ -10,6 +10,7 @@
 
 use super::Chart;
 use super::draw::{Anchor, Drawing, Geo};
+use crate::claude::tag::Tag;
 use crate::motion;
 use crate::theme::{self, Theme};
 use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, vec2};
@@ -40,10 +41,10 @@ const SWEEP: f64 = 0.9;
 /// One chart's agent cursor and the drawings it has yet to draw.
 #[derive(Default)]
 pub struct Show {
-    /// The agent's name, beside its dot.
-    pub name: String,
-    /// Drawings waiting their turn (ids).
-    queue: VecDeque<u64>,
+    /// Whose dot it is: the name beside it, and its colours.
+    pub tag: Tag,
+    /// Drawings waiting their turn (ids), and who draws them.
+    queue: VecDeque<(u64, Tag)>,
     cur: Option<Cur>,
     /// Drawings just finished: (id, when), lit for a moment.
     fresh: Vec<(u64, f64)>,
@@ -118,10 +119,9 @@ fn ease(u: f64) -> f64 {
 }
 
 impl Show {
-    /// Queues drawings the agent `name` just added.
-    pub fn add(&mut self, name: &str, ids: impl IntoIterator<Item = u64>) {
-        self.name = name.to_string();
-        self.queue.extend(ids);
+    /// Queues drawings the agent `tag` just added.
+    pub fn add(&mut self, tag: &Tag, ids: impl IntoIterator<Item = u64>) {
+        self.queue.extend(ids.into_iter().map(|id| (id, tag.clone())));
         self.idle = None;
     }
 
@@ -158,7 +158,7 @@ impl Show {
 
     /// Whether a drawing has yet to be drawn (nobody has seen it).
     pub fn waits(&self, id: u64) -> bool {
-        self.queue.contains(&id)
+        self.queue.iter().any(|(q, _)| *q == id)
     }
 
     /// Scrolls the chart from one right edge to another.
@@ -202,7 +202,7 @@ impl Show {
     }
 
     pub fn stage(&self, d: &Drawing, now: f64) -> Stage {
-        if self.queue.contains(&d.id) {
+        if self.queue.iter().any(|(q, _)| *q == d.id) {
             return Stage::Hidden;
         }
         if let Some(c) = self.cur.as_ref().filter(|c| c.id == d.id) {
@@ -359,7 +359,7 @@ impl Show {
         }
         if chart.agent.cur.is_none() && !chart.agent.held {
             // The next one that's still there.
-            while let Some(id) = chart.agent.queue.pop_front() {
+            while let Some((id, tag)) = chart.agent.queue.pop_front() {
                 let Some(d) = chart.drawings.iter().find(|d| d.id == id) else {
                     continue;
                 };
@@ -369,6 +369,7 @@ impl Show {
                 let pan = pan_for(chart, &d.pts, plot_w);
                 let n = d.pts.len();
                 let s = &mut chart.agent;
+                s.tag = tag;
                 if s.at.is_none() && s.idle.is_none() {
                     s.shown = now;
                 }
@@ -422,7 +423,7 @@ impl Show {
         }
         let p = p.with_clip_rect(g.rect.expand(2.0));
         let dot = crate::claude::dot::Dot {
-            name: &self.name,
+            tag: &self.tag,
             at,
             trail: &self.trail,
             alpha,
@@ -477,12 +478,12 @@ pub(crate) fn pill_size(p: &Painter, name: &str) -> egui::Vec2 {
     text.size() + PILL_ROOM
 }
 
-/// A pill with the agent's name, its top left at `at` (its dot and the
-/// Editor's caret have it), in the agent's colour with a soft glow.
-pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, name: &str, alpha: f32) {
-    let fill = crate::claude::dot::ink(name, t);
-    let ink = crate::claude::dot::on_ink(name, t);
-    let gal = p.layout_no_wrap(name.to_string(), theme::medium(11.5), ink);
+/// A pill with the model's name, its top left at `at` (the agent's dot and
+/// the Editor's caret have it), in the agent's colour with a soft glow.
+pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, tag: &Tag, alpha: f32) {
+    let fill = tag.agent.accent(t);
+    let ink = tag.agent.on_accent(t);
+    let gal = p.layout_no_wrap(tag.name.clone(), theme::medium(11.5), ink);
     let size = gal.size() + PILL_ROOM;
     let r = Rect::from_min_size(at, size);
     let round = CornerRadius::same((size.y / 2.0) as u8);
