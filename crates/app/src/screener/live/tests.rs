@@ -430,13 +430,24 @@ fn the_order_holds_under_the_pointer() {
 /// some minutes (over the end of a 15-minute bar, started late in one), and
 /// end where a fresh run does.
 /// `cargo test -p opentern -- --ignored a_real_screen_stays_right --nocapture`
+/// `SCREEN_LIST=NSE:TCS,NSE:INFY` runs it on those instead, while they trade.
 #[test]
 #[ignore = "real services, several minutes"]
 fn a_real_screen_stays_right() {
     use crate::universe::Hot;
     use opentern_data::feeds::{HotKind, HotMarket};
     let hot = Universe::Hotlist(Hot((HotMarket::Crypto, HotKind::Volume)));
+    let picked: Vec<Item> = std::env::var("SCREEN_LIST")
+        .map(|l| l.split(',').map(|t| Item::Symbol(Symbol::bare(t.trim()))).collect())
+        .unwrap_or_default();
     let set = |d: &mut Driver, u: &Universe| {
+        if !picked.is_empty() && d.app.watchlists.iter().all(|l| l.id != 77) {
+            d.app.watchlists.push(crate::watchlists::Watchlist {
+                id: 77,
+                name: "Picked".into(),
+                items: picked.clone(),
+            });
+        }
         d.app.layout.tab = Some(Tab::Screener);
         d.app.layout.widget = None;
         d.app.screener.live.tried = true;
@@ -447,10 +458,15 @@ fn a_real_screen_stays_right() {
         d.app.run_screener();
         d.wait(|a| !a.screener.busy());
     };
-    for (n, u) in [("hot", hot), ("list", Universe::First)] {
+    let runs = match picked.is_empty() {
+        true => vec![("hot", hot), ("list", Universe::First)],
+        false => vec![("picked", Universe::Watchlist(77))],
+    };
+    for (n, u) in runs {
         let mut d = Driver::live(&format!("screen-real-{n}"));
         set(&mut d, &u);
         let rows = d.app.screener.rows.len();
+        assert!(picked.is_empty() || rows == picked.len(), "{rows} rows");
         let start = Instant::now();
         let quarter = 15 * 60_000;
         // Past the next quarter by two minutes, and four at the least.

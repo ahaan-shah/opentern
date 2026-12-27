@@ -1442,17 +1442,26 @@ fn delisted_pairs_find_where_the_coin_trades() {
 #[test]
 #[ignore]
 fn perpetuals_list_chart_stream_and_fund() {
-    use opentern_data::provider::{Live, Provider};
+    use opentern_data::provider::{Error, Live, Provider};
     let tf = opentern_core::Timeframe::parse("1m").unwrap();
     let day = opentern_core::Timeframe::parse("1D").unwrap();
     let binance = opentern_data::binance::Binance::perp();
     let bybit = opentern_data::bybit::Bybit::perp();
     let okx = opentern_data::okx::Okx::default();
-    let lists = [
-        ("binance", binance.perps().unwrap()),
-        ("bybit", bybit.perps().unwrap()),
-        ("okx", okx.perps().unwrap()),
+    let asked = [
+        ("BINANCE", binance.perps()),
+        ("BYBIT", bybit.perps()),
+        ("OKX", okx.perps()),
     ];
+    let mut lists = Vec::new();
+    for (name, list) in asked {
+        match list {
+            Err(Error::Offline) => println!("{name}: unreachable from this network, skipped"),
+            list => lists.push((name, list.unwrap())),
+        }
+    }
+    assert!(!lists.is_empty(), "none reachable");
+    let reached = |id: &str| lists.iter().any(|(n, _)| id.starts_with(n));
     for (name, list) in &lists {
         let btc = list.iter().find(|s| s.ticker() == "BTCUSDT.P").expect("BTC perpetual");
         println!(
@@ -1468,7 +1477,7 @@ fn perpetuals_list_chart_stream_and_fund() {
         (&bybit, "BYBIT:BTCUSDT.P"),
         (&okx, "OKX:BTCUSDT.P"),
     ];
-    for (p, id) in providers {
+    for (p, id) in providers.into_iter().filter(|(_, id)| reached(id)) {
         let sym = lists.iter().flat_map(|(_, l)| l).find(|s| s.id == id).unwrap().clone();
         let bars = p.latest(&sym, day, 400).unwrap();
         let last = bars.last().unwrap();
@@ -1498,6 +1507,9 @@ fn perpetuals_list_chart_stream_and_fund() {
         ("BYBIT", bybit.funding(&opentern_core::Symbol::bare("BYBIT:BTCUSDT.P"))),
         ("OKX", okx.funding(&opentern_core::Symbol::bare("OKX:BTCUSDT.P"))),
     ] {
+        if !reached(id) {
+            continue;
+        }
         let (rate, next) = f.unwrap();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -2287,7 +2299,13 @@ fn footprints_add_up_to_the_bars() {
         };
         let tick_size = if id.contains("ATOM") { 0.001 } else { 0.01 };
         let sym = Symbol { tick_size, ..s };
-        let mut bars = p.latest(&sym, tf, 30).unwrap();
+        let mut bars = match p.latest(&sym, tf, 30) {
+            Err(opentern_data::provider::Error::Offline) if picked.is_none() => {
+                println!("{one}: unreachable from this network, skipped");
+                continue;
+            }
+            bars => bars.unwrap(),
+        };
         bars = bars.split_off(bars.len().saturating_sub(30));
         let ms = tf.millis().unwrap();
         let dir = tempfile::tempdir().unwrap();
