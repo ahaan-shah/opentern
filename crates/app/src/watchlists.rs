@@ -812,6 +812,9 @@ impl App {
             let l = &mut self.watchlists[self.active_list];
             let items = std::mem::take(&mut l.items);
             let id = l.id;
+            // One still coming in ends there: nothing more goes in, and
+            // Ctrl+Z is the whole list's.
+            self.list_import.take_if(|i| i.list() == id);
             keep_undo(ui.ctx(), Undo::Cleared(id, items));
             // Its menu took the keys: back to the list, for Ctrl+Z.
             take_keys(ui.ctx());

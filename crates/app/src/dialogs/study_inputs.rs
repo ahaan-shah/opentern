@@ -380,7 +380,7 @@ pub(crate) fn time_input(
         .horizontal(|ui| {
             let day = draft_field(ui, id.with("date"), &day, 118.0, "YYYY-MM-DD");
             // A month to pick the day from, beside the typed date.
-            let picked = w::date_picker(ui, t, id.with("calendar"), current);
+            let picked = w::date_picker(ui, t, id.with("calendar"), current, tz);
             let time = draft_field(ui, id.with("time"), &clock, 80.0, "HH:MM");
             let day = match picked {
                 Some(d) => (d.to_string(), true),
