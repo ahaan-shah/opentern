@@ -810,7 +810,7 @@ type Shared = (std::sync::Arc<Vec<Bar>>, std::sync::Arc<Vec<bool>>);
 /// at 20:00, with their night.
 pub(crate) fn trading_day(m: opentern_core::calendar::Market, tz: &TimeZone, t: i64) -> i64 {
     use opentern_core::bartime;
-    let day = if m == opentern_core::calendar::Market::Forex {
+    let day = if m.opens_evening() {
         let d = bartime::forex_day(t);
         match bartime::date_of(d).weekday() {
             jiff::civil::Weekday::Saturday => d + 2,
@@ -2189,7 +2189,7 @@ impl Chart {
         use opentern_data::resample::{forex_date, to_utc_midnight};
         const DAY: i64 = 86_400_000;
         let intraday = self.tf.is_intraday();
-        let evening = opentern_core::calendar::Market::of(&self.symbol) == opentern_core::calendar::Market::Forex;
+        let evening = opentern_core::calendar::Market::of(&self.symbol).opens_evening();
         // Daily and longer bars are stamped at 00:00 UTC of their date.
         let date = |b: &Bar| match (intraday, evening) {
             (false, _) => b.time - b.time.rem_euclid(DAY),

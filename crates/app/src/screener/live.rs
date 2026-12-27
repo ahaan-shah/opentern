@@ -131,12 +131,13 @@ impl Screener {
 fn next_bar(tf: Timeframe, market: Market, tz: &jiff::tz::TimeZone, last: i64, now: i64) -> Option<i64> {
     let sessions = matches!(market, Market::Us | Market::India | Market::Exchange(_));
     // No other session ended since that bar did.
-    let end = bartime::close_in(tf, last, tz, market);
+    let end = bartime::bar_closes(tf, last, tz, market, false);
     let none_between = || calendar::last_close_in(market, end, now).is_none();
     if let Some(ms) = tf.millis().filter(|_| tf.is_intraday()) {
         let start = last + ms;
         if !sessions {
-            return (start <= now && now < start + ms).then_some(start);
+            // (After a daily break the next one starts late.)
+            return (start == end && start <= now && now < start + ms).then_some(start);
         }
         let (open, close) = bartime::session_on(market, bartime::local_day_in(market, now))?;
         return if last >= open {
@@ -180,7 +181,7 @@ impl Row {
         if sessions && bartime::session_on(self.market, day).is_some_and(|(open, _)| at < open) {
             return false;
         }
-        let end = bartime::close_in(tf, newest.time, &tz, self.market);
+        let end = crate::strategy::bar_end(&self.symbol, tf, newest.time, false);
         let daily = tf.unit == Unit::Day && tf.count == 1;
         if daily && self.market != Market::Crypto && prev.is_finite() && prev > 0.0 {
             let ours = if now < end { before.last() } else { Some(&newest) };

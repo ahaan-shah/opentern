@@ -6,8 +6,9 @@
 //! Muhurat trading, special Saturday sessions) are in `NSE_SPECIAL`: add
 //! each as the exchange announces it: Yahoo's bars skip some, and the app
 //! builds their bars from its quote while they run (`opentern_data::yahoo`).
-//! Forex trades Sunday 17:00 to Friday 17:00 New York time; crypto never
-//! closes.
+//! Forex trades Sunday 17:00 to Friday 17:00 New York time; futures keep
+//! their exchange's hours (`Pit`); crypto never closes. When a bar ends is
+//! worked out from all this in one place: `bartime::close_in`.
 
 use crate::{AssetKind, Symbol};
 use jiff::civil::{Date, Time, Weekday, date};
@@ -17,6 +18,8 @@ use jiff::tz::TimeZone;
 pub enum Market {
     Crypto,
     Forex,
+    /// CME Group's and ICE's futures, by what they trade.
+    Futures(Pit),
     /// NYSE, NASDAQ, AMEX: 09:30–16:00 New York.
     Us,
     /// NSE, BSE: 09:15–15:30 India.
@@ -26,6 +29,101 @@ pub enum Market {
     Exchange(Venue),
     /// Anything else: assumed open on weekdays.
     Other,
+}
+
+/// Futures by their trading hours (New York time). A trading day opens the
+/// evening before for most: Monday's on Sunday at 18:00. Checked in Dec 2026
+/// on 60 days of Yahoo's 5-minute bars.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Pit {
+    /// Stock indices, rates and currencies: 18:00 to 17:00.
+    Financial,
+    /// Metals and energy: the same, with their own holiday hours.
+    Commodity,
+    /// Grains and oilseeds: 20:00 to 08:45, then 09:30 to 14:20.
+    Grains,
+    /// Cattle and hogs: 09:30 to 14:05.
+    Livestock,
+    /// ICE's softs, each with its own hours.
+    Coffee,
+    Sugar,
+    Cocoa,
+    Cotton,
+    Juice,
+}
+
+impl Pit {
+    /// The contract's, from its exchange and ticker (`CBOT`, `ZC1!`; `ZCH2027`
+    /// too). CME's coins trade round the clock, weekends included (since
+    /// 2026), so they're crypto.
+    fn market(exchange: &str, ticker: &str) -> Option<Market> {
+        let root = ticker
+            .trim_end_matches('!')
+            .trim_end_matches(|c: char| c.is_ascii_digit());
+        // A dated contract's month letter.
+        let dated = !ticker.ends_with('!') && root.len() < ticker.len() && root.len() > 2;
+        let root = if dated { &root[..root.len() - 1] } else { root };
+        Some(Market::Futures(match (exchange, root) {
+            ("CME", "BTC" | "MBT" | "ETH" | "MET" | "SOL" | "MSL" | "XRP" | "MXP") => return Some(Market::Crypto),
+            ("CME", "LE" | "HE" | "GF") => Pit::Livestock,
+            ("CBOT", "ZC" | "ZW" | "ZS" | "ZM" | "ZL" | "ZO" | "ZR" | "KE") => Pit::Grains,
+            ("ICEUS", "KC") => Pit::Coffee,
+            ("ICEUS", "SB") => Pit::Sugar,
+            ("ICEUS", "CC") => Pit::Cocoa,
+            ("ICEUS", "CT") => Pit::Cotton,
+            ("ICEUS", "OJ") => Pit::Juice,
+            ("COMEX" | "NYMEX" | "ICEEUR", _) => Pit::Commodity,
+            ("CBOT" | "CME" | "CME_MINI" | "CBOT_MINI" | "ICEUS", _) => Pit::Financial,
+            _ => return None,
+        }))
+    }
+
+    /// Trading day `d`'s windows: (opens the evening before, open, close).
+    /// Holidays as CME publishes them (Dec 2026): shut on New Year's Day,
+    /// Good Friday and Christmas; on New York's other holidays the electronic
+    /// markets stop at midday and the farm products stay shut.
+    fn windows(self, d: Date) -> Vec<(bool, Hm, Hm)> {
+        if matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday) {
+            return Vec::new();
+        }
+        let electronic = matches!(self, Pit::Financial | Pit::Commodity);
+        let holiday = holiday(Market::Us, d);
+        if holiday.is_some_and(|n| !electronic || matches!(n, "New Year's Day" | "Good Friday" | "Christmas Day")) {
+            return Vec::new();
+        }
+        let early = us_early_closes(d.year()).contains(&d);
+        let friday = d.weekday() == Weekday::Friday;
+        let until = |usual: Hm| match self {
+            Pit::Financial if holiday.is_some() => (13, 0),
+            Pit::Financial if early => (13, 15),
+            Pit::Commodity if holiday.is_some() => {
+                if friday {
+                    (13, 0)
+                } else {
+                    (14, 30)
+                }
+            }
+            Pit::Commodity if early => {
+                if d.month() == 12 {
+                    (13, 45)
+                } else {
+                    (14, 45)
+                }
+            }
+            Pit::Grains | Pit::Livestock if early => (13, 5),
+            _ => usual,
+        };
+        match self {
+            Pit::Financial | Pit::Commodity => vec![(true, (18, 0), until((17, 0)))],
+            Pit::Grains => vec![(true, (20, 0), (8, 45)), (false, (9, 30), until((14, 20)))],
+            Pit::Livestock => vec![(false, (9, 30), until((14, 5)))],
+            Pit::Coffee => vec![(false, (4, 15), (13, 30))],
+            Pit::Sugar => vec![(false, (3, 30), (13, 0))],
+            Pit::Cocoa => vec![(false, (4, 45), (13, 30))],
+            Pit::Cotton => vec![(true, (21, 0), (14, 20))],
+            Pit::Juice => vec![(false, (8, 0), (14, 0))],
+        }
+    }
 }
 
 /// Stock exchanges whose indices Opentern lists (`crate::INDICES`).
@@ -169,7 +267,9 @@ impl Market {
         {
             return Market::Exchange(v);
         }
-        Market::of_id(&sym.id).unwrap_or_else(|| Market::from_parts(sym.exchange(), sym.kind))
+        Market::of_id(&sym.id)
+            .or_else(|| Pit::market(sym.exchange(), sym.ticker()))
+            .unwrap_or_else(|| Market::from_parts(sym.exchange(), sym.kind))
     }
 
     /// The listed indices (`crate::INDICES`) whose prefix doesn't say
@@ -192,6 +292,9 @@ impl Market {
 
     /// From an exchange prefix ("NASDAQ") and the asset kind.
     pub fn from_parts(exchange: &str, kind: AssetKind) -> Market {
+        if let Some(m) = Pit::market(exchange, "") {
+            return m;
+        }
         match exchange {
             "NASDAQ" | "NYSE" | "AMEX" | "SP" | "DJ" | "CBOE" => Market::Us,
             "XETR" => Market::Exchange(Venue::Frankfurt),
@@ -205,10 +308,6 @@ impl Market {
             // OANDA's CFDs, coins included, trade forex hours (Sunday to
             // Friday, New York).
             "FX" | "OANDA" => Market::Forex,
-            // Commodity futures trade nearly round the clock, Sunday evening
-            // to Friday evening New York, like forex.
-            // So do the stock index ones (E-minis).
-            "COMEX" | "NYMEX" | "CBOT" | "CME" | "CME_MINI" | "CBOT_MINI" | "ICEUS" | "ICEEUR" => Market::Forex,
             "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" => {
                 Market::Crypto
             }
@@ -222,9 +321,15 @@ impl Market {
         }
     }
 
+    /// Whether its trading day is counted from 17:00 New York the evening
+    /// before (Sunday evening is Monday's).
+    pub fn opens_evening(self) -> bool {
+        matches!(self, Market::Forex | Market::Futures(_))
+    }
+
     pub fn tz(self) -> TimeZone {
         let name = match self {
-            Market::Us | Market::Forex => "America/New_York",
+            Market::Us | Market::Forex | Market::Futures(_) => "America/New_York",
             Market::India => "Asia/Kolkata",
             Market::Exchange(v) => v.days().tz,
             Market::Crypto | Market::Other => "UTC",
@@ -685,6 +790,33 @@ pub fn session_times(m: Market, d: Date) -> Option<(i64, i64)> {
     session(m, d)
 }
 
+/// When the market trades on trading day `d` (UTC ms): one window, or more
+/// with a break between them (a lunch, the grains' morning). Forex's and most
+/// futures' begin the evening before. Empty on a day it's shut, and for
+/// markets without set hours (crypto).
+pub fn windows_on(m: Market, d: Date) -> Vec<(i64, i64)> {
+    let windows = match m {
+        Market::Futures(p) => p.windows(d),
+        Market::Forex if !matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday) => {
+            vec![(true, (17, 0), (17, 0))]
+        }
+        Market::Forex | Market::Crypto | Market::Other => Vec::new(),
+        Market::Us | Market::India | Market::Exchange(_) => {
+            let w = windows(m, d);
+            return if w.len() > 1 {
+                w
+            } else {
+                session(m, d).into_iter().collect()
+            };
+        }
+    };
+    let at = |(evening, open, close): (bool, Hm, Hm)| {
+        let from = if evening { d.yesterday().ok()? } else { d };
+        Some((local_ms(m, from, hm(open))?, local_ms(m, d, hm(close))?))
+    };
+    windows.into_iter().filter_map(at).collect()
+}
+
 /// When a daily-or-longer period really ends: the close of its last
 /// trading session, for markets with fixed hours (a stock's "D" bar ends
 /// at 16:00, not midnight). `start..end` is the calendar period; `None`
@@ -728,28 +860,21 @@ pub fn state(m: Market, t: i64) -> State {
                 State::Open
             }
         }
-        Market::Forex => {
-            // Sunday 17:00 → Friday 17:00 New York.
-            let mins = z.hour() as i32 * 60 + z.minute() as i32;
-            let closed = match z.weekday() {
-                Weekday::Saturday => true,
-                Weekday::Sunday => mins < 17 * 60,
-                Weekday::Friday => mins >= 17 * 60,
-                _ => false,
-            };
-            if !closed {
-                return State::Open;
-            }
+        Market::Forex | Market::Futures(_) => {
+            // Today's, or this evening's: the next trading day's.
             let mut d = z.date();
-            while d.weekday() != Weekday::Sunday {
+            for _ in 0..14 {
+                for (open, close) in windows_on(m, d) {
+                    if t < open {
+                        return State::Closed(Some(open));
+                    }
+                    if t < close {
+                        return State::Open;
+                    }
+                }
                 d = d.tomorrow().unwrap_or(d);
             }
-            let open = d
-                .to_datetime(Time::constant(17, 0, 0, 0))
-                .to_zoned(tz)
-                .ok()
-                .map(|z| z.timestamp().as_millisecond());
-            State::Closed(open)
+            State::Closed(None)
         }
         Market::Us | Market::India | Market::Exchange(_) => {
             let d = z.date();
@@ -948,6 +1073,8 @@ pub fn bar_day(m: Market, newest: i64, t: i64) -> i64 {
         Market::Crypto => Some(today * DAY),
         // (Back over the longest run of holidays.)
         Market::Us | Market::India | Market::Exchange(_) => (0..12).find_map(|back| session_started(m, t, back)),
+        // An evening is the next day's.
+        Market::Futures(_) => (-1..12).find_map(|back| session_started(m, t, back)),
         _ if state(m, t) != State::Open => None,
         // 1 January 1970 was a Thursday.
         _ => Some(
@@ -966,13 +1093,13 @@ pub fn bar_day(m: Market, newest: i64, t: i64) -> i64 {
 fn session_started(m: Market, t: i64, back: i64) -> Option<i64> {
     let z = jiff::Timestamp::from_millisecond(t).ok()?.to_zoned(m.tz());
     let d = z.date().checked_sub(jiff::Span::new().days(back)).ok()?;
-    let started = session(m, d).is_some_and(|(open, _)| t >= open);
+    let started = windows_on(m, d).first().is_some_and(|(open, _)| t >= *open);
     let day = d.to_zoned(jiff::tz::TimeZone::UTC).ok()?.timestamp().as_millisecond();
     started.then_some(day)
 }
 
 /// Four hours of US after-hours trading after each close.
-const AFTER_HOURS: i64 = 4 * 3_600_000;
+pub(crate) const AFTER_HOURS: i64 = 4 * 3_600_000;
 
 /// Whether `t` (ms) is in a US regular session (holidays and early closes
 /// counted): what a chart shows with EXT off.
@@ -993,8 +1120,11 @@ pub fn trading(m: Market, t: i64) -> bool {
 pub const MARGIN: i64 = 5 * 60_000;
 
 /// Whether `t` is in trading hours or within `MARGIN` of them.
+/// (Futures: half an hour after it. Their free prices are ten minutes late,
+/// and the settlement comes in then.)
 pub fn near_trading(m: Market, t: i64) -> bool {
-    trading(m, t) || trading(m, t + MARGIN) || trading(m, t - MARGIN)
+    let settling = || matches!(m, Market::Futures(_)) && (1..=6).any(|k| trading(m, t - k * MARGIN));
+    settling() || trading(m, t) || trading(m, t + MARGIN) || trading(m, t - MARGIN)
 }
 
 /// Whether trading ended for a while somewhere in `(from, to]`: a price
@@ -1396,6 +1526,55 @@ mod tests {
         );
         assert_eq!(state(Market::Forex, ms("2025-07-07T12:00:00Z")), State::Open);
         assert_eq!(state(Market::Crypto, ms("2025-07-05T12:00:00Z")), State::Open);
+    }
+
+    /// Futures keep their exchange's hours, not forex's: the daily break,
+    /// the grains' shorter day, the softs' mornings, holidays (issue #171).
+    #[test]
+    fn futures_keep_their_hours() {
+        let of = |id: &str| Market::of(&crate::Symbol::bare(id));
+        let shut = |id: &str, t: &str| match state(of(id), ms(t)) {
+            State::Open => None,
+            State::Closed(next) => Some(jiff::Timestamp::from_millisecond(next.unwrap()).unwrap().to_string()),
+        };
+        let closed = |id: &str, t: &str, opens: &str| assert_eq!(shut(id, t).as_deref(), Some(opens), "{id} {t}");
+        let open = |id: &str, t: &str| assert_eq!(shut(id, t), None, "{id} {t}");
+        let (es, gc, corn) = ("CME_MINI:ES1!", "COMEX:GC1!", "CBOT:ZC1!");
+        // New York is UTC-5 in winter. The daily break, 17:00 to 18:00.
+        open(es, "2026-12-22T21:59:00Z");
+        closed(es, "2026-12-22T22:00:00Z", "2026-12-22T23:00:00Z");
+        open(es, "2026-12-22T23:00:00Z");
+        // Friday 17:00 to Sunday 18:00, in summer time too.
+        closed(gc, "2026-12-18T22:00:00Z", "2026-12-20T23:00:00Z");
+        closed(gc, "2026-07-10T21:00:00Z", "2026-07-12T22:00:00Z");
+        // Christmas Eve is a Thursday: 13:15, metals 13:45, then Sunday.
+        open(es, "2026-12-24T18:14:00Z");
+        closed(es, "2026-12-24T18:15:00Z", "2026-12-27T23:00:00Z");
+        open(gc, "2026-12-24T18:44:00Z");
+        closed(gc, "2026-12-27T15:58:47Z", "2026-12-27T23:00:00Z");
+        // Thanksgiving stops at 13:00, and is back that evening.
+        closed(es, "2026-11-26T18:00:00Z", "2026-11-26T23:00:00Z");
+        closed(gc, "2026-11-26T19:30:00Z", "2026-11-26T23:00:00Z");
+        // New Year's Eve closes as usual and doesn't open again that week.
+        closed(es, "2026-12-31T22:00:00Z", "2027-01-03T23:00:00Z");
+        // Corn: 20:00 to 8:45, 9:30 to 14:20; Thanksgiving shut.
+        closed(corn, "2026-12-22T14:00:00Z", "2026-12-22T14:30:00Z");
+        closed(corn, "2026-12-22T19:20:00Z", "2026-12-23T01:00:00Z");
+        closed(corn, "2026-11-26T16:00:00Z", "2026-11-27T01:00:00Z");
+        closed("CME:LE1!", "2026-12-22T19:05:00Z", "2026-12-23T14:30:00Z");
+        closed("ICEUS:KC1!", "2026-12-22T18:30:00Z", "2026-12-23T09:15:00Z");
+        // Dated contracts, and CME's coins, which trade at weekends too.
+        assert_eq!(of("CBOT:ZCH2027"), of(corn));
+        assert_eq!(of("CBOT:ZN1!"), Market::Futures(Pit::Financial));
+        assert_eq!(of("CME:BTC1!"), Market::Crypto);
+        // A price of the evening is the next day's.
+        let d = |s: &str| ms(&format!("{s}T00:00:00Z"));
+        assert_eq!(bar_day(of(es), 0, ms("2026-12-21T23:30:00Z")), d("2026-12-22"));
+        assert_eq!(bar_day(of(es), 0, ms("2026-12-26T12:00:00Z")), d("2026-12-24"));
+        assert_eq!(bar_day(of(es), 0, ms("2026-12-27T23:30:00Z")), d("2026-12-28"));
+        // Free prices are late: asked for a while after the close too.
+        assert!(near_trading(of(corn), ms("2026-12-22T19:45:00Z")));
+        assert!(!near_trading(of(corn), ms("2026-12-22T20:00:00Z")));
     }
 
     #[test]

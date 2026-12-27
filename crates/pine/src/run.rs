@@ -699,7 +699,7 @@ impl G {
     /// Where a local day's intraday bars are counted from.
     fn anchor(&self, day: i64) -> i64 {
         let first = (self.day.0 == day).then_some(self.day.1);
-        if self.market == Market::Forex {
+        if self.market.opens_evening() {
             let open = opentern_core::bartime::forex_day_open(day);
             return if self.forex_grid { open } else { first.unwrap_or(open) };
         }
@@ -719,7 +719,7 @@ impl G {
 
 /// `G::day_key` for any context (`request.security`'s own).
 pub(crate) fn day_key(market: Market, tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone) -> i64 {
-    if market == Market::Forex && tf.is_intraday() {
+    if market.opens_evening() && tf.is_intraday() {
         opentern_core::bartime::forex_day(t)
     } else {
         session_day(market, tf, t, tz)

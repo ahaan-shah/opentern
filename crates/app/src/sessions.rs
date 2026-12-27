@@ -18,6 +18,7 @@ use egui::{Color32, Pos2, Sense, Stroke, Ui, pos2, vec2};
 use jiff::Timestamp;
 use jiff::civil::{Date, Time, Weekday};
 use jiff::tz::TimeZone;
+use opentern_core::bartime;
 use opentern_core::calendar::{self, Market, State};
 use opentern_series::builtins::{FX_SESSIONS, FxSession};
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -140,6 +141,19 @@ pub(crate) fn market_window(m: Market, now: i64) -> Option<(bool, (i64, i64), i6
             .ok()
             .map(|t| t.to_zoned(tz.clone()).date())
     };
+    if m.opens_evening() {
+        // The trading day under way or the next one, and its break if it
+        // has one (the grains' morning).
+        let window = |t: i64| {
+            let w = calendar::windows_on(m, bartime::date_of(bartime::forex_day(t)));
+            let end = w.iter().find(|(o, c)| (*o..*c).contains(&t))?.1;
+            Some(((w.first()?.0, w.last()?.1), end))
+        };
+        return match calendar::state(m, now) {
+            State::Open => window(now).map(|(hours, end)| (true, hours, end)),
+            State::Closed(at) => window(at?).and_then(|(hours, _)| Some((false, hours, at?))),
+        };
+    }
     match calendar::state(m, now) {
         State::Open => {
             let (o, c) = calendar::session_times(m, day(now)?)?;
@@ -682,6 +696,21 @@ mod tests {
         assert!(!open);
         assert_eq!(o, ms(2026, 12, 9, 9, 0, "Asia/Tokyo"));
         assert_eq!(next, ms(2026, 12, 9, 12, 30, "Asia/Tokyo"));
+        // Futures and pairs: a day from the evening before.
+        let es = Market::of(&opentern_core::Symbol::bare("CME_MINI:ES1!"));
+        let ny = |d: i8, h: i8| ms(2026, 12, d, h, 0, "America/New_York");
+        assert_eq!(
+            market_window(es, ny(9, 11)),
+            Some((true, (ny(8, 18), ny(9, 17)), ny(9, 17)))
+        );
+        assert_eq!(
+            market_window(es, ny(9, 17)),
+            Some((false, (ny(9, 18), ny(10, 17)), ny(9, 18)))
+        );
+        assert_eq!(
+            market_window(Market::Forex, ny(9, 11)),
+            Some((true, (ny(8, 17), ny(9, 17)), ny(9, 17)))
+        );
     }
 
     /// The Calendar's one picker ticks the forex sessions too: with them

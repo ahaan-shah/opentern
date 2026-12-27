@@ -997,6 +997,12 @@ impl App {
                 })
             })
             .collect();
+        // (Bricks have no end of their own.)
+        let end = c
+            .bars
+            .last()
+            .filter(|_| !c.style.kind.time_free())
+            .map(|b| crate::strategy::bar_end(&c.symbol, c.tf, b.time, c.shows_ext()));
         let studies: Vec<Value> = c
             .studies
             .iter()
@@ -1047,6 +1053,8 @@ impl App {
             "chart_type": c.style.kind.name(),
             "bars_loaded": c.bars.len(),
             "last_bars": last,
+            "last_bar_closes": end.map(super::control::iso),
+            "last_bar_finished": end.map(|e| c.replaying() || e <= jiff::Timestamp::now().as_millisecond()),
             "extended_hours": self.extended_json(&c.symbol),
             "studies": studies,
             "scripts_not_on_chart_because_of_errors": failing,

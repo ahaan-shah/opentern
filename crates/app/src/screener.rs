@@ -966,8 +966,7 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
     });
     // A stock's daily bar is done when its session closes, not at midnight.
     let now = jiff::Timestamp::now().as_millisecond();
-    let market = opentern_core::calendar::Market::of(symbol);
-    let forming = now < opentern_core::bartime::close_in(tf, last.time, &tz, market);
+    let forming = now < crate::strategy::bar_end(symbol, tf, last.time, false);
     let mut missing: Vec<Want> = Vec::new();
     for (k, job) in jobs.iter().enumerate().take(MAX_SCRIPTS) {
         let field = Field::Script(k as u8);
@@ -3182,7 +3181,7 @@ mod tests {
     /// Whether the last bar is done goes by its market's hours.
     #[test]
     fn a_stocks_daily_bar_is_done_when_its_session_closes() {
-        use opentern_core::{bartime::close_in, calendar::Market};
+        use crate::strategy::bar_end;
         let day = |d: &str| {
             let d: jiff::civil::Date = d.parse().unwrap();
             d.to_zoned(jiff::tz::TimeZone::UTC)
@@ -3191,10 +3190,9 @@ mod tests {
                 .as_millisecond()
         };
         let (d, tcs) = (Timeframe::parse("1D").unwrap(), sym("NSE:TCS", AssetKind::Stock));
-        let tz = jiff::tz::TimeZone::get(&tcs.timezone).unwrap();
         // Friday 18 Dec 2026: 15:30 in India is 10:00 UTC.
         let friday = day("2026-12-18");
-        assert_eq!(close_in(d, friday, &tz, Market::of(&tcs)), friday + 10 * 3_600_000);
+        assert_eq!(bar_end(&tcs, d, friday, false), friday + 10 * 3_600_000);
         // A month still under way isn't done.
         let this_month = jiff::Timestamp::now()
             .to_zoned(jiff::tz::TimeZone::UTC)

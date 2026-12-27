@@ -6,7 +6,8 @@
 use crate::app::{App, stream_frame};
 use crate::chart::style::SeriesKind;
 use crate::i18n::nt;
-use opentern_core::bartime::{close_in, market_of};
+use opentern_core::bartime::bar_closes;
+use opentern_core::calendar::Market;
 use opentern_core::{Bar, Symbol, Timeframe};
 use opentern_data::footprint::{self, Ask, Footprints, Shot, State};
 use opentern_pine::{NoPrints, PineStudy, PrintKey};
@@ -50,10 +51,10 @@ impl App {
     /// The bars from index `left` on, each with its end.
     fn bars_from(&self, left: usize, to: usize) -> Vec<(Bar, i64)> {
         let c = &self.chart;
-        let market = market_of(c.symbol.exchange(), crate::pine_host::kind_name(c.symbol.kind));
+        let market = Market::of(&c.symbol);
         let bars = c.bars.get(left..to.min(c.bars.len())).unwrap_or(&[]);
         bars.iter()
-            .map(|b| (*b, close_in(c.tf, b.time, &c.sym_tz, market)))
+            .map(|b| (*b, bar_closes(c.tf, b.time, &c.sym_tz, market, c.shows_ext())))
             .collect()
     }
 

@@ -30,6 +30,8 @@
 - **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
 
 ### Fixed
+- **The countdown stops when the candle does** (issue #171). A week on ES showed 8 hours to go on Sunday with the market shut since Thursday. It now runs to the last moment the candle can change: the close, an early close, the last day before a holiday, or the end of extended hours. After that there is none until the next candle. Months have a countdown too. Thanks to JakeHPark.
+- **Futures have their own trading hours** (issue #171): the daily break, holidays and early closes, and the shorter days of grains, livestock and softs. The market dot said open through all of them.
 - **Side panels open and close smoothly**, and so do the bottom panel, the Editor's file list and folded panels on your own desks. Notes and chats beside them no longer stutter or jump, and a note stays at the words you were reading.
 - **Only the chat under your pointer is highlighted** in the agent's Chats list. The open chat and the last one you passed stayed lit, with broken corners.
 - **The agent no longer mixes up layouts with the same name on two desks** (issue #169). Asked to delete, rename or open "Layout 1", it could take the one of another desk. A layout that a workspace on any desk has open can't be deleted now, from the menu either.

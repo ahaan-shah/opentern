@@ -313,9 +313,8 @@ fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool
             let (tz, kind) = match market {
                 Market::Other => (g.tz.clone(), g.env.kind.as_str()),
                 Market::Crypto => (market.tz(), "crypto"),
-                // Pairs (FX, OANDA), or the futures that trade forex hours.
-                Market::Forex if matches!(prefix, "FX" | "OANDA") => (market.tz(), "forex"),
-                Market::Forex => (market.tz(), "futures"),
+                Market::Forex => (market.tz(), "forex"),
+                Market::Futures(_) => (market.tz(), "futures"),
                 _ => (market.tz(), "stock"),
             };
             let env = Env {
