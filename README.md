@@ -22,10 +22,9 @@ telemetry. Your data stays on your computer.
 
 ## Features
 
-**Laid out like TradingView.** Drawing tools on the left, symbol and interval in
+**Easy to find your way around.** Drawing tools on the left, symbol and interval in
 the top bar, widgets on the right, and the Editor, Strategy Report and
-Paper Trading along the bottom. Traders already know where everything is. It just
-opens faster and asks your computer for less.
+Paper Trading along the bottom. It opens in a blink and asks little of your computer.
 
 <img src="site/media/desk-builder.webp" alt="Building a desk: the agent held over the left side, with the charts, a watchlist and the Editor already on it" width="900">
 
