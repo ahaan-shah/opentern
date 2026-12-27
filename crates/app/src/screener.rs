@@ -3362,10 +3362,22 @@ mod tests {
         d.wait(|a| a.screener.pending == 0);
         let sc = &d.app.screener;
         assert!(sc.rows.len() > 2);
-        let eth: Vec<f64> = sc.rows.iter().map(|r| r.get(Field::Script(0))).collect();
+        let row = |id: &str| sc.rows.iter().find(|r| r.symbol.id == id).unwrap();
+        let eth = row("BINANCE:ETHUSDT").bars.clone().unwrap();
         for r in &sc.rows {
             assert!(r.error.is_none(), "{:?}", r.error);
-            assert!(r.get(Field::Script(0)).is_finite() && r.get(Field::Script(0)) == eth[0]);
+            // A day that's still going reads ETH's price so far; one that's over
+            // (India's ends first) reads ETH's last day finished by then.
+            let last = r.bars.as_ref().unwrap().last().unwrap().time;
+            let end = crate::strategy::bar_end(&r.symbol, Timeframe::parse("1D").unwrap(), last, false);
+            let want = eth.iter().rfind(|b| r.forming || b.time + 86_400_000 <= end).unwrap();
+            assert_eq!(
+                r.get(Field::Script(0)),
+                want.close,
+                "{}, forming: {}",
+                r.symbol.id,
+                r.forming
+            );
             assert!(r.get(Field::Script(1)).is_finite(), "{}: 200 weeks", r.symbol.id);
         }
         assert!(sc.extra.held.is_empty());
