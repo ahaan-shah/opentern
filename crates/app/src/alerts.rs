@@ -121,7 +121,9 @@ pub struct Alerts {
     pub list: Vec<(Alert, Watch)>,
     pub log: Vec<Fired>,
     /// Last values fed per alert and symbol (only new values are fed).
-    fed: HashMap<(i64, String), (f64, f64, i64)>,
+    fed: HashMap<(i64, String), (f64, f64, i64, bool)>,
+    /// When the next bar an alert waits for has settled (ms).
+    next_close: Option<i64>,
     /// A watchlist alert's memory for each of its symbols (the list's own
     /// `Watch` is for single-symbol alerts).
     subs: HashMap<(i64, String), Watch>,
@@ -593,6 +595,7 @@ impl Alerts {
             list,
             log,
             fed: HashMap::new(),
+            next_close: None,
             subs: HashMap::new(),
             seen: HashMap::new(),
             since: HashMap::new(),
@@ -784,6 +787,8 @@ impl Alerts {
         let now = now_ms();
         let mut fire: Vec<Hit> = Vec::new();
         let mut expired = Vec::new();
+        // When bars waited for settle: worth a look then, with no price in.
+        let mut closes: Vec<i64> = Vec::new();
         for i in 0..self.list.len() {
             let a = &self.list[i].0;
             if !a.active || (prices && !a.condition.on_price()) {
@@ -810,8 +815,8 @@ impl Alerts {
                 let key = (id, symbol.clone().unwrap_or_default());
                 match p {
                     Probe::Nothing => {}
-                    Probe::Script(raised, forming) => {
-                        let a = &self.list[i].0;
+                    Probe::Script(raised, on) => {
+                        let (forming, a) = (on.time, &self.list[i].0);
                         let Condition::Script { title, .. } = &a.condition else {
                             continue;
                         };
@@ -821,14 +826,23 @@ impl Alerts {
                         // the script runs over it again with more to go by (a
                         // feed that came in, older bars): what bars that were
                         // over say then is no news.
-                        let since = self.since.insert(key.clone(), forming);
+                        // One that waits for closes has the newest bar once it
+                        // has settled, and then not again: the closing print
+                        // can still change what the script says of it.
+                        let settled = close_only && now >= on.settles;
+                        let waits = now >= on.ends && !settled;
+                        if close_only && !settled {
+                            closes.push(on.settles);
+                        }
+                        let since = self.since.insert(key.clone(), forming + i64::from(settled));
                         let seen = self.seen.entry(key).or_default();
                         for r in raised {
                             let wanted = match title {
                                 Some(t) => &r.title == t,
                                 None => r.title.is_empty(),
                             };
-                            if !wanted || (close_only && !r.closed.unwrap_or(r.at < forming)) {
+                            let over = r.closed.unwrap_or(r.at < forming || settled) && (r.at < forming || !waits);
+                            if !wanted || (close_only && !over) {
                                 continue;
                             }
                             if seen.insert((r.time, r.message.clone())) && since.is_some_and(|s| r.at >= s) {
@@ -841,16 +855,21 @@ impl Alerts {
                         }
                     }
                     Probe::Values(v, l, b) => {
-                        if self.fed.get(&key) == Some(&(v, l, b)) {
+                        let closed = now >= b.settles;
+                        if !closed && self.list[i].0.freq == Freq::OncePerBarClose {
+                            closes.push(b.settles);
+                        }
+                        let b = b.time;
+                        if self.fed.get(&key) == Some(&(v, l, b, closed)) {
                             continue;
                         }
-                        self.fed.insert(key.clone(), (v, l, b));
+                        self.fed.insert(key.clone(), (v, l, b, closed));
                         let (a, w) = &mut self.list[i];
                         let w = match symbol {
                             None => w,
                             Some(_) => self.subs.entry(key).or_default(),
                         };
-                        if w.feed(a, v, l, now, b) {
+                        if w.feed(a, v, l, now, b, closed) {
                             fire.push(Hit {
                                 i,
                                 message: String::new(),
@@ -865,6 +884,9 @@ impl Alerts {
             let mut a = self.list[i].0.clone();
             a.active = false;
             let _ = self.save(store, a);
+        }
+        if !prices {
+            self.next_close = closes.into_iter().min();
         }
         // An "only once" watchlist alert stops at its first symbol.
         let mut once = HashSet::new();
@@ -1439,6 +1461,9 @@ impl App {
         {
             (price, b) = x;
         }
+        let c = &self.chart;
+        let on_bar = |time| crate::watcher::OnBar::of(&c.symbol, c.tf, time, c.shows_ext());
+        let b = on_bar(b);
         match &a.condition {
             Condition::Price { value, .. } => Probe::Values(price, *value, b),
             Condition::Line { drawing, .. } => {
@@ -1486,7 +1511,7 @@ impl App {
                     .iter()
                     .find(|s| s.uid == *uid)
                     .and_then(|s| crate::watcher::script_alerts(&s.inst))
-                    .map_or(Probe::Nothing, |l| Probe::Script(l, forming))
+                    .map_or(Probe::Nothing, |l| Probe::Script(l, on_bar(forming)))
             }
         }
     }
@@ -1571,6 +1596,11 @@ impl App {
                 Some(p) => p,
                 None => w.probe(a, now),
             });
+        // A market that shut brings no price to wake up for.
+        if let Some(at) = self.alerts.next_close {
+            let wait = std::time::Duration::from_millis((at - now).max(0) as u64 + 50);
+            self.egui_ctx.request_repaint_after(wait);
+        }
         for h in fire {
             self.fire_alert(h.i, h.message, h.symbol);
         }
@@ -2161,8 +2191,9 @@ mod tests {
         let mut d = crate::drive::Driver::new("alert-snooze");
         d.app.save_alert(above(100.0));
         let look = |d: &mut crate::drive::Driver, price: f64| {
-            let see =
-                |_: &Alert, _: &mut crate::watcher::Watcher, now| crate::watcher::Probe::Values(price, 100.0, now);
+            let see = |_: &Alert, _: &mut crate::watcher::Watcher, now| {
+                crate::watcher::Probe::Values(price, 100.0, crate::watcher::OnBar::open(now))
+            };
             d.app.alerts.evaluate(&mut d.app.store, see).len()
         };
         assert_eq!((look(&mut d, 90.0), look(&mut d, 110.0)), (0, 1));
@@ -2383,7 +2414,9 @@ mod tests {
         let bar = 3_600_000;
         let mut fired = 0;
         for price in [11.0, 11.5, 12.0, 12.5] {
-            for h in alerts.evaluate(&mut store, |_, _, _| crate::watcher::Probe::Values(price, 10.0, bar)) {
+            for h in alerts.evaluate(&mut store, |_, _, _| {
+                crate::watcher::Probe::Values(price, 10.0, crate::watcher::OnBar::open(bar))
+            }) {
                 alerts.fire(&mut store, h.i, price, None, h.message, None);
                 fired += 1;
             }
@@ -2397,7 +2430,7 @@ mod tests {
     /// used to fire them all.
     #[test]
     fn a_script_run_again_over_history_fires_only_what_is_new() {
-        use crate::watcher::{Probe, Raised};
+        use crate::watcher::{OnBar, Probe, Raised};
         let dir = std::env::temp_dir().join(format!("opentern-alerts-again-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut store = opentern_core::Store::open(&dir).unwrap();
@@ -2429,7 +2462,7 @@ mod tests {
         };
         let mut fires = |list: &[(i64, i64, bool)], forming: i64| -> Vec<usize> {
             alerts
-                .evaluate(&mut store, |_, _, _| Probe::Script(raised(list), forming))
+                .evaluate(&mut store, |_, _, _| Probe::Script(raised(list), OnBar::open(forming)))
                 .iter()
                 .map(|h| h.i)
                 .collect()
@@ -2447,6 +2480,69 @@ mod tests {
         // only when it's over is it news for that one.
         assert_eq!(fires(&[(7, 11, false)], 11), [0]);
         assert_eq!(fires(&[(7, 12, true)], 12), [1]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "Once per bar close" fires once the market has shut on the bar, with
+    /// no next one in, and not again when its close is corrected or the next
+    /// bar comes (issue #171).
+    #[test]
+    fn a_close_fires_when_the_market_shuts() {
+        use crate::watcher::{OnBar, Probe, Raised};
+        let dir = std::env::temp_dir().join(format!("opentern-alerts-close-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = opentern_core::Store::open(&dir).unwrap();
+        let mut alerts = Alerts::load(&store, dir.join("scripts"));
+        let alert = |condition| Alert {
+            symbol: "TEST:X".into(),
+            tf: "1D".into(),
+            condition,
+            freq: Freq::OncePerBarClose,
+            ..Alert::default()
+        };
+        let op = opentern_engine::alerts::Op::GreaterThan;
+        let _ = alerts.save(&mut store, alert(Condition::Price { op, value: 10.0 }));
+        let script = Condition::Script {
+            uid: 1,
+            study: "S".into(),
+            title: None,
+        };
+        let _ = alerts.save(&mut store, alert(script));
+        let now = now_ms();
+        let open = OnBar {
+            time: 5,
+            ends: now + 60_000,
+            settles: now + 120_000,
+        };
+        let shut = OnBar { ends: now - 1, ..open };
+        let settled = OnBar {
+            settles: now - 1,
+            ..shut
+        };
+        // The price, and the script's message with it, on the newest bar.
+        let mut look = |price: f64, bar: OnBar| -> (Vec<usize>, Option<i64>) {
+            let hits = alerts.evaluate(&mut store, |a, _, _| match a.condition {
+                Condition::Price { value, .. } => Probe::Values(price, value, bar),
+                _ => {
+                    let said = Raised {
+                        time: bar.time,
+                        at: bar.time,
+                        closed: Some(bar.ends < now),
+                        message: format!("at {price}"),
+                        title: String::new(),
+                    };
+                    Probe::Script(vec![said], bar)
+                }
+            });
+            (hits.iter().map(|h| h.i).collect(), alerts.next_close)
+        };
+        assert_eq!(look(11.0, open), (vec![], Some(open.settles)));
+        assert_eq!(look(11.0, shut).0, [0; 0], "its closing print isn't in");
+        assert_eq!(look(11.5, settled), (vec![0, 1], None), "both, once");
+        assert_eq!(look(11.6, settled).0, [0; 0], "a correction is no news");
+        let next = OnBar { time: 6, ..open };
+        assert_eq!(look(12.0, next).0, [0; 0], "nor is the next bar");
+        assert_eq!(look(12.0, OnBar { time: 6, ..settled }).0, [0, 1]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2649,7 +2745,7 @@ mod tests {
             });
         }
         let mut sees = |k: usize| match w.probe(&list[k], now) {
-            crate::watcher::Probe::Values(price, _, bar) => (price, bar),
+            crate::watcher::Probe::Values(price, _, bar) => (price, bar.time),
             _ => panic!("nothing seen"),
         };
         assert_eq!(sees(0), (100.0, close), "not traded tonight");
@@ -2663,7 +2759,7 @@ mod tests {
             }),
         });
         let mut sees = |k: usize| match w.probe(&list[k], now) {
-            crate::watcher::Probe::Values(price, _, bar) => (price, bar),
+            crate::watcher::Probe::Values(price, _, bar) => (price, bar.time),
             _ => panic!("nothing seen"),
         };
         assert_eq!(sees(0), (104.0, now));

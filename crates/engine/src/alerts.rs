@@ -404,14 +404,18 @@ pub struct Watch {
     last_in_bucket: Option<(f64, f64)>,
     prev_close: Option<(f64, f64)>,
     fired_bucket: Option<i64>,
+    /// The bar already taken as closed, before the next one came.
+    closed_bucket: Option<i64>,
     last_fire: Option<i64>,
 }
 
 impl Watch {
     /// Feeds the current (value, level) at time `now`, in bar `bucket`
-    /// (the open time of the alert's interval bar). Returns whether the
-    /// alert fires. Turning a fired `Once` alert off is the caller's job.
-    pub fn feed(&mut self, a: &Alert, value: f64, level: f64, now: i64, bucket: i64) -> bool {
+    /// (the open time of the alert's interval bar). `closed`: that bar is
+    /// over (its market has shut on it, or nothing traded since). Returns
+    /// whether the alert fires. Turning a fired `Once` alert off is the
+    /// caller's job.
+    pub fn feed(&mut self, a: &Alert, value: f64, level: f64, now: i64, bucket: i64, closed: bool) -> bool {
         if !a.active || a.expired(now) {
             return false;
         }
@@ -421,12 +425,19 @@ impl Watch {
         let cur = (value, level);
         let mut fire = false;
         if a.freq == Freq::OncePerBarClose {
-            // A new bar: the previous one closed on its last values.
+            // A new bar: the previous one closed on its last values, and
+            // was news then unless it had been before.
             if bucket != self.bucket
-                && let Some(closed) = self.last_in_bucket
+                && let Some(last) = self.last_in_bucket
             {
-                fire = op.test(self.prev_close, closed);
-                self.prev_close = Some(closed);
+                fire = self.closed_bucket != Some(self.bucket) && op.test(self.prev_close, last);
+                self.prev_close = Some(last);
+            }
+            if closed && self.closed_bucket != Some(bucket) {
+                // (One that was over at the first look is history.)
+                fire |= self.prev.is_some() && op.test(self.prev_close, cur);
+                self.prev_close = Some(cur);
+                self.closed_bucket = Some(bucket);
             }
         } else {
             let hit = op.test(self.prev, cur);
@@ -488,7 +499,7 @@ mod tests {
         let mut w = Watch::default();
         let fires: Vec<bool> = [(11.0, 0, 0), (12.0, 1, 0), (13.0, 2, 60), (9.0, 3, 120), (14.0, 4, 120)]
             .iter()
-            .map(|&(v, t, b)| w.feed(&a, v, 10.0, t, b))
+            .map(|&(v, t, b)| w.feed(&a, v, 10.0, t, b, false))
             .collect();
         assert_eq!(fires, vec![true, false, true, false, true]);
     }
@@ -503,23 +514,55 @@ mod tests {
         let fires: Vec<bool> = ticks
             .iter()
             .enumerate()
-            .map(|(i, &(v, b))| w.feed(&a, v, 10.0, i as i64, b))
+            .map(|(i, &(v, b))| w.feed(&a, v, 10.0, i as i64, b, false))
             .collect();
         assert_eq!(fires, vec![false, false, false, false, false, true]);
+    }
+
+    /// Friday's close is news on Friday, not when Monday's bar comes, and
+    /// only once (issue #171).
+    #[test]
+    fn a_bar_its_market_closed_on_fires_then() {
+        let a = price_alert(Op::CrossingUp, Freq::OncePerBarClose, 10.0);
+        let mut w = Watch::default();
+        // (price, bar, over): Friday (60) closes at 11, and at 11.2 after
+        // the auction; Monday (120) dips under and is back up at its close.
+        let looks = [
+            (9.0, 0, false, false),
+            (11.0, 60, false, false),
+            (11.0, 60, true, true),
+            (11.2, 60, true, false),
+            (9.5, 120, false, false),
+            (12.0, 120, false, false),
+            (12.0, 120, true, false),
+            (9.0, 180, true, false),
+            (11.0, 240, false, false),
+            (11.0, 300, false, true),
+        ];
+        for (i, (v, bar, over, fires)) in looks.into_iter().enumerate() {
+            assert_eq!(w.feed(&a, v, 10.0, i as i64, bar, over), fires, "look {i}");
+        }
+        // Over before the first look: history, whatever it says.
+        let above = price_alert(Op::GreaterThan, Freq::OncePerBarClose, 10.0);
+        let mut w = Watch::default();
+        assert!(!w.feed(&above, 11.0, 10.0, 0, 60, true));
+        assert!(!w.feed(&above, 11.0, 10.0, 1, 60, true));
+        assert!(!w.feed(&above, 11.0, 10.0, 2, 120, false));
+        assert!(w.feed(&above, 11.0, 10.0, 3, 120, true));
     }
 
     #[test]
     fn every_time_is_throttled_and_expiry_and_pause_stop_it() {
         let mut a = price_alert(Op::GreaterThan, Freq::EveryTime, 10.0);
         let mut w = Watch::default();
-        assert!(w.feed(&a, 11.0, 10.0, 0, 0));
-        assert!(!w.feed(&a, 11.0, 10.0, 500, 0));
-        assert!(w.feed(&a, 11.0, 10.0, 1500, 0));
+        assert!(w.feed(&a, 11.0, 10.0, 0, 0, false));
+        assert!(!w.feed(&a, 11.0, 10.0, 500, 0, false));
+        assert!(w.feed(&a, 11.0, 10.0, 1500, 0, false));
         a.expires = Some(2000);
-        assert!(!w.feed(&a, 11.0, 10.0, 3000, 0));
+        assert!(!w.feed(&a, 11.0, 10.0, 3000, 0, false));
         a.expires = None;
         a.active = false;
-        assert!(!w.feed(&a, 11.0, 10.0, 5000, 0));
+        assert!(!w.feed(&a, 11.0, 10.0, 5000, 0, false));
     }
 
     #[test]
@@ -598,9 +641,9 @@ mod tests {
             ..Alert::default()
         };
         let mut w = Watch::default();
-        assert!(w.feed(&a, 6.0, 5.0, 0, 0));
-        assert!(!w.feed(&a, 7.0, 5.0, 1, 0));
-        assert!(w.feed(&a, 6.5, 5.0, 2, 60));
+        assert!(w.feed(&a, 6.0, 5.0, 0, 0, false));
+        assert!(!w.feed(&a, 7.0, 5.0, 1, 0, false));
+        assert!(w.feed(&a, 6.5, 5.0, 2, 60, false));
     }
 
     #[test]

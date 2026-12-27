@@ -143,6 +143,17 @@ pub(crate) fn bar_end(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i64 
     end
 }
 
+/// When an alert that waits for the close takes the bar stamped `t` as closed
+/// if no newer one has come: its end, a minute for the closing print, and as
+/// long as the symbol's prices are late. (A daily bar with extended hours
+/// asked for goes on until those end.)
+pub(crate) fn settles_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i64 {
+    const PRINT: i64 = 60_000;
+    let late = opentern_data::hub::delayed_minutes(symbol).unwrap_or(0) as i64 * 60_000;
+    let after = if ext && !tf.is_intraday() { 4 * 3_600_000 } else { 0 };
+    bar_end(symbol, tf, t, ext) + after + PRINT + late
+}
+
 /// What's left of the bar stamped `t` (ms), for the countdown. None once it's
 /// over, unless the market trades right on: then the next bar is due, and
 /// the countdown waits for it at 00:00 (negative here), for a bar's length
@@ -1501,6 +1512,37 @@ mod tests {
                 "gone",
             ),
         ]);
+    }
+
+    /// "Once per bar close" has Friday's close on Friday (issue #171).
+    #[test]
+    fn a_close_settles_when_its_market_shuts() {
+        let settles = |id: &str, tf: &str, bar: &str, ext| {
+            let t = settles_at(&Symbol::bare(id), Timeframe::parse(tf).unwrap(), at(bar), ext);
+            jiff::Timestamp::from_millisecond(t).unwrap().to_string()
+        };
+        let (aapl, fri) = ("NASDAQ:AAPL", "2026-12-18T00:00:00Z");
+        assert_eq!(settles(aapl, "1D", fri, false), "2026-12-18T21:01:00Z");
+        assert_eq!(settles(aapl, "1D", fri, true), "2026-12-19T01:01:00Z");
+        assert_eq!(
+            settles(aapl, "1h", "2026-12-18T20:30:00Z", false),
+            "2026-12-18T21:01:00Z"
+        );
+        assert_eq!(
+            settles("BINANCE:BTCUSDT", "1h", "2026-12-18T20:00:00Z", false),
+            "2026-12-18T21:01:00Z"
+        );
+        let gold = Symbol {
+            kind: opentern_core::AssetKind::Commodity,
+            ..Symbol::bare("COMEX:GC1!")
+        };
+        let t = settles_at(&gold, Timeframe::parse("1D").unwrap(), at(fri), false);
+        let late = if opentern_data::hub::delayed_minutes(&gold).is_some() {
+            11
+        } else {
+            1
+        };
+        assert_eq!(t, at("2026-12-18T22:00:00Z") + late * 60_000);
     }
 
     /// Whether the newest candle can still change.
