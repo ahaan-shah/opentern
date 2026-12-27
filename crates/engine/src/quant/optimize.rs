@@ -434,6 +434,41 @@ pub(crate) mod tests {
         Some(b)
     }
 
+    /// Flat bars at these closes, on these days since 1 January 1970.
+    pub fn closes(at: &[(i64, f64)]) -> Vec<Bar> {
+        at.iter()
+            .map(|&(day, c)| Bar {
+                time: day * 86_400_000,
+                open: c,
+                high: c,
+                low: c,
+                close: c,
+                quote_volume: None,
+                volume: 1000.0,
+            })
+            .collect()
+    }
+
+    /// 10,000 of capital and one contract, bought at bar `at`'s close and held.
+    pub fn hold_from(at: usize, bars: &[Bar]) -> Broker {
+        let mut b = Broker::new(Props {
+            initial_capital: 10_000.0,
+            process_orders_on_close: true,
+            ..Props::default()
+        });
+        for (i, bar) in bars.iter().enumerate() {
+            b.open_bar(i, bar);
+            if i == at {
+                b.submit(Order::market("L", OrderKind::Entry, true));
+            }
+            b.close_bar(bar);
+        }
+        let gain = bars[bars.len() - 1].close - bars[at].close;
+        let equity = b.equity[b.equity.len() - 1];
+        assert!((equity - 10_000.0 - gain).abs() < 1e-6, "bought and held: {equity}");
+        b
+    }
+
     fn setup(method: Method) -> Setup {
         Setup {
             params: vec![
@@ -487,6 +522,40 @@ pub(crate) mod tests {
             .filter(|v| !v.is_nan())
             .fold(f64::NEG_INFINITY, f64::max);
         assert_eq!(top, out.best().expect("best").score);
+    }
+
+    #[test]
+    fn a_lost_first_month_doesnt_rank_first_by_sharpe() {
+        // Down 30% in January, then +1%, +2%, +1%: bought on 1 January
+        // (bar 0) or at January's end (bar 1).
+        let bars = closes(&[
+            (0, 10_000.0),
+            (30, 7_000.0),
+            (58, 7_070.0),
+            (89, 7_211.4),
+            (119, 7_283.514),
+        ]);
+        let mut s = setup(Method::Grid);
+        s.params = vec![Param {
+            id: "buy".into(),
+            title: "Buy at bar".into(),
+            range: Range::Int {
+                from: 0,
+                to: 1,
+                step: 1,
+            },
+        }];
+        s.objective = Objective::Sharpe;
+        s.min_trades = 0;
+        let run = |v: &[PValue], bars: &[Bar]| match v {
+            [PValue::Int(at)] => Some(hold_from(*at as usize, bars)),
+            _ => None,
+        };
+        let out = optimize(&s, &bars, &run, &Progress::default()).expect("runs");
+        let ranked: Vec<(PValue, f64)> = out.trials.iter().map(|t| (t.values[0].clone(), t.score)).collect();
+        assert_eq!(ranked[0].0, PValue::Int(1), "{ranked:?}");
+        assert!((ranked[0].1 - 1.079512).abs() < 1e-6, "{ranked:?}");
+        assert!((ranked[1].1 + 0.491140).abs() < 1e-6, "{ranked:?}");
     }
 
     /// The same runs in the same order on a computer with one core or many.

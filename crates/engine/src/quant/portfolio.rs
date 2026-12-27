@@ -126,7 +126,7 @@ pub fn combine(legs: &[Leg]) -> PortfolioResult {
             dd_pct = dd_pct.max((peak - v) / peak * 100.0);
         }
     }
-    let rets = monthly_returns_at(times.iter().copied(), &total);
+    let rets = monthly_returns_at(cap, times.iter().copied(), &total);
     let (sharpe, sortino) = sharpe_sortino(&rets);
     let days = match (times.first(), times.last()) {
         (Some(a), Some(b)) => (b - a) as f64 / 86_400_000.0,
@@ -178,7 +178,7 @@ pub fn combine(legs: &[Leg]) -> PortfolioResult {
 mod tests {
     use super::*;
     use crate::quant::PValue;
-    use crate::quant::optimize::tests::{bars, ma_cross};
+    use crate::quant::optimize::tests::{bars, closes, hold_from, ma_cross};
 
     #[test]
     fn legs_add_up() {
@@ -215,5 +215,31 @@ mod tests {
         assert_eq!(r.correlation[0][0], 1.0);
         assert!(r.correlation[0][1].abs() <= 1.0 || r.correlation[0][1].is_nan());
         assert!(r.equity.windows(2).all(|w| w[0].0 < w[1].0));
+    }
+
+    #[test]
+    fn ratios_count_the_first_month() {
+        // A loses 30% in January and gains 10% in March; B starts in
+        // February with +10%, its capital idle before.
+        let a = closes(&[(0, 10_000.0), (30, 7_000.0), (58, 7_000.0), (89, 7_700.0)]);
+        let b = closes(&[(31, 10_000.0), (58, 11_000.0), (89, 11_000.0)]);
+        let (ra, rb) = (hold_from(0, &a), hold_from(0, &b));
+        let r = combine(&[
+            Leg {
+                symbol: "A".into(),
+                bars: &a,
+                broker: &ra,
+            },
+            Leg {
+                symbol: "B".into(),
+                bars: &b,
+                broker: &rb,
+            },
+        ]);
+        // 20,000, then month ends of 17,000, 18,000 and 18,700: -15%,
+        // +5.882%, +3.889%.
+        assert_eq!(r.net_profit, -1_300.0);
+        assert!((r.sharpe + 0.202944).abs() < 1e-6, "{}", r.sharpe);
+        assert!((r.sortino + 0.218077).abs() < 1e-6, "{}", r.sortino);
     }
 }

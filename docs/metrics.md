@@ -104,6 +104,12 @@ so the same strategy reads differently here:
 | Sharpe | (mean monthly return − 2%/12) / σ(monthly returns), population σ — verify |
 | Sortino | (mean monthly return − 2%/12) / downside deviation vs the risk-free rate — verify |
 
+Monthly returns (Sharpe, Sortino; the Strategy Lab's portfolio too) are of the bar-close
+equity curve, by calendar month in UTC. The first month runs from the initial capital,
+each later one from the end of the month before. The first and last month count even when
+the run covers only part of them, and a month out of the market counts as 0%. At least two
+months are needed.
+
 ## Trades analysis (All / Long / Short)
 Total, winners (P&L > 0), losers (< 0), even; percent profitable; average P&L, win, loss;
 avg win / avg loss; largest win/loss and as % of gross profit/loss; average bars in all
