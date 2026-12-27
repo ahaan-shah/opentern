@@ -82,6 +82,25 @@ impl State {
         resample::resample_on(bars, s.tf, &s.tz, day)
     }
 
+    /// The forming bar on the viewers' interval, as `series` ends with it:
+    /// a split inside its period counts on the days before it too.
+    fn forming(&self, s: &Shape) -> Option<Bar> {
+        let day = day_starts(&s.symbol);
+        let last = |bars: &[Bar]| resample::resample_last_on(bars, s.tf, &s.tz, day);
+        let bar = last(&self.bars)?;
+        // (Nearly always none: this runs on every tick. A day to spare for
+        // the timezone.)
+        let of_it = |&&(date, _): &&(i64, f64)| date > bar.time - 86_400_000;
+        let splits: Vec<(i64, f64)> = self.splits.iter().filter(of_it).copied().collect();
+        if splits.is_empty() {
+            return Some(bar);
+        }
+        match crate::yahoo::split_adjust(&self.bars, &splits, &s.tz) {
+            Some(bars) => last(&bars),
+            None => Some(bar),
+        }
+    }
+
     /// Adds or replaces a bar, keeping the series sorted. True when it's a
     /// new one at the end.
     pub fn upsert(&mut self, b: Bar) -> bool {
@@ -332,11 +351,7 @@ impl Shared {
             v.from = oldest;
         }
         let Some(s) = &st.shape else { return };
-        let bar = if s.base == s.tf {
-            Some(b)
-        } else {
-            resample::resample_last_on(&st.bars, s.tf, &s.tz, day_starts(&s.symbol))
-        };
+        let bar = if s.base == s.tf { Some(b) } else { st.forming(s) };
         if let Some(bar) = bar {
             for v in &st.viewers {
                 self.out.send(Event::Tick { chart: v.chart, bar });

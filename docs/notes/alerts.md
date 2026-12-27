@@ -123,6 +123,8 @@ well. Quiet drops only `Delivery::sound`; the log, cards, notifications, webhook
 email are as before. One alert's quiet is its own `Alert::sound`. Snoozed: `evaluate` returns
 nothing, nothing is followed, and the background process doesn't start; waking clears every
 `Watch`, so what crossed meanwhile doesn't fire. The rows' buttons are `w::live_button`.
+A switch that's on shows with no alerts left too (issue #169); while all are snoozed the rows have
+no Snooze of their own.
 
 ## Background alerts, earnings, EXT (0.2.5, Nov 2026)
 - **`opentern --daemon`** (`daemon.rs`): watches alerts with no window.

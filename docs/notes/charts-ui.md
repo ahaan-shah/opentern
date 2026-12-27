@@ -561,7 +561,7 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   in a part with small letters and more than one word, only `$nvda`, `NSE:TCS` and words
   in capitals count, and words cased like passwords or over 24 long are never looked up.
   Ctrl+Z takes an import out again (`Undo::Imported`), or stops it while it runs
-  (`stop_import`). `parse` reads
+  (`stop_import`); Clear list ends it too. `parse` reads
   TradingView's `###Section,EX:T,…`, plain lists, or a table by its symbol column
   (`SYMBOL_HEADERS`; no known header = plain list); Yahoo's `.NS`/`.BO`/`=X` become
   ours; `BTC/USDT`, `ETH-BTC` are joined (`join_pair`; a dash only before a known
@@ -816,8 +816,8 @@ needs its greeting in `greeting.py` (a test says so). Stills: `whatsnew:christma
   (`drawing_ui::cross_y`, issue #89); the plain cross never snaps.
 
 ## Date picker (Dec 2026)
-`widgets::date_picker(ui, t, id, value) -> Option<Date>`: a calendar button that opens a
-month (Monday first, today in the accent, the picked day on `accent_soft`; the month and
+`widgets::date_picker(ui, t, id, value, tz) -> Option<Date>`: a calendar button that opens a
+month (Monday first, today (in the zone the date is in: the caller gives it) in the accent, the picked day on `accent_soft`; the month and
 weekday names through `i18n::date`). The maintainer's rule: **every typed date in the app
 gets one beside it.** Today that's Pine `input.time` (`study_inputs::time_input`, in study
 Settings and the screener's script settings). Keep it above `widgets.rs`'s tests module:
@@ -831,6 +831,8 @@ Range, by the one in the replay bar. It sets `Chart::going`; `App::poll_going` a
 older pages one at a time (every chart, also hidden ones) until the date is in, then `arrive`
 starts the replay or sets `landing`, which the next frame turns into a view (`land`, where the
 plot's width is known). At most 500,000 bars: a date clearly further is refused at once.
+When it can't get there (too far, no answer) the chart and the replay stay as they were (`Step::Stay`,
+issue #169); past the start of the history it goes to the oldest bar (`Step::Short`).
 Dates on daily and longer bars are UTC midnights, on intraday ones the chart's zone.
 A new symbol or interval cancels it. Stills: `go-to`, `go-to:range`.
 Replay: `replay_at` (a date), `replay_back`; the `Shift` arrows act only while one runs.
@@ -842,7 +844,7 @@ Run; off by default, the maintainer, 25 Dec 2026: it saves the services' limits)
 the tab asks for nothing but what Run does, and `follow.rs` leaves its rows out. Turning it on
 runs a screen that wasn't run. Then rows keep their bars (`Row::bars`) while the tab shows:
 - **Live prices** (`follow.rs` follows the rows) move the newest bar, at most every 2 s and at
-  most a tenth of the time; every column is then worked out again, scripts included.
+  most a tenth of the time, one batch at a time (`Live::busy`, held by the work itself); every column is then worked out again, scripts included.
   A price counts only when it's newer than the bars, the market is in its regular
   session, and it falls in the newest bar or certainly the next one (`next_bar`). A bar begun
   this way shows no volume until its own bars come. A previous close more than 2% off ours (a

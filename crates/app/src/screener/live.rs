@@ -62,8 +62,9 @@ pub(super) fn now_ms() -> i64 {
 pub(super) struct Live {
     /// The next look at live prices.
     next: Option<Instant>,
-    /// Rows being worked out again, since when.
-    busy: Option<(usize, Instant)>,
+    /// Rows are being worked out again, since when. The work holds the other
+    /// end, so it's over once this is the only one left.
+    busy: Option<(Arc<()>, Instant)>,
     /// The next refresh may be asked for.
     ask: Option<Instant>,
     /// Bars that scripts read came in: every row is worked out again.
@@ -432,12 +433,10 @@ impl App {
     /// Live prices onto the bars, and what moved is worked out again.
     fn screener_prices(&mut self, tf: Timeframe) {
         let now = now_ms();
-        self.screener.live.next = Some(Instant::now() + LIVE);
-        if let Some((_, since)) = self.screener.live.busy {
-            if since.elapsed() < Duration::from_secs(60) {
-                return;
-            }
-            self.screener.live.busy = None;
+        let live = &mut self.screener.live;
+        live.next = Some(Instant::now() + LIVE);
+        if live.busy.is_some() {
+            return;
         }
         let mut rows = std::mem::take(&mut self.screener.rows);
         let mut open: HashMap<Market, bool> = HashMap::new();
@@ -468,7 +467,8 @@ impl App {
         if due.is_empty() {
             return;
         }
-        sc.live.busy = Some((due.len(), Instant::now()));
+        let working = Arc::new(());
+        sc.live.busy = Some((working.clone(), Instant::now()));
         let work: Vec<_> = due
             .into_iter()
             .map(|(s, bars, stamp)| {
@@ -484,18 +484,20 @@ impl App {
                     .unwrap_or_else(|_| Err(crate::i18n::nt!("The script crashed.").into()));
                 let _ = tx.send(super::Computed::new(run, symbol, bars, stamp, r));
             });
+            drop(working);
             ctx.request_repaint();
         });
     }
 
-    /// Rows worked out for live prices came back: time to breathe.
-    pub(super) fn screener_worked(&mut self, n: usize) {
+    /// Once the rows worked out for live prices are all back: time to
+    /// breathe. (Other rows' results say nothing about it, issue #169.)
+    pub(super) fn screener_worked(&mut self) {
         let live = &mut self.screener.live;
-        if let Some((left, since)) = live.busy {
-            live.busy = (left > n).then_some((left.saturating_sub(n), since));
-            if live.busy.is_none() {
-                live.next = Some(since + LIVE.max(since.elapsed() * REST));
-            }
+        if let Some((work, since)) = &live.busy
+            && Arc::strong_count(work) == 1
+        {
+            live.next = Some(*since + LIVE.max(since.elapsed() * REST));
+            live.busy = None;
         }
     }
 

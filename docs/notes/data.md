@@ -45,7 +45,10 @@ its bar is the newest. KO's weeks, months and quarters equal its adjusted days p
 its hourly bars start again at 9:30, so the 8:00 candle of 4h had 12:00 to 12:30 in it. Half
 hours go back 60 days; before that it's hourly bars still, in one series cached as
 `<id>#long#ext` (so half hours seen once are kept). `yahoo_long_candles_with_ext` (live)
-compares them with 5m bars.
+compares them with 5m bars. When the hours don't come, `latest` gives the half hours alone and
+`before` asks for the hours again (issue #169). Away for longer than half hours go back, `since`
+starts with three hours cut in two (`first_halved`), laid over the last cached half hours, so a
+split since then is seen.
 
 **Currency pairs quote to a tenth of a pip:** `opentern_core::forex_tick` (5 decimals,
 3 for yen pairs) for pairs from Yahoo search, `Symbol::bare("FX:…")` and OANDA; the
@@ -606,7 +609,11 @@ a pair with fewer.
 ## Empty answers and failed saves (issues #128, #130, #131, Dec 2026)
 - **An empty answer is an answer, not an update.** `Session::load`, `fetch_bars_from` and
   `feeds::store_feed` keep the bars they have when a source replies with none; the cache
-  is cleared for a split only once the new bars are in. `Status::Live` with no bars draws
+  is cleared for a split only once the new bars are in.
+  **Bars that meet cached ones are always compared** (`history_changed`; issue #169): on
+  opening, when a chart away too long scrolls back to its cache (`older`), and in one-off
+  fetches. The forming bar of a longer interval is split-adjusted on every tick too
+  (`shared.rs`, `forming`). `Status::Live` with no bars draws
   "No bars yet", so whatever opens a session sets `Status::Loading` itself.
 - A resampled series whose days don't fill one period asks for older bars by itself
   (`Session::load`): a chart with no bars never asks.
@@ -617,6 +624,14 @@ a pair with fewer.
   error for something the user made; a one-off (a template) uses `couldnt_save`, a small
   setting `App::save_value` (never `let _ = store.set_value`). Nothing
   leaves a layout whose save failed (`save_if_auto` and `save_layout_now` return false).
+- **Anything saved that can't be read is kept aside** (`app/src/kept.rs`, issue #169): at launch,
+  before anything loads, what doesn't read of the desks, their workspaces, watchlists, flags,
+  paper accounts, custom indices, shortcuts, the Screener's and the Lab's setup is copied to
+  `<key>_unreadable` (then `:2`, up to 10; never over an earlier copy), only the odd entries where
+  the rest of a list reads. While a copy can't be written, nothing is saved under that key
+  (`Store::keep_aside`). Once a copy reads whole its entries go back where they were, unless one
+  with the same id is there (a paper account always comes back, under a free name), and the copy is emptied (the last three are only kept). A new saved
+  list adds a `kept::Kind`.
 - **A layout that can't be read** is said (`unreadable_layout`) and never saved over: if
   it's the only one there at launch, an Untitled one opens instead.
 
@@ -681,7 +696,8 @@ asked again at once.
 for the whole app and each service, a quarter of its rate (Yahoo: 20 a minute), after whatever
 is queued, and nothing while a service is limiting us or in the minute after. Yahoo's price
 polling slows down past 300 symbols (`yahoo_every`), so it never asks more than 30 times
-a minute.
+a minute. `limits::needs` says which services a symbol's refresh counts against (open interest
+has two: its history's and the exchange's own).
 
 **Anything that asks for data has to hold for every provider** (the maintainer, 25 Dec 2026),
 with a long list, several charts and the live Screener at once: Yahoo, the crypto exchanges,
@@ -694,10 +710,19 @@ requests, no account here to try):
   500 instruments in one request, shared by every chart (every 2 s; 5 s once 65% of the quota is
   used; a minute while the market is shut) and by lists (30 s: watchlists, a custom index's
   members, the Screener). The previous close is `last_price - net_change`. An instrument it refuses
-  (400) is found by halves and left out; one it has no price for falls back to daily bars.
+  (400) is found by halves and left out for an hour, then asked for on its own; one it has no
+  price for falls back to daily bars. A look takes at most 24 requests (`TRIES`; the rest are found
+  the next time). When everything is refused no instrument is blamed: nothing is asked for a
+  minute, doubling to an hour (`Board::down`), and charts take their bars once a minute meanwhile
+  (issue #169). The Market overview's Binance batches are halved on a 400 only, too.
 - **Alpaca:** 200 a minute; a list of `n` is asked for every `n` seconds from 30 on (`keyed_every`).
 - **IBKR:** 10 a second, 50 history requests a minute, 5 at once (`GATEWAY`, `GATEWAY_HISTORY`,
-  by the gateway's path wherever it runs; `ibkr::Turn`); a list every `3n` seconds.
+  by the gateway's path wherever it runs; `ibkr::Turns`); a list every `3n` seconds. History counts
+  under both (`Service::within`).
+- **Nobody holds something others need while waiting for a limit** (issue #169): `limits::wait_for`
+  takes a turn (one of IBKR's four, Upstox's one shared request) and the limit's place together,
+  or neither; only for the pace does it stand in line with what it holds (`IN_LINE`, 3 s), or a list
+  would go before it forever. A list used to sit on IBKR's turns for up to a minute, with charts behind it.
 
 ## One Yahoo price feed (0.2.13, Nov 2026)
 - **The quote worker's threads** (`hub::quote_worker`, issue #52, Dec

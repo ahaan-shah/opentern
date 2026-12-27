@@ -25,6 +25,17 @@ struct Saved {
     active: usize,
 }
 
+pub(crate) fn kind() -> crate::kept::Kind {
+    crate::kept::Kind {
+        key: KEY.into(),
+        list: Some("accounts"),
+        opens: crate::kept::reads_as::<Saved>,
+        reads: crate::kept::entry_reads::<Account>,
+        same: |a, b| a == b,
+        named: Some("name"),
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View {
     #[default]

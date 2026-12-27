@@ -14,6 +14,7 @@
 //! `<conid>@OVERNIGHT`. Not yet run against a real gateway.
 
 use crate::builder::BarBuilder;
+use crate::limits;
 use crate::provider::{self, Error, Live, Provider, Result, num};
 use opentern_core::calendar::ibkr_venue;
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
@@ -247,25 +248,40 @@ fn live_hours(sym: &Symbol, outside_rth: bool, now: i64) -> bool {
     state(m, now) == State::Open || (outside_rth && trading(m, now))
 }
 
-/// A turn to ask for history: IBKR answers five at once.
-struct Turn;
+/// Turns to ask for history: IBKR answers five at once.
+struct Turns(Mutex<usize>);
 
-const TURNS: usize = 4;
-static OUT: (Mutex<usize>, std::sync::Condvar) = (Mutex::new(0), std::sync::Condvar::new());
+/// One of them, given back when dropped.
+struct Turn<'a>(&'a Turns);
 
-impl Turn {
-    fn take() -> Turn {
-        let n = OUT.0.lock().unwrap_or_else(|e| e.into_inner());
-        let mut n = OUT.1.wait_while(n, |n| *n >= TURNS).unwrap_or_else(|e| e.into_inner());
-        *n += 1;
-        Turn
+impl Turns {
+    fn out(&self) -> std::sync::MutexGuard<'_, usize> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// None while they're all taken. One is kept for charts.
+    fn take(&self, chart: bool) -> Option<Turn<'_>> {
+        let mut n = self.out();
+        let free = *n < if chart { 4 } else { 3 };
+        free.then(|| {
+            *n += 1;
+            Turn(self)
+        })
     }
 }
 
-impl Drop for Turn {
+impl Drop for Turn<'_> {
     fn drop(&mut self) {
-        *OUT.0.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
-        OUT.1.notify_one();
+        *self.0.out() -= 1;
+    }
+}
+
+fn unreachable(e: Error) -> Error {
+    match e {
+        Error::Offline => Error::Bad(
+            "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again.".into(),
+        ),
+        e => e,
     }
 }
 
@@ -303,17 +319,16 @@ impl Ibkr {
     }
 
     fn get(&self, path: &str) -> Result<serde_json::Value> {
-        provider::get_json(self.agent(), &format!("{}/v1/api{path}", self.base)).map_err(|e| match e {
-            Error::Offline => Error::Bad(
-                "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again.".into(),
-            ),
-            e => e,
-        })
+        provider::get_json(self.agent(), &format!("{}/v1/api{path}", self.base)).map_err(unreachable)
     }
 
+    /// (A turn is only held once the request may go: the quota's next place
+    /// can be a minute off, and a chart mustn't wait behind a list there.)
     fn get_history(&self, path: &str) -> Result<serde_json::Value> {
-        let _turn = Turn::take();
-        self.get(path)
+        static TURNS: Turns = Turns(Mutex::new(0));
+        let chart = limits::cancel_flag().is_some();
+        let _turn = limits::wait_for(&limits::GATEWAY_HISTORY, || TURNS.take(chart))?;
+        provider::get_json_in_turn(self.agent(), &format!("{}/v1/api{path}", self.base)).map_err(unreachable)
     }
 
     fn conid(&self, sym: &Symbol) -> Result<String> {
@@ -549,6 +564,18 @@ impl Provider for Ibkr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Four at once, the last for a chart, each given back.
+    #[test]
+    fn history_takes_turns() {
+        let t = Turns(Mutex::new(0));
+        let lists: Vec<_> = (0..5).filter_map(|_| t.take(false)).collect();
+        assert_eq!(lists.len(), 3);
+        let chart = t.take(true);
+        assert!(chart.is_some() && t.take(true).is_none());
+        drop(lists);
+        assert!(t.take(false).is_some());
+    }
 
     /// A gateway on this machine is reached directly; one elsewhere through
     /// the agent every source shares, which follows a changed proxy.

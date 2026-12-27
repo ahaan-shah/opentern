@@ -366,6 +366,8 @@ impl App {
     /// headless one in tests).
     pub(crate) fn with_context(ctx: &egui::Context, layout: Arrangement, mut store: Store, demo: bool) -> App {
         crate::favbar::seed_favorites(&mut store);
+        // Before anything saved is read, or written over.
+        let aside = crate::kept::at_launch(&mut store);
         let keys = crate::keys::Keymap::load(&store);
         crate::i18n::set(crate::i18n::Lang::saved(&store));
         theme::install_fonts(ctx, &store.settings().font);
@@ -436,7 +438,8 @@ impl App {
         logos.marks = indices.looks();
         let overview = crate::overview::Overview::load(&store);
         crate::format::load_numbers(store.value(crate::format::NUMBERS_KEY).as_deref());
-        let desks = crate::desk::Desks::load(&mut store);
+        let mut desks = crate::desk::Desks::load(&store);
+        desks.unreadable = aside.desks;
         let mut app = App {
             timezone: app_chart_look(&store).unwrap_or_default().timezone,
             store,
@@ -642,6 +645,14 @@ impl App {
                 crate::icons::ph::WARNING,
                 nt!("Couldn't open your desks"),
                 nt!("They're damaged, or saved by a newer Opentern."),
+                None,
+            );
+        }
+        if aside.other {
+            app.notify(
+                crate::icons::ph::WARNING,
+                nt!("Some of your saved data couldn't be read"),
+                nt!("It's damaged, or saved by a newer Opentern. A copy is kept."),
                 None,
             );
         }

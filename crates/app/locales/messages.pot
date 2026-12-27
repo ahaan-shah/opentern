@@ -3681,6 +3681,9 @@ msgstr ""
 msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
 msgstr ""
 
+msgid "It's damaged, or saved by a newer Opentern. A copy is kept."
+msgstr ""
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr ""
 
@@ -7391,6 +7394,9 @@ msgstr ""
 msgid "Some are on the chart. Deleting them takes them off the chart too."
 msgstr ""
 
+msgid "Some of your saved data couldn't be read"
+msgstr ""
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr ""
 
@@ -8596,10 +8602,6 @@ msgstr ""
 
 #, message
 msgid "Upstox: couldn't read the instrument list."
-msgstr ""
-
-#, message
-msgid "Upstox: no quote for this symbol."
 msgstr ""
 
 msgid "Uptrend Highlighter"

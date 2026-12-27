@@ -44,8 +44,10 @@ pub enum Step {
     /// Ask for older bars.
     More,
     There,
-    /// As far as it goes, with what to tell the user.
+    /// As far as its history goes, with what to tell the user.
     Short(String),
+    /// Not going: the chart stays as it is, with what to tell the user.
+    Stay(String),
 }
 
 impl Chart {
@@ -99,21 +101,21 @@ impl Chart {
                 _ => Step::Short(tr("That's as far back as its history goes on this interval.").into()),
             };
         }
-        let far = || Step::Short(tr("That's a lot of bars. A longer interval goes back further.").into());
+        let far = || tr("That's a lot of bars. A longer interval goes back further.").to_string();
         if n >= MOST {
-            return far();
+            return Step::Short(far());
         }
         // Clearly too far: say so now, not after minutes of loading.
         if g.from != i64::MIN && g.asked.is_none() {
             let each = (self.raw[n - 1].time - first.time) / (n as i64 - 1).max(1);
             if each > 0 && n > 100 && (first.time - g.from) / each > MOST as i64 {
-                return far();
+                return Step::Stay(far());
             }
         }
         match g.asked {
-            Some((k, _)) if k == n && failed.is_some() => Step::Short(failed.unwrap_or_default()),
+            Some((k, _)) if k == n && failed.is_some() => Step::Stay(failed.unwrap_or_default()),
             Some((k, at)) if k == n && at.elapsed() < PAGE => Step::Wait,
-            Some((k, _)) if k == n => Step::Short(tr("Older history didn't load. Try again.").into()),
+            Some((k, _)) if k == n => Step::Stay(tr("Older history didn't load. Try again.").into()),
             _ => {
                 g.asked = Some((n, Instant::now()));
                 Step::More
@@ -203,6 +205,10 @@ impl crate::app::App {
                 Step::There => c.arrive(),
                 Step::Short(why) => {
                     c.arrive();
+                    notes.push(why);
+                }
+                Step::Stay(why) => {
+                    c.going = None;
                     notes.push(why);
                 }
             }
@@ -324,7 +330,7 @@ pub fn picker(r: &egui::Response, chart: &mut Chart, t: &Theme, replay: bool) {
             // ---- the month
             let (from, to) = (parse_date(&d.from), parse_date(&d.to).filter(|_| d.range));
             let mut month = d.month.unwrap_or_else(|| from.unwrap_or(today).first_of_month());
-            let picked = w::month_grid(ui, t, &mut month, (from, to), Some(today));
+            let picked = w::month_grid(ui, t, &mut month, (from, to), today, false);
             d.month = Some(month);
             let mut go = None;
             if let Some(day) = picked {
@@ -523,16 +529,41 @@ mod tests {
         // Ten years of minutes: said at once.
         let mut c = chart("1m", bars(t0, 200, 60_000), false);
         c.go_to(t0 - 3650 * DAY, None);
-        assert!(matches!(c.going_step(), Step::Short(_)));
+        assert!(matches!(c.going_step(), Step::Stay(_)));
         // The service is away.
         c.go_to(t0 - DAY, None);
         assert_eq!(c.going_step(), Step::More);
         c.status = super::super::Status::Offline("No connection".into());
-        assert_eq!(c.going_step(), Step::Short("No connection".into()));
+        assert_eq!(c.going_step(), Step::Stay("No connection".into()));
         // Another symbol: it isn't going anywhere.
         let (s, tf) = (c.symbol.clone(), c.tf);
         c.reset_series(s, tf);
         assert!(c.going.is_none());
+    }
+
+    /// Issue #169: a date that can't be reached leaves the chart where it
+    /// was, and starts no replay at the wrong bar.
+    #[test]
+    fn a_date_out_of_reach_leaves_the_chart_alone() {
+        let mut d = crate::drive::Driver::new("goto-stay");
+        let t0 = 20_000 * DAY;
+        for replay in [false, true] {
+            let mut c = chart("1m", bars(t0, 200, 60_000), false);
+            c.id = d.app.chart.id;
+            c.view.right = 90.0;
+            d.app.chart = c;
+            let c = &mut d.app.chart;
+            match replay {
+                true => c.replay_to(t0 - 3650 * DAY),
+                false => c.go_to(t0 - 3650 * DAY, None),
+            }
+            let notes = d.app.notes.list.len();
+            d.app.poll_going();
+            let c = &d.app.chart;
+            assert!(c.going.is_none() && c.landing.is_none() && c.replay.is_none());
+            assert_eq!((c.view.right, c.bars.len()), (90.0, 200));
+            assert_eq!(d.app.notes.list.len(), notes + 1);
+        }
     }
 
     /// A weekly bar holds its date; a day without a bar gives the next.

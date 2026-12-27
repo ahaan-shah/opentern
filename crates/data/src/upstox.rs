@@ -7,12 +7,14 @@
 //! tokens last a day).
 
 use crate::builder::BarBuilder;
+use crate::limits;
 use crate::provider::{self, Error, Live, Provider, Result, num};
 use crate::resample::to_utc_midnight;
 use opentern_core::{Bar, Symbol, Timeframe, Unit};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io::Read;
-use std::sync::{Mutex, OnceLock};
+use std::ops::ControlFlow;
+use std::sync::{Mutex, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
 
 const API: &str = "https://api.upstox.com";
@@ -164,24 +166,87 @@ struct Board {
     /// Charts' instruments, and when each last looked.
     charts: HashMap<String, i64>,
     /// Instruments Upstox refused, which would fail everyone's request.
-    refused: HashSet<String>,
+    refused: HashMap<String, Refusal>,
+    /// It refused everything: nothing is asked for until the time (ms).
+    down: Option<(Refusal, String)>,
+}
+
+/// How long something isn't asked for: a minute, then twice as long each
+/// time in a row, up to an hour.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Refusal {
+    until: i64,
+    times: u32,
+}
+
+impl Refusal {
+    const LONG: u32 = 6;
+
+    fn again(self, now: i64) -> Refusal {
+        Refusal {
+            until: now + (60_000 << self.times).min(60 * 60_000),
+            times: (self.times + 1).min(Refusal::LONG),
+        }
+    }
 }
 
 impl Board {
     /// What to ask for so that `keys` are at most `age` old: nothing when
     /// they are, else those that aren't, and the open charts' with them.
     fn missing(&self, keys: &[String], age: i64, now: i64) -> Vec<String> {
-        let stale = |k: &String| !self.refused.contains(k) && self.seen.get(k).is_none_or(|q| now - q.at >= age);
+        let stale = |k: &String| !self.refused.contains_key(k) && self.seen.get(k).is_none_or(|q| now - q.at >= age);
         let mut want: Vec<String> = keys.iter().filter(|k| stale(k)).cloned().collect();
         if !want.is_empty() {
             let open = self.charts.iter().filter(|(_, at)| now - **at < CHART_GONE);
             for (k, _) in open {
-                if !self.refused.contains(k) && !want.contains(k) {
+                if !self.refused.contains_key(k) && !want.contains(k) {
                     want.push(k.clone());
                 }
             }
         }
         want
+    }
+
+    /// One of `keys` refused long enough ago to try again: on its own, as
+    /// it would fail the others' request.
+    fn again(&self, keys: &[String], now: i64) -> Option<String> {
+        let due = |k: &&String| self.refused.get(*k).is_some_and(|r| now >= r.until);
+        keys.iter().find(due).cloned()
+    }
+
+    /// Err while it refuses everything.
+    fn up(&self, now: i64) -> Result<()> {
+        match &self.down {
+            Some((r, m)) if now < r.until => Err(Error::Bad(m.clone())),
+            _ => Ok(()),
+        }
+    }
+
+    /// Takes in what came of asking for `n` instruments.
+    fn take(&mut self, asked: Asked, n: usize, now: i64) -> Result<()> {
+        if asked.err.is_none() {
+            self.down = None;
+        }
+        for k in asked.got.keys() {
+            self.refused.remove(k);
+        }
+        self.seen.extend(asked.got);
+        for k in asked.refused {
+            let was = self.refused.get(&k).copied().unwrap_or(Refusal {
+                // (Alone, nothing says it's the instrument.)
+                times: if n > 1 { Refusal::LONG } else { 0 },
+                until: 0,
+            });
+            self.refused.insert(k, was.again(now));
+        }
+        let Some(e) = asked.err else { return Ok(()) };
+        if asked.down
+            && let Error::Bad(m) = &e
+        {
+            let was = self.down.take().map(|d| d.0).unwrap_or_default();
+            self.down = Some((was.again(now), m.clone()));
+        }
+        Err(e)
     }
 }
 
@@ -195,7 +260,7 @@ fn board() -> std::sync::MutexGuard<'static, Board> {
 fn poll_every(now: i64) -> i64 {
     if !opentern_core::calendar::near_trading(opentern_core::calendar::Market::India, now) {
         POLL_SHUT
-    } else if crate::limits::UPSTOX.used(now) > 0.65 {
+    } else if limits::UPSTOX.used(now) > 0.65 {
         POLL_SAVING
     } else {
         POLL
@@ -205,27 +270,63 @@ fn poll_every(now: i64) -> i64 {
 /// Asks for some instruments' quotes.
 type Ask<'a> = dyn FnMut(&[String]) -> Result<HashMap<String, Quote>> + 'a;
 
+/// The most requests one look at the prices may take: enough to find a
+/// refused instrument among `BATCH`. More are found the next time.
+const TRIES: usize = 24;
+
+/// What asking came to.
+#[derive(Default)]
+struct Asked {
+    got: HashMap<String, Quote>,
+    /// Refused on their own, though others were answered (or it was the
+    /// only one asked for).
+    refused: Vec<String>,
+    /// Upstox refused everything there was to ask: nothing's wrong with the
+    /// instruments.
+    down: bool,
+    err: Option<Error>,
+}
+
 /// Quotes for `keys` with `ask`, which takes many at once. One that's
 /// refused fails the whole request (400): the halves are asked for then,
 /// until it's found.
-fn ask_all(keys: &[String], refused: &mut Vec<String>, ask: &mut Ask) -> Result<HashMap<String, Quote>> {
-    let mut out = HashMap::new();
-    for batch in keys.chunks(BATCH) {
+fn ask_all(keys: &[String], ask: &mut Ask) -> Asked {
+    let mut out = Asked::default();
+    let mut left: Vec<&[String]> = keys.chunks(BATCH).rev().collect();
+    let mut answered = false;
+    for _ in 0..TRIES {
+        let Some(batch) = left.pop() else { break };
         match ask(batch) {
-            Ok(q) => out.extend(q),
-            Err(Error::Bad(m)) if m.contains("(400)") => {
-                if let [one] = batch {
-                    refused.push(one.clone());
-                    continue;
-                }
-                let (a, b) = batch.split_at(batch.len() / 2);
-                out.extend(ask_all(a, refused, ask)?);
-                out.extend(ask_all(b, refused, ask)?);
+            Ok(q) => {
+                answered = true;
+                out.got.extend(q);
             }
-            Err(e) => return Err(e),
+            Err(e @ Error::Bad(_)) if e.to_string().contains("(400)") => {
+                if let [one] = batch {
+                    out.refused.push(one.clone());
+                } else {
+                    let (a, b) = batch.split_at(batch.len() / 2);
+                    left.extend([b, a]);
+                }
+                out.err = Some(e);
+            }
+            Err(e) => {
+                // (What was found on the way still holds.)
+                if !answered {
+                    out.refused.clear();
+                }
+                out.err = Some(e);
+                return out;
+            }
         }
     }
-    Ok(out)
+    if answered || (keys.len() == 1 && !out.refused.is_empty()) {
+        out.err = None;
+    } else if out.err.is_some() {
+        out.refused.clear();
+        out.down = true;
+    }
+    out
 }
 
 fn encode(key: &str) -> String {
@@ -254,6 +355,13 @@ impl Upstox {
             url,
             &[("Authorization", &auth), ("Accept", "application/json")],
         )
+    }
+
+    /// `get` for a request that waited for its turn itself.
+    fn get_in_turn(&self, url: &str) -> Result<serde_json::Value> {
+        let auth = format!("Bearer {}", self.token);
+        let headers = [("Authorization", auth.as_str()), ("Accept", "application/json")];
+        provider::get_json_with_in_turn(&self.agent, url, &headers)
     }
 
     /// One cheap request that needs the token (`check`).
@@ -300,24 +408,48 @@ impl Upstox {
     /// chart too, and the others read its answer.
     fn quotes(&self, keys: &[String], age: i64) -> Result<HashMap<String, Quote>> {
         static ASKING: Mutex<()> = Mutex::new(());
-        if !board().missing(keys, age, provider::now_ms()).is_empty() {
-            let _one = ASKING.lock().unwrap_or_else(|e| e.into_inner());
-            // (Someone else's answer may have come meanwhile.)
-            let want = board().missing(keys, age, provider::now_ms());
-            let mut refused = Vec::new();
-            let got = ask_all(&want, &mut refused, &mut |batch| {
+        let needed = || {
+            let (b, now) = (board(), provider::now_ms());
+            let (want, again) = (b.missing(keys, age, now), b.again(keys, now));
+            (!want.is_empty() || again.is_some()).then_some((want, again))
+        };
+        // (Someone else's answer may come while this one waits. Whoever asks
+        // holds up the others only once its request may go.)
+        let svc = limits::service(&self.api);
+        let turn = limits::wait_until(svc, || {
+            if needed().is_none() {
+                return ControlFlow::Break(());
+            }
+            let one = match ASKING.try_lock() {
+                Ok(one) => one,
+                Err(TryLockError::Poisoned(e)) => e.into_inner(),
+                Err(TryLockError::WouldBlock) => return ControlFlow::Continue(None),
+            };
+            match needed() {
+                Some(need) => ControlFlow::Continue(Some((board().up(provider::now_ms()), need, one))),
+                None => ControlFlow::Break(()),
+            }
+        })?;
+        if let Some((up, (want, again), _one)) = turn {
+            up?;
+            let mut first = true;
+            let mut ask = |batch: &[String]| {
+                if !std::mem::take(&mut first) {
+                    limits::wait_briefly(svc, 1_000)?;
+                }
                 let at = provider::now_ms();
                 let list: Vec<String> = batch.iter().map(|k| encode(k)).collect();
-                let v = self.get(&format!(
-                    "{}/v2/market-quote/quotes?instrument_key={}",
-                    self.api,
-                    list.join(",")
-                ))?;
-                Ok(parse_quotes(&v, at))
-            });
-            let mut b = board();
-            b.refused.extend(refused);
-            b.seen.extend(got?);
+                let url = format!("{}/v2/market-quote/quotes?instrument_key={}", self.api, list.join(","));
+                Ok(parse_quotes(&self.get_in_turn(&url)?, at))
+            };
+            if !want.is_empty() {
+                let asked = ask_all(&want, &mut ask);
+                board().take(asked, want.len(), provider::now_ms())?;
+            }
+            if let Some(k) = again {
+                let asked = ask_all(&[k], &mut ask);
+                board().take(asked, 1, provider::now_ms())?;
+            }
         }
         let b = board();
         Ok(keys.iter().filter_map(|k| Some((k.clone(), *b.seen.get(k)?))).collect())
@@ -444,15 +576,38 @@ impl Provider for Upstox {
         let mut shown = 0;
         let mut prev_volume: Option<f64> = None;
         let mut next = Instant::now();
+        // When its bars may be asked for in place of its price (ms).
+        let mut bars_at = 0;
         loop {
             if Instant::now() >= next {
                 next = Instant::now() + Duration::from_millis(500);
                 let now = provider::now_ms();
                 board().charts.insert(key.clone(), now);
-                let Quote { last, volume, at, .. } = *self
-                    .quotes(std::slice::from_ref(&key), poll_every(now))?
-                    .get(&key)
-                    .ok_or_else(|| Error::Bad("Upstox: no quote for this symbol.".into()))?;
+                let quote = match self.quotes(std::slice::from_ref(&key), poll_every(now)) {
+                    Ok(q) => q.get(&key).copied(),
+                    // Refused (as below).
+                    Err(_) if board().up(now).is_err() => None,
+                    Err(e) => return Err(e),
+                };
+                let Some(Quote { last, volume, at, .. }) = quote else {
+                    // No price for it now: its bars, once a minute. (Giving
+                    // up would download the history again every few seconds,
+                    // which uses up everyone's quota.)
+                    if now >= bars_at {
+                        bars_at = now + POLL_SHUT;
+                        let mut newest = self.intraday(&key, tf)?;
+                        newest.drain(..newest.len().saturating_sub(3));
+                        builder = BarBuilder::new(tf, ist(), newest.last().copied().or(last));
+                        prev_volume = None;
+                        for b in newest {
+                            if !sink(Live::Bar(b)) {
+                                return Ok(());
+                            }
+                        }
+                    }
+                    next = Instant::now() + Duration::from_secs(2);
+                    continue;
+                };
                 // (Nothing new since the last look.)
                 if at == shown {
                     if !sink(Live::Idle) {
@@ -567,7 +722,6 @@ mod tests {
         assert_eq!(b.missing(&["K1".into()], POLL, now + POLL).len(), 10);
 
         let mut calls = 0;
-        let mut refused = Vec::new();
         let mut ask = |batch: &[String]| {
             calls += 1;
             assert!(batch.len() <= BATCH);
@@ -576,16 +730,87 @@ mod tests {
             }
             Ok(batch.iter().map(|k| (k.clone(), quote(1))).collect())
         };
-        let got = ask_all(&keys(1_000), &mut refused, &mut ask).unwrap();
-        assert_eq!((got.len(), refused), (999, vec!["K700".to_string()]));
-        assert!(calls <= 22, "{calls}");
+        let got = ask_all(&keys(1_000), &mut ask);
+        assert_eq!((got.got.len(), got.refused), (999, vec!["K700".to_string()]));
+        assert!(got.err.is_none() && calls <= 22, "{calls}");
         // A refused token isn't looked for among the instruments.
         let mut calls = 0;
-        let r = ask_all(&keys(1_000), &mut Vec::new(), &mut |_| {
+        let r = ask_all(&keys(1_000), &mut |_| {
             calls += 1;
             Err(Error::Bad(provider::KEY_REFUSED.into()))
         });
-        assert!(r.is_err() && calls == 1);
+        assert!(r.err.is_some() && !r.down && calls == 1);
+    }
+
+    /// Issue #169: when Upstox refuses everything (400), no instrument is
+    /// blamed, it takes a few requests rather than one or two for each, and
+    /// it's asked again after a while.
+    #[test]
+    fn refusing_everything_blames_no_instrument() {
+        let keys = |n: usize| (0..n).map(|k| format!("K{k}")).collect::<Vec<String>>();
+        let refuse = || Err(Error::Bad("The data service answered with an error (400).".into()));
+        let quote = |at| Quote {
+            last: 1.0,
+            volume: None,
+            prev: None,
+            at,
+        };
+        let answer = |batch: &[String]| Ok(batch.iter().map(|k| (k.clone(), quote(1))).collect());
+        const MIN: i64 = 60_000;
+        let mut b = Board::default();
+        let mut t = 1_000_000;
+        // Two hours of it, with ten charts looking every two seconds.
+        let mut calls = 0;
+        let end = t + 120 * MIN;
+        while t < end {
+            if b.up(t).is_ok() {
+                let asked = ask_all(&b.missing(&keys(10), POLL, t), &mut |_| {
+                    calls += 1;
+                    refuse()
+                });
+                assert!(b.take(asked, 10, t).is_err());
+            }
+            t += POLL;
+        }
+        assert!(b.refused.is_empty());
+        assert!(calls <= 8 * 19, "{calls}");
+        // Once it answers, everything is there.
+        t = b.down.as_ref().unwrap().0.until;
+        assert!(b.up(t).is_ok());
+        let asked = ask_all(&b.missing(&keys(10), POLL, t), &mut |k| answer(k));
+        b.take(asked, 10, t).unwrap();
+        assert_eq!((b.seen.len(), b.down.is_none()), (10, true));
+
+        // Several refused among many: a few requests each time, and found.
+        let bad = ["K3", "K40", "K41", "K300", "K444"];
+        let mut rounds = 0;
+        while b.refused.len() < bad.len() {
+            let mut calls = 0;
+            let want = b.missing(&keys(500), 0, t);
+            let asked = ask_all(&want, &mut |batch| {
+                calls += 1;
+                match batch.iter().any(|k| bad.contains(&k.as_str())) {
+                    true => refuse(),
+                    false => answer(batch),
+                }
+            });
+            assert!(calls <= TRIES);
+            b.take(asked, want.len(), t).unwrap();
+            rounds += 1;
+        }
+        assert!(rounds <= 5, "{rounds}");
+        assert!(bad.iter().all(|k| b.refused.contains_key(*k)));
+        // Left alone for an hour, then asked for by itself.
+        assert_eq!(b.again(&keys(500), t + 59 * MIN), None);
+        assert_eq!(b.again(&keys(500), t + 60 * MIN).as_deref(), Some("K3"));
+        assert!(!b.missing(&keys(500), 0, t + 60 * MIN).contains(&"K3".to_string()));
+        let asked = ask_all(&["K3".into()], &mut |k| answer(k));
+        b.take(asked, 1, t).unwrap();
+        assert!(!b.refused.contains_key("K3") && b.seen.contains_key("K3"));
+        // The only one asked for: a minute first, as nothing else tells.
+        let asked = ask_all(&["ONE".into()], &mut |_| refuse());
+        b.take(asked, 1, t).unwrap();
+        assert_eq!(b.refused["ONE"].until, t + MIN);
     }
 
     /// Against a server that answers as Upstox does: a list of sixty (a

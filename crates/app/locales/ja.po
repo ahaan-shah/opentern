@@ -3681,6 +3681,9 @@ msgstr "コード{n}で終了しました。"
 msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
 msgstr "インジケーターの設定をすべて変更し、どの銘柄のバーや値も読み取り、CSV ファイルに書き出し、アラートも設定します。"
 
+msgid "It's damaged, or saved by a newer Opentern. A copy is kept."
+msgstr "破損しているか、新しいバージョンの Opentern で保存されています。コピーは残してあります。"
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "チャート上にあります。削除するとチャートからも外れます。"
 
@@ -7391,6 +7394,9 @@ msgstr "実線"
 msgid "Some are on the chart. Deleting them takes them off the chart too."
 msgstr "一部はチャート上にあります。削除するとチャートからも外れます。"
 
+msgid "Some of your saved data couldn't be read"
+msgstr "保存されたデータの一部を読み込めませんでした"
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "Yahoo が株式分割や無償交付を一部しか調整していなかった銘柄で、1月1日に急落や急騰が表示されていました。これらのチャートは正しくつながります。"
 
@@ -8597,10 +8603,6 @@ msgstr "Upstox がトークンを拒否しました。有効期限は翌朝ま�
 #, message
 msgid "Upstox: couldn't read the instrument list."
 msgstr "Upstox: 銘柄一覧を読み込めませんでした。"
-
-#, message
-msgid "Upstox: no quote for this symbol."
-msgstr "Upstox: この銘柄の気配がありません。"
 
 msgid "Uptrend Highlighter"
 msgstr "上昇トレンドの強調"

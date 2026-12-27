@@ -3681,6 +3681,9 @@ msgstr "Terminou com o código {n}."
 msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
 msgstr "Ele ajusta tudo nas configurações de um indicador, lê candles e valores de qualquer símbolo, grava-os em arquivos CSV e cria alertas para você."
 
+msgid "It's damaged, or saved by a newer Opentern. A copy is kept."
+msgstr "Eles estão danificados ou foram salvos por uma versão mais recente do Opentern. Uma cópia foi mantida."
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Está no gráfico. Excluí-lo também o tira do gráfico."
 
@@ -7391,6 +7394,9 @@ msgstr "Contínua"
 msgid "Some are on the chart. Deleting them takes them off the chart too."
 msgstr "Alguns estão no gráfico. Excluí-los também os tira do gráfico."
 
+msgid "Some of your saved data couldn't be read"
+msgstr "Não foi possível ler alguns dos seus dados salvos"
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "Algumas ações mostravam uma queda ou alta súbita em 1º de janeiro, onde o Yahoo só tinha ajustado em parte um desdobramento ou bonificação. Esses gráficos voltaram a ser contínuos."
 
@@ -8597,10 +8603,6 @@ msgstr "A Upstox recusou o token. Ele vale até a manhã seguinte: cole um novo.
 #, message
 msgid "Upstox: couldn't read the instrument list."
 msgstr "Upstox: não foi possível ler a lista de instrumentos."
-
-#, message
-msgid "Upstox: no quote for this symbol."
-msgstr "Upstox: sem cotação para este símbolo."
 
 msgid "Uptrend Highlighter"
 msgstr "Destaque de tendência de alta"

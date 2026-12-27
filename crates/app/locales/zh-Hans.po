@@ -3681,6 +3681,9 @@ msgstr "以代码 {n} 结束。"
 msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
 msgstr "它能设置指标的所有选项，读取任意品种的 K 线和数值，写入 CSV 文件，并替你设置提醒。"
 
+msgid "It's damaged, or saved by a newer Opentern. A copy is kept."
+msgstr "它们已损坏，或由更新版本的 Opentern 保存。已保留副本。"
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "它在图表上。删除后也会从图表上移除。"
 
@@ -7391,6 +7394,9 @@ msgstr "实线"
 msgid "Some are on the chart. Deleting them takes them off the chart too."
 msgstr "其中一些在图表上。删除后也会从图表上移除。"
 
+msgid "Some of your saved data couldn't be read"
+msgstr "无法读取部分已保存的数据"
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "部分股票在 1 月 1 日出现突然的下跌或跳涨，原因是 Yahoo 只对拆股或送股做了部分调整。这些图表现已恢复连贯。"
 
@@ -8597,10 +8603,6 @@ msgstr "Upstox 拒绝了令牌。令牌有效期到次日早上：请粘贴新�
 #, message
 msgid "Upstox: couldn't read the instrument list."
 msgstr "Upstox：无法读取品种列表。"
-
-#, message
-msgid "Upstox: no quote for this symbol."
-msgstr "Upstox：此品种没有报价。"
 
 msgid "Uptrend Highlighter"
 msgstr "上升趋势高亮"

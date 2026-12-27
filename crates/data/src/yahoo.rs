@@ -86,6 +86,49 @@ impl Yahoo {
     }
 }
 
+/// How far back Yahoo's hourly bars go.
+const HOURS_BACK: i64 = 730 * 86_400_000;
+
+/// Half hours, after the hours before them when those came: without them
+/// it's still 60 days of bars, and `before` asks for the hours again.
+fn after_hours(hours: Result<Vec<Bar>>, halves: Vec<Bar>) -> Vec<Bar> {
+    let mut all = hours.unwrap_or_default();
+    all.extend(halves);
+    all
+}
+
+/// The first three whole hours of `hours` as half hours. They take the
+/// place of the last cached ones (`hub::overlap_start`), so a split since
+/// then shows (`hub::history_changed`) and no volume counts twice: it's all
+/// in the first half, and the second stays at the hour's close.
+fn first_halved(hours: &[Bar]) -> Vec<Bar> {
+    let mut left = 3;
+    let mut out = Vec::with_capacity(hours.len() + 3);
+    for (i, h) in hours.iter().enumerate() {
+        let whole = hours.get(i + 1).is_none_or(|n| n.time - h.time >= 3_600_000);
+        if left == 0 || !whole {
+            out.push(*h);
+            continue;
+        }
+        left -= 1;
+        out.push(Bar {
+            // (Where it was at the half hour isn't known: in between.)
+            close: (h.open + h.close) / 2.0,
+            ..*h
+        });
+        out.push(Bar {
+            time: h.time + 1_800_000,
+            open: h.close,
+            high: h.close,
+            low: h.close,
+            volume: 0.0,
+            quote_volume: h.quote_volume.map(|_| 0.0),
+            ..*h
+        });
+    }
+    out
+}
+
 /// The bars of `hours` from `start` on that end by `end` (the one before
 /// the open is half as long: the next begins at 9:30).
 fn hours_until(hours: &[Bar], start: i64, end: i64) -> Vec<Bar> {
@@ -1077,9 +1120,8 @@ impl Provider for Yahoo {
         let bars = self.chart(sym, tf, range)?.0;
         match bars.first() {
             Some(first) if self.long => {
-                let mut all = self.hours_before(sym, i64::MIN, first.time)?;
-                all.extend(bars);
-                Ok(all)
+                let hours = self.hours_before(sym, i64::MIN, first.time);
+                Ok(after_hours(hours, bars))
             }
             _ => Ok(bars),
         }
@@ -1089,9 +1131,9 @@ impl Provider for Yahoo {
         let bars = self.since_with_meta(sym, tf, start)?.0;
         match bars.first() {
             // Away for longer than half hours go back: hours in between,
-            // after the bars there are (`hub::overlap_start`: three).
+            // from the last of the bars there are (`hub::overlap_start`).
             Some(first) if self.long && first.time - start > 7 * 86_400_000 => {
-                let mut all = self.hours_before(sym, start + 3 * 1_800_000, first.time)?;
+                let mut all = first_halved(&self.hours_before(sym, start, first.time)?);
                 all.extend(bars);
                 Ok(all)
             }
@@ -1099,9 +1141,14 @@ impl Provider for Yahoo {
         }
     }
 
-    /// Yahoo only serves its fixed range per interval, all at once.
-    fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> Result<Vec<Bar>> {
-        Ok(Vec::new())
+    /// Yahoo only serves its fixed range per interval, all at once. The
+    /// hours before the half hours are asked for again when they're missing.
+    fn before(&self, sym: &Symbol, _: Timeframe, end: i64, _: usize) -> Result<Vec<Bar>> {
+        // (A few days to spare: its range ends a little short.)
+        if !self.long || end < provider::now_ms() - HOURS_BACK + 5 * 86_400_000 {
+            return Ok(Vec::new());
+        }
+        self.hours_before(sym, i64::MIN, end)
     }
 
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {
@@ -1888,6 +1935,52 @@ mod tests {
         let got: Vec<_> = made.iter().map(h).collect();
         assert_eq!(got[4..], [(24, 4.0), (28, 4.0), (32, 4.0), (36, 4.0)]);
         assert_eq!(got[..4].iter().map(|x| x.0).collect::<Vec<_>>(), [0, 4, 8, 12]);
+    }
+
+    /// Issue #169: away for months, the hours that fill the gap overlap the
+    /// cached half hours, so a split since then is seen; put over them they
+    /// neither leave a hole nor count a trade twice.
+    #[test]
+    fn hours_after_a_long_time_away_show_a_split() {
+        const HALF: i64 = 1_800_000;
+        let four = 1_780_387_200_000i64;
+        let bar = |time, price: f64, volume| Bar {
+            time,
+            open: price,
+            high: price,
+            low: price,
+            close: price,
+            quote_volume: None,
+            volume,
+        };
+        // 4:00 to 9:00 on the hour, the last of them half an hour, then 9:30.
+        let hours = |price: f64| -> Vec<Bar> {
+            let at = (0..6).map(|i| i * 2).chain((0..4).map(|i| 11 + i * 2));
+            at.map(|h| bar(four + h * HALF, price, 2.0)).collect()
+        };
+        let cached: Vec<Bar> = (0..3).map(|i| bar(four + i * HALF, 100.0, 1.0)).collect();
+        let same = first_halved(&hours(100.0));
+        assert!(!crate::hub::history_changed(&cached, &same));
+        assert!(
+            crate::hub::history_changed(&cached, &first_halved(&hours(50.0))),
+            "a 2:1 split"
+        );
+        let mut all: std::collections::BTreeMap<i64, Bar> = cached.iter().map(|b| (b.time, *b)).collect();
+        all.extend(same.iter().map(|b| (b.time, *b)));
+        assert_eq!(all.values().map(|b| b.volume).sum::<f64>(), 20.0);
+        // (The half hour before the open isn't split.)
+        let mut short = hours(100.0);
+        short.drain(..4);
+        let times: Vec<i64> = first_halved(&short).iter().map(|b| (b.time - four) / HALF).collect();
+        assert_eq!(times, [8, 9, 10, 11, 12, 13, 14, 15, 17]);
+        // The hours failing leaves the half hours.
+        assert_eq!(after_hours(Err(Error::Offline), cached.clone()), cached);
+        assert_eq!(after_hours(Ok(hours(1.0)), cached.clone()).len(), 13);
+        // What's before their reach isn't asked for.
+        let sym = opentern_core::Symbol::bare("NASDAQ:AAPL");
+        let old = provider::now_ms() - HOURS_BACK;
+        let half = Timeframe::new(30, opentern_core::Unit::Minute);
+        assert!(Yahoo::extended_long().before(&sym, half, old, 10).unwrap().is_empty());
     }
 
     #[test]

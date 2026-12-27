@@ -969,6 +969,41 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// Issue #169: Clear list while an import runs. The list stays empty,
+    /// and Ctrl+Z brings back what was in it, not the import's end.
+    #[test]
+    fn clearing_the_list_ends_its_import() {
+        use crate::drive::Driver;
+        use egui::{Key, Modifiers};
+        let mut d = Driver::new("list-import-clear");
+        d.frame(vec![]);
+        let k = d.app.active_list;
+        let id = d.app.watchlists[k].id;
+        let had = d.app.watchlists[k].items.len();
+        let long: Vec<String> = (0..400).map(|n| format!("NYSE:QZ{n}")).collect();
+        d.app.import_copied(id, &format!("NASDAQ:MSFT,{}", long.join(",")));
+        d.wait(|a| a.watchlists[k].items.len() > had);
+        assert!(d.app.importing_list());
+        let name = d.app.watchlists[k].name.clone();
+        let title = (d.text_rects(&name).into_iter()).min_by(|a, b| a.top().total_cmp(&b.top()));
+        d.click(title.expect("the list's name").center());
+        d.frame(vec![]);
+        let clear = d.text_rect(tr("Clear list")).expect("Clear list");
+        let before = d.app.watchlists[k].items.clone();
+        d.click(clear.center());
+        for _ in 0..60 {
+            d.frame(vec![]);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(d.app.watchlists[k].items.is_empty() && !d.app.importing_list());
+        d.key(Key::Z, Modifiers::COMMAND);
+        d.frame(vec![]);
+        assert!(before.len() > had);
+        let now = &d.app.watchlists[k].items;
+        assert!(now.len() >= before.len() && now[..had] == before[..had]);
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// Import → Paste makes the list a place to paste into: nothing goes in
     /// until Ctrl+V, what's in the list already isn't added twice, and Esc,
     /// × or another list leaves everything as it was.
