@@ -231,10 +231,13 @@ impl Service {
         Ok(slot - now)
     }
 
-    /// 0 when a request may go now, its turn taken; else how long until one
-    /// may (ms), with nothing taken: for whoever holds something others
-    /// need, and lets go of it to wait. Err as `hold_for`'s.
-    fn take_now(&self, now: i64, chart: bool) -> Result<i64> {
+    /// `Ok(ms)`: this request's turn is taken, `ms` from now. Only when it's
+    /// at most `soon` off, and just the pace is in the way: then it stands
+    /// in line like any other (`hold_for`), or a long list's requests would
+    /// go before it forever. `Err(ms)`: nothing is taken, and one may go
+    /// then: for whoever holds something others need, and lets go of it to
+    /// wait. The outer Err as `hold_for`'s.
+    fn take_soon(&self, now: i64, chart: bool, soon: i64) -> Result<std::result::Result<i64, i64>> {
         for s in self.within.into_iter().chain([self]) {
             if s.paused(now) {
                 return Err(Error::Down(s.message(now)));
@@ -246,22 +249,23 @@ impl Service {
         let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
         let mut sent = self.sent.lock().unwrap_or_else(|e| e.into_inner());
         let n = if chart { self.quota.0 } else { self.quota.0 * 3 / 5 };
-        let slot = self.quota_slot(&sent, n, (*next).max(now));
+        let paced = (*next).max(now);
+        let slot = self.quota_slot(&sent, n, paced);
         if self.quota.0 > 0 && slot - now > QUOTA_WAIT {
             return Err(Error::Down(self.message_until(slot, now)));
         }
-        if slot > now {
-            return Ok(slot - now);
+        if slot > paced || slot - now > soon {
+            return Ok(Err(slot - now));
         }
         if self.quota.0 > 0 {
-            let k = sent.partition_point(|t| *t <= now);
-            sent.insert(k, now);
+            let k = sent.partition_point(|t| *t <= slot);
+            sent.insert(k, slot);
             if sent.len() > self.quota.0 {
                 sent.pop_front();
             }
         }
-        *next = now + gap;
-        Ok(0)
+        *next = slot + gap;
+        Ok(Ok(slot - now))
     }
 
     #[cfg(test)]
@@ -551,6 +555,10 @@ pub(crate) fn wait_for<T>(s: &Service, mut free: impl FnMut() -> Option<T>) -> R
     got.ok_or_else(|| Error::Down(STOPPED.into()))
 }
 
+/// The longest `wait_until` stands in a service's line with what it holds
+/// (ms): a few requests' pace, never a wait for the quota.
+const IN_LINE: i64 = 3_000;
+
 /// `wait_for` for something that may stop being needed: None (and no turn
 /// taken) once `free` breaks.
 pub(crate) fn wait_until<T>(s: &Service, mut free: impl FnMut() -> ControlFlow<(), Option<T>>) -> Result<Option<T>> {
@@ -574,13 +582,16 @@ pub(crate) fn wait_until<T>(s: &Service, mut free: impl FnMut() -> ControlFlow<(
         };
         if let Some(t) = got {
             let now = now_ms();
-            left = s.take_now(now, chart)?;
-            if left == 0 {
-                if let Some(all) = s.within {
-                    nap(all.hold_for(now, chart)?)?;
+            left = match s.take_soon(now, chart, IN_LINE)? {
+                Ok(ms) => {
+                    nap(ms)?;
+                    if let Some(all) = s.within {
+                        nap(all.hold_for(now_ms(), chart)?)?;
+                    }
+                    return Ok(Some(t));
                 }
-                return Ok(Some(t));
-            }
+                Err(ms) => ms,
+            };
             if now - from > QUOTA_WAIT {
                 return Err(Error::Down(s.message_until(now + left, now)));
             }
@@ -598,10 +609,10 @@ pub(crate) fn wait_briefly(s: &Service, most: i64) -> Result<()> {
             return Err(Error::Down(STOPPED.into()));
         }
         let now = now_ms();
-        match s.take_now(now, cancel_flag().is_some())? {
-            0 => return Ok(()),
-            left if now + left - from > most => return Err(Error::Down(s.message_until(now + left, now))),
-            left => nap(left)?,
+        match s.take_soon(now, cancel_flag().is_some(), from + most - now)? {
+            Ok(ms) => return nap(ms),
+            Err(left) if now + left - from > most => return Err(Error::Down(s.message_until(now + left, now))),
+            Err(left) => nap(left)?,
         }
     }
 }
@@ -815,7 +826,8 @@ mod tests {
             }
         });
         let took = t.elapsed();
-        assert!(took >= Duration::from_millis(47 * 20), "{took:?} for 48");
+        // (Turns are in whole ms: the first may be one early.)
+        assert!(took >= Duration::from_millis(47 * 20 - 1), "{took:?} for 48");
         assert!(took < Duration::from_secs(8), "{took:?}");
         assert!(GATEWAY_HISTORY.within.is_some_and(|s| std::ptr::eq(s, &GATEWAY)));
         // Refreshes stand back for whoever waits, and for the whole's queue.
@@ -870,6 +882,37 @@ mod tests {
                 closes.join().unwrap();
             });
         });
+    }
+
+    /// A list's requests always have the next turns taken: a price everyone
+    /// shares still gets one, in line with them.
+    #[test]
+    fn a_shared_request_goes_while_a_list_loads() {
+        static S: Service = Service::new("Upstox", 40).quota(1_900, 30 * 60_000);
+        static DONE: AtomicBool = AtomicBool::new(false);
+        let took = std::thread::scope(|sc| {
+            for _ in 0..8 {
+                sc.spawn(|| {
+                    while !DONE.load(Ordering::Relaxed) {
+                        wait(&S).unwrap();
+                        std::thread::sleep(Duration::from_millis(30));
+                    }
+                });
+            }
+            std::thread::sleep(Duration::from_millis(500));
+            let shared = sc.spawn(|| {
+                let t = std::time::Instant::now();
+                wait_until(&S, || ControlFlow::Continue(Some(()))).unwrap();
+                t.elapsed()
+            });
+            let t = std::time::Instant::now();
+            while !shared.is_finished() && t.elapsed() < Duration::from_secs(8) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            DONE.store(true, Ordering::Relaxed);
+            shared.join().unwrap()
+        });
+        assert!(took < Duration::from_secs(3), "{took:?}");
     }
 
     #[test]

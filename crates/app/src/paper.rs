@@ -31,7 +31,8 @@ pub(crate) fn kind() -> crate::kept::Kind {
         list: Some("accounts"),
         opens: crate::kept::reads_as::<Saved>,
         reads: crate::kept::entry_reads::<Account>,
-        same: |a, b| a["name"] == b["name"],
+        same: |a, b| a == b,
+        named: Some("name"),
     }
 }
 

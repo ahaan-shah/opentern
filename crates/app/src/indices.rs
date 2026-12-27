@@ -67,6 +67,7 @@ pub(crate) fn kind() -> crate::kept::Kind {
         opens: crate::kept::reads_as::<Vec<serde_json::Value>>,
         reads: crate::kept::entry_reads::<IndexDef>,
         same: |a, b| a["ticker"] == b["ticker"],
+        named: None,
     }
 }
 /// The current way of building an index's segments (`IndexDef::chain`).

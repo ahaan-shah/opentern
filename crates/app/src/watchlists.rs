@@ -145,6 +145,7 @@ pub(crate) fn flags_kind() -> crate::kept::Kind {
         opens: crate::kept::reads_as::<Vec<serde_json::Value>>,
         reads: crate::kept::entry_reads::<Flagged>,
         same: |a, b| a["symbol"]["id"] == b["symbol"]["id"],
+        named: None,
     }
 }
 

@@ -28,6 +28,9 @@ pub(crate) struct Kind {
     pub(crate) reads: fn(&Value) -> bool,
     /// These are the same entry.
     pub(crate) same: fn(&Value, &Value) -> bool,
+    /// The field with a name no two of them share: one that comes back
+    /// beside another of its name gets a number.
+    pub(crate) named: Option<&'static str>,
 }
 
 /// The settings that are one thing, not a list of them.
@@ -114,6 +117,18 @@ impl Kind {
         true
     }
 
+    fn free_name(&self, list: &[Value], e: &mut Value) {
+        let Some(f) = self.named else { return };
+        let Some(name) = e[f].as_str().map(str::to_string) else {
+            return;
+        };
+        let taken = |n: &str| list.iter().any(|x| x[f] == n);
+        if taken(&name) {
+            let free = (2..).map(|k| format!("{name} {k}")).find(|n| !taken(n));
+            e[f] = free.unwrap_or(name).into();
+        }
+    }
+
     fn put_back(&self, store: &mut Store) {
         for (slot, raw) in store.kept_aside(&self.key) {
             let Ok(mut kept) = serde_json::from_str::<Value>(&raw) else {
@@ -130,8 +145,9 @@ impl Kind {
                     let mut v: Value = serde_json::from_str(&j).unwrap_or_default();
                     let new = self.entries(&mut kept).map(std::mem::take).unwrap_or_default();
                     self.entries(&mut v).map(|l| {
-                        for e in new {
+                        for mut e in new {
                             if !l.iter().any(|x| (self.same)(x, &e)) {
+                                self.free_name(l, &mut e);
                                 l.push(e);
                             }
                         }
@@ -353,6 +369,30 @@ mod tests {
         d.app.retry_saves(true);
         assert_eq!(d.app.store.kept_aside(KEY)[0].1, "{\"newer\":1}");
         assert_eq!(titles(&d).len(), 1);
+    }
+
+    /// The only paper account doesn't read, so a new one of the same name is
+    /// made and saved. The first comes back beside it, not dropped for it.
+    #[test]
+    fn a_paper_account_comes_back_beside_its_namesake() {
+        let mut d = Driver::new("kept-namesake");
+        d.app.save_paper();
+        let mut v = saved(&d.app.store, "paper_accounts");
+        let name = v["accounts"][0]["name"].as_str().unwrap().to_string();
+        v["accounts"][0]["balance"] = json!(4321.0);
+        let good = v.to_string();
+        v["accounts"][0]["balance"] = json!("?");
+        d.app.store.set_value("paper_accounts", &v.to_string()).unwrap();
+        let mut d = reopen(&d);
+        d.app.save_paper();
+        assert_ne!(d.app.paper.account.balance, 4321.0);
+        let slot = d.app.store.kept_aside("paper_accounts")[0].0.clone();
+        d.app.store.set_value(&slot, &good).unwrap();
+        let d = reopen(&d);
+        assert_eq!(d.app.paper.account.name, name);
+        let others: Vec<_> = d.app.paper.others.iter().map(|a| (a.name.clone(), a.balance)).collect();
+        assert_eq!(others, [(format!("{name} 2"), 4321.0)]);
+        assert!(d.app.store.kept_aside("paper_accounts").is_empty());
     }
 
     /// The same for paper accounts, flags, indices, workspaces and

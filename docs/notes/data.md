@@ -630,7 +630,7 @@ a pair with fewer.
   `<key>_unreadable` (then `:2`, up to 10; never over an earlier copy), only the odd entries where
   the rest of a list reads. While a copy can't be written, nothing is saved under that key
   (`Store::keep_aside`). Once a copy reads whole its entries go back where they were, unless one
-  with the same id is there, and the copy is emptied (the last three are only kept). A new saved
+  with the same id is there (a paper account always comes back, under a free name), and the copy is emptied (the last three are only kept). A new saved
   list adds a `kept::Kind`.
 - **A layout that can't be read** is said (`unreadable_layout`) and never saved over: if
   it's the only one there at launch, an Untitled one opens instead.
@@ -721,7 +721,8 @@ requests, no account here to try):
   under both (`Service::within`).
 - **Nobody holds something others need while waiting for a limit** (issue #169): `limits::wait_for`
   takes a turn (one of IBKR's four, Upstox's one shared request) and the limit's place together,
-  or neither. A list used to sit on IBKR's turns for up to a minute, with charts behind it.
+  or neither; only for the pace does it stand in line with what it holds (`IN_LINE`, 3 s), or a list
+  would go before it forever. A list used to sit on IBKR's turns for up to a minute, with charts behind it.
 
 ## One Yahoo price feed (0.2.13, Nov 2026)
 - **The quote worker's threads** (`hub::quote_worker`, issue #52, Dec

@@ -16,6 +16,7 @@ pub(crate) fn kind() -> Kind {
         // (Nothing left of its tree: `Desks::load` drops it.)
         reads: |v| Desk::deserialize(v).is_ok_and(|d| d.id == MAIN || d.tree.and_then(Node::sound).is_some()),
         same: |a, b| a["id"] == b["id"],
+        named: None,
     }
 }
 
@@ -33,6 +34,7 @@ pub(crate) fn rows_kinds(store: &Store) -> Vec<Kind> {
             opens: reads_as::<Rows>,
             reads: entry_reads::<Row>,
             same: |a, b| a["layout"] == b["layout"] && (a["layout"] != UNTITLED || a == b),
+            named: None,
         })
         .collect()
 }
