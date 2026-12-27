@@ -135,6 +135,37 @@ fn the_main_desks_docks_glide_as_evenly() {
     }
 }
 
+/// The bottom panel's fold, at its own height and from the whole window: its
+/// row goes straight down to where it stays.
+#[test]
+fn the_bottom_panel_folds_evenly_from_any_height() {
+    let mut d = Driver::new("glide-bottom");
+    d.screen = vec2(1440.0, 810.0);
+    d.app.onboarding = None;
+    d.app.modal = None;
+    let row = |d: &Driver| d.app.desks.tabs.iter().find(|(p, _)| *p == SCREENER).unwrap().1.top();
+    for whole in [false, true] {
+        d.app.fold_panel(SCREENER, false);
+        if whole {
+            d.app.toggle_whole(SCREENER);
+        }
+        for _ in 0..90 {
+            d.frame(vec![]);
+        }
+        let at = play(&mut d, |d| d.app.fold_panel(SCREENER, true), FRAMES, row);
+        even(
+            &at,
+            if whole {
+                "from the whole window"
+            } else {
+                "from its own height"
+            },
+        );
+        let at = play(&mut d, |d| d.app.fold_panel(SCREENER, false), FRAMES, row);
+        even(&at, "opening");
+    }
+}
+
 #[test]
 fn a_slow_frame_holds_a_glide_up_instead_of_skipping_it() {
     let mut d = desk("glide-hitch", EDITOR, None, WATCH, Side::Right);

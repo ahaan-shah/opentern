@@ -16,6 +16,7 @@
 - **The agent can pop a chart out over a desk that has none**, for a script or when you ask, work on it like any other, and put it away again. The desk stays as it was.
 - **The agent can tidy the Editor's tabs:** it sees which files are open, switches between them and closes the ones it no longer needs. A file with unsaved changes stays open until you've said what to do with it.
 - **A chart in its own window has the chart toolbar and date ranges** its desk has, for that chart alone. Right-click a bar or the chart to take one off or put it back; it's remembered with the window. Windows you already have stay as they are until you add them.
+- **A button to collapse the bottom panel**, at the right end of its tabs. One click collapses it, at its usual height or filling the window, and one more opens it again.
 
 ### Changed
 - **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
