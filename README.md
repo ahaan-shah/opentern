@@ -280,6 +280,11 @@ our release files as they are and picks up new versions within a day. Update
 it through Nix, not from inside the app. We don't maintain it, so report
 problems with the flake itself on its repo.
 
+To try changes before they're released,
+[another community flake](https://github.com/JakeHPark/nix-opentern) also builds
+the latest code from `main`. Its `opentern-dev` package keeps its own workspace,
+apart from the released app's. We don't maintain this one either.
+
 ### Other downloads
 
 The [latest release](https://github.com/ahaan-shah/opentern/releases/latest)
