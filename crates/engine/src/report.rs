@@ -223,13 +223,15 @@ fn trade_excursions(b: &Broker) -> ((f64, f64), (f64, f64)) {
     (dd, ru)
 }
 
-/// Monthly returns of the equity curve (month ends in UTC).
-fn monthly_returns(bars: &[Bar], equity: &[f64]) -> Vec<f64> {
-    monthly_returns_at(bars.iter().map(|b| b.time), equity)
+/// Monthly returns of the equity curve (month ends in UTC), the first
+/// month's from the `start` capital.
+fn monthly_returns(start: f64, bars: &[Bar], equity: &[f64]) -> Vec<f64> {
+    monthly_returns_at(start, bars.iter().map(|b| b.time), equity)
 }
 
-/// Monthly returns of an equity curve sampled at `times` (ms, UTC).
-pub(crate) fn monthly_returns_at(times: impl Iterator<Item = i64>, equity: &[f64]) -> Vec<f64> {
+/// Monthly returns of an equity curve sampled at `times` (ms, UTC), the
+/// first month's from the `start` capital.
+pub(crate) fn monthly_returns_at(start: f64, times: impl Iterator<Item = i64>, equity: &[f64]) -> Vec<f64> {
     let month = |t: i64| {
         jiff::Timestamp::from_millisecond(t)
             .map(|x| {
@@ -238,7 +240,7 @@ pub(crate) fn monthly_returns_at(times: impl Iterator<Item = i64>, equity: &[f64
             })
             .unwrap_or(0)
     };
-    let mut ends: Vec<f64> = Vec::new();
+    let mut ends = vec![start];
     let mut last_month = None;
     for (time, e) in times.zip(equity) {
         let m = month(time);
@@ -304,7 +306,7 @@ impl Report {
         }
         r.outperformance = r.all.net_profit - r.buy_hold_pnl;
         // Sharpe and Sortino on monthly returns, risk-free rate 2% a year.
-        let rets = monthly_returns(&bars[..n], &b.equity[..n]);
+        let rets = monthly_returns(cap, &bars[..n], &b.equity[..n]);
         (r.sharpe, r.sortino) = sharpe_sortino(&rets);
         // CAGR on closed trades only, as TradingView's report has it.
         let final_eq = cap + r.all.net_profit;
@@ -377,6 +379,7 @@ impl Report {
 mod tests {
     use super::*;
     use crate::broker::{Order, OrderKind, Props};
+    use crate::quant::optimize::tests::{closes, hold_from};
 
     fn bar(day: i64, o: f64, h: f64, l: f64, c: f64) -> Bar {
         Bar {
@@ -439,6 +442,46 @@ mod tests {
         assert!((r.buy_hold_pnl - 60.0).abs() < 1e-9);
         assert!((r.outperformance + 54.0).abs() < 1e-9);
         assert_eq!(r.net_profit_pct_of_largest_loss, 150.0);
+    }
+
+    #[test]
+    fn ratios_count_the_first_month() {
+        // 10,000 bought on 1 January, then the ends of January to April:
+        // -30%, +1%, +2%, +1%. Mean -6.5%, deviation 13.574%, downside
+        // deviation 15.083%.
+        let bars = closes(&[
+            (0, 10_000.0),
+            (30, 7_000.0),
+            (58, 7_070.0),
+            (89, 7_211.4),
+            (119, 7_283.514),
+        ]);
+        let r = Report::new(&hold_from(0, &bars), &bars);
+        assert!((r.sharpe + 0.491140).abs() < 1e-6, "{}", r.sharpe);
+        assert!((r.sortino + 0.441989).abs() < 1e-6, "{}", r.sortino);
+    }
+
+    #[test]
+    fn two_months_are_enough_for_the_ratios() {
+        // +10% and -2%: mean 4%, deviation 6%, downside deviation 1.532%.
+        let bars = closes(&[(0, 10_000.0), (30, 11_000.0), (58, 10_780.0)]);
+        let r = Report::new(&hold_from(0, &bars), &bars);
+        assert!((r.sharpe - 0.638889).abs() < 1e-6, "{}", r.sharpe);
+        assert!((r.sortino - 2.502070).abs() < 1e-6, "{}", r.sortino);
+        // One month is still too few.
+        let bars = closes(&[(0, 10_000.0), (30, 9_000.0)]);
+        let r = Report::new(&hold_from(0, &bars), &bars);
+        assert!(r.sharpe.is_nan() && r.sortino.is_nan());
+    }
+
+    #[test]
+    fn part_months_count_at_both_ends() {
+        // 21 to 31 January +4%, February +2%, 1 to 10 March -3%: mean 1%,
+        // deviation 2.944%, downside deviation 1.828%.
+        let bars = closes(&[(20, 10_000.0), (30, 10_400.0), (58, 10_608.0), (68, 10_289.76)]);
+        let r = Report::new(&hold_from(0, &bars), &bars);
+        assert!((r.sharpe - 0.283069).abs() < 1e-6, "{}", r.sharpe);
+        assert!((r.sortino - 0.455803).abs() < 1e-6, "{}", r.sortino);
     }
 
     #[test]
