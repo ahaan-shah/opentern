@@ -17,6 +17,7 @@ pub mod charts;
 pub mod codex;
 pub mod control;
 pub mod cursor;
+mod cut;
 pub mod dot;
 pub mod effort;
 pub mod flow;
@@ -48,6 +49,7 @@ use crate::theme::{self, Theme};
 use crate::tip::Tip;
 use crate::widgets as w;
 pub use agent::Agent;
+use cut::Cut;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Align, Color32, CornerRadius, FontId, Layout, Margin, RichText, Sense, Stroke, Ui, vec2};
 use process::{Client, Event, Launch, Mode, Usage, Window};
@@ -159,10 +161,13 @@ pub struct Chat {
     /// once the turn ends (as in Claude Code).
     #[serde(skip)]
     pub queued: Vec<Queued>,
-    /// Ctrl+Enter interrupted the turn under way: it ends as "Steered.",
-    /// not "Stopped.".
+    /// Ctrl+Enter interrupted the turn under way: it ends as "Steered",
+    /// not "Interrupted".
     #[serde(skip)]
     pub steered: bool,
+    /// Stop was pressed, and the agent hasn't said it stopped yet.
+    #[serde(skip)]
+    pub stopping: bool,
     /// Alerts the agent made that report here when they fire.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alerts: Vec<i64>,
@@ -215,6 +220,7 @@ impl Chat {
             since: None,
             queued: Vec::new(),
             steered: false,
+            stopping: false,
             alerts: Vec::new(),
             fired: Vec::new(),
             helped: Default::default(),
@@ -481,6 +487,8 @@ pub struct Claude {
     /// its room without being laid out again.
     heights: HashMap<(u64, usize), Heights>,
     column: Column,
+    /// The latest turn cut short, while its notice still moves.
+    cut: Option<cut::Fresh>,
     /// How many messages (or boxes of steps) were laid out, for tests.
     #[cfg(test)]
     laid: usize,
@@ -1598,6 +1606,9 @@ impl App {
             c.interrupt();
             if let Some(chat) = self.claude.chat_mut(id) {
                 chat.steered = true;
+                // Its tag shows over what's queued at once.
+                self.claude.cut = Some(cut::Fresh::new(id, Cut::Steered));
+                self.claude.to_end = true;
             }
         }
     }
@@ -1711,6 +1722,7 @@ impl App {
         }
         chat.busy = true;
         chat.steered = false;
+        chat.stopping = false;
         chat.thinking = true;
         chat.since = Some(std::time::Instant::now());
         chat.updated = now_ms();
@@ -1996,6 +2008,7 @@ impl App {
             _ => {}
         }
         let mut exited = false;
+        let mut ended = None;
         let mut done = false;
         let mut signed_out = false;
         let Some(chat) = self.claude.chat_mut(id) else { return };
@@ -2092,11 +2105,12 @@ impl App {
                 signed_out = error && message.starts_with(&acp::signed_out(agent));
                 // Interrupted for the message that goes next.
                 let steered = std::mem::take(&mut chat.steered) && !chat.queued.is_empty();
-                let message = match message.as_str() {
-                    process::STOPPED if steered => nt!("Steered.").to_string(),
-                    _ => message,
-                };
-                if error {
+                chat.stopping = false;
+                if error && message == process::INTERRUPTED {
+                    let how = if steered { Cut::Steered } else { Cut::Interrupted };
+                    chat.items.push(how.note());
+                    ended = Some(how);
+                } else if error {
                     chat.items.push(Item::Note {
                         text: message,
                         error: true,
@@ -2147,6 +2161,7 @@ impl App {
                     });
                 }
                 chat.busy = false;
+                chat.stopping = false;
                 chat.thinking = false;
                 expire_asks(chat);
                 drop_empty(chat);
@@ -2163,6 +2178,12 @@ impl App {
         self.claude.dirty = true;
         if (done || exited) && !self.widget_shows(crate::shell::Widget::Claude) {
             self.claude.unseen = true;
+        }
+        // Noticed even when it was an accident, or scrolled up. (A steer's
+        // tag has been there since Ctrl+Enter.)
+        if ended == Some(Cut::Interrupted) {
+            self.claude.cut = Some(cut::Fresh::new(id, Cut::Interrupted));
+            self.claude.to_end |= self.claude.active == Some(id);
         }
         if done {
             // What came in meanwhile goes now, as Claude Code does.
@@ -2216,7 +2237,9 @@ impl App {
             self.claude_unqueue(id);
             if let Some(c) = self.claude.chat_mut(id) {
                 c.steered = false;
+                c.stopping = c.busy;
             }
+            self.claude.cut = None;
             if let Some(c) = self.claude.clients.get_mut(&id) {
                 c.interrupt();
             }
@@ -3354,6 +3377,19 @@ impl App {
                 }
             });
         }
+        // The latest turn cut short: how far its motion is, on its notice
+        // (the last of its kind) or, until the agent has stopped, over the
+        // queue.
+        let cut = self.claude.cut.as_mut().filter(|c| c.chat == chat.id);
+        let cut = cut.map(|c| (c.cut, c.age(ui.ctx())));
+        if let Some((_, None)) = cut {
+            self.claude.cut = None;
+        }
+        let steering = chat.busy && chat.steered && !chat.queued.is_empty();
+        let moving = cut.and_then(|(how, age)| {
+            let at = (!steering).then(|| chat.items.iter().rposition(|i| Cut::of(i) == Some(how)));
+            Some((at.flatten(), age?))
+        });
         let mut area = egui::ScrollArea::vertical()
             .id_salt(("claude-msgs", chat.id))
             .auto_shrink([false, false])
@@ -3499,17 +3535,19 @@ impl App {
                 }
                 match it {
                     Item::User(text) => {
-                        if !matches!(
-                            i.checked_sub(1).map(|k| &items[k]),
-                            None | Some(Item::Attached(_) | Item::Assistant(_))
-                        ) {
+                        let before = i.checked_sub(1).map(|k| &items[k]);
+                        if !matches!(before, None | Some(Item::Attached(_) | Item::Assistant(_)))
+                            && before.and_then(Cut::of) != Some(Cut::Steered)
+                        {
                             ui.add_space(10.0);
                         }
                         user_bubble(ui, t, text, width, slot.right());
                         ui.add_space(6.0);
                     }
                     Item::Attached(files) => {
-                        ui.add_space(10.0);
+                        if i.checked_sub(1).and_then(|k| Cut::of(&items[k])) != Some(Cut::Steered) {
+                            ui.add_space(10.0);
+                        }
                         if let Chip::Open(k) = file_chips(ui, t, files, width, Some(slot.right()), false) {
                             open_attachment = Some(files[k].clone());
                         }
@@ -3547,6 +3585,17 @@ impl App {
                         }
                     }
                     Item::Note { text, line: true, .. } => chat_line(ui, t, &trm(text)),
+                    it if let Some(how) = Cut::of(it) => {
+                        let age = moving.filter(|m| m.0 == Some(i)).map(|m| m.1);
+                        match how {
+                            Cut::Interrupted => cut::interrupted(ui, t, age),
+                            Cut::Steered => {
+                                ui.add_space(10.0);
+                                let over = items.get(i + 1).is_some_and(mine);
+                                cut::steered(ui, t, over.then_some(slot.right()), age);
+                            }
+                        }
+                    }
                     Item::Note { text, error, .. } => {
                         ui.horizontal_top(|ui| {
                             ui.spacing_mut().item_spacing.x = 8.0;
@@ -3578,6 +3627,10 @@ impl App {
                 working(ui, t, &chat, waiting);
             }
 
+            if steering {
+                ui.add_space(4.0);
+                cut::steered(ui, t, Some(slot.right()), moving.map(|m| m.1));
+            }
             // Sent while it works: they wait, dimmed, until the turn ends.
             for (k, q) in chat.queued.iter().enumerate() {
                 if queued_bubble(ui, t, q, width, slot.right(), (chat.id, k)) {
@@ -4028,7 +4081,8 @@ impl App {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         let can_send = !self.claude.input.trim().is_empty() || !self.claude.attached.is_empty();
-                        let send_resp = send_button(ui, t, busy, can_send);
+                        let stopping = self.claude.chat().is_some_and(|c| c.stopping);
+                        let send_resp = send_button(ui, t, busy, stopping, can_send);
                         self.claude.footer.push(send_resp.rect);
                         // Busy with text in the box: the button queues it
                         // (as Enter does); with the box empty it stops.
@@ -5634,14 +5688,18 @@ fn working(ui: &mut Ui, t: &Theme, chat: &Chat, waiting: bool) {
             .max_rect(text)
             .layout(Layout::left_to_right(Align::Center)),
     );
-    if waiting {
+    if waiting && !chat.stopping {
         child.label(RichText::new(tr("Waiting for your answer")).color(t.text2).size(12.5));
         return;
     }
     shimmer(
         &mut child,
         t,
-        if chat.thinking { tr("Thinking") } else { tr("Working") },
+        match chat.thinking {
+            _ if chat.stopping => tr("Interrupting"),
+            true => tr("Thinking"),
+            false => tr("Working"),
+        },
     );
     // How long, once it's worth saying.
     if let Some(s) = chat.since.map(|s| s.elapsed().as_secs()).filter(|s| *s >= 5) {
@@ -6102,7 +6160,8 @@ fn model_pill(ui: &mut Ui, t: &Theme, icon: Option<&str>, name: &str, level: &st
 }
 
 /// Send, or Stop while the agent works.
-fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Response {
+/// (It eases from one to the other, and is dim while the agent stops.)
+fn send_button(ui: &mut Ui, t: &Theme, busy: bool, stopping: bool, can_send: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::click());
     let hover = crate::motion::toggle(ui.ctx(), resp.id, ui.rect_contains_pointer(r), crate::motion::MICRO);
     let p = ui.painter();
@@ -6110,16 +6169,19 @@ fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Resp
     let lift = if t.dark { Color32::WHITE } else { Color32::BLACK };
     let accent = crate::motion::lerp_color(t.accent, lift, 0.1 * hover);
     let stop = busy && !can_send;
-    let (fill, ink) = if stop || can_send {
-        (accent, t.on_accent)
-    } else {
-        (style::raised(t), t.text3)
-    };
+    let ease = |name: &str, on: bool| crate::motion::toggle(ui.ctx(), resp.id.with(name), on, crate::motion::MICRO);
+    let on = ease("on", stop || can_send) * (1.0 - 0.5 * ease("stopping", stop && stopping));
+    let square = ease("stop", stop);
+    let fill = crate::motion::lerp_color(style::raised(t), accent, on);
+    let ink = crate::motion::lerp_color(t.text3, t.on_accent, on);
     p.rect_filled(egui::Rect::from_center_size(c, vec2(32.0, 32.0)), 10, fill);
-    if stop {
-        p.rect_filled(egui::Rect::from_center_size(c, vec2(11.0, 11.0)), 3.5, ink);
+    // One gives way, then the other comes.
+    if square > 0.5 {
+        let k = 2.0 * square - 1.0;
+        let r = egui::Rect::from_center_size(c, egui::Vec2::splat(11.0 * (0.5 + 0.5 * k)));
+        p.rect_filled(r, 3.5, crate::motion::with_alpha(ink, k));
     } else {
-        style::arrow_up(p, c, ink);
+        style::arrow_up(p, c, crate::motion::with_alpha(ink, 1.0 - 2.0 * square));
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -7294,7 +7356,7 @@ mod tests {
 
     /// While the agent works: Up takes queued messages back into the box,
     /// and Ctrl+Enter stops the turn and sends what's queued at once. The
-    /// chat says "Steered." there, and "Stopped." after a plain Stop.
+    /// chat says "Steered" there, and "Interrupted" after a plain Stop.
     #[test]
     #[cfg(unix)]
     fn up_edits_the_queue_and_ctrl_enter_sends_now() {
@@ -7377,7 +7439,7 @@ for line in sys.stdin:
         assert!(c.queued.is_empty());
         let at = |c: &Chat, s: &str| c.items.iter().position(|i| matches!(i, Item::User(t) if t == s));
         let k = at(c, "Then this instead").expect("sent");
-        assert!(matches!(&c.items[k - 1], Item::Note { text, .. } if text == "Steered."));
+        assert_eq!(Cut::of(&c.items[k - 1]), Some(Cut::Steered));
 
         // Stop alone, and Stop after Ctrl+Enter, which takes it back.
         for steer in [false, true] {
@@ -7389,9 +7451,14 @@ for line in sys.stdin:
                 d.app.claude_send_now();
             }
             d.app.claude_stop();
+            // Said at once, before the agent has answered.
+            let c = d.app.claude.chat().unwrap();
+            assert!(c.stopping && !c.steered && c.queued.is_empty());
             d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
             let c = d.app.claude.chat().unwrap();
-            assert!(matches!(c.items.last(), Some(Item::Note { text, .. }) if text == "Stopped."));
+            assert_eq!(c.items.last().and_then(Cut::of), Some(Cut::Interrupted));
+            assert!(!c.stopping);
+            assert!(d.app.claude.cut.as_ref().is_some_and(|f| f.cut == Cut::Interrupted));
             assert!(at(c, "Never mind").is_none());
         }
         assert_eq!(d.app.claude.input, "Never mind");

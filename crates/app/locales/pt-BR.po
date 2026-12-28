@@ -3662,6 +3662,12 @@ msgstr "Instalar {0}"
 msgid "Installing {0}"
 msgstr "Instalando {0}"
 
+msgid "Interrupted"
+msgstr "Interrompido"
+
+msgid "Interrupting"
+msgstr "Interrompendo"
+
 msgid "Interval"
 msgstr "Intervalo"
 
@@ -7550,8 +7556,8 @@ msgstr "Continuar no modo desenho, abaixo do ímã, mantém uma ferramenta de de
 msgid "StdDev"
 msgstr "Desv. pad."
 
-msgid "Steered."
-msgstr "Redirecionado."
+msgid "Steered"
+msgstr "Redirecionado"
 
 msgid "Step line"
 msgstr "Linha em degraus"

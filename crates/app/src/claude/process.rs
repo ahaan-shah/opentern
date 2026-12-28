@@ -339,15 +339,15 @@ impl Client {
 }
 
 /// How every agent's client reports a turn that was interrupted.
-pub(super) const STOPPED: &str = nt!("Stopped.");
+pub(super) const INTERRUPTED: &str = nt!("Interrupted");
 
-/// The end of a message that was stopped before the agent got it.
-pub(super) fn stopped() -> Event {
+/// The end of a message that was interrupted before the agent got it.
+pub(super) fn interrupted() -> Event {
     Event::Done {
         usage: Usage::default(),
         cost: 0.0,
         error: true,
-        message: STOPPED.to_string(),
+        message: INTERRUPTED.to_string(),
     }
 }
 
@@ -894,7 +894,7 @@ pub fn parse(v: &Value) -> Vec<Event> {
             let message = if !error {
                 String::new()
             } else if s("subtype") == "error_during_execution" {
-                STOPPED.to_string()
+                INTERRUPTED.to_string()
             } else {
                 let r = s("result");
                 if r.is_empty() {
@@ -1387,7 +1387,7 @@ mod tests {
                 error, message, cost, ..
             } => {
                 assert!(*error);
-                assert_eq!(message, "Stopped.");
+                assert_eq!(message, "Interrupted");
                 assert_eq!(*cost, 0.5);
             }
             e => panic!("{e:?}"),

@@ -3662,6 +3662,12 @@ msgstr "Installera {0}"
 msgid "Installing {0}"
 msgstr "Installerar {0}"
 
+msgid "Interrupted"
+msgstr "Avbrutet"
+
+msgid "Interrupting"
+msgstr "Avbryter"
+
 msgid "Interval"
 msgstr "Intervall"
 
@@ -7550,8 +7556,8 @@ msgstr "Stanna i ritläge, under magneten, håller ett ritverktyg valt efter var
 msgid "StdDev"
 msgstr "Std.avv."
 
-msgid "Steered."
-msgstr "Omdirigerat."
+msgid "Steered"
+msgstr "Omdirigerat"
 
 msgid "Step line"
 msgstr "Trappstegslinje"

@@ -3662,6 +3662,12 @@ msgstr ""
 msgid "Installing {0}"
 msgstr ""
 
+msgid "Interrupted"
+msgstr ""
+
+msgid "Interrupting"
+msgstr ""
+
 msgid "Interval"
 msgstr ""
 
@@ -7550,7 +7556,7 @@ msgstr ""
 msgid "StdDev"
 msgstr ""
 
-msgid "Steered."
+msgid "Steered"
 msgstr ""
 
 msgid "Step line"
