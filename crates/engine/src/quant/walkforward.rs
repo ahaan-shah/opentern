@@ -41,6 +41,9 @@ pub struct Window {
     pub values: Option<Vec<PValue>>,
     pub in_sample: Summary,
     pub in_score: f64,
+    /// Change in equity over each part, so a trade still open at its end
+    /// counts in both.
+    pub in_net: f64,
     pub out_net: f64,
     pub out_trades: usize,
     pub out_winners: usize,
@@ -130,6 +133,7 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
             values: None,
             in_sample: Summary::default(),
             in_score: f64::NAN,
+            in_net: 0.0,
             out_net: 0.0,
             out_trades: 0,
             out_winners: 0,
@@ -156,12 +160,13 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
                 res.equity.push((bars[in_from + k].time, eq));
             }
             let trades: Vec<&Trade> = b.trades.iter().filter(|x| x.exit_bar >= off).collect();
+            win.in_net = curve[off - 1] - b.props.initial_capital;
             win.out_net = curve.get(curve.len().min(out_to - in_from) - 1).copied().unwrap_or(0.0) - curve[off - 1];
             win.out_trades = trades.len();
             win.out_winners = trades.iter().filter(|x| x.pnl > 0.0).count();
             win.out_max_drawdown = max_dd(&seg);
             out_trades.extend(trades.into_iter().cloned());
-            in_profit += t.summary.net_profit;
+            in_profit += win.in_net;
             in_bars += in_to - in_from;
             out_bars += out_to - in_to;
             win.in_sample = t.summary;
@@ -208,8 +213,9 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
 mod tests {
     use super::*;
     use crate::quant::optimize::Method;
-    use crate::quant::optimize::tests::{bars, ma_cross};
+    use crate::quant::optimize::tests::{bars, closes, ma_cross};
     use crate::quant::{Objective, Param, Range};
+    use crate::{Broker, Order, OrderKind, Props};
 
     fn setup(anchored: bool) -> WalkSetup {
         WalkSetup {
@@ -273,6 +279,67 @@ mod tests {
         let off = w.in_to - w.in_from;
         assert!((b.equity[b.equity.len() - 1] - b.equity[off - 1] - w.out_net).abs() < 1e-9);
         assert!(r.equity.windows(2).all(|x| x[0].0 < x[1].0));
+    }
+
+    /// Windows of 5 + 5 bars at these closes. The strategy buys on bar 1, sells
+    /// on bar 2 and, if it `holds`, buys on bar 3 and never sells.
+    fn five_and_five(prices: [f64; 10], holds: bool) -> (WalkSetup, WalkResult) {
+        let at: Vec<(i64, f64)> = (0..).zip(prices).collect();
+        let run = |_: &[PValue], bars: &[Bar]| {
+            let mut b = Broker::new(Props::default());
+            for (i, bar) in bars.iter().enumerate() {
+                b.open_bar(i, bar);
+                match i {
+                    0 => b.submit(Order::market("L", OrderKind::Entry, true)),
+                    1 => b.submit(Order::market("L", OrderKind::Close, true)),
+                    2 if holds => b.submit(Order::market("L", OrderKind::Entry, true)),
+                    _ => {}
+                }
+                b.close_bar(bar);
+            }
+            Some(b)
+        };
+        let mut w = setup(false);
+        (w.in_sample, w.out_sample) = (5, 5);
+        let r = walk_forward(&w, &closes(&at), &run, &Progress::default());
+        (w, r.expect("runs"))
+    }
+
+    #[test]
+    fn efficiency_counts_open_trades_on_both_sides() {
+        // In-sample +1 closed and +9 open, out-of-sample +5: half as much.
+        let (w, r) = five_and_five(
+            [100.0, 100.0, 101.0, 100.0, 109.0, 110.0, 111.0, 112.0, 113.0, 114.0],
+            true,
+        );
+        let win = &r.windows[0];
+        assert_eq!((r.windows.len(), win.in_sample.net_profit), (1, 1.0));
+        assert_eq!((win.in_net, win.out_net, r.efficiency), (10.0, 5.0, 50.0));
+        // The export shows what the efficiency is made of.
+        let csv = crate::quant::export::walk_forward_csv(&w.optimize, &r);
+        assert!(csv.lines().nth(1).expect("a window").contains(",10,1,5,"), "{csv}");
+
+        // A closed loss under a larger open gain is still a profit...
+        let (_, r) = five_and_five(
+            [100.0, 100.0, 99.0, 100.0, 111.0, 112.0, 113.0, 114.0, 115.0, 116.0],
+            true,
+        );
+        assert_eq!((r.windows[0].in_sample.net_profit, r.efficiency), (-1.0, 50.0));
+        // ...and a closed gain under a larger open loss isn't one.
+        let (_, r) = five_and_five([100.0, 100.0, 101.0, 100.0, 95.0, 96.0, 97.0, 98.0, 99.0, 100.0], true);
+        assert_eq!((r.windows[0].in_sample.net_profit, r.windows[0].in_net), (1.0, -4.0));
+        assert!(r.efficiency.is_nan());
+    }
+
+    #[test]
+    fn a_window_that_ends_flat_has_its_closed_profit() {
+        let (_, r) = five_and_five(
+            [100.0, 100.0, 101.0, 100.0, 109.0, 110.0, 111.0, 112.0, 113.0, 114.0],
+            false,
+        );
+        let win = &r.windows[0];
+        assert_eq!((win.in_net, win.in_sample.net_profit, win.out_net), (1.0, 1.0, 0.0));
+        assert_eq!(r.efficiency, 0.0);
     }
 
     #[test]

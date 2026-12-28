@@ -2167,7 +2167,7 @@ impl App {
                     let s = w.values.as_ref().and_then(|v| v.get(i)).map(|v| v.to_string());
                     v.push((s.unwrap_or_else(|| "—".into()), t.text));
                 }
-                v.push((f.money(w.in_sample.net_profit), tone(t, w.in_sample.net_profit)));
+                v.push((f.money(w.in_net), tone(t, w.in_net)));
                 v.push((f.money(w.out_net), tone(t, w.out_net)));
                 v.push((w.out_trades.to_string(), t.text));
                 v

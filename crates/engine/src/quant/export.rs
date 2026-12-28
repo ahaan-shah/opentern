@@ -130,7 +130,7 @@ pub fn walk_forward_csv(setup: &Setup, r: &WalkResult) -> String {
         }
         s.push_str(&format!(
             "{},{},{},{},{},{}\n",
-            num(w.in_sample.net_profit),
+            num(w.in_net),
             w.in_sample.total_trades,
             num(w.out_net),
             w.out_trades,
