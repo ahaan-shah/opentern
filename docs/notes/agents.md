@@ -77,6 +77,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
     ring, stays lit 1.5 s, fades, and the chip stays. The chat scrolls to it.
   - From the click until the agent has stopped (`Chat::stopping`) the status says
     "Interrupting" and Stop is dim. It can still be pressed.
+  - For the first half second Stop ignores the mouse (`StopGuard`, 29 Dec 2026): Send
+    turns into it in place, so a double-click on Send stopped the turn it had just
+    started. It counts from the first frame that draws Stop for that turn (a queued
+    message's turn counts anew) to the press, not the release. Nothing shows it.
   - The motion (`Claude::cut`, `Fresh`) starts when it's first drawn, plays once and isn't
     saved. Lit and still, it asks for one frame, when the fade starts.
   - Chats saved before have "Stopped." and "Steered.": `Cut::of` reads them as the same two,

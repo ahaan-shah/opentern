@@ -54,6 +54,7 @@
 - **Earnings, dividend and split marks sit on the right candle** (issue #165): they could be a candle late on daily and longer charts of US stocks, missing on monthly ones, and the next earnings years too far ahead.
 - **Streaming prices and loading spinners take less of the processor.** A new price still shows within a thirtieth of a second, and paper orders and price alerts now see every price that comes in, also a short spike between two redraws.
 - **Price alerts watched while Opentern is closed see every price too**, so a short spike no longer passes them by.
+- **A double-click on Send no longer stops the agent.** Send turns into Stop in the same spot, so the second click could stop what the first had started. Stop now ignores clicks for its first half second.
 - **Opentern stays light while an agent works.** The small animations in its chat kept a whole processor core busy for as long as it took.
 - **Earnings that didn't load come by themselves.** When Yahoo turned the request down, they stayed away until you changed the interval.
 - **Saved things a version can't read are kept and come back** (issue #169, thanks to ajmz for this list and the reading behind it). Go back to an older Opentern after making desks, watchlists, paper accounts, flags or indices with a newer one, and what the older one couldn't open was lost at its next save. A copy is kept now, it says so, and they return once a version that reads them opens the workspace.
