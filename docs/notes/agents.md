@@ -72,9 +72,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Ctrl+Enter, leaves "Interrupted". Neither is an error, so neither is orange.
   - *Steered* is a quiet tag right over the message that did it (a bent arrow). It's there
     from Ctrl+Enter on, over the queue, and stays put when the turn ends.
-  - *Interrupted* is a chip where the agent's status was (Stop's square in a circle). It lit
-    up too little to notice as a grey word: now it opens in the agent's accent with one
-    ring, stays lit 1.5 s, fades, and the chip stays. The chat scrolls to it.
+  - *Interrupted* is the stop icon and the word, plain grey (`t.text2`), in line with
+    the agent's text, with no box (the maintainer, 29 Dec 2026; before, a chip that lit up in the accent
+    with a ring). A soft grey glow flows over it once, from the icon to the last letter,
+    in 1.1 s: lighter on dark, darker on light. The letters are coloured in the laid-out
+    word's mesh, so joined ones stay joined. The chat scrolls to it.
   - From the click until the agent has stopped (`Chat::stopping`) the status says
     "Interrupting" and Stop is dim. It can still be pressed.
   - For the first half second Stop ignores the mouse (`StopGuard`, 29 Dec 2026): Send
@@ -82,7 +84,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
     started. It counts from the first frame that draws Stop for that turn (a queued
     message's turn counts anew) to the press, not the release. Nothing shows it.
   - The motion (`Claude::cut`, `Fresh`) starts when it's first drawn, plays once and isn't
-    saved. Lit and still, it asks for one frame, when the fade starts.
+    saved.
   - Chats saved before have "Stopped." and "Steered.": `Cut::of` reads them as the same two,
     with the new look and word. Match on `Cut::of`, never on the text.
   - Still: `agent-cut:<steered|steering|interrupted|stopping>[:<seconds>|:play]`.
