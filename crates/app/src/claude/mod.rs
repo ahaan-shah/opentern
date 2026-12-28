@@ -597,7 +597,8 @@ fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 
-/// How long a new Stop button ignores clicks (seconds).
+/// How long the button ignores clicks once a click has turned Send into Stop,
+/// or Stop into Send (seconds).
 const STOP_HOLD: f64 = 0.5;
 
 /// Send turns into Stop under the pointer, so the second click of a
@@ -605,6 +606,10 @@ const STOP_HOLD: f64 = 0.5;
 /// counts only when its press came `STOP_HOLD` after the button was first
 /// drawn as Stop for this turn. (Drawn, not sent: starting the CLI can hold
 /// up the frame that sends.)
+///
+/// The other way round, Stop puts queued messages back in the box and turns
+/// into Send: that Send waits as long, or the second click would send them
+/// again. A Send that came about any other way works at once.
 #[derive(Default)]
 struct StopGuard {
     /// The turn it would stop: its chat and when it started. None: it's Send.
@@ -613,20 +618,28 @@ struct StopGuard {
     /// (egui's time).
     since: f64,
     seen: f64,
-    /// The last press came late enough to stop it.
-    armed: bool,
+    /// It's Stop, or the Send that a click on Stop left.
+    held: bool,
+    /// The last press came too early to count.
+    early: bool,
+    /// Stop was just clicked.
+    stopped: bool,
 }
 
 impl StopGuard {
     /// Each frame, before the button's click is read. `pressed`: a mouse
     /// button went down this frame.
     fn frame(&mut self, turn: Option<(u64, Option<std::time::Instant>)>, now: f64, pressed: bool) {
-        if turn.is_none() || self.turn != turn {
+        let stopped = std::mem::take(&mut self.stopped);
+        if self.turn != turn {
+            let held = turn.is_some() || stopped;
             *self = StopGuard {
                 turn,
                 since: now,
                 seen: now,
-                armed: false,
+                held,
+                early: held,
+                stopped: false,
             };
             return;
         }
@@ -634,7 +647,8 @@ impl StopGuard {
             // After a slow frame the press may be nearly as old as the frame
             // before, so that one's time counts; unless it's long ago (no
             // frames are drawn while nothing moves).
-            self.armed = self.seen - self.since >= STOP_HOLD || now - self.since >= 2.0 * STOP_HOLD;
+            let late = self.seen - self.since >= STOP_HOLD || now - self.since >= 2.0 * STOP_HOLD;
+            self.early = self.held && !late;
         }
         self.seen = now;
     }
@@ -4138,17 +4152,18 @@ impl App {
                         // Busy with text in the box: the button queues it
                         // (as Enter does); with the box empty it stops.
                         if send_resp.clicked() {
-                            if can_send {
-                                send = true;
-                            } else if busy {
-                                // (Only the mouse is held back, not Space or
-                                // Enter on the button.)
-                                stop =
-                                    self.claude.stop_guard.armed || !send_resp.clicked_by(egui::PointerButton::Primary);
+                            // (Only the mouse is held back, not Space or
+                            // Enter on the button.)
+                            if self.claude.stop_guard.early && send_resp.clicked_by(egui::PointerButton::Primary) {
                                 // An ignored click leaves the cursor in the box.
-                                if !stop && focused {
+                                if focused {
                                     ui.memory_mut(|m| m.request_focus(input_id));
                                 }
+                            } else if can_send {
+                                send = true;
+                            } else if busy {
+                                stop = true;
+                                self.claude.stop_guard.stopped = true;
                             }
                         }
                         // Model and effort.
@@ -7516,6 +7531,79 @@ for line in sys.stdin:
         assert_eq!(d.app.panics, 0);
     }
 
+    /// Stop puts queued messages back in the box and turns into Send: the
+    /// second click of a double-click there doesn't send them again.
+    #[test]
+    #[cfg(unix)]
+    fn a_double_click_on_stop_doesnt_send() {
+        use crate::drive::Driver;
+        use egui::{Key, Modifiers};
+        let mut d = Driver::new("claude-double-stop");
+        let fake = d.dir.join("fake_busy.py");
+        crate::claude::write_exe(&fake, FAKE_BUSY);
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = vec![Agent::Claude];
+        d.app.claude.cli = Some(Some(fake));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        let box_id = egui::Id::new("claude-input");
+        let frames = |d: &mut Driver, n: usize| (0..n).for_each(|_| d.frame(vec![]));
+        let said = |d: &Driver| d.app.claude.chat().map_or(0, |c| d.app.claude.said_in(c.id));
+        // Works on one message, with another queued.
+        let start = |d: &mut Driver| {
+            for text in ["Work", "Then this"] {
+                d.app.claude.input = text.into();
+                d.app.claude_send();
+            }
+            assert_eq!(d.app.claude.chat().unwrap().queued.len(), 1);
+            d.ctx.memory_mut(|m| m.request_focus(box_id));
+            frames(d, 60);
+        };
+        start(&mut d);
+        let at = d.app.claude.footer[2].center();
+        d.click(at);
+        assert!(d.app.claude.chat().unwrap().stopping, "stopped");
+        assert_eq!(d.app.claude.input, "Then this", "back in the box");
+        assert_eq!(said(&d), 1);
+        d.ctx.memory_mut(|m| m.request_focus(box_id));
+        d.click(at);
+        assert!(d.app.claude.footer[2].contains(at), "the button stays put");
+        assert_eq!((d.app.claude.input.as_str(), said(&d)), ("Then this", 1), "not sent");
+        assert!(d.ctx.memory(|m| m.has_focus(box_id)), "still typing in the box");
+        // Nor when the turn ends.
+        d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
+        frames(&mut d, 32);
+        assert_eq!((d.app.claude.input.as_str(), said(&d)), ("Then this", 1), "still there");
+        // After the half second, the first click sends it.
+        d.click(at);
+        assert_eq!((d.app.claude.input.as_str(), said(&d)), ("", 2), "sent");
+        d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
+
+        // Enter in the box doesn't wait.
+        start(&mut d);
+        d.click(at);
+        assert_eq!(d.app.claude.input, "Then this");
+        d.ctx.memory_mut(|m| m.request_focus(box_id));
+        d.key(Key::Enter, Modifiers::NONE);
+        assert!(d.app.claude.input.is_empty(), "sent at once");
+
+        // Nor does Send when Stop had nothing to put back: what's typed after
+        // it goes on the first click.
+        d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
+        d.app.claude.input = "Work".into();
+        d.app.claude_send();
+        frames(&mut d, 60);
+        d.click(at);
+        assert!(d.app.claude.chat().unwrap().stopping && d.app.claude.input.is_empty());
+        d.app.claude.input = "Then this".into();
+        d.click(at);
+        assert!(d.app.claude.input.is_empty(), "sent");
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// The press's own time counts, as well as it's known.
     #[test]
     fn stop_waits_from_when_it_shows() {
@@ -7526,7 +7614,7 @@ for line in sys.stdin:
             for &(now, pressed) in frames {
                 g.frame(turn, now, pressed);
             }
-            g.armed
+            !g.early
         };
         assert!(!armed(&[(10.0, true)]), "came with Stop's first frame");
         assert!(!armed(&[(10.0, false), (10.3, true), (10.7, false)]));

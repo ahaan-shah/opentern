@@ -85,6 +85,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
     turns into it in place, so a double-click on Send stopped the turn it had just
     started. It counts from the first frame that draws Stop for that turn (a queued
     message's turn counts anew) to the press, not the release. Nothing shows it.
+    The other way round too: a click on Stop that puts queued messages back in the box
+    turns it into Send, which waits as long, so they aren't sent again. Enter never waits.
   - The motion (`Claude::cut`, `Fresh`) starts when it's first drawn, plays once and isn't
     saved.
   - Chats saved before have "Stopped." and "Steered.": `Cut::of` reads them as the same two,
