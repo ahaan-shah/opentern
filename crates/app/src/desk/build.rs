@@ -925,7 +925,7 @@ fn with_held(h: &Held, main: bool) -> Option<Node> {
         Some(place) => {
             let mut n = h.base.clone().unwrap_or(Node::Empty);
             n.place(h.load.clone(), place);
-            n.tidy(true).map(|n| if main { n } else { n.gathered() })
+            n.tidy(true).map(Node::gathered)
         }
         // (The charts gone, their bars go too.)
         None if h.load.has(Piece::Charts) && !main => h.base.as_ref().and_then(|n| n.dropped(Piece::Charts)),

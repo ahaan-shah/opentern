@@ -482,10 +482,11 @@ impl App {
 
     /// Keeps desk `k` arranged as `tree`.
     pub(crate) fn arrange_desk(&mut self, k: usize, tree: Node) {
+        let tree = tree.gathered();
         if self.desks.list[k].tree.is_none() {
             self.desks.list[k].plan = Some(tree.unfolded()).filter(|n| !n.same_places(&Node::main()));
         } else {
-            self.desks.list[k].tree = Some(tree.gathered());
+            self.desks.list[k].tree = Some(tree);
         }
         if k == self.desks.current {
             self.leave_whole();

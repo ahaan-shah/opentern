@@ -1158,7 +1158,7 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   Every other desk has a tree (`tree.rs`, `Node`): splits, stacks of panels, and bars (the
   chart toolbar, drawing tools, date ranges). `Node::sound` puts right whatever a file
   could hold. `App::arrangement()` is the tree on screen for either kind.
-- **Hidden drawing tools** (`desk/pen.rs`, 23 Dec 2026) leave only the usual gap, and a
+- **Hidden drawing tools** (`desk/pen.rs`, 23 Dec 2026) take no room, and leave a
   button in the charts' bottom left corner on every kind of desk: resting on it opens all
   the tools over the chart, a click docks them again. (A 14 pt strip with a caret looked
   cheap; a 44 pt card with the tool in hand was too big.) It's 26 pt, looks like the
@@ -1166,7 +1166,10 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   the chart's whole height, and in the tiles' 0.24 s it flashed (0.42 was slow). The pencil
   turns into the fold button's picture (`dock.rs` `pencil_to_sidebar`): both are one outline
   and one line across it, so their corners move while the whole turns upright. Stills `tools-away` and
-  `tools-away:open`.
+  `tools-away:open`. What's left where they were is the gap or margin that belongs there
+  without them (`tree::gaps`), and it comes as they go. (They used to keep a gap of their
+  own, on top of the desk's margin when a card stood above or below them: the chart started
+  5 pt further in than that card.) The button that hides them is at their end on every desk.
 - **Every button that hides a side of something is `desk::fold_button`** (the panels', the
   drawing tools', the Editor's explorer), its picture showing the side and filled while open.
 - **What's in a gliding tile** (`dock.rs` `Drawn::body`) has its full size from the start
@@ -1197,14 +1200,21 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   desk (`App::row_side`). One click folds it at its own height or from the whole window; the
   row stays with the button in the same place (`fold_end`), which opens it on its last tab at
   its own height. Tabs at the sides, and the desk's main panel, don't have it.
-- **The chart toolbar has a row of its own under the title row** on TernDesk, 30 and 32
-  points high. Putting it in the title row was tried and disliked (Dec 2026).
-- **On a desk of one's own the toolbar and the date ranges are in the charts' tile** (the
-  maintainer, 23 Dec 2026: they can't fold anyway, and tabs under a toolbar that's only the
-  chart's made no sense): tabs, toolbar, chart, date ranges in one card, and with another
-  tab in front the bars go. `Node::gathered` puts them there however the tree came (every
-  change and load goes through it); `tree::chart_tile` lays them out as one
-  (`Tile::bars`, `Shown::Inside`). The toolbar's empty part moves the chart.
+- **The toolbar and the date ranges are in the charts' card on every desk** (the
+  maintainer, 23 Dec 2026 for a desk of one's own: they can't fold anyway, and tabs under a
+  toolbar that's only the chart's made no sense; 28 Dec for TernDesk): tabs, toolbar, chart,
+  date ranges in one card, a hairline between them, and with another tab in front the bars
+  go. `Node::gathered` puts them there however the tree came (every change and load goes
+  through it, a TernDesk plan saved with rows of their own too); `tree::chart_tile` lays
+  them out as one (`Tile::bars`, `Shown::Inside`). The toolbar's empty part moves the chart.
+  On TernDesk both always stay, and Settings and the overview have the toolbar over them.
+  (Until 28 Dec they were rows of the window there: with a dock moved beside the charts its
+  card started higher than theirs. Lowering that card was turned down for this. Putting the
+  toolbar in the title row was tried and disliked too.)
+- **Cards at a desk's edge share that edge**, whatever stands where and with the bars on or
+  off, and the top row starts level with the docks' icons. It's `lay_fit`'s job alone; the
+  tests `cards_share_the_desks_edges` and `the_toolbar_moves_no_card` (`tree.rs`) go
+  through every arrangement of the charts, the tools, a side panel and the tabs.
 - **The drawing tools stay a strip of their own** and go to any side, by the handle at
   their end or by the tools themselves (a click still picks one); the right-click menu
   takes them off the desk.
