@@ -26,7 +26,7 @@
 - **Drag a callout by its bubble** (issue #167) and only the bubble moves. Its point moves the point, and the tail between them moves both.
 - **Auto-scale off stays off** (issue #170) when you open another symbol or turn Log or % on or off: the chart is fitted once, then left alone.
 - **The agent's chat stays with you** when you go to another workspace or desk, new ones too, with what's typed in its box. It used to change to the chat that workspace had open. A new chat starts when you ask for one.
-- **You notice when the agent is interrupted.** The Stop button and the agent's status answer at once, and a soft glow flows once over "Interrupted" and its icon, under what it wrote. It was a small grey "Stopped.".
+- **You notice when the agent is interrupted.** The Stop button and the agent's status answer at once, and "Interrupted" shows under what it wrote, its letters lighting up softly one after another, once. It was a small grey "Stopped.".
 - **A message you steer the agent with is tagged "Steered"**, with an arrow of its own, as soon as you press `Ctrl Enter`.
 - **On TernDesk the chart toolbar and date ranges are in the chart's card**, as on your own desks. The panels beside the chart start level with it, wherever you've moved them, and have the full height.
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.

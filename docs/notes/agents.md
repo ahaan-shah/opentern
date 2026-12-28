@@ -73,10 +73,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   - *Steered* is a quiet tag right over the message that did it (a bent arrow). It's there
     from Ctrl+Enter on, over the queue, and stays put when the turn ends.
   - *Interrupted* is the stop icon and the word, plain grey (`t.text2`), in line with
-    the agent's text, with no box (the maintainer, 29 Dec 2026; before, a chip that lit up in the accent
-    with a ring). A soft grey glow flows over it once, from the icon to the last letter,
-    in 1.1 s: lighter on dark, darker on light. The letters are coloured in the laid-out
-    word's mesh, so joined ones stay joined. The chat scrolls to it.
+    the agent's text, with no box (the maintainer, 29 Dec 2026; before, a chip that lit
+    up in the accent with a ring). The icon and then each letter brighten a little, once,
+    one flowing into the next, in 1.1 s: lighter on dark, darker on light. It's there to be
+    noticed, not to draw the eye: a halo behind the word and a bloom round the letters were
+    both tried and taken out. `by_letter` colours the laid-out word's glyphs, so joined
+    letters stay joined. The chat scrolls to it.
   - From the click until the agent has stopped (`Chat::stopping`) the status says
     "Interrupting" and Stop is dim. It can still be pressed.
   - For the first half second Stop ignores the mouse (`StopGuard`, 29 Dec 2026): Send

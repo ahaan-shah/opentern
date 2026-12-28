@@ -9,7 +9,7 @@ use crate::i18n::{nt, tr};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
-use egui::{Align2, Color32, Pos2, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align2, Color32, Galley, Pos2, Sense, Ui, pos2, vec2};
 use std::sync::Arc;
 
 const STEERED: &str = nt!("Steered");
@@ -57,11 +57,10 @@ impl Cut {
 
 /// The arrow's turn.
 const TURN: f32 = 0.45;
-/// The glow's way over "Interrupted", how far it reaches from its middle,
-/// and the room for it left of the messages.
+/// The glow's way over "Interrupted", and how near (points) a letter's middle
+/// is to it to glow.
 const FLOW: f32 = 1.1;
-const REACH: egui::Vec2 = vec2(28.0, 13.0);
-const MARGIN: f32 = 11.0;
+const REACH: f32 = 18.0;
 
 /// The latest cut, while it still moves.
 pub(super) struct Fresh {
@@ -100,7 +99,8 @@ impl Fresh {
 }
 
 /// "Interrupted", under what the agent wrote: a stop icon and the word, in
-/// grey. A soft glow flows over both once, from the icon to the last letter.
+/// grey. The icon and then each letter brighten a little, once, one flowing
+/// into the next: there to be noticed, not to draw the eye (so no bloom).
 /// `age` while it's new.
 pub(super) fn interrupted(ui: &mut Ui, t: &Theme, age: Option<f32>) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
@@ -108,75 +108,54 @@ pub(super) fn interrupted(ui: &mut Ui, t: &Theme, age: Option<f32>) {
     let lay = |s: &str, font| p.layout_no_wrap(s.to_string(), font, t.text2);
     let icon = lay(ph::STOP_CIRCLE, theme::regular(16.0));
     let word = lay(tr("Interrupted"), theme::medium(12.5));
-    let y = |g: &egui::Galley| row.center().y - g.size().y / 2.0;
+    let y = |g: &Galley| row.center().y - g.size().y / 2.0;
     // The icon's circle, not the room around it, is in line with the text.
     let icon_at = pos2(row.left() - icon.mesh_bounds.left(), y(&icon));
     let word_at = pos2(row.left() + icon.mesh_bounds.width() + 7.0, y(&word));
-    let r = row.with_max_x(word_at.x + word.size().x);
-    let mut parts = [(icon_at, icon), (word_at, word)];
-    if let Some(age) = age {
-        let way = motion::smooth(age / FLOW);
-        let x = motion::lerp(r.left() - REACH.x, r.right() + REACH.x, way);
-        // (Text's own colour: near white on dark, near black on light, where
-        // a paler glow wouldn't show.)
-        halo(ui, r, pos2(x, r.center().y), t.text, if t.dark { 0.25 } else { 0.2 });
-        // What's ahead of it is fainter; behind it, its own grey. Coloured
-        // corner by corner, so the word stays laid out as one, its letters
-        // joined where the language joins them.
-        let ink = |at: f32| {
-            let d = (at - x) / REACH.x;
-            let come = motion::smooth(1.0 - d);
-            let lit = motion::lerp_color(t.text2, t.text, bump(d * d));
-            motion::with_alpha(lit, motion::lerp(0.4, 1.0, come))
-        };
-        for (at, galley) in &mut parts {
-            for line in &mut Arc::make_mut(galley).rows {
-                let left = at.x + line.pos.x;
-                let mesh = &mut Arc::make_mut(&mut line.row).visuals.mesh;
-                for v in &mut mesh.vertices {
-                    v.color = ink(left + v.pos.x);
+    let end = word_at.x + word.size().x;
+    for (at, mut g) in [(icon_at, icon), (word_at, word)] {
+        if let Some(age) = age {
+            // Nearly even, starting and ending softly.
+            let way = age / FLOW;
+            let way = motion::lerp(way, motion::smooth(way), 0.5);
+            let x = motion::lerp(row.left() - REACH, end + REACH, way);
+            g = by_letter(at.x, &g, |c| {
+                let near = (c - x) / REACH;
+                let glow = (1.0 - near * near).max(0.0).powi(2);
+                // Letters it hasn't reached are a little fainter. (Towards the
+                // text's own colour: lighter on dark, darker on light.)
+                let come = motion::lerp(0.75, 1.0, motion::smooth(1.0 - near));
+                motion::with_alpha(motion::lerp_color(t.text2, t.text, 0.5 * glow), come)
+            });
+        }
+        p.galley(at, g, t.text2);
+    }
+}
+
+/// `galley` (drawn from `left`) with each letter in one colour, by where its
+/// middle is. It stays laid out as one, so joined letters stay joined, and a
+/// mark has its letter's colour.
+fn by_letter(left: f32, galley: &Arc<Galley>, colour: impl Fn(f32) -> Color32) -> Arc<Galley> {
+    let mut galley = galley.clone();
+    for line in &mut Arc::make_mut(&mut galley).rows {
+        let left = left + line.pos.x;
+        let row = Arc::make_mut(&mut line.row);
+        let mut now = Color32::TRANSPARENT;
+        for g in &row.glyphs {
+            // Accents, and Hindi's vowel signs.
+            let mark = matches!(g.chr, '\u{300}'..='\u{36f}' | '\u{900}'..='\u{903}' | '\u{93a}'..='\u{94f}');
+            if g.advance_width > 0.0 && !mark {
+                now = colour(left + g.pos.x + g.advance_width / 2.0);
+            }
+            if !g.uv_rect.is_nothing() {
+                let from = g.first_vertex as usize;
+                for v in &mut row.visuals.mesh.vertices[from..from + 4] {
+                    v.color = now;
                 }
             }
         }
     }
-    for (at, galley) in parts {
-        p.galley(at, galley, t.text2);
-    }
-}
-
-/// One in the middle, none from a distance of one on (`d2`: squared), soft
-/// at both.
-fn bump(d2: f32) -> f32 {
-    (1.0 - d2).max(0.0).powi(2)
-}
-
-/// The glow behind `over`, its middle at `c`: soft in every direction. It
-/// comes up at one end and goes at the other, and is narrower on its left
-/// while the panel's edge is near, which would cut it.
-fn halo(ui: &Ui, over: Rect, c: Pos2, ink: Color32, strength: f32) {
-    const N: [u32; 2] = [20, 10];
-    let left = (c.x - over.left() + MARGIN).min(REACH.x);
-    if left <= 0.0 {
-        return;
-    }
-    let come = motion::smooth(left / (1.5 * MARGIN)) * motion::smooth(1.0 - (c.x - over.right()) / MARGIN);
-    let mut mesh = egui::Mesh::default();
-    for j in 0..=N[1] {
-        for i in 0..=N[0] {
-            let k = vec2(i as f32 / N[0] as f32, j as f32 / N[1] as f32) * 2.0 - egui::Vec2::splat(1.0);
-            let wide = if k.x < 0.0 { left } else { REACH.x };
-            let a = strength * come * bump(k.length_sq());
-            mesh.colored_vertex(c + k * vec2(wide, REACH.y), motion::with_alpha(ink, a));
-            if i < N[0] && j < N[1] {
-                let v = j * (N[0] + 1) + i;
-                mesh.add_triangle(v, v + 1, v + N[0] + 1);
-                mesh.add_triangle(v + 1, v + N[0] + 1, v + N[0] + 2);
-            }
-        }
-    }
-    let mut p = ui.painter().clone();
-    p.set_clip_rect(ui.clip_rect().expand2(vec2(MARGIN, 0.0)));
-    p.add(mesh);
+    galley
 }
 
 /// "Steered", over the message that did it, ending at `right`: its arrow
@@ -274,6 +253,22 @@ mod tests {
         for c in [Cut::Steered, Cut::Interrupted] {
             assert_eq!(Cut::of(&c.note()), Some(c));
         }
+    }
+
+    /// A letter has one colour at a time, whatever its width.
+    #[test]
+    fn letters_are_coloured_whole() {
+        let d = crate::drive::Driver::new("agent-cut-letters");
+        let word = d
+            .ctx
+            .fonts_mut(|f| f.layout_no_wrap("Interrupted".into(), theme::medium(12.5), Color32::WHITE));
+        let shaded = by_letter(100.0, &word, |x| Color32::from_gray((x - 100.0) as u8));
+        assert_eq!(shaded.size(), word.size());
+        let vertices = &shaded.rows[0].visuals.mesh.vertices;
+        assert_eq!(vertices.len(), 11 * 4);
+        let letters: Vec<Color32> = vertices.chunks(4).map(|v| v[0].color).collect();
+        assert!(vertices.chunks(4).all(|v| v.iter().all(|c| c.color == v[0].color)));
+        assert!(letters.windows(2).all(|c| c[0].r() < c[1].r()), "{letters:?}");
     }
 
     /// Each lands, shows its word, and then asks for nothing more.
