@@ -109,7 +109,7 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 | Close | `ph::X` |
 | Delete | `ph::TRASH` |
 | Empty something and keep it (Clear list) | `ph::BROOM` |
-| A turn of the agent's was interrupted | `ph::STOP_CIRCLE` |
+| A turn of the agent's was interrupted | A small soft square, drawn like the composer's Stop (`claude/cut.rs`), not an icon |
 | A message steered the agent | `ph::ARROW_BEND_UP_RIGHT` |
 
 If you need a meaning that isn't here, look for where the app already shows it

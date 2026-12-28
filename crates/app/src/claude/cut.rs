@@ -9,7 +9,7 @@ use crate::i18n::{nt, tr};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
-use egui::{Align2, Color32, Galley, Pos2, Sense, Ui, pos2, vec2};
+use egui::{Align2, Color32, Galley, Pos2, Rect, Sense, Ui, pos2, vec2};
 use std::sync::Arc;
 
 const STEERED: &str = nt!("Steered");
@@ -61,6 +61,11 @@ const TURN: f32 = 0.45;
 /// is to it to glow.
 const FLOW: f32 = 1.1;
 const REACH: f32 = 18.0;
+/// Its stop square, the room up to the word, and how much of the word's grey
+/// it takes: a filled shape looks heavier than letters.
+const SQUARE: f32 = 7.0;
+const GAP: f32 = 4.0;
+const WEIGHT: f32 = 0.8;
 
 /// The latest cut, while it still moves.
 pub(super) struct Fresh {
@@ -98,38 +103,52 @@ impl Fresh {
     }
 }
 
-/// "Interrupted", under what the agent wrote: a stop icon and the word, in
-/// grey. The icon and then each letter brighten a little, once, one flowing
-/// into the next: there to be noticed, not to draw the eye (so no bloom).
-/// `age` while it's new.
+/// "Interrupted", under what the agent wrote: a small stop square and the
+/// word, in grey. The square and then each letter brighten a little, once, one
+/// flowing into the next: there to be noticed, not to draw the eye (so no
+/// bloom). `age` while it's new.
 pub(super) fn interrupted(ui: &mut Ui, t: &Theme, age: Option<f32>) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
     let p = ui.painter();
-    let lay = |s: &str, font| p.layout_no_wrap(s.to_string(), font, t.text2);
-    let icon = lay(ph::STOP_CIRCLE, theme::regular(16.0));
-    let word = lay(tr("Interrupted"), theme::medium(12.5));
-    let y = |g: &Galley| row.center().y - g.size().y / 2.0;
-    // The icon's circle, not the room around it, is in line with the text.
-    let icon_at = pos2(row.left() - icon.mesh_bounds.left(), y(&icon));
-    let word_at = pos2(row.left() + icon.mesh_bounds.width() + 7.0, y(&word));
+    let lay = |s: &str| p.layout_no_wrap(s.to_string(), theme::medium(12.5), t.text2);
+    let word = lay(tr("Interrupted"));
+    let y = row.center().y - word.size().y / 2.0;
+    // The square is centred on the capitals as they're drawn (the line has
+    // room under them for descenders), on whole pixels so its edges are even.
+    let mid = y + baseline(&word) + middle(&lay("I"));
+    let ppp = ui.pixels_per_point();
+    let snap = |v: f32| (v * ppp).round() / ppp;
+    let side = snap(SQUARE);
+    let at = pos2(snap(row.left()), snap(mid - side / 2.0));
+    let square = Rect::from_min_size(at, egui::Vec2::splat(side));
+    let word_at = pos2(square.right() + GAP - word.mesh_bounds.left(), y);
     let end = word_at.x + word.size().x;
-    for (at, mut g) in [(icon_at, icon), (word_at, word)] {
-        if let Some(age) = age {
-            // Nearly even, starting and ending softly.
-            let way = age / FLOW;
-            let way = motion::lerp(way, motion::smooth(way), 0.5);
-            let x = motion::lerp(row.left() - REACH, end + REACH, way);
-            g = by_letter(at.x, &g, |c| {
-                let near = (c - x) / REACH;
-                let glow = (1.0 - near * near).max(0.0).powi(2);
-                // Letters it hasn't reached are a little fainter. (Towards the
-                // text's own colour: lighter on dark, darker on light.)
-                let come = motion::lerp(0.75, 1.0, motion::smooth(1.0 - near));
-                motion::with_alpha(motion::lerp_color(t.text2, t.text, 0.5 * glow), come)
-            });
-        }
-        p.galley(at, g, t.text2);
-    }
+    let ink = |c: f32| {
+        let Some(age) = age else { return t.text2 };
+        // Nearly even, starting and ending softly.
+        let way = age / FLOW;
+        let way = motion::lerp(way, motion::smooth(way), 0.5);
+        let x = motion::lerp(row.left() - REACH, end + REACH, way);
+        let near = (c - x) / REACH;
+        let glow = (1.0 - near * near).max(0.0).powi(2);
+        // Letters it hasn't reached are a little fainter. (Towards the text's
+        // own colour: lighter on dark, darker on light.)
+        let come = motion::lerp(0.75, 1.0, motion::smooth(1.0 - near));
+        motion::with_alpha(motion::lerp_color(t.text2, t.text, 0.5 * glow), come)
+    };
+    p.rect_filled(square, 2.0, motion::with_alpha(ink(square.center().x), WEIGHT));
+    p.galley(word_at, by_letter(word_at.x, &word, ink), t.text2);
+}
+
+/// Where `galley`'s first letter stands, down from its top.
+fn baseline(galley: &Galley) -> f32 {
+    let line = galley.rows.first();
+    line.map_or(0.0, |l| l.pos.y + l.row.glyphs.first().map_or(0.0, |g| g.pos.y))
+}
+
+/// The middle of one drawn letter, from where it stands.
+fn middle(letter: &Galley) -> f32 {
+    letter.mesh_bounds.center().y - baseline(letter)
 }
 
 /// `galley` (drawn from `left`) with each letter in one colour, by where its
@@ -294,9 +313,17 @@ mod tests {
                 // In line with what the agent wrote over it.
                 let said = d.text_rect("I'll start with the weekly chart and mark each high and low. The first one");
                 let said = said.expect("its reply");
-                let icon = d.text_rect(ph::STOP_CIRCLE).expect("its icon");
-                assert!((icon.left() - said.left()).abs() < 3.0, "{icon:?} {said:?}");
-                assert!(icon.right() <= first.left(), "{icon:?} {first:?}");
+                let near = Rect::from_x_y_ranges(said.left() - 2.0..=first.left(), first.y_range());
+                let square = d.filled_rects().into_iter().map(|(r, _)| r);
+                let square = square.filter(|r| near.contains_rect(*r)).last().expect("its square");
+                assert!((square.left() - said.left()).abs() <= 0.5, "{square:?} {said:?}");
+                // In the middle of the capital I.
+                let word = d
+                    .ctx
+                    .fonts_mut(|f| f.layout_no_wrap("I".into(), theme::medium(12.5), Color32::WHITE));
+                let mid = first.top() + word.mesh_bounds.center().y;
+                assert!((square.center().y - mid).abs() <= 0.5, "{square:?} {mid}");
+                assert_eq!(square.min, square.min.round(), "on whole pixels");
             }
             for _ in 0..180 {
                 d.frame(vec![]);
