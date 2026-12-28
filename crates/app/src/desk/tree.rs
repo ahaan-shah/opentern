@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 /// the chart toolbar beside them: their lower edges are one line.
 pub const STACK_H: f32 = TOP_H + 1.0;
 /// Between the title row and the panels: it has room of its own.
-const TOP_GAP: f32 = 2.0;
+pub(crate) const TOP_GAP: f32 = 2.0;
 /// A stack's tabs: squares with an icon, this far apart and from its edge.
 pub const TAB: f32 = 28.0;
 pub const TAB_GAP: f32 = 2.0;
@@ -123,13 +123,13 @@ impl Piece {
     }
 
     pub fn thickness(self, upright: bool, fit: &Fit) -> f32 {
-        // Hidden, they're a gap like any other.
-        let tools = |full: f32| GAP + (full - GAP) * fit.tools;
+        // (Hidden, they take no room: `gaps` has what's left between the
+        // rest.)
+        let tools = |full: f32| full * fit.tools;
         match self {
             Piece::DrawBar if upright => tools(TOOLBAR_W),
             Piece::DrawBar => tools(44.0),
             Piece::RangeBar => RANGE_H,
-            _ if fit.snug => TOP_H,
             _ => STACK_H,
         }
     }
@@ -153,9 +153,6 @@ impl Piece {
 pub struct Fit {
     /// How far out the drawing tools are, 0 to 1.
     pub tools: f32,
-    /// The chart toolbar has the desk's whole top edge, right under the
-    /// title row (`lay_fit` sees to it).
-    pub snug: bool,
     /// The main desk's two docks keep a size in points, whatever the window's
     /// (the charts take the rest).
     pub docks: Option<Docks>,
@@ -165,7 +162,6 @@ impl Default for Fit {
     fn default() -> Fit {
         Fit {
             tools: 1.0,
-            snug: false,
             docks: None,
         }
     }
@@ -291,7 +287,7 @@ pub struct Seam {
     /// From its middle to where each side ends and starts.
     pub pads: [f32; 2],
     /// What the bars in each side's tile keep, whatever its size.
-    bars: [f32; 2],
+    pub bars: [f32; 2],
 }
 
 impl Seam {
@@ -377,24 +373,22 @@ impl Node {
     pub fn main() -> Node {
         let tabs = Tab::ALL.into_iter().map(Piece::Tab).collect();
         let widgets = Widget::ALL.into_iter().map(Piece::Widget).collect();
-        let charts = Node::split(
-            true,
-            vec![(0.0, Node::Bar(Piece::DrawBar)), (1.0, Node::one(Piece::Charts))],
-        );
-        let left = Node::split(
+        let card = Node::split(
             false,
             vec![
-                (0.66, charts),
+                (0.0, Node::Bar(Piece::ChartBar)),
+                (1.0, Node::one(Piece::Charts)),
                 (0.0, Node::Bar(Piece::RangeBar)),
-                (0.34, Node::stack(tabs, 0)),
             ],
         );
-        let below = Node::split(true, vec![(0.78, left), (0.22, Node::stack(widgets, 0))]);
-        Node::split(false, vec![(0.0, Node::Bar(Piece::ChartBar)), (1.0, below)])
+        let charts = Node::split(true, vec![(0.0, Node::Bar(Piece::DrawBar)), (1.0, card)]);
+        let left = Node::split(false, vec![(0.66, charts), (0.34, Node::stack(tabs, 0))]);
+        Node::split(true, vec![(0.78, left), (0.22, Node::stack(widgets, 0))])
     }
 
     /// A saved arrangement of the main desk, if it still has all of it: both
-    /// docks whole, the charts and their bars.
+    /// docks whole, the charts and their bars (which had rows of their own
+    /// before 28 Dec 2026).
     pub fn main_sound(self) -> Option<Node> {
         let n = self.sound()?;
         let (mut have, mut want) = (n.pieces(), Node::main().pieces());
@@ -403,7 +397,7 @@ impl Node {
         let order = |p: &Piece| format!("{p:?}");
         have.sort_by_key(order);
         want.sort_by_key(order);
-        (docks && have == want).then_some(n)
+        (docks && have == want).then(|| n.gathered())
     }
 
     pub fn pieces(&self) -> Vec<Piece> {
@@ -658,7 +652,7 @@ impl Node {
         !p.of_charts() || self.has(Piece::Charts)
     }
 
-    /// A desk of one's own with the toolbar and the date ranges where they
+    /// A desk with the toolbar and the date ranges where they
     /// go: in the charts' tile, above and below the chart. Without charts
     /// they go.
     pub fn gathered(self) -> Node {
@@ -841,7 +835,7 @@ impl Node {
             Node::Bar(_) => true,
             Node::Split { across, parts } if *across == side.across() => {
                 let end = if side.first() { 0 } else { parts.len() - 1 };
-                let inside = chart_tile(*across, parts, fit).is_some_and(|(a, b)| (a..=b).contains(&end));
+                let inside = chart_tile(*across, parts).is_some_and(|(a, b)| (a..=b).contains(&end));
                 !inside && parts[end].1.bar_along(side, fit)
             }
             Node::Split { parts, .. } => parts.iter().all(|(_, n)| n.bar_along(side, fit)),
@@ -868,9 +862,8 @@ impl Node {
             Node::Split { across: way, parts } => {
                 let each = parts.iter().map(|(_, n)| n.least(across, fit));
                 if *way == across {
-                    let tile = chart_tile(*way, parts, fit);
-                    let gaps = (1..parts.len()).map(|k| gap_before(parts, k, tile));
-                    each.sum::<f32>() + gaps.sum::<f32>()
+                    let tile = chart_tile(*way, parts);
+                    each.sum::<f32>() + gaps(parts, tile, fit, [0.0; 2]).iter().sum::<f32>()
                 } else {
                     each.fold(0.0, f32::max)
                 }
@@ -957,25 +950,33 @@ impl Node {
     }
 
     pub fn lay_fit(&self, area: Rect, fit: &Fit) -> (Vec<Tile>, Vec<Seam>) {
-        let inset = |s| match s {
-            _ if self.bar_along(s, fit) => 0.0,
-            Side::Top => TOP_GAP,
-            _ => GAP,
-        };
-        let fit = &Fit {
-            snug: self.bar_along(Side::Top, fit),
-            ..*fit
-        };
+        let margin = |s| if s == Side::Top { TOP_GAP } else { GAP };
+        let flush = Side::ALL.map(|s| self.bar_along(s, fit));
+        let inset = |s: Side| if flush[s as usize] { 0.0 } else { margin(s) };
+        // The drawing tools leave it when they go from an edge they have.
+        let owed = Side::ALL.map(|s| margin(s) - inset(s));
         let r = Rect::from_min_max(
             area.min + vec2(inset(Side::Left), inset(Side::Top)),
             area.max - vec2(inset(Side::Right), inset(Side::Bottom)),
         );
         let (mut tiles, mut seams) = (Vec::new(), Vec::new());
-        self.lay_in(r, false, fit, Vec::new(), &mut tiles, &mut seams);
+        self.lay_in(r, false, fit, owed, Vec::new(), &mut tiles, &mut seams);
         (tiles, seams)
     }
 
-    fn lay_in(&self, r: Rect, upright: bool, fit: &Fit, path: Path, tiles: &mut Vec<Tile>, seams: &mut Vec<Seam>) {
+    /// `owed` is the margin at each side of `r` (as in `Side::ALL`) that is
+    /// the desk's own edge and has only bars along it.
+    #[allow(clippy::too_many_arguments)]
+    fn lay_in(
+        &self,
+        r: Rect,
+        upright: bool,
+        fit: &Fit,
+        owed: [f32; 4],
+        path: Path,
+        tiles: &mut Vec<Tile>,
+        seams: &mut Vec<Seam>,
+    ) {
         let mut tile = |what| {
             tiles.push(Tile {
                 path: path.clone(),
@@ -996,13 +997,16 @@ impl Node {
             }
             Node::Split { across, parts } => (*across, parts),
         };
-        let tile = chart_tile(across, parts, fit);
+        let tile = chart_tile(across, parts);
+        // Its first and last sides.
+        let ends = if across { [0, 1] } else { [2, 3] };
         let (start, len) = if across {
             (r.left(), r.width())
         } else {
             (r.top(), r.height())
         };
-        let gaps: f32 = (1..parts.len()).map(|k| gap_before(parts, k, tile)).sum();
+        let before_each = gaps(parts, tile, fit, ends.map(|s| owed[s]));
+        let gaps: f32 = before_each.iter().sum();
         let sizes = if across != upright && self.slim() {
             // Folded all together: one rail (or strip) after another.
             rails(parts, len - gaps, across, upright, fit)
@@ -1022,9 +1026,7 @@ impl Node {
         // seam before the next one (what's between them moves along).
         let mut before: Option<(usize, f32, f32, f32)> = None;
         for (k, (_, n)) in parts.iter().enumerate() {
-            if k > 0 {
-                x += gap_before(parts, k, tile);
-            }
+            x += before_each[k];
             let mut p = path.clone();
             p.push(k);
             let mut end = x + sizes[k];
@@ -1059,7 +1061,13 @@ impl Node {
                 before = Some((k, x, end, own));
             }
             let up = if along { upright } else { across };
-            n.lay_in(slice(x, end), up, fit, p, tiles, seams);
+            let mut owed = owed;
+            for (s, at) in ends.into_iter().zip([0, parts.len() - 1]) {
+                if k != at {
+                    owed[s] = 0.0;
+                }
+            }
+            n.lay_in(slice(x, end), up, fit, owed, p, tiles, seams);
             if own > 0.0
                 && let Some(t) = tiles.last_mut()
                 && let Shown::Stack(v, on) = &t.what
@@ -1327,8 +1335,8 @@ impl Node {
 /// The charts' tile among the parts of a split, on a desk of one's own: the
 /// charts with their toolbar right above and their date ranges right below
 /// (`Node::gathered` puts them there), from the first of these to the last.
-fn chart_tile(across: bool, parts: &[(f32, Node)], fit: &Fit) -> Option<(usize, usize)> {
-    if across || fit.docks.is_some() {
+fn chart_tile(across: bool, parts: &[(f32, Node)]) -> Option<(usize, usize)> {
+    if across {
         return None;
     }
     let open = |n: &Node| matches!(n, Node::Stack { pieces, away: false, .. } if pieces.contains(&Piece::Charts));
@@ -1341,6 +1349,24 @@ fn chart_tile(across: bool, parts: &[(f32, Node)], fit: &Fit) -> Option<(usize, 
     };
     let last = if bar(at + 1, Piece::RangeBar) { at + 1 } else { at };
     (first < last).then_some((first, last))
+}
+
+/// The gap before each part of a split. As the drawing tools go, the gap
+/// they stood in for comes: between their neighbours, or the desk's margin
+/// where it's `owed` (at the split's start and end). At any other end there's
+/// one already, and they leave nothing.
+fn gaps(parts: &[(f32, Node)], tile: Option<(usize, usize)>, fit: &Fit, owed: [f32; 2]) -> Vec<f32> {
+    let gone = 1.0 - fit.tools;
+    let last = parts.len() - 1;
+    let tools = |k: usize| parts[k].1 == Node::Bar(Piece::DrawBar);
+    let gap = |k: usize| match k {
+        0 => 0.0,
+        1 if tools(0) => owed[0] * gone,
+        k if tools(k - 1) => GAP * gone,
+        k if tools(k) && k == last => owed[1] * gone,
+        k => gap_before(parts, k, tile),
+    };
+    (0..parts.len()).map(gap).collect()
 }
 
 /// The gap before a part of a split: none beside a bar, which has its own
@@ -1755,20 +1781,138 @@ mod tests {
         assert!(left.len() == 2 && left.contains(&EDITOR) && left.contains(&WATCH));
     }
 
-    /// Hidden drawing tools leave a gap, and the panels take the rest.
+    /// The main desk's docks as they are at first.
+    const DOCKS: Docks = Docks {
+        widgets: [340.0, 300.0],
+        tabs: [500.0, 260.0],
+    };
+
+    /// Every way the charts, the drawing tools, a side panel and the tabs
+    /// can stand on a desk: the tools at each side of the charts or of all.
+    fn combinations() -> Vec<(Node, Option<Docks>)> {
+        let mut out = Vec::new();
+        for docks in [None, Some(DOCKS)] {
+            for bars in [true, false] {
+                for (a, b, inner) in Side::ALL
+                    .into_iter()
+                    .flat_map(|a| Side::ALL.map(|b| [(a, b, true), (a, b, false)]))
+                    .flatten()
+                {
+                    for pen in Side::ALL {
+                        for (whole, away) in [(false, false), (false, true), (true, false), (true, true)] {
+                            let mut n = match bars {
+                                true => Node::fresh(Piece::Charts, None),
+                                false => Node::one(Piece::Charts),
+                            };
+                            let tools = |n: &mut Node| {
+                                n.place(Node::Bar(Piece::DrawBar), &Place::Beside(Vec::new(), pen));
+                            };
+                            if !whole {
+                                tools(&mut n);
+                            }
+                            n.place(Node::one(EDITOR), &Place::Beside(Vec::new(), a));
+                            let at = match inner {
+                                true => n.path_of(Piece::Charts).unwrap(),
+                                false => Vec::new(),
+                            };
+                            n.place(Node::stack(vec![WATCH, AGENT], 0), &Place::Beside(at, b));
+                            if whole {
+                                tools(&mut n);
+                            }
+                            n.fold(WATCH, away);
+                            out.push((n.tidy(true).unwrap().gathered(), docks));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// A desk's tiles with the drawing tools so far out: the panels' only,
+    /// where they're drawn (the main desk's keep off its sides).
+    fn panels(n: &Node, docks: Option<Docks>, tools: f32) -> Vec<Rect> {
+        let (tiles, _) = n.lay_fit(area(), &Fit { tools, docks });
+        let tiles = tiles.into_iter().filter(|t| !t.what.stack().is_empty());
+        let kept = if docks.is_some() { GAP } else { 0.0 };
+        tiles
+            .map(|t| t.rect.intersect(area().shrink2(vec2(kept, 0.0))))
+            .collect()
+    }
+
+    /// The cards at each edge of a desk share that edge, whatever stands
+    /// where: the toolbar and the date ranges are in the charts' card, and
+    /// the drawing tools take no room once they're away, nor jump there.
     #[test]
-    fn hidden_tools_leave_a_gap() {
-        let n = Node::with_usual(Node::with_usual(None, Piece::Charts), Piece::DrawBar).unwrap();
-        let wide = |tools| {
-            let fit = Fit {
-                tools,
-                ..Fit::default()
-            };
-            let (tiles, _) = n.lay_fit(area(), &fit);
-            let r = |p| tiles.iter().find(|x| x.what == Shown::Bar(p, true)).unwrap().rect;
-            r(Piece::DrawBar).width()
-        };
-        assert_eq!((wide(1.0), wide(0.0)), (TOOLBAR_W, GAP));
+    fn cards_share_the_desks_edges() {
+        let all = area();
+        let edge = [
+            all.left() + GAP,
+            all.right() - GAP,
+            all.top() + TOP_GAP,
+            all.bottom() - GAP,
+        ];
+        let sides = |r: &Rect| [r.left(), r.right(), r.top(), r.bottom()];
+        for (n, docks) in combinations() {
+            let away = panels(&n, docks, 0.0);
+            for r in &away {
+                for (at, edge) in sides(r).into_iter().zip(edge) {
+                    let off = (at - edge).abs();
+                    assert!(off < 0.01 || off > 12.0, "{off} off an edge: {r:?} on {n:?}");
+                }
+            }
+            for (k, e) in edge.into_iter().enumerate() {
+                assert!(away.iter().any(|r| (sides(r)[k] - e).abs() < 0.01), "side {k} of {n:?}");
+            }
+            // Side by side they're a gap apart, and only that.
+            for a in &away {
+                for b in &away {
+                    let near = [
+                        (b.left() - a.right(), a.y_range().intersection(b.y_range()).span()),
+                        (b.top() - a.bottom(), a.x_range().intersection(b.x_range()).span()),
+                    ];
+                    for (gap, beside) in near {
+                        assert!(
+                            beside < 1.0 || !(-1.0..20.0).contains(&gap) || (gap - GAP).abs() < 0.01,
+                            "{gap} between {a:?} and {b:?} on {n:?}"
+                        );
+                    }
+                }
+            }
+            // The last of it closes with the rest.
+            for (a, b) in away.iter().zip(panels(&n, docks, 0.02)) {
+                assert!(
+                    (a.min - b.min).length() < 1.5 && (a.max - b.max).length() < 1.5,
+                    "a jump on {n:?}"
+                );
+            }
+        }
+    }
+
+    /// The top row starts where it does without the toolbar and the date
+    /// ranges.
+    #[test]
+    fn the_toolbar_moves_no_card() {
+        for (n, docks) in combinations().into_iter().filter(|(n, _)| n.has(Piece::ChartBar)) {
+            let bare = n.without_all(&[Piece::ChartBar, Piece::RangeBar]).unwrap();
+            for tools in [0.0, 1.0] {
+                let top = |v: Vec<Rect>| v.iter().map(|r| r.top()).fold(f32::INFINITY, f32::min);
+                let (with, without) = (panels(&n, docks, tools), panels(&bare, docks, tools));
+                let first = top(with.clone());
+                assert_eq!(first, top(without.clone()));
+                for (a, b) in with.iter().zip(&without) {
+                    assert_eq!(a.top() == first, b.top() == first, "{n:?}");
+                }
+            }
+        }
+        // As the main desk is at first, and a plan saved with rows of their own.
+        let main = Node::main();
+        assert!(main.clone().gathered().same_places(&main));
+        let mut old = main.without_all(&[Piece::ChartBar, Piece::RangeBar]).unwrap();
+        let under = old.path_of(Piece::Charts).map(|p| p[..p.len() - 1].to_vec()).unwrap();
+        old.place(Node::Bar(Piece::RangeBar), &Place::Beside(under, Side::Bottom));
+        old.place(Node::Bar(Piece::ChartBar), &Place::Beside(Vec::new(), Side::Top));
+        assert!(old.main_sound().unwrap().same_places(&main));
     }
 
     #[test]

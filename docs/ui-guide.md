@@ -58,6 +58,10 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
   row of tabs below (or above) the rest ends in the fold button too, open and folded. No
   maximize or close button, and no fold button on tabs at the sides. On any tabs a click
   on the one in front folds the panel, a double-click fills the window.
+- **Cards line up:** those in a desk's top row start level, with the docks' icons too, and
+  cards above one another at an edge share it. A bar that belongs to one panel goes inside
+  its card, a hairline between them (the chart's toolbar and date ranges), never in a row
+  of its own that pushes some cards and not others.
 - **Nothing overlaps or is cut off in a small tile** (down to 236×130): choices become a
   dropdown, buttons their icons, long names end in "…". The tests
   `nothing_overlaps_in_small_tiles*` (`desk/tests.rs`) check every panel at five sizes, in
@@ -105,6 +109,8 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 | Close | `ph::X` |
 | Delete | `ph::TRASH` |
 | Empty something and keep it (Clear list) | `ph::BROOM` |
+| A turn of the agent's was interrupted | `ph::STOP_CIRCLE` |
+| A message steered the agent | `ph::ARROW_BEND_UP_RIGHT` |
 
 If you need a meaning that isn't here, look for where the app already shows it
 (`grep -rn "ph::" crates/app/src`) before picking a new icon.

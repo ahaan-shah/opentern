@@ -3662,6 +3662,12 @@ msgstr "安装 {0}"
 msgid "Installing {0}"
 msgstr "正在安装 {0}"
 
+msgid "Interrupted"
+msgstr "已中断"
+
+msgid "Interrupting"
+msgstr "正在中断"
+
 msgid "Interval"
 msgstr "周期"
 
@@ -7550,8 +7556,8 @@ msgstr "磁铁下方的「保持绘图模式」会在每次绘图后保持绘图
 msgid "StdDev"
 msgstr "标准差"
 
-msgid "Steered."
-msgstr "已调整方向。"
+msgid "Steered"
+msgstr "已调整方向"
 
 msgid "Step line"
 msgstr "阶梯线"

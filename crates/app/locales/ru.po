@@ -3662,6 +3662,12 @@ msgstr "Установить {0}"
 msgid "Installing {0}"
 msgstr "Установка {0}"
 
+msgid "Interrupted"
+msgstr "Прервано"
+
+msgid "Interrupting"
+msgstr "Прерывается"
+
 msgid "Interval"
 msgstr "Интервал"
 
@@ -7550,8 +7556,8 @@ msgstr "«Оставаться в режиме рисования» под ма�
 msgid "StdDev"
 msgstr "Ст. откл."
 
-msgid "Steered."
-msgstr "Перенаправлено."
+msgid "Steered"
+msgstr "Перенаправлено"
 
 msgid "Step line"
 msgstr "Ступенчатая линия"

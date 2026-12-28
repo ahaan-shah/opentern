@@ -3662,6 +3662,12 @@ msgstr "{0}をインストール"
 msgid "Installing {0}"
 msgstr "{0} をインストールしています"
 
+msgid "Interrupted"
+msgstr "中断しました"
+
+msgid "Interrupting"
+msgstr "中断しています"
+
 msgid "Interval"
 msgstr "時間足"
 
@@ -7550,8 +7556,8 @@ msgstr "マグネットの下の「描画モードを維持」で、描画のた
 msgid "StdDev"
 msgstr "標準偏差"
 
-msgid "Steered."
-msgstr "方向を変えました。"
+msgid "Steered"
+msgstr "方向を変えました"
 
 msgid "Step line"
 msgstr "ステップライン"

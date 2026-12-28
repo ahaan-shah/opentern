@@ -34,7 +34,8 @@ pub(crate) const CHART_MIN: f32 = 180.0;
 
 /// The bottom panel's tallest content height for a window this tall.
 fn panel_max_h(window_h: f32) -> f32 {
-    (window_h - crate::workspaces::BAR_H - TOP_H - RANGE_H - STRIP_H - 2.0 * GAP - CHART_MIN).max(140.0)
+    use crate::desk::{STACK_H, TOP_GAP};
+    (window_h - crate::workspaces::BAR_H - TOP_GAP - STACK_H - RANGE_H - STRIP_H - 2.0 * GAP - CHART_MIN).max(140.0)
 }
 pub(crate) const CARD_R: f32 = 9.0;
 
@@ -1577,24 +1578,6 @@ impl App {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 ui.spacing_mut().item_spacing.x = 0.0;
-                // Under the toolbar's column: hide the drawing toolbar. The
-                // ranges then start where the chart does, and move along
-                // with it. (A desk of one's own has the toolbar where it was
-                // put.)
-                let out = self.tools_out(ui.ctx());
-                if self.desks.docked && out > 0.01 && self.multi.own_bar.is_none() {
-                    let col = vec2((TOOLBAR_W - 8.0) * out, ui.available_height());
-                    let (col, _) = ui.allocate_exact_size(col, Sense::hover());
-                    let mut col_ui = ui.new_child(egui::UiBuilder::new().id_salt("tools-hide").max_rect(col));
-                    col_ui.set_clip_rect(col.intersect(ui.clip_rect()));
-                    col_ui.multiply_opacity(out);
-                    let at = pos2(col.right() - (TOOLBAR_W - 8.0) / 2.0, col.center().y);
-                    let (id, side) = (col_ui.id().with("button"), self.tools_side());
-                    let tip = tr("Hide the drawing toolbar");
-                    if crate::desk::fold_button(&col_ui, t, id, at, side, true, tip).clicked() {
-                        self.show_tools(!self.layout.toolbar);
-                    }
-                }
                 for r in &RANGES {
                     if small_button(ui, t, tr(r.label), false).tip(tr(r.tip)).clicked() {
                         self.show_range(r);

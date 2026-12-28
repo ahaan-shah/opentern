@@ -69,9 +69,9 @@ fn maximized(ctx: &egui::Context) -> bool {
 }
 
 /// Minimize, maximize (or restore) and close, right to left (the row lays
-/// out its right-hand group first, and counts them as its buttons). Each
-/// sits over the top bar's full screen, snapshot and Settings, the same
-/// size (`w::bar_square`; the row's right margin matches the bar's).
+/// out its right-hand group first, and counts them as its buttons). They're
+/// `w::bar_square`'s size, and Close is over the right rail (the row's right
+/// margin sees to it).
 pub fn buttons(ui: &mut Ui, t: &Theme) {
     let ctx = ui.ctx().clone();
     ui.spacing_mut().item_spacing.x = w::SQUARE_GAP;

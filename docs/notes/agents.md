@@ -64,12 +64,24 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   takes them back into it to edit (`claude_unqueue`); Ctrl+Enter sends now
   (`claude_send_now`): while the agent works it queues the box and
   interrupts, and the `Done` that follows sends the queue (Dec 2026).
-- **"Steered." or "Stopped."** (the maintainer, 26 Dec 2026): every client reports an
-  interrupted turn as `process::STOPPED` (Claude Code's `error_during_execution`, Codex's
-  `interrupted`, ACP's `cancelled`, or `process::stopped` before the CLI has started). The
-  notice says "Steered." when Ctrl+Enter interrupted it (`Chat::steered`) and its message
-  is still queued; the Stop button, also after Ctrl+Enter, leaves "Stopped.". Chats saved
-  before keep their words.
+- **"Steered" and "Interrupted"** (`claude/cut.rs`; the maintainer, 26 and 28 Dec 2026):
+  every client reports a turn cut short as `process::INTERRUPTED` (Claude Code's
+  `error_during_execution`, Codex's `interrupted`, ACP's `cancelled`, or
+  `process::interrupted` before the CLI has started). It's "Steered" when Ctrl+Enter did it
+  (`Chat::steered`) and its message is still queued; the Stop button, also after
+  Ctrl+Enter, leaves "Interrupted". Neither is an error, so neither is orange.
+  - *Steered* is a quiet tag right over the message that did it (a bent arrow). It's there
+    from Ctrl+Enter on, over the queue, and stays put when the turn ends.
+  - *Interrupted* is a chip where the agent's status was (Stop's square in a circle). It lit
+    up too little to notice as a grey word: now it opens in the agent's accent with one
+    ring, stays lit 1.5 s, fades, and the chip stays. The chat scrolls to it.
+  - From the click until the agent has stopped (`Chat::stopping`) the status says
+    "Interrupting" and Stop is dim. It can still be pressed.
+  - The motion (`Claude::cut`, `Fresh`) starts when it's first drawn, plays once and isn't
+    saved. Lit and still, it asks for one frame, when the fade starts.
+  - Chats saved before have "Stopped." and "Steered.": `Cut::of` reads them as the same two,
+    with the new look and word. Match on `Cut::of`, never on the text.
+  - Still: `agent-cut:<steered|steering|interrupted|stopping>[:<seconds>|:play]`.
 - **Tables in replies** never get wider than the pane (`md_table`): a wider
   one widened the whole message column, so every message after it was cut
   off at the pane's edge. Columns shrink to their longest word; when even

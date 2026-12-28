@@ -26,12 +26,15 @@
 - **Drag a callout by its bubble** (issue #167) and only the bubble moves. Its point moves the point, and the tail between them moves both.
 - **Auto-scale off stays off** (issue #170) when you open another symbol or turn Log or % on or off: the chart is fitted once, then left alone.
 - **The agent's chat stays with you** when you go to another workspace or desk, new ones too, with what's typed in its box. It used to change to the chat that workspace had open. A new chat starts when you ask for one.
-- **"Steered."** instead of "Stopped." in the agent's chat when you interrupt it with `Ctrl Enter` to send your message at once.
+- **You notice when the agent is interrupted.** The Stop button and the agent's status answer at once, and "Interrupted" lights up in the chat where the agent was working, then goes calm. It was a small grey "Stopped.".
+- **A message you steer the agent with is tagged "Steered"**, with an arrow of its own, as soon as you press `Ctrl Enter`.
+- **On TernDesk the chart toolbar and date ranges are in the chart's card**, as on your own desks. The panels beside the chart start level with it, wherever you've moved them, and have the full height.
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
 - **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
 - **Paper orders keep market hours.** Placed while the market is shut, a market order, or closing a position, now waits for the open and fills at the first price then, gap included, instead of at once at the last price. It's with your other orders until then, so you can cancel it. Limits, stops, take profits and stop losses wait for the open too. US stocks fill in the regular session only, not on pre-market, after-hours or overnight prices. Crypto never shuts, so nothing changes there.
 
 ### Fixed
+- **With the drawing toolbar hidden, the chart lines up with the panels above and below it.** It started a few pixels further in.
 - **A new day on futures and currencies starts in the evening** on intraday charts (issue #171): 18:00 New York on ES, 17:00 on EURUSD, as on TradingView. Session VWAP and everything else that restarts daily did so at midnight.
 - **"Once per bar close" alerts fire at the close** (issue #171), about a minute after it so the closing price is in. On a daily candle, Friday's alert came on Monday morning, with the first price of the next candle. In the app and in the background, for price, indicator and script alerts.
 - **`barstate.isconfirmed` is true on the last candle of a closed market** (issue #171), and `is_forming` false in Luau, JavaScript and TypeScript. An indicator that waits for the close drew Friday's signal only when Monday's first candle came. A weekly value it asks for is the last finished week's there too, as on every finished candle.

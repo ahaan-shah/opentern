@@ -1184,6 +1184,8 @@ impl App {
                 self.still_measure = true;
             } else if part == "agent-draw" {
                 self.still_agent = true;
+            } else if let Some(what) = part.strip_prefix("agent-cut:") {
+                self.claude_cut_still(what);
             } else if let Some(what) = part.strip_prefix("agent-use:") {
                 self.still_use = Some(what.to_string());
             } else if part == "agent-type" {

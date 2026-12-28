@@ -3662,6 +3662,12 @@ msgstr "{0} installieren"
 msgid "Installing {0}"
 msgstr "{0} wird installiert"
 
+msgid "Interrupted"
+msgstr "Unterbrochen"
+
+msgid "Interrupting"
+msgstr "Wird unterbrochen"
+
 msgid "Interval"
 msgstr "Intervall"
 
@@ -7550,8 +7556,8 @@ msgstr "Im Zeichenmodus bleiben, unter dem Magneten, lässt ein Zeichenwerkzeug 
 msgid "StdDev"
 msgstr "StdAbw."
 
-msgid "Steered."
-msgstr "Umgelenkt."
+msgid "Steered"
+msgstr "Umgelenkt"
 
 msgid "Step line"
 msgstr "Stufenlinie"

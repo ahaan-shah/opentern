@@ -255,7 +255,7 @@ impl Codex {
         // Still starting: the message was never sent, so Codex has nothing
         // to say about it.
         if !std::mem::take(&mut st.queued).is_empty() {
-            let _ = self.tx.send(super::process::stopped());
+            let _ = self.tx.send(super::process::interrupted());
             return;
         }
         st.stop = true;
@@ -1039,7 +1039,7 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
             let turn = &p["turn"];
             st.turn = None;
             let (error, message) = match turn["status"].as_str() {
-                Some("interrupted") => (true, super::process::STOPPED.to_string()),
+                Some("interrupted") => (true, super::process::INTERRUPTED.to_string()),
                 Some("failed") => (
                     true,
                     turn["error"]["message"]
@@ -1159,7 +1159,7 @@ mod tests {
         let mut c = started(&dir, "    pass\n");
         c.send("", &[], "hello");
         c.interrupt();
-        assert_eq!(end(&c), "Stopped.");
+        assert_eq!(end(&c), "Interrupted");
         drop(c);
         // Begins the turn half a second after it's asked to.
         let mut c = started(
@@ -1177,7 +1177,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         c.interrupt();
-        assert_eq!(end(&c), "Stopped.");
+        assert_eq!(end(&c), "Interrupted");
         drop(c);
         let _ = std::fs::remove_dir_all(&dir);
     }
