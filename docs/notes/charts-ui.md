@@ -817,6 +817,31 @@ needs its greeting in `greeting.py` (a test says so). Stills: `whatsnew:christma
   favourites bar: `drawing_bar_anchor` tries its usual place, then below, above and
   beside `FavBar::at.bar` (last frame's), the first that fits the charts.
 
+## CSV tables in the Editor (Dec 2026)
+- **Who knows what:** `editor/grid.rs` is the grid (selection, keys, typing, widths,
+  drawing) and knows only the `Cells` trait and the `Ask`s it hands back; `table.rs` is
+  the CSV behind it (tools, jobs, undo, find); `csv.rs` the bytes; `values.rs` numbers,
+  dates and the clipboard's text; `filter.rs` the rules and their card; `table_bar.rs` the
+  bar. Another file kind brings its own `Cells` and answers the same `Ask`s.
+- **`Doc::text` stays the source of truth.** `csv::Index` holds only where rows start. An
+  edit is a `Change` (patches, or a new row order) that `history.rs` keeps and plays back.
+  `text::Text` counts its changes (`rev`), so nothing compares a big file every frame.
+- **Nobody's data changes by surprise:** a cell keeps its quotes, and gets some only when it
+  needs them. The separator is read once; `settle` then makes sure what's written reads
+  back as the same table (it may quote a cell full of the rival separator, close a quote
+  nobody closed, or pad a short row at the top). `random_tables_and_edits` proves it
+  against plain vectors (`CSV_RUNS` for more).
+- **A filter only hides.** Everything that writes goes through the lines on show
+  (`Shown::row_of`); inserting a column still reaches hidden rows, and deleting all
+  columns is refused then. Its rules, the header switch and widths last while the file's open.
+- **Jobs:** past 1 MB or 5,000 rows, work runs on a thread (`Doc::job`). The table takes
+  nothing in meanwhile and keys wait in order (`Grid::queue`); saving, closing and undo
+  wait for it (`poll_table(ctx, true)`). An answer for another `rev` is dropped.
+- **Keys:** an unseen text field with the code's id keeps the focus, so input methods work
+  and the app's shortcuts stay out; it becomes the cell's own once typing starts.
+- Leaving a cell in any way (save, switch, fold, text, close) writes it (`commit_cell`).
+- Text is refused past 4 MB: egui lays all of it out.
+
 ## Keyboard shortcuts (Nov 2026)
 - `keys.rs`: `Action` (the general ones, the price scale's, every drawing tool but the
   cursor) and `Chord` (key + Ctrl/Cmd, Alt, Shift; stored as "Ctrl Alt Shift K").

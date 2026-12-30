@@ -94,7 +94,7 @@ fn typed(d: &mut Driver, s: &str) {
 }
 
 fn text(d: &Driver) -> String {
-    d.app.editor.docs[0].text.clone()
+    d.app.editor.docs[0].text.to_string()
 }
 
 /// Opens Replace as this computer does.

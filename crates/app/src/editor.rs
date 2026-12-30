@@ -25,11 +25,17 @@ pub(crate) mod ask;
 mod broken;
 mod csv;
 pub(crate) mod encoding;
+mod filter;
 pub(crate) mod find;
+mod grid;
 mod history;
 pub(crate) mod live;
 mod preview;
 mod run_on;
+pub(crate) mod table;
+mod table_bar;
+pub(crate) mod text;
+mod values;
 
 /// An open file (a tab).
 pub struct Doc {
@@ -37,8 +43,8 @@ pub struct Doc {
     pub key: String,
     pub title: String,
     pub lang: Lang,
-    pub text: String,
-    saved: String,
+    pub text: text::Text,
+    saved: text::Text,
     /// How the file holds its text (it's saved the same way).
     encoding: encoding::Encoding,
     mtime: Option<SystemTime>,
@@ -50,24 +56,40 @@ pub struct Doc {
     /// What it was made as from the New script menu, for its watermark
     /// while empty.
     pub(crate) kind: Option<NewKind>,
-    /// A CSV file shown as a table (`preview.rs`), not as text.
+    /// A CSV file shown as a table (`table.rs`), not as text; a picture.
     pub(crate) preview: bool,
     /// Undo and redo, and when it last changed (egui's time).
     history: history::History,
     changed: f64,
+    pub(crate) table: table::Table,
+    /// Whether `text` was `saved`, for the two as they were then.
+    same: std::cell::Cell<(u64, u64, bool)>,
 }
 
 impl Doc {
     pub(crate) fn dirty(&self) -> bool {
-        !self.readonly && self.text != self.saved
+        !self.readonly && (!self.same_text() || self.table.pending())
+    }
+
+    /// The text is what's on disk (a cell being typed in aside).
+    pub(crate) fn same_text(&self) -> bool {
+        let now = (self.text.rev(), self.saved.rev());
+        let (a, b, same) = self.same.get();
+        if (a, b) == now {
+            return same;
+        }
+        let same = self.text == self.saved;
+        self.same.set((now.0, now.1, same));
+        same
     }
 
     /// Shows `text` as what's on disk (the agent wrote it).
     pub(crate) fn reload(&mut self, (text, encoding): (String, encoding::Encoding), mtime: Option<SystemTime>) {
         self.encoding = encoding;
-        self.saved = text.clone();
-        self.text = text;
+        self.saved = text.into();
+        self.text = self.saved.clone();
         self.mtime = mtime;
+        self.table.drop_edit();
     }
 
     /// Back to what's on disk.
@@ -114,6 +136,9 @@ pub struct Editor {
     /// The ⋯ beside Run.
     #[cfg(test)]
     more_at: egui::Rect,
+    /// Its tools were clicked: the keyboard goes back to the file once it's
+    /// drawn (a click anywhere takes it from a field).
+    refocus: bool,
     /// An imported Python script Run has asked about once.
     pub trust_asked: Option<String>,
     filter: String,
@@ -226,6 +251,8 @@ pub struct Editor {
     /// While leaving is asked about: what each window had open
     /// (`back_from_asking`).
     had: Vec<crate::work::Work>,
+    /// A table's tools are open, once read from the workspace.
+    table_bar: Option<bool>,
 }
 
 impl Default for Editor {
@@ -237,6 +264,7 @@ impl Default for Editor {
             run_on: Default::default(),
             #[cfg(test)]
             more_at: egui::Rect::NOTHING,
+            refocus: false,
             trust_asked: None,
             filter: String::new(),
             show_builtins: false,
@@ -289,6 +317,7 @@ impl Default for Editor {
             closed: Vec::new(),
             aside: Vec::new(),
             had: Vec::new(),
+            table_bar: None,
         }
     }
 }
@@ -331,7 +360,7 @@ impl Editor {
             ($($f:ident),*) => { $(std::mem::swap(&mut self.$f, &mut other.$f);)* };
         }
         back!(
-            aside, autosave, new_type, new_last, broken, pins, order, clip, leaving, run_on
+            aside, autosave, new_type, new_last, broken, pins, order, clip, leaving, run_on, table_bar
         );
     }
 
@@ -1201,7 +1230,10 @@ impl App {
         let shown = self.editor.active;
         let from = self.editor.docs.len();
         self.editor.gather_unsaved();
+        let ctx = self.egui_ctx.clone();
         for i in (from..self.editor.docs.len()).rev() {
+            self.editor.docs[i].commit_cell(&ctx);
+            self.editor.docs[i].poll_table(&ctx, true);
             self.autosave_file(i);
             let d = self.editor.docs.remove(i);
             self.editor.aside.push(d);
@@ -1233,8 +1265,8 @@ impl App {
                 key: file.to_string(),
                 title: b.name.to_string(),
                 lang,
-                text: b.source.to_string(),
-                saved: b.source.to_string(),
+                text: b.source.into(),
+                saved: b.source.into(),
                 encoding: Default::default(),
                 mtime: None,
                 warned: None,
@@ -1244,6 +1276,8 @@ impl App {
                 preview: false,
                 history: Default::default(),
                 changed: 0.0,
+                table: Default::default(),
+                same: Default::default(),
             });
             self.editor.active = self.editor.docs.len() - 1;
             return;
@@ -1268,6 +1302,7 @@ impl App {
                 return;
             }
         };
+        let text = text::Text::from(text);
         self.editor.docs.push(Doc {
             key: file.to_string(),
             title: base_name(file).to_string(),
@@ -1277,13 +1312,14 @@ impl App {
             readonly: false,
             jump: None,
             kind: None,
-            // A CSV opens as a table when there's something in it.
-            preview: picture || (preview::renders(lang) && !text.trim().is_empty()),
+            preview: preview::renders(lang),
             saved: text.clone(),
             encoding,
             text,
             history: Default::default(),
             changed: 0.0,
+            table: Default::default(),
+            same: Default::default(),
         });
         self.editor.active = self.editor.docs.len() - 1;
         self.editor.status.clear();
@@ -1302,8 +1338,8 @@ impl App {
             key,
             title: name.to_string(),
             lang: Lang::Pine,
-            text: src.to_string(),
-            saved: src.to_string(),
+            text: src.into(),
+            saved: src.into(),
             encoding: Default::default(),
             mtime: None,
             warned: None,
@@ -1313,6 +1349,8 @@ impl App {
             preview: false,
             history: Default::default(),
             changed: 0.0,
+            table: Default::default(),
+            same: Default::default(),
         });
         self.editor.active = self.editor.docs.len() - 1;
     }
@@ -1453,7 +1491,7 @@ impl App {
         let dir = self.editor.new_dir.clone();
         let name = self.free_name(&dir, &stem, ".pine");
         let _ = std::fs::create_dir_all(self.scripts_dir().join(&dir));
-        match std::fs::write(self.scripts_dir().join(&name), text) {
+        match std::fs::write(self.scripts_dir().join(&name), text.as_bytes()) {
             Ok(()) => {
                 self.open_in_editor(&name);
                 self.editor.status = msg!("Copied to {name}.");
@@ -1692,7 +1730,17 @@ impl App {
         self.save_doc(self.editor.active)
     }
 
+    /// Saves a file, with what's being typed in one of its cells.
     fn save_doc(&mut self, at: usize) -> bool {
+        let ctx = self.egui_ctx.clone();
+        if let Some(d) = self.editor.docs.get_mut(at) {
+            d.commit_cell(&ctx);
+            d.poll_table(&ctx, true);
+        }
+        self.write_doc(at)
+    }
+
+    fn write_doc(&mut self, at: usize) -> bool {
         let Some(d) = self.editor.docs.get(at) else {
             return false;
         };
@@ -1709,7 +1757,7 @@ impl App {
         if now.is_some()
             && now != d.mtime
             && now != d.warned
-            && encoding::read(&path).map_or(true, |(t, _)| t != d.saved && t != d.text)
+            && encoding::read(&path).map_or(true, |(t, _)| d.saved != t && d.text != t)
         {
             self.editor.docs[at].warned = now;
             self.editor.status = msg!("{file} was changed outside Opentern. Save again to replace it with yours.");
@@ -1811,13 +1859,10 @@ impl App {
             // saving it emptied the file).
             if now.is_some()
                 && now != d.mtime
-                && d.text == d.saved
+                && !d.dirty()
                 && let Ok((text, encoding)) = encoding::read(&dir.join(&d.key))
             {
-                d.encoding = encoding;
-                d.text = text;
-                d.saved = d.text.clone();
-                d.mtime = now;
+                d.reload((text, encoding), now);
                 changed.push(d.key.clone());
             }
         }
@@ -1850,6 +1895,7 @@ impl App {
     }
 
     pub(crate) fn editor_tab(&mut self, ui: &mut Ui, t: &Theme) {
+        self.commit_left(ui.ctx());
         self.sync_editor_files();
         self.editor.hidden = Some(self.shows_hidden_files());
         self.list_files();
@@ -1874,6 +1920,9 @@ impl App {
             self.editor.home = true;
         }
         self.note_changes(ui.ctx());
+        self.table_keys(ui.ctx());
+        // (A cell being typed in has its own undo.)
+        let in_cell = self.table_doc().is_some_and(|d| d.table.typing());
         let asks = self.editor_asks() || self.asks_to_leave();
         // Enter, with or without Ctrl, belongs to the box being typed in: the
         // agent's sends with it.
@@ -1903,7 +1952,7 @@ impl App {
         // does; a field being typed in has its own.
         let (mut undo, mut redo) = (false, false);
         let on = ui.memory(|m| m.focused());
-        if on.is_none() || on == self.editor.doc().map(|d| Id::new(("code", &d.key))) {
+        if !in_cell && (on.is_none() || on == self.editor.doc().map(|d| Id::new(("code", &d.key)))) {
             // (Shift first: Ctrl Z is in Ctrl Shift Z.)
             redo = pressed(self, Ed::Redo);
             if let Some(c) = self
@@ -2924,10 +2973,12 @@ impl App {
             Lang::Pine if d.readonly => 3,
             _ if d.readonly => 2,
             Lang::Image => 1,
+            Lang::Csv if !self.table_tools_fit(full.height()) => 4,
             Lang::Pine => 6,
             Lang::Text | Lang::Markdown => 4,
             _ => 5,
         });
+        let count = tools;
         let tools_w = 28.0 * tools as f32 + 12.0 + self.desks.corner;
         let tabs_rect = Rect::from_min_max(bar.min, pos2(bar.right() - tools_w, bar.bottom()));
         if alone > 0.0 {
@@ -2952,7 +3003,7 @@ impl App {
                 ))
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
-        self.editor_tools(&mut tools, t);
+        self.editor_tools(&mut tools, t, count);
         ui.painter()
             .hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0, c.line));
 
@@ -2963,9 +3014,30 @@ impl App {
             return;
         }
 
+        // A table's tools; what's under them goes down as they open.
+        let csv = self.editor.doc().is_some_and(|d| d.lang == Lang::Csv && !d.readonly);
+        let mut top = bar.bottom();
+        if csv && self.table_tools_fit(full.height()) {
+            let on = self.table_bar_open();
+            let open = motion::glide(ui.ctx(), Id::new("editor-table-bar"), on);
+            if open > 0.0 {
+                let tools = Rect::from_min_size(pos2(full.left(), top), vec2(full.width(), table_bar::BAR_H * open));
+                self.table_bar(ui, t, tools, open);
+                top = tools.bottom();
+            }
+        }
+
         // Breadcrumbs: folder › file › the definition the cursor is in.
-        let crumbs = Rect::from_min_size(pos2(full.left(), bar.bottom()), vec2(full.width(), CRUMB_H));
-        self.breadcrumbs(ui, t, crumbs);
+        // (A small tile's table needs their room.)
+        let crumb_h = if csv && full.height() < TAB_H + table_bar::BAR_H + 150.0 {
+            0.0
+        } else {
+            CRUMB_H
+        };
+        let crumbs = Rect::from_min_size(pos2(full.left(), top), vec2(full.width(), crumb_h));
+        if crumb_h > 0.0 {
+            self.breadcrumbs(ui, t, crumbs);
+        }
 
         // Problems / Output under the code.
         // Open, it's as tall as dragged, leaving the code a few lines.
@@ -2982,14 +3054,18 @@ impl App {
         let code = Rect::from_min_max(pos2(full.left(), crumbs.bottom()), pos2(full.right(), panel.top()));
         if code.height() > 30.0 {
             // (The agent writes a table as text: then it's a table again.)
-            let shows = |d: &Doc| d.preview && preview::renders(d.lang) && self.typing_view(&d.key).is_none();
-            if self.editor.doc().is_some_and(shows) {
+            if self.table_doc().is_some() {
+                self.table_view(ui, t, code);
+            } else if self.editor.doc().is_some_and(|d| d.lang == Lang::Image) {
                 self.preview_view(ui, t, code);
             } else if self.editor.doc().is_some_and(|d| d.lang == Lang::Markdown) {
                 self.live_view(ui, t, code);
             } else {
                 self.code_view(ui, t, code);
             }
+        }
+        if std::mem::take(&mut self.editor.refocus) {
+            self.focus_code(ui.ctx());
         }
         if !runs {
             return;
@@ -3005,6 +3081,12 @@ impl App {
                 self.editor.panel_h = (self.editor.panel_h - d).clamp(PANEL_H, tallest);
             }
         }
+    }
+
+    /// Whether a panel this tall has room for a table's tools and a few of
+    /// its rows.
+    fn table_tools_fit(&self, height: f32) -> bool {
+        height >= TAB_H + table_bar::BAR_H + 90.0
     }
 
     fn breadcrumbs(&self, ui: &mut Ui, t: &Theme, r: Rect) {
@@ -3203,7 +3285,7 @@ impl App {
         }
     }
 
-    fn editor_tools(&mut self, ui: &mut Ui, t: &Theme) {
+    fn editor_tools(&mut self, ui: &mut Ui, t: &Theme, tools: usize) {
         use crate::widgets as w;
         let Some(d) = self.editor.doc() else { return };
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -3259,19 +3341,9 @@ impl App {
         }
         let lang = self.editor.doc().map(|d| d.lang).unwrap_or(Lang::Pine);
         if !lang.is_script() {
-            // Notes and data never run; a CSV shows as a table or as text.
-            if lang != Lang::Image && preview::renders(lang) {
-                let on = self.editor.doc().is_some_and(|d| d.preview);
-                let (icon, tip) = if on {
-                    (ph::PENCIL_SIMPLE, tr("Edit"))
-                } else {
-                    (ph::EYE, tr("Preview"))
-                };
-                if w::tool_button(ui, t, icon, tip, false, 28.0).clicked()
-                    && let Some(d) = self.editor.docs.get_mut(self.editor.active)
-                {
-                    d.preview = !on;
-                }
+            // Notes and data never run; a table has its tools.
+            if lang == Lang::Csv && tools > 4 {
+                self.table_bar_caret(ui, t);
             }
             if lang != Lang::Image {
                 self.save_buttons(ui, t);
@@ -3333,6 +3405,7 @@ impl App {
             }
             crate::widgets::tool_button_look(&b, t, resp.clone(), icon, &tip, false);
             if on && resp.clicked() {
+                self.editor.refocus = self.table_doc().is_some();
                 match e {
                     Ed::Save => {
                         self.save_script();
@@ -4074,6 +4147,10 @@ impl App {
         let Some(d) = self.editor.doc().filter(|d| d.lang != Lang::Image) else {
             return;
         };
+        if self.table_doc().is_some() {
+            let (font, room) = (font.clone(), (x, r.right() - 12.0));
+            return self.table_status(ui, t, r, font, room);
+        }
         let (line, col) = self.editor.caret;
         let right = trf!(
             "Ln {line}, Col {col}      Spaces: {}      {encoding}      {}",
@@ -4094,6 +4171,60 @@ impl App {
             let at = Rect::from_min_max(pos2(left, r.top() + 1.0), pos2(left + caret_w, r.bottom()));
             self.caret_button(ui, t, &caret, at);
         }
+    }
+
+    /// The status bar's right end for a table: where the selection is, the
+    /// rows shown of all, what the selected numbers add up to, the file's
+    /// encoding. Short of room, fewer of them, the place last.
+    fn table_status(&mut self, ui: &mut Ui, t: &Theme, r: Rect, font: FontId, (from, to): (f32, f32)) {
+        let c = code_colors(t);
+        let a = self.editor.active;
+        let ctx = ui.ctx().clone();
+        let d = &mut self.editor.docs[a];
+        let sums = d.table_stats(&ctx).map(|s| {
+            let (sum, average, count) = (
+                s.sum_text(),
+                s.average_text(),
+                crate::format::grouped(s.count as f64, 0),
+            );
+            [
+                trf!("Sum {n}", n = sum),
+                trf!("Average {n}", n = average),
+                trf!("Count {n}", n = count),
+            ]
+        });
+        let place = d.table_place();
+        let shown = d.rows_shown().map(|(n, of)| {
+            let g = |n: usize| crate::format::grouped(n as f64, 0);
+            trf!("{n} of {total} rows", n = g(n), total = g(of))
+        });
+        let kind = [d.encoding.name().to_string(), lang_name(d.lang).to_string()];
+        // The first of these that fits.
+        let shown: Vec<String> = shown.into_iter().collect();
+        let sums: Vec<String> = sums.into_iter().flatten().collect();
+        let first = sums.first().cloned().into_iter().collect::<Vec<_>>();
+        let tries = [
+            [&shown[..], &sums, &kind].concat(),
+            [&shown[..], &sums].concat(),
+            [&shown[..], &first].concat(),
+            shown.clone(),
+            Vec::new(),
+        ];
+        let p = ui.painter().clone();
+        let wide = |s: &str| p.layout_no_wrap(s.to_string(), font.clone(), c.dim).size().x;
+        const GAP: f32 = 18.0;
+        let place_w = wide(&place);
+        let total = |parts: &[String]| place_w + parts.iter().map(|s| GAP + wide(s)).sum::<f32>();
+        let Some(parts) = tries.iter().find(|x| total(x) <= to - from) else {
+            return;
+        };
+        let mut x = to;
+        for s in parts.iter().rev() {
+            let g = p.text(pos2(x, r.center().y), Align2::RIGHT_CENTER, s, font.clone(), c.dim);
+            x = g.left() - GAP;
+        }
+        let at = Rect::from_min_max(pos2(x - place_w, r.top() + 1.0), pos2(x, r.bottom()));
+        self.caret_button(ui, t, &place, at);
     }
 
     /// Tab / Shift+Tab indent, Enter keeps (and opens) indentation, Ctrl+/
@@ -4835,6 +4966,9 @@ pub enum Outline {
 /// The things a script defines at its top level, with their (0-based)
 /// lines: functions, types, inputs. A light scan, no parser.
 pub fn outline(text: &str, lang: Lang) -> Vec<(usize, String, Outline)> {
+    if lang == Lang::Csv {
+        return Vec::new();
+    }
     let ident = |s: &str| -> String { s.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect() };
     let mut out = Vec::new();
     for (i, raw) in text.split('\n').enumerate() {
@@ -5453,8 +5587,7 @@ mod tests {
             b"name;city\r\nJos\xE9;K\xF6ln\r\nZo\xEB;Rome\r\n"
         );
         settle(&mut d);
-        let line = format!("Spaces: {}      Windows-1252      CSV", indent_unit(Lang::Csv).len());
-        assert!(d.text_rect(&line).is_some());
+        assert!(d.text_rect("Windows-1252").is_some() && d.text_rect("CSV").is_some());
         // Something it can't hold turns it into UTF-8.
         d.app.editor.docs[doc].text.push_str("₹;Pune\r\n");
         assert!(d.app.save_script());
@@ -5778,7 +5911,7 @@ mod tests {
         for on_chart in [false, true] {
             let edit = format!("{PINE_TEMPLATE}\n// {on_chart}\n");
             let a = d.app.editor.active;
-            d.app.editor.docs[a].text = edit.clone();
+            d.app.editor.docs[a].text = edit.clone().into();
             std::fs::rename(root.join("sub"), &away).unwrap();
             d.app.run_script();
             assert!(
@@ -5797,7 +5930,7 @@ mod tests {
     }
 
     /// The Editor open on these files, the last one up.
-    fn editor_with(name: &str, files: &[(&str, &str)]) -> crate::drive::Driver {
+    pub(super) fn editor_with(name: &str, files: &[(&str, &str)]) -> crate::drive::Driver {
         let mut d = crate::drive::Driver::new(name);
         let root = d.app.scripts_dir();
         std::fs::create_dir_all(&root).unwrap();
@@ -5811,20 +5944,20 @@ mod tests {
         d
     }
 
-    fn frames(d: &mut crate::drive::Driver, n: usize) {
+    pub(super) fn frames(d: &mut crate::drive::Driver, n: usize) {
         for _ in 0..n {
             d.frame(vec![]);
         }
     }
 
-    fn typed(d: &mut crate::drive::Driver, text: &str) {
+    pub(super) fn typed(d: &mut crate::drive::Driver, text: &str) {
         for c in text.chars() {
             d.frame(vec![egui::Event::Text(c.to_string())]);
         }
         d.frame(vec![]);
     }
 
-    fn press(d: &mut crate::drive::Driver, label: &str) {
+    pub(super) fn press(d: &mut crate::drive::Driver, label: &str) {
         let r = d.text_rect(label).unwrap_or_else(|| panic!("{label}"));
         d.click(r.center());
         frames(d, 2);
@@ -6085,7 +6218,7 @@ mod tests {
         assert!(d.app.scripts.is_empty() && d.app.chart.studies.len() == had);
         assert!(d.app.editor.status.contains("wasn't added"), "{}", d.app.editor.status);
         // Fixed: the error goes with the save, and Run adds it.
-        d.app.editor.docs[0].text = bad.replace("nope(1)", "close");
+        d.app.editor.docs[0].text = bad.replace("nope(1)", "close").into();
         assert!(d.app.save_script());
         assert_eq!(d.app.script_error("bad.pine"), None);
         d.app.run_script();

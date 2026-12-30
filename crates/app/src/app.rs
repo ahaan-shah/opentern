@@ -1237,7 +1237,9 @@ impl App {
                     | "find"
                     | "find:replace"
                     | "find:line"
-            ) {
+            ) || part == "table"
+                || part.starts_with("table:")
+            {
                 self.still_feature = Some(part.to_string());
             } else if part == "watch-drag" || part == "watch-drag:bar" {
                 self.still_watch_drag = Some(part == "watch-drag:bar");
@@ -2806,12 +2808,17 @@ impl App {
     /// Screenshot samples, once bars are in: drawings with text, alerts as
     /// lines.
     /// The stills of the alert dialog's change in % and watchlist, the
-    /// editor's completions and Find, and the Debug tab.
+    /// editor's completions, Find and table, and the Debug tab.
     fn still_feature_now(&mut self, what: &str) {
         const SAMPLE: &str = "//@version=6\nindicator(\"Momentum\")\nfastLen = input.int(9)\nslowLen = input.int(21)\nfast = ta.ema(close, fastLen)\nslow = ta.ema(close, slowLen)\nvar int crosses = 0\nif ta.cross(fast, slow)\n    crosses += 1\nspread = fast - slow\nrising = spread > spread[1]\nplot(spread)\nplot(ta.sm";
         match what {
             "complete:focus" => self.still_complete_focus(),
             "find:now" | "find:replace:now" | "find:line:now" => self.still_find(what),
+            t if t.starts_with("table") => {
+                if self.still_table(t) {
+                    self.still_feature = Some(t.to_string());
+                }
+            }
             "alert:move" | "alert:list" => {
                 self.open_alert_dialog(None);
                 if let Some(crate::dialogs::Modal::Alert(f)) = &mut self.modal {
@@ -2836,7 +2843,7 @@ impl App {
                 } else if what.starts_with("find") {
                     self.still_feature = Some(format!("{what}:now"));
                 } else if let Some(d) = self.editor.docs.get_mut(self.editor.active) {
-                    d.text = SAMPLE.to_string();
+                    d.text = SAMPLE.into();
                     // Into the code once it's on screen (a few frames on).
                     self.still_feature = Some("complete:focus".into());
                 }

@@ -75,6 +75,8 @@ pub(crate) fn encode(text: &str, enc: Encoding) -> (Vec<u8>, Encoding) {
     let marked = || [b"\xEF\xBB\xBF", text.as_bytes()].concat();
     let wide = |of: fn(u16) -> [u8; 2]| [0xFEFF].into_iter().chain(text.encode_utf16()).flat_map(of).collect();
     let bytes = match enc {
+        // (A first character that would be read as the mark.)
+        Encoding::Utf8 if text.starts_with('\u{feff}') => return (marked(), Encoding::Utf8Mark),
         Encoding::Utf8 => text.as_bytes().to_vec(),
         Encoding::Utf8Mark => marked(),
         Encoding::Utf16Le => wide(u16::to_le_bytes),
@@ -87,13 +89,23 @@ pub(crate) fn encode(text: &str, enc: Encoding) -> (Vec<u8>, Encoding) {
                     .position(|h| *h == c)
                     .and_then(|i| u8::try_from(0x80 + i).ok()),
             };
-            match text.chars().map(one).collect() {
-                Some(bytes) => bytes,
-                None => return (marked(), Encoding::Utf8Mark),
+            match text.chars().map(one).collect::<Option<Vec<u8>>>() {
+                // Read back it must be this again, not UTF-8 by chance.
+                Some(bytes) if text.is_ascii() || !taken_for_another(&bytes) => bytes,
+                _ => return (marked(), Encoding::Utf8Mark),
             }
         }
     };
     (bytes, enc)
+}
+
+/// Whether bytes in Windows-1252 would be read as something else.
+fn taken_for_another(bytes: &[u8]) -> bool {
+    std::str::from_utf8(bytes).is_ok()
+        || bytes.contains(&0)
+        || [&b"\xFF\xFE"[..], b"\xFE\xFF", b"\xEF\xBB\xBF"]
+            .iter()
+            .any(|m| bytes.starts_with(m))
 }
 
 /// A file's text. One that isn't text is an error, never an empty file:
@@ -129,6 +141,16 @@ mod tests {
         // A character it can't hold: UTF-8 from then on, nothing lost.
         let (now, _) = encode("José ₹", Encoding::Windows1252);
         assert_eq!(decode(now).unwrap(), ("José ₹".to_string(), Encoding::Utf8Mark));
+        // Nor is one that would then be read as another.
+        for t in ["Ã©", "ÿþa", "é\0", "\u{feff}a"] {
+            let enc = if t.starts_with('\u{feff}') {
+                Encoding::Utf8
+            } else {
+                Encoding::Windows1252
+            };
+            let (now, _) = encode(t, enc);
+            assert_eq!(decode(now).unwrap(), (t.to_string(), Encoding::Utf8Mark));
+        }
         // Not text: a picture, half a UTF-16 character.
         assert!(decode(b"\x89PNG\r\n\x1a\n\0\0".to_vec()).is_none());
         assert!(decode(b"\xFF\xFEa".to_vec()).is_none());

@@ -540,7 +540,7 @@ impl Chord {
 
     /// Whether pressing `key` is this (its first part). A sign can need
     /// Shift on some keyboards (Ctrl / on a German one), so that counts too.
-    fn is(self, key: Key, m: Modifiers) -> bool {
+    pub(crate) fn is(self, key: Key, m: Modifiers) -> bool {
         let sign = key.symbol_or_name().bytes().all(|b| b.is_ascii_punctuation());
         let mut now = Chord::new(key, m);
         now.shift &= self.shift || !sign;

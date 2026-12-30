@@ -43,7 +43,7 @@ impl Field {
 }
 
 /// What's looked for, and how.
-#[derive(Clone, Debug, Default, Hash)]
+#[derive(Clone, Debug, Default, Hash, PartialEq, Eq)]
 pub(crate) struct Query {
     pub text: String,
     pub case: bool,
@@ -102,6 +102,33 @@ impl Query {
             .crlf(true)
             .build()
             .ok()
+    }
+
+    /// Whether a cell has a match; None when the expression doesn't read.
+    pub(super) fn matcher(&self) -> Option<Box<dyn Fn(&str) -> bool + Send + Sync>> {
+        if self.text.is_empty() {
+            return Some(Box::new(|_| false));
+        }
+        let (re, word) = (self.compile()?, self.word);
+        Some(Box::new(move |s| {
+            re.find_iter(s)
+                .any(|m| !m.is_empty() && (!word || whole_word(s, &m.range())))
+        }))
+    }
+
+    /// `cell` with its matches replaced.
+    pub(super) fn replaced(&self, cell: &str, with: &str) -> String {
+        let (Some(re), Some(hits)) = (self.compile(), self.find(cell)) else {
+            return cell.to_string();
+        };
+        let mut out = String::with_capacity(cell.len());
+        let mut last = 0;
+        for h in &hits {
+            out.push_str(&cell[last..h.bytes.start]);
+            out.push_str(&self.replacement(&re, cell, h, with));
+            last = h.bytes.end;
+        }
+        out + &cell[last..]
     }
 
     /// Every match in `text`, in order; None when the expression doesn't
@@ -240,6 +267,16 @@ impl App {
 
     /// Finds again when the code or what's looked for changed.
     pub(super) fn find_refresh(&mut self) -> bool {
+        if self.editor.find.bar == Some(Bar::Find) && self.table_doc().is_some() {
+            let (ctx, query) = (self.egui_ctx.clone(), self.editor.find.query.clone());
+            let Some(d) = self.table_doc_mut() else { return false };
+            let new = d.find_cells(&ctx, &query);
+            let bad = matches!(d.table.hits.got, Some(None));
+            let f = &mut self.editor.find;
+            (f.bad, f.seen) = (bad, 0);
+            f.hits.clear();
+            return new;
+        }
         let Some(doc) = self.editor.docs.get(self.editor.active) else {
             return false;
         };
@@ -250,7 +287,7 @@ impl App {
             return false;
         }
         let mut h = std::hash::DefaultHasher::new();
-        (&doc.text, &f.query).hash(&mut h);
+        (doc.text.rev(), &doc.key, &f.query).hash(&mut h);
         let now = h.finish();
         if f.seen == now {
             return false;
@@ -272,12 +309,18 @@ impl App {
 
     /// The match that's selected in the code.
     pub(super) fn find_current(&self, ctx: &egui::Context, id: Id) -> Option<usize> {
+        if let Some(d) = self.table_doc() {
+            return d.cell_hit();
+        }
         let sel = self.code_selection(ctx, id);
         self.editor.find.hits.iter().position(|h| h.chars == sel)
     }
 
     /// Selects characters `a` to `b` of the code and brings them into view.
     pub(super) fn select_code(&mut self, ctx: &egui::Context, id: Id, (a, b): (usize, usize)) {
+        if self.table_doc().is_some() {
+            return;
+        }
         let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
         state
             .cursor
@@ -303,6 +346,10 @@ impl App {
     /// To the next match (or the one before), round the end.
     fn find_step(&mut self, ctx: &egui::Context, id: Id, back: bool) {
         self.find_refresh();
+        if let Some(d) = self.table_doc_mut() {
+            d.step_hit(back, false);
+            return ctx.request_repaint();
+        }
         let (s, e) = self.code_selection(ctx, id);
         let hits = &self.editor.find.hits;
         let to = if back {
@@ -318,6 +365,10 @@ impl App {
     /// To the first match from where the cursor is, as it's typed.
     fn find_typed(&mut self, ctx: &egui::Context, id: Id) {
         self.find_refresh();
+        if let Some(d) = self.table_doc_mut() {
+            d.step_hit(false, true);
+            return ctx.request_repaint();
+        }
         let (s, _) = self.code_selection(ctx, id);
         let hits = &self.editor.find.hits;
         if let Some(c) = hits.iter().find(|h| h.chars.0 >= s).or(hits.first()).map(|h| h.chars) {
@@ -338,6 +389,10 @@ impl App {
         if self.find_readonly() {
             return;
         }
+        if self.table_doc().is_some() {
+            self.replace_in_table(ctx, false);
+            return self.find_step(ctx, id, false);
+        }
         let f = &self.editor.find;
         let hit = f.hits[k].clone();
         let doc = &mut self.editor.docs[self.editor.active];
@@ -352,6 +407,10 @@ impl App {
     /// keyboard, so Ctrl+Z takes it back.
     fn replace_all(&mut self, ctx: &egui::Context, id: Id) {
         self.find_refresh();
+        if self.table_doc().is_some() {
+            self.replace_in_table(ctx, true);
+            return ctx.memory_mut(|m| m.request_focus(id));
+        }
         let Some(re) = self.editor.find.query.compile() else {
             return;
         };
@@ -370,26 +429,36 @@ impl App {
         }
         out.push_str(&doc.text[last..]);
         let at = s.min(out.chars().count());
-        doc.text = out;
+        doc.text = out.into();
         self.find_refresh();
         self.select_code(ctx, id, (at, at));
         ctx.memory_mut(|m| m.request_focus(id));
+    }
+
+    fn replace_in_table(&mut self, ctx: &egui::Context, all: bool) {
+        let (query, with) = (self.editor.find.query.clone(), self.editor.find.with.clone());
+        if let Some(d) = self.table_doc_mut() {
+            d.replace_cells(ctx, &query, &with, all);
+        }
     }
 
     /// Opens the bar, looking for what's selected in the code, or the word the
     /// cursor is in.
     pub(crate) fn open_find(&mut self, ctx: &egui::Context, id: Id, replace: bool) {
         let in_bar = [Field::Find, Field::Replace].contains(&self.find_field(ctx).unwrap_or(Field::Line));
-        let (mut s, mut e) = self.code_selection(ctx, id);
+        // (In a table it looks for what it last did.)
+        let table = self.table_doc().is_some();
+        let (mut s, mut e) = if table { (0, 0) } else { self.code_selection(ctx, id) };
         if s == e
             && !in_bar
+            && !table
             && let Some(word) = self.editor.doc().and_then(|d| word_at(&d.text, s))
         {
             (s, e) = word;
             self.select_code(ctx, id, word);
         }
         let picked: String = match self.editor.doc() {
-            Some(d) if !in_bar => d.text.chars().skip(s).take(e - s).collect(),
+            Some(d) if !in_bar && !table => d.text.chars().skip(s).take(e - s).collect(),
             _ => String::new(),
         };
         let readonly = self.find_readonly();
@@ -422,6 +491,14 @@ impl App {
 
     /// Goes to the line typed, past the end to the last one.
     fn go_to_line(&mut self, ctx: &egui::Context, id: Id) {
+        if self.table_doc().is_some() {
+            let place = self.editor.find.line.clone();
+            if let Some(d) = self.table_doc_mut() {
+                d.go_to_cell(ctx, &place);
+            }
+            self.editor.find.focus = Some((Field::Line, true));
+            return;
+        }
         let (Some((line, col)), Some(d)) = (parse_line(&self.editor.find.line), self.editor.doc()) else {
             return;
         };
@@ -607,7 +684,8 @@ impl App {
 
         if bar == Bar::Line {
             glyph(top, ph::HASH);
-            let lines = self.editor.doc().map_or(1, |d| d.text.split('\n').count());
+            let table = self.table_doc().map(super::Doc::table_rows);
+            let lines = table.unwrap_or_else(|| self.editor.doc().map_or(1, |d| d.text.split('\n').count()));
             let range = painter.text(
                 pos2(r.right() - PAD - BTN - 6.0, top + ROW / 2.0),
                 Align2::RIGHT_CENTER,
@@ -617,8 +695,17 @@ impl App {
             );
             let row = Rect::from_min_max(pos2(x, top), pos2(range.left() - 8.0, top + ROW));
             let f = &mut self.editor.find;
-            let bad = !f.line.trim().is_empty() && parse_line(&f.line).is_none();
-            input(&mut at(row, "line"), &mut f.line, Field::Line, tr("Go to line"), bad);
+            let reads = match table {
+                Some(_) => super::grid::place(&f.line).is_some(),
+                None => parse_line(&f.line).is_some(),
+            };
+            let bad = !f.line.trim().is_empty() && !reads;
+            let hint = if table.is_some() {
+                tr("Go to cell")
+            } else {
+                tr("Go to line")
+            };
+            input(&mut at(row, "line"), &mut f.line, Field::Line, hint, bad);
             let b = square(r.right() - PAD, top);
             if w::tool_button(&mut at(b, "close"), t, ph::X, tr("Close"), false, BTN).clicked() {
                 self.close_find(&ctx, id);
@@ -626,7 +713,9 @@ impl App {
         } else {
             glyph(top, ph::MAGNIFYING_GLASS);
             let current = self.find_current(&ctx, id);
-            let total = self.editor.find.hits.len();
+            let total = self
+                .table_doc()
+                .map_or(self.editor.find.hits.len(), |d| d.cell_hits().len());
             // From the right: close, replace, the arrows, a hairline, how it
             // looks, the count; the rest is the field's.
             let mut right = r.right() - PAD;
@@ -825,7 +914,14 @@ impl App {
         let resp = ui
             .interact(r, Id::new("editor-caret"), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .tip(self.keys.tip(tr("Go to line"), Action::Editor(Ed::Line)));
+            .tip(self.keys.tip(
+                if self.table_doc().is_some() {
+                    tr("Go to cell")
+                } else {
+                    tr("Go to line")
+                },
+                Action::Editor(Ed::Line),
+            ));
         let c = if resp.hovered() { t.text } else { code_colors(t).dim };
         ui.painter()
             .text(r.left_center(), Align2::LEFT_CENTER, text, theme::regular(11.5), c);

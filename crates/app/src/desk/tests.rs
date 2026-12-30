@@ -1387,6 +1387,14 @@ fn nothing_overlaps_in_small_tiles() {
     fits_small_tiles("en");
 }
 
+/// Nor with a CSV's table open in the Editor.
+#[test]
+fn nothing_overlaps_in_small_tiles_with_a_table() {
+    for lang in ["en", "de", "ru"] {
+        tiles_fit(lang, true);
+    }
+}
+
 /// Nor in the languages with the longest words.
 #[test]
 fn nothing_overlaps_in_small_tiles_in_german() {
@@ -1399,11 +1407,22 @@ fn nothing_overlaps_in_small_tiles_in_russian() {
 }
 
 fn fits_small_tiles(lang: &str) {
+    tiles_fit(lang, false);
+}
+
+/// (`csv`: only the Editor, with a table.)
+fn tiles_fit(lang: &str, csv: bool) {
     let mut bad = Vec::new();
-    let panels = Piece::ALL.iter().filter(|p| !p.is_bar() && **p != Piece::Charts);
-    let mut d = plain(&format!("desk-small-{lang}"), &[Piece::Charts, WATCH]);
+    let panels = Piece::ALL
+        .iter()
+        .filter(|p| !p.is_bar() && **p != Piece::Charts && (!csv || **p == EDITOR));
+    let mut d = plain(&format!("desk-small-{lang}-{csv}"), &[Piece::Charts, WATCH]);
+    if csv {
+        d.app.editor.show_files(false);
+        d.app.still_table("table");
+    }
     crate::i18n::set(crate::i18n::Lang::from_code(lang).unwrap());
-    for p in panels.chain(&[Piece::Widget(Widget::Notifications)]) {
+    for p in panels.chain((!csv).then_some(&Piece::Widget(Widget::Notifications))) {
         for (w, h, left) in [
             (236.0, 500.0, false),
             (236.0, 130.0, true),
@@ -1425,7 +1444,12 @@ fn fits_small_tiles(lang: &str) {
                 Piece::Tab(Tab::Screener) => !s.is_empty(),
                 _ => false,
             };
+            if let (true, Ok(to)) = (csv, std::env::var("TABLE_PICTURES")) {
+                d.picture(&std::path::Path::new(&to).join(format!("tile-{lang}-{w}x{h}.png")), 2.0);
+            }
             let card = tile(&d, *p);
+            // (So does a CSV's; its bar and status don't.)
+            let cells = d.app.editor.table_area().filter(|_| csv);
             for (s, r, clip) in d.inked() {
                 let c = clip.intersect(card);
                 // (Boxes as wide as the window are the desk's own.)
@@ -1434,7 +1458,11 @@ fn fits_small_tiles(lang: &str) {
                     && r.left() > card.left()
                     && c.intersects(r)
                     && c.y_range().contains(r.center().y);
-                if here && r.right() > c.right() + 1.5 && !table(&s) {
+                let cell = cells.is_some_and(|b| b.intersects(r));
+                // (The files' tabs scroll sideways too.)
+                let tab =
+                    csv && r.center().y < card.top() + 36.0 && (s == "holdings.csv" || s == crate::icons::ph::FILE_CSV);
+                if here && r.right() > c.right() + 1.5 && !table(&s) && !cell && !tab {
                     let s: String = s.chars().take(30).collect();
                     let by = r.right() - c.right();
                     bad.push(format!(

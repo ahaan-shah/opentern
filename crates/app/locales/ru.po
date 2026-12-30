@@ -328,6 +328,9 @@ msgstr "О {0}"
 msgid "Above"
 msgstr "Над линией"
 
+msgid "Above|a new row"
+msgstr "Выше"
+
 msgid "Absolute"
 msgstr "Абсолютное"
 
@@ -857,6 +860,9 @@ msgstr "Средний истинный диапазон (ATR)"
 msgid "Average {0}"
 msgstr "Средняя {0}"
 
+msgid "Average {n}"
+msgstr "Среднее {n}"
+
 msgid "Avg"
 msgstr "Сред."
 
@@ -1064,6 +1070,9 @@ msgstr "Белград"
 msgid "Below"
 msgstr "Под линией"
 
+msgid "Below|a new row"
+msgstr "Ниже"
+
 msgid "Berchtold's Day"
 msgstr "День Берхтольда"
 
@@ -1095,6 +1104,9 @@ msgstr "Каждые 2 года"
 
 msgid "Black Consciousness Day"
 msgstr "День чёрного самосознания"
+
+msgid "Blank"
+msgstr "Пусто"
 
 msgid "Blank chart"
 msgstr "Пустой график"
@@ -1624,11 +1636,17 @@ msgstr "Claude сначала составляет план и ничего не
 msgid "Cleaner candles"
 msgstr "Аккуратные свечи"
 
+msgid "Clear"
+msgstr "Очистить"
+
 msgid "Clear all"
 msgstr "Очистить всё"
 
 msgid "Clear cache"
 msgstr "Очистить кэш"
+
+msgid "Clear cells"
+msgstr "Очистить ячейки"
 
 msgid "Clear everything?"
 msgstr "Очистить всё?"
@@ -1785,6 +1803,9 @@ msgstr "Закрашивает часы каждой сессии за свеч�
 msgid "Columns"
 msgstr "Столбцы"
 
+msgid "Columns|of a table"
+msgstr "Столбцы"
+
 msgid "Coming of Age Day"
 msgstr "День совершеннолетия"
 
@@ -1856,6 +1877,9 @@ msgstr "День Конституции"
 
 msgid "Constitution Memorial Day"
 msgstr "День памяти Конституции"
+
+msgid "Contains"
+msgstr "Содержит"
 
 msgid "Context"
 msgstr "Контекст"
@@ -2127,6 +2151,9 @@ msgstr "Не удалось использовать локальную сеть
 msgid "Count in the index"
 msgstr "Учитывать в индексе"
 
+msgid "Count {n}"
+msgstr "Количество {n}"
+
 msgid "Countdown to bar close"
 msgstr "Отсчёт до закрытия бара"
 
@@ -2341,6 +2368,9 @@ msgstr "Удалить оповещения"
 msgid "Delete all"
 msgstr "Удалить все"
 
+msgid "Delete column"
+msgstr "Удалить столбец"
+
 msgid "Delete every alert. This can't be undone."
 msgstr "Удаляет все оповещения. Это нельзя отменить."
 
@@ -2355,6 +2385,9 @@ msgstr "Удалить список"
 
 msgid "Delete only triggered"
 msgstr "Удалить только сработавшие"
+
+msgid "Delete row"
+msgstr "Удалить строку"
 
 #, message
 msgid "Delete the desk {0}"
@@ -3051,6 +3084,9 @@ msgstr "Заливки"
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr "Исполняет ордера на прошлых барах по меньшим барам внутри них, как увеличение баров в TradingView"
 
+msgid "Filter"
+msgstr "Фильтр"
+
 msgid "Filters in symbol search"
 msgstr "Фильтры в поиске символа"
 
@@ -3259,6 +3295,9 @@ msgstr "Перейти"
 msgid "Go back to the desk"
 msgstr "Вернуться на стол"
 
+msgid "Go to cell"
+msgstr "Перейти к ячейке"
+
 msgid "Go to date"
 msgstr "Перейти к дате"
 
@@ -3359,6 +3398,9 @@ msgstr "Голова"
 msgid "Head and shoulders"
 msgstr "Голова и плечи"
 
+msgid "Header row"
+msgstr "Строка заголовков"
+
 msgid "Heatmap"
 msgstr "Тепловая карта"
 
@@ -3403,6 +3445,9 @@ msgstr "Скрыть панель рисования"
 
 msgid "Hide the sidebar"
 msgstr "Скрыть боковую панель"
+
+msgid "Hide the tools"
+msgstr "Скрыть инструменты"
 
 msgid "Hide toolbar"
 msgstr "Скрыть панель инструментов"
@@ -3676,6 +3721,18 @@ msgstr "Параметры делят строку, показывают под�
 
 msgid "Insert an image"
 msgstr "Вставить изображение"
+
+msgid "Insert column left"
+msgstr "Вставить столбец слева"
+
+msgid "Insert column right"
+msgstr "Вставить столбец справа"
+
+msgid "Insert row above"
+msgstr "Вставить строку выше"
+
+msgid "Insert row below"
+msgstr "Вставить строку ниже"
 
 msgid "Inside"
 msgstr "Внутри"
@@ -3985,6 +4042,9 @@ msgstr "Исключены участники {0}"
 
 msgid "Left shoulder"
 msgstr "Левое плечо"
+
+msgid "Left|a new column"
+msgstr "Слева"
 
 msgid "Length"
 msgstr "Длина"
@@ -4705,6 +4765,9 @@ msgstr "Больше логотипов"
 
 msgid "More scripts run"
 msgstr "Работает больше скриптов"
+
+msgid "More than"
+msgstr "Больше"
 
 msgid "Moscow"
 msgstr "Москва"
@@ -5989,9 +6052,6 @@ msgstr "Нажмите Enter для {0}"
 msgid "Press keys"
 msgstr "Нажмите клавиши"
 
-msgid "Preview"
-msgstr "Просмотр"
-
 msgid "Previous 7 days"
 msgstr "Последние 7 дней"
 
@@ -6687,6 +6747,9 @@ msgstr "Нажмите правой кнопкой на строку списк�
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Щёлкните правой кнопкой по шкале цен, чтобы подогнать её под свечи: индикатор далеко от цены больше их не сжимает."
 
+msgid "Right|a new column"
+msgstr "Справа"
+
 msgid "Rises and falls"
 msgstr "Рост и падение"
 
@@ -6719,6 +6782,9 @@ msgstr "Регулярные резервные копии"
 
 msgid "Row size"
 msgstr "Размер строки"
+
+msgid "Rows"
+msgstr "Строки"
 
 msgid "Ruin at drawdown"
 msgstr "Разорение при просадке"
@@ -7298,6 +7364,9 @@ msgstr "Показать сочетания клавиш редактора"
 msgid "Show the drawing toolbar"
 msgstr "Показать панель рисования"
 
+msgid "Show the tools"
+msgstr "Показать инструменты"
+
 msgid "Show turnover"
 msgstr "Показывать оборот"
 
@@ -7470,6 +7539,12 @@ msgstr "Сортировать по имени"
 
 msgid "Sort by weight"
 msgstr "Сортировать по весу"
+
+msgid "Sort down"
+msgstr "По убыванию"
+
+msgid "Sort up"
+msgstr "По возрастанию"
 
 msgid "Sortino ratio"
 msgstr "Коэффициент Сортино"
@@ -7712,6 +7787,9 @@ msgstr "Стиль"
 msgid "Suggestions"
 msgstr "Подсказки"
 
+msgid "Sum {n}"
+msgstr "Сумма {n}"
+
 msgid "Summer Bank Holiday"
 msgstr "Летний банковский выходной"
 
@@ -7808,6 +7886,9 @@ msgstr ""
 
 msgid "Table"
 msgstr "Таблица"
+
+msgid "Table tools"
+msgstr "Инструменты таблицы"
 
 msgid "Taipei"
 msgstr "Тайбэй"
@@ -8301,6 +8382,9 @@ msgstr "Завтра"
 
 msgid "Tone"
 msgstr "Мелодия"
+
+msgid "Too big to show as text"
+msgstr "Слишком большой файл для показа текстом"
 
 msgid "Too many wrong codes. Start again."
 msgstr "Слишком много неверных кодов. Начните заново."
@@ -9779,6 +9863,9 @@ msgstr "{n} мес."
 
 msgid "{n} of {total}"
 msgstr "{n} из {total}"
+
+msgid "{n} of {total} rows"
+msgstr "Строк: {n} из {total}"
 
 msgid "{n} seconds"
 msgstr "{n} с"

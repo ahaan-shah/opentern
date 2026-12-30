@@ -224,7 +224,11 @@ impl App {
     /// Closes a file; with unsaved changes it asks first (or saves them,
     /// when files save themselves).
     pub(super) fn close_or_ask(&mut self, i: usize) {
-        let Some(d) = self.editor.docs.get(i) else { return };
+        let ctx = self.egui_ctx.clone();
+        let Some(d) = self.editor.docs.get_mut(i) else { return };
+        // What's being typed in a cell counts.
+        d.commit_cell(&ctx);
+        d.poll_table(&ctx, true);
         let key = d.key.clone();
         if !self.unsaved_files().contains(&i) || (self.editor.autosave && self.autosave_file(i)) {
             self.close_doc(i);
@@ -306,6 +310,10 @@ impl App {
             return;
         }
         self.gather_for_leaving();
+        for d in &mut self.editor.docs {
+            d.commit_cell(ctx);
+            d.poll_table(ctx, true);
+        }
         if self.editor.autosave {
             for i in self.unsaved_files() {
                 self.autosave_file(i);
@@ -377,7 +385,8 @@ impl App {
             return false;
         }
         let was = self.editor.status.clone();
-        let saved = self.save_doc(i);
+        // (A cell being typed in stays open.)
+        let saved = self.write_doc(i);
         if saved {
             self.editor.status = was;
         }
@@ -391,6 +400,9 @@ impl App {
         }
         let now = ctx.input(|i| i.time);
         for i in self.unsaved_files() {
+            if self.editor.docs[i].same_text() {
+                continue;
+            }
             let left = self.editor.docs[i].changed + QUIET - now;
             if left > 0.0 {
                 ctx.request_repaint_after_secs(left as f32 + 0.02);
@@ -533,6 +545,11 @@ impl App {
             return;
         }
         let id = Id::new(("code", &d.key));
+        if self.table_doc().is_some() {
+            self.editor.docs[a].undo_table(ctx, redo);
+            return ctx.memory_mut(|m| m.request_focus(id));
+        }
+        let d = &mut self.editor.docs[a];
         let Some(sel) = d.history.step(&mut d.text, redo) else {
             return;
         };
@@ -568,7 +585,7 @@ impl App {
             if let Some(i) = self.doc_index(&note) {
                 let d = &mut self.editor.docs[i];
                 let clean = !d.dirty();
-                d.text = super::live::without(&d.text, &marks);
+                d.text = super::live::without(&d.text, &marks).into();
                 if clean {
                     self.save_doc(i);
                 }

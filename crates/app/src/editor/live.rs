@@ -2261,7 +2261,9 @@ impl App {
             let open = self.editor.docs.iter().find(|d| d.key == note);
             let text = match open {
                 Some(d) => d.text.clone(),
-                None => std::fs::read_to_string(self.scripts_dir().join(&note)).unwrap_or_default(),
+                None => std::fs::read_to_string(self.scripts_dir().join(&note))
+                    .unwrap_or_default()
+                    .into(),
             };
             if !text.contains("![") {
                 continue;

@@ -328,6 +328,9 @@ msgstr "{0} के बारे में"
 msgid "Above"
 msgstr "ऊपर"
 
+msgid "Above|a new row"
+msgstr "ऊपर"
+
 msgid "Absolute"
 msgstr "निरपेक्ष"
 
@@ -857,6 +860,9 @@ msgstr "औसत ट्रू रेंज (ATR)"
 msgid "Average {0}"
 msgstr "औसत {0}"
 
+msgid "Average {n}"
+msgstr "औसत {n}"
+
 msgid "Avg"
 msgstr "औसत"
 
@@ -1064,6 +1070,9 @@ msgstr "बेलग्रेड"
 msgid "Below"
 msgstr "नीचे"
 
+msgid "Below|a new row"
+msgstr "नीचे"
+
 msgid "Berchtold's Day"
 msgstr "बेर्श्टोल्ड दिवस"
 
@@ -1095,6 +1104,9 @@ msgstr "हर 2 वर्ष"
 
 msgid "Black Consciousness Day"
 msgstr "अश्वेत चेतना दिवस"
+
+msgid "Blank"
+msgstr "खाली"
 
 msgid "Blank chart"
 msgstr "खाली चार्ट"
@@ -1624,11 +1636,17 @@ msgstr "Claude पहले योजना बनाता है और जब
 msgid "Cleaner candles"
 msgstr "साफ़ कैंडल"
 
+msgid "Clear"
+msgstr "साफ़ करें"
+
 msgid "Clear all"
 msgstr "सब साफ़ करें"
 
 msgid "Clear cache"
 msgstr "कैश साफ़ करें"
+
+msgid "Clear cells"
+msgstr "सेल खाली करें"
 
 msgid "Clear everything?"
 msgstr "सब साफ़ करें?"
@@ -1785,6 +1803,9 @@ msgstr "इंट्राडे अंतरालों पर, हर सत�
 msgid "Columns"
 msgstr "कॉलम"
 
+msgid "Columns|of a table"
+msgstr "कॉलम"
+
 msgid "Coming of Age Day"
 msgstr "वयस्कता दिवस"
 
@@ -1856,6 +1877,9 @@ msgstr "संविधान दिवस"
 
 msgid "Constitution Memorial Day"
 msgstr "संविधान स्मृति दिवस"
+
+msgid "Contains"
+msgstr "शामिल है"
 
 msgid "Context"
 msgstr "संदर्भ"
@@ -2127,6 +2151,9 @@ msgstr "लोकल नेटवर्क का उपयोग नहीं �
 msgid "Count in the index"
 msgstr "सूचकांक में गिनें"
 
+msgid "Count {n}"
+msgstr "गिनती {n}"
+
 msgid "Countdown to bar close"
 msgstr "बार बंद होने की उलटी गिनती"
 
@@ -2341,6 +2368,9 @@ msgstr "अलर्ट हटाएँ"
 msgid "Delete all"
 msgstr "सभी हटाएँ"
 
+msgid "Delete column"
+msgstr "कॉलम हटाएँ"
+
 msgid "Delete every alert. This can't be undone."
 msgstr "हर अलर्ट हटाता है। इसे वापस नहीं लिया जा सकता।"
 
@@ -2355,6 +2385,9 @@ msgstr "सूची हटाएँ"
 
 msgid "Delete only triggered"
 msgstr "सिर्फ़ चल चुके हटाएँ"
+
+msgid "Delete row"
+msgstr "पंक्ति हटाएँ"
 
 #, message
 msgid "Delete the desk {0}"
@@ -3051,6 +3084,9 @@ msgstr "भराव"
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr "पिछली बार पर ऑर्डर उनके अंदर की छोटी बार के हिसाब से भरता है, जैसे TradingView का बार मैग्निफ़ायर"
 
+msgid "Filter"
+msgstr "फ़िल्टर"
+
 msgid "Filters in symbol search"
 msgstr "सिंबल खोज में फ़िल्टर"
 
@@ -3259,6 +3295,9 @@ msgstr "जाएँ"
 msgid "Go back to the desk"
 msgstr "डेस्क पर वापस जाएं"
 
+msgid "Go to cell"
+msgstr "सेल पर जाएँ"
+
 msgid "Go to date"
 msgstr "तारीख पर जाएँ"
 
@@ -3359,6 +3398,9 @@ msgstr "हेड"
 msgid "Head and shoulders"
 msgstr "हेड एंड शोल्डर्स"
 
+msgid "Header row"
+msgstr "शीर्षक पंक्ति"
+
 msgid "Heatmap"
 msgstr "हीटमैप"
 
@@ -3403,6 +3445,9 @@ msgstr "ड्रॉइंग टूलबार छिपाएँ"
 
 msgid "Hide the sidebar"
 msgstr "साइडबार छिपाएँ"
+
+msgid "Hide the tools"
+msgstr "टूल छिपाएँ"
 
 msgid "Hide toolbar"
 msgstr "टूलबार छिपाएँ"
@@ -3676,6 +3721,18 @@ msgstr "इनपुट एक पंक्ति साझा करते ह�
 
 msgid "Insert an image"
 msgstr "चित्र डालें"
+
+msgid "Insert column left"
+msgstr "बाईं ओर कॉलम जोड़ें"
+
+msgid "Insert column right"
+msgstr "दाईं ओर कॉलम जोड़ें"
+
+msgid "Insert row above"
+msgstr "ऊपर पंक्ति जोड़ें"
+
+msgid "Insert row below"
+msgstr "नीचे पंक्ति जोड़ें"
 
 msgid "Inside"
 msgstr "अंदर"
@@ -3985,6 +4042,9 @@ msgstr "{0} के सदस्य छोड़े"
 
 msgid "Left shoulder"
 msgstr "लेफ़्ट शोल्डर"
+
+msgid "Left|a new column"
+msgstr "बाएँ"
 
 msgid "Length"
 msgstr "लंबाई"
@@ -4705,6 +4765,9 @@ msgstr "और लोगो"
 
 msgid "More scripts run"
 msgstr "अब ज़्यादा स्क्रिप्ट चलती हैं"
+
+msgid "More than"
+msgstr "से ज़्यादा"
 
 msgid "Moscow"
 msgstr "मॉस्को"
@@ -5989,9 +6052,6 @@ msgstr "{0} के लिए Enter दबाएँ"
 msgid "Press keys"
 msgstr "कुंजियाँ दबाएँ"
 
-msgid "Preview"
-msgstr "पूर्वावलोकन"
-
 msgid "Previous 7 days"
 msgstr "पिछले 7 दिन"
 
@@ -6687,6 +6747,9 @@ msgstr "वॉचलिस्ट की किसी पंक्ति पर �
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "प्राइस स्केल पर राइट-क्लिक करके उसे कैंडल्स पर फ़िट करें, ताकि भाव से दूर का इंडिकेटर उन्हें दबा न दे।"
 
+msgid "Right|a new column"
+msgstr "दाएँ"
+
 msgid "Rises and falls"
 msgstr "उतार-चढ़ाव"
 
@@ -6719,6 +6782,9 @@ msgstr "नियमित बैकअप"
 
 msgid "Row size"
 msgstr "पंक्ति का आकार"
+
+msgid "Rows"
+msgstr "पंक्तियाँ"
 
 msgid "Ruin at drawdown"
 msgstr "इस ड्रॉडाउन पर बर्बादी"
@@ -7298,6 +7364,9 @@ msgstr "एडिटर के शॉर्टकट दिखाएँ"
 msgid "Show the drawing toolbar"
 msgstr "ड्रॉइंग टूलबार दिखाएँ"
 
+msgid "Show the tools"
+msgstr "टूल दिखाएँ"
+
 msgid "Show turnover"
 msgstr "टर्नओवर दिखाएँ"
 
@@ -7470,6 +7539,12 @@ msgstr "नाम से क्रम"
 
 msgid "Sort by weight"
 msgstr "भार से क्रम"
+
+msgid "Sort down"
+msgstr "घटते क्रम में"
+
+msgid "Sort up"
+msgstr "बढ़ते क्रम में"
 
 msgid "Sortino ratio"
 msgstr "सॉर्टिनो अनुपात"
@@ -7712,6 +7787,9 @@ msgstr "शैली"
 msgid "Suggestions"
 msgstr "सुझाव"
 
+msgid "Sum {n}"
+msgstr "जोड़ {n}"
+
 msgid "Summer Bank Holiday"
 msgstr "ग्रीष्म बैंक अवकाश"
 
@@ -7808,6 +7886,9 @@ msgstr ""
 
 msgid "Table"
 msgstr "तालिका"
+
+msgid "Table tools"
+msgstr "तालिका के टूल"
 
 msgid "Taipei"
 msgstr "ताइपे"
@@ -8301,6 +8382,9 @@ msgstr "कल"
 
 msgid "Tone"
 msgstr "टोन"
+
+msgid "Too big to show as text"
+msgstr "टेक्स्ट के रूप में दिखाने के लिए बहुत बड़ा"
 
 msgid "Too many wrong codes. Start again."
 msgstr "बहुत अधिक गलत कोड। फिर से शुरू करें।"
@@ -9779,6 +9863,9 @@ msgstr "{n} महीने"
 
 msgid "{n} of {total}"
 msgstr "{total} में से {n}"
+
+msgid "{n} of {total} rows"
+msgstr "{total} में से {n} पंक्तियाँ"
 
 msgid "{n} seconds"
 msgstr "{n} सेकंड"

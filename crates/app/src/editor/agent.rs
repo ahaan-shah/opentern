@@ -163,6 +163,9 @@ impl App {
                 failed.push(format!("{key} (it's being written)"));
                 continue;
             }
+            let ctx = self.egui_ctx.clone();
+            self.editor.docs[i].commit_cell(&ctx);
+            self.editor.docs[i].poll_table(&ctx, true);
             if self.unsaved_files().contains(&i) {
                 let gone = match say.as_str() {
                     "discard" => true,

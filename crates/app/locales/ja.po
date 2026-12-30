@@ -328,6 +328,9 @@ msgstr "{0}について"
 msgid "Above"
 msgstr "上"
 
+msgid "Above|a new row"
+msgstr "上"
+
 msgid "Absolute"
 msgstr "絶対値"
 
@@ -857,6 +860,9 @@ msgstr "アベレージトゥルーレンジ (ATR)"
 msgid "Average {0}"
 msgstr "平均 {0}"
 
+msgid "Average {n}"
+msgstr "平均 {n}"
+
 msgid "Avg"
 msgstr "平均"
 
@@ -1064,6 +1070,9 @@ msgstr "ベオグラード"
 msgid "Below"
 msgstr "下"
 
+msgid "Below|a new row"
+msgstr "下"
+
 msgid "Berchtold's Day"
 msgstr "ベルヒトルトの日"
 
@@ -1095,6 +1104,9 @@ msgstr "2年ごと"
 
 msgid "Black Consciousness Day"
 msgstr "黒人意識の日"
+
+msgid "Blank"
+msgstr "空白"
 
 msgid "Blank chart"
 msgstr "空のチャート"
@@ -1624,11 +1636,17 @@ msgstr "Claude はまず計画を立て、計画に同意するまで何も変�
 msgid "Cleaner candles"
 msgstr "すっきりしたローソク足"
 
+msgid "Clear"
+msgstr "クリア"
+
 msgid "Clear all"
 msgstr "すべて消去"
 
 msgid "Clear cache"
 msgstr "キャッシュを消去"
+
+msgid "Clear cells"
+msgstr "セルをクリア"
 
 msgid "Clear everything?"
 msgstr "すべて消去しますか?"
@@ -1785,6 +1803,9 @@ msgstr "日中足で、各セッションの時間帯をローソク足の背景
 msgid "Columns"
 msgstr "カラム"
 
+msgid "Columns|of a table"
+msgstr "列"
+
 msgid "Coming of Age Day"
 msgstr "成人の日"
 
@@ -1856,6 +1877,9 @@ msgstr "憲法記念日"
 
 msgid "Constitution Memorial Day"
 msgstr "憲法記念日"
+
+msgid "Contains"
+msgstr "次を含む"
 
 msgid "Context"
 msgstr "コンテキスト"
@@ -2127,6 +2151,9 @@ msgstr "ローカルネットワークを使用できませんでした。"
 msgid "Count in the index"
 msgstr "指数に含める"
 
+msgid "Count {n}"
+msgstr "個数 {n}"
+
 msgid "Countdown to bar close"
 msgstr "足確定までのカウントダウン"
 
@@ -2341,6 +2368,9 @@ msgstr "アラートを削除"
 msgid "Delete all"
 msgstr "すべて削除"
 
+msgid "Delete column"
+msgstr "列を削除"
+
 msgid "Delete every alert. This can't be undone."
 msgstr "すべてのアラートを削除します。元に戻せません。"
 
@@ -2355,6 +2385,9 @@ msgstr "リストを削除"
 
 msgid "Delete only triggered"
 msgstr "発動済みのみ削除"
+
+msgid "Delete row"
+msgstr "行を削除"
 
 #, message
 msgid "Delete the desk {0}"
@@ -3051,6 +3084,9 @@ msgstr "塗り"
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr "過去のバーの注文を、その中の小さなバーに従って約定させます（TradingView のバーマグニファイアと同じ）"
 
+msgid "Filter"
+msgstr "フィルター"
+
 msgid "Filters in symbol search"
 msgstr "銘柄検索のフィルター"
 
@@ -3259,6 +3295,9 @@ msgstr "移動"
 msgid "Go back to the desk"
 msgstr "デスクに戻る"
 
+msgid "Go to cell"
+msgstr "セルへ移動"
+
 msgid "Go to date"
 msgstr "日付へ移動"
 
@@ -3359,6 +3398,9 @@ msgstr "ヘッド"
 msgid "Head and shoulders"
 msgstr "ヘッドアンドショルダー"
 
+msgid "Header row"
+msgstr "見出し行"
+
 msgid "Heatmap"
 msgstr "ヒートマップ"
 
@@ -3403,6 +3445,9 @@ msgstr "描画ツールバーを隠す"
 
 msgid "Hide the sidebar"
 msgstr "サイドバーを隠す"
+
+msgid "Hide the tools"
+msgstr "ツールを隠す"
 
 msgid "Hide toolbar"
 msgstr "ツールバーを隠す"
@@ -3676,6 +3721,18 @@ msgstr "入力は行を共有し、ヘルプを表示し、別の入力がオン
 
 msgid "Insert an image"
 msgstr "画像を挿入"
+
+msgid "Insert column left"
+msgstr "左に列を挿入"
+
+msgid "Insert column right"
+msgstr "右に列を挿入"
+
+msgid "Insert row above"
+msgstr "上に行を挿入"
+
+msgid "Insert row below"
+msgstr "下に行を挿入"
 
 msgid "Inside"
 msgstr "内側"
@@ -3985,6 +4042,9 @@ msgstr "{0}の構成銘柄を除外しました"
 
 msgid "Left shoulder"
 msgstr "左肩"
+
+msgid "Left|a new column"
+msgstr "左"
 
 msgid "Length"
 msgstr "期間"
@@ -4705,6 +4765,9 @@ msgstr "ロゴを追加"
 
 msgid "More scripts run"
 msgstr "より多くのスクリプトが動作"
+
+msgid "More than"
+msgstr "より大きい"
 
 msgid "Moscow"
 msgstr "モスクワ"
@@ -5989,9 +6052,6 @@ msgstr "Enterで{0}に変更"
 msgid "Press keys"
 msgstr "キーを押してください"
 
-msgid "Preview"
-msgstr "プレビュー"
-
 msgid "Previous 7 days"
 msgstr "過去7日間"
 
@@ -6687,6 +6747,9 @@ msgstr "ウォッチリストの行を右クリックして「新しいワーク
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "価格スケールを右クリックしてローソク足に合わせると、価格から外れたインジケーターでローソク足がつぶれなくなります。"
 
+msgid "Right|a new column"
+msgstr "右"
+
 msgid "Rises and falls"
 msgstr "上昇と下落"
 
@@ -6719,6 +6782,9 @@ msgstr "定期バックアップ"
 
 msgid "Row size"
 msgstr "行の幅"
+
+msgid "Rows"
+msgstr "行"
 
 msgid "Ruin at drawdown"
 msgstr "破産とみなすドローダウン"
@@ -7298,6 +7364,9 @@ msgstr "エディターのショートカットを表示"
 msgid "Show the drawing toolbar"
 msgstr "描画ツールバーを表示"
 
+msgid "Show the tools"
+msgstr "ツールを表示"
+
 msgid "Show turnover"
 msgstr "売買代金を表示"
 
@@ -7470,6 +7539,12 @@ msgstr "名前順"
 
 msgid "Sort by weight"
 msgstr "ウェイト順"
+
+msgid "Sort down"
+msgstr "降順"
+
+msgid "Sort up"
+msgstr "昇順"
 
 msgid "Sortino ratio"
 msgstr "ソルティノレシオ"
@@ -7712,6 +7787,9 @@ msgstr "スタイル"
 msgid "Suggestions"
 msgstr "サジェスト"
 
+msgid "Sum {n}"
+msgstr "合計 {n}"
+
 msgid "Summer Bank Holiday"
 msgstr "夏の銀行休業日"
 
@@ -7808,6 +7886,9 @@ msgstr ""
 
 msgid "Table"
 msgstr "表"
+
+msgid "Table tools"
+msgstr "表のツール"
 
 msgid "Taipei"
 msgstr "台北"
@@ -8301,6 +8382,9 @@ msgstr "明日"
 
 msgid "Tone"
 msgstr "トーン"
+
+msgid "Too big to show as text"
+msgstr "大きすぎてテキストでは表示できません"
 
 msgid "Too many wrong codes. Start again."
 msgstr "誤ったコードが多すぎます。最初からやり直してください。"
@@ -9779,6 +9863,9 @@ msgstr "{n}か月"
 
 msgid "{n} of {total}"
 msgstr "{n} / {total}"
+
+msgid "{n} of {total} rows"
+msgstr "{total}行中{n}行"
 
 msgid "{n} seconds"
 msgstr "{n}秒"

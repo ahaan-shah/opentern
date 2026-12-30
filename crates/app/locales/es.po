@@ -328,6 +328,9 @@ msgstr "Acerca de {0}"
 msgid "Above"
 msgstr "Encima"
 
+msgid "Above|a new row"
+msgstr "Arriba"
+
 msgid "Absolute"
 msgstr "Absoluto"
 
@@ -857,6 +860,9 @@ msgstr "Rango verdadero medio (ATR)"
 msgid "Average {0}"
 msgstr "Promedio {0}"
 
+msgid "Average {n}"
+msgstr "Promedio {n}"
+
 msgid "Avg"
 msgstr "Media"
 
@@ -1064,6 +1070,9 @@ msgstr "Belgrado"
 msgid "Below"
 msgstr "Debajo"
 
+msgid "Below|a new row"
+msgstr "Abajo"
+
 msgid "Berchtold's Day"
 msgstr "Día de Berchtold"
 
@@ -1095,6 +1104,9 @@ msgstr "Cada 2 años"
 
 msgid "Black Consciousness Day"
 msgstr "Día de la Conciencia Negra"
+
+msgid "Blank"
+msgstr "Vacío"
 
 msgid "Blank chart"
 msgstr "Gráfico en blanco"
@@ -1624,11 +1636,17 @@ msgstr "Claude planifica primero y no cambia nada hasta que aceptes el plan."
 msgid "Cleaner candles"
 msgstr "Velas más limpias"
 
+msgid "Clear"
+msgstr "Borrar"
+
 msgid "Clear all"
 msgstr "Borrar todo"
 
 msgid "Clear cache"
 msgstr "Vaciar caché"
+
+msgid "Clear cells"
+msgstr "Vaciar celdas"
 
 msgid "Clear everything?"
 msgstr "¿Borrar todo?"
@@ -1785,6 +1803,9 @@ msgstr "Colorea las horas de cada sesión detrás de las velas, en intervalos in
 msgid "Columns"
 msgstr "Columnas"
 
+msgid "Columns|of a table"
+msgstr "Columnas"
+
 msgid "Coming of Age Day"
 msgstr "Día de la Mayoría de Edad"
 
@@ -1856,6 +1877,9 @@ msgstr "Día de la Constitución"
 
 msgid "Constitution Memorial Day"
 msgstr "Día de la Constitución"
+
+msgid "Contains"
+msgstr "Contiene"
 
 msgid "Context"
 msgstr "Contexto"
@@ -2127,6 +2151,9 @@ msgstr "No se pudo usar la red local."
 msgid "Count in the index"
 msgstr "Contar en el índice"
 
+msgid "Count {n}"
+msgstr "Recuento {n}"
+
 msgid "Countdown to bar close"
 msgstr "Cuenta atrás hasta el cierre de barra"
 
@@ -2341,6 +2368,9 @@ msgstr "Eliminar alertas"
 msgid "Delete all"
 msgstr "Eliminar todas"
 
+msgid "Delete column"
+msgstr "Eliminar columna"
+
 msgid "Delete every alert. This can't be undone."
 msgstr "Elimina todas las alertas. No se puede deshacer."
 
@@ -2355,6 +2385,9 @@ msgstr "Eliminar lista"
 
 msgid "Delete only triggered"
 msgstr "Eliminar solo las disparadas"
+
+msgid "Delete row"
+msgstr "Eliminar fila"
 
 #, message
 msgid "Delete the desk {0}"
@@ -3051,6 +3084,9 @@ msgstr "Rellenos"
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr "Ejecuta las órdenes en barras pasadas siguiendo las barras más pequeñas que contienen, como la lupa de barras de TradingView"
 
+msgid "Filter"
+msgstr "Filtro"
+
 msgid "Filters in symbol search"
 msgstr "Filtros en la búsqueda de símbolos"
 
@@ -3259,6 +3295,9 @@ msgstr "Ir"
 msgid "Go back to the desk"
 msgstr "Volver al escritorio"
 
+msgid "Go to cell"
+msgstr "Ir a la celda"
+
 msgid "Go to date"
 msgstr "Ir a la fecha"
 
@@ -3359,6 +3398,9 @@ msgstr "Cabeza"
 msgid "Head and shoulders"
 msgstr "Hombro-cabeza-hombro"
 
+msgid "Header row"
+msgstr "Fila de encabezado"
+
 msgid "Heatmap"
 msgstr "Mapa de calor"
 
@@ -3403,6 +3445,9 @@ msgstr "Ocultar la barra de dibujo"
 
 msgid "Hide the sidebar"
 msgstr "Ocultar la barra lateral"
+
+msgid "Hide the tools"
+msgstr "Ocultar las herramientas"
 
 msgid "Hide toolbar"
 msgstr "Ocultar barra de herramientas"
@@ -3676,6 +3721,18 @@ msgstr "Las entradas comparten fila, muestran ayuda y se atenúan hasta que otra
 
 msgid "Insert an image"
 msgstr "Insertar una imagen"
+
+msgid "Insert column left"
+msgstr "Insertar columna a la izquierda"
+
+msgid "Insert column right"
+msgstr "Insertar columna a la derecha"
+
+msgid "Insert row above"
+msgstr "Insertar fila arriba"
+
+msgid "Insert row below"
+msgstr "Insertar fila abajo"
 
 msgid "Inside"
 msgstr "Dentro"
@@ -3985,6 +4042,9 @@ msgstr "Dejó fuera miembros de {0}"
 
 msgid "Left shoulder"
 msgstr "Hombro izquierdo"
+
+msgid "Left|a new column"
+msgstr "Izquierda"
 
 msgid "Length"
 msgstr "Longitud"
@@ -4705,6 +4765,9 @@ msgstr "Más logos"
 
 msgid "More scripts run"
 msgstr "Funcionan más scripts"
+
+msgid "More than"
+msgstr "Mayor que"
 
 msgid "Moscow"
 msgstr "Moscú"
@@ -5989,9 +6052,6 @@ msgstr "Pulsa Intro para {0}"
 msgid "Press keys"
 msgstr "Pulsa las teclas"
 
-msgid "Preview"
-msgstr "Vista previa"
-
 msgid "Previous 7 days"
 msgstr "Últimos 7 días"
 
@@ -6687,6 +6747,9 @@ msgstr "Haz clic derecho en una fila de la lista y elige Abrir en un espacio nue
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Haz clic derecho en la escala de precios para ajustarla a las velas, así un indicador lejos del precio ya no las aplasta."
 
+msgid "Right|a new column"
+msgstr "Derecha"
+
 msgid "Rises and falls"
 msgstr "Subidas y bajadas"
 
@@ -6719,6 +6782,9 @@ msgstr "Copias de seguridad periódicas"
 
 msgid "Row size"
 msgstr "Tamaño de fila"
+
+msgid "Rows"
+msgstr "Filas"
 
 msgid "Ruin at drawdown"
 msgstr "Ruina con drawdown"
@@ -7298,6 +7364,9 @@ msgstr "Ver los atajos del Editor"
 msgid "Show the drawing toolbar"
 msgstr "Mostrar la barra de dibujo"
 
+msgid "Show the tools"
+msgstr "Mostrar las herramientas"
+
 msgid "Show turnover"
 msgstr "Mostrar volumen negociado"
 
@@ -7470,6 +7539,12 @@ msgstr "Ordenar por nombre"
 
 msgid "Sort by weight"
 msgstr "Ordenar por peso"
+
+msgid "Sort down"
+msgstr "Descendente"
+
+msgid "Sort up"
+msgstr "Ascendente"
 
 msgid "Sortino ratio"
 msgstr "Ratio de Sortino"
@@ -7712,6 +7787,9 @@ msgstr "Estilo"
 msgid "Suggestions"
 msgstr "Sugerencias"
 
+msgid "Sum {n}"
+msgstr "Suma {n}"
+
 msgid "Summer Bank Holiday"
 msgstr "Festivo bancario de verano"
 
@@ -7808,6 +7886,9 @@ msgstr ""
 
 msgid "Table"
 msgstr "Tabla"
+
+msgid "Table tools"
+msgstr "Herramientas de tabla"
 
 msgid "Taipei"
 msgstr "Taipéi"
@@ -8301,6 +8382,9 @@ msgstr "Mañana"
 
 msgid "Tone"
 msgstr "Tono"
+
+msgid "Too big to show as text"
+msgstr "Demasiado grande para mostrarlo como texto"
 
 msgid "Too many wrong codes. Start again."
 msgstr "Demasiados códigos incorrectos. Empieza de nuevo."
@@ -9779,6 +9863,9 @@ msgstr "{n} meses"
 
 msgid "{n} of {total}"
 msgstr "{n} de {total}"
+
+msgid "{n} of {total} rows"
+msgstr "{n} de {total} filas"
 
 msgid "{n} seconds"
 msgstr "{n} segundos"

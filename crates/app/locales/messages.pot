@@ -328,6 +328,9 @@ msgstr ""
 msgid "Above"
 msgstr ""
 
+msgid "Above|a new row"
+msgstr ""
+
 msgid "Absolute"
 msgstr ""
 
@@ -857,6 +860,9 @@ msgstr ""
 msgid "Average {0}"
 msgstr ""
 
+msgid "Average {n}"
+msgstr ""
+
 msgid "Avg"
 msgstr ""
 
@@ -1064,6 +1070,9 @@ msgstr ""
 msgid "Below"
 msgstr ""
 
+msgid "Below|a new row"
+msgstr ""
+
 msgid "Berchtold's Day"
 msgstr ""
 
@@ -1094,6 +1103,9 @@ msgid "Biyearly"
 msgstr ""
 
 msgid "Black Consciousness Day"
+msgstr ""
+
+msgid "Blank"
 msgstr ""
 
 msgid "Blank chart"
@@ -1624,10 +1636,16 @@ msgstr ""
 msgid "Cleaner candles"
 msgstr ""
 
+msgid "Clear"
+msgstr ""
+
 msgid "Clear all"
 msgstr ""
 
 msgid "Clear cache"
+msgstr ""
+
+msgid "Clear cells"
 msgstr ""
 
 msgid "Clear everything?"
@@ -1785,6 +1803,9 @@ msgstr ""
 msgid "Columns"
 msgstr ""
 
+msgid "Columns|of a table"
+msgstr ""
+
 msgid "Coming of Age Day"
 msgstr ""
 
@@ -1855,6 +1876,9 @@ msgid "Constitution Day"
 msgstr ""
 
 msgid "Constitution Memorial Day"
+msgstr ""
+
+msgid "Contains"
 msgstr ""
 
 msgid "Context"
@@ -2127,6 +2151,9 @@ msgstr ""
 msgid "Count in the index"
 msgstr ""
 
+msgid "Count {n}"
+msgstr ""
+
 msgid "Countdown to bar close"
 msgstr ""
 
@@ -2341,6 +2368,9 @@ msgstr ""
 msgid "Delete all"
 msgstr ""
 
+msgid "Delete column"
+msgstr ""
+
 msgid "Delete every alert. This can't be undone."
 msgstr ""
 
@@ -2354,6 +2384,9 @@ msgid "Delete list"
 msgstr ""
 
 msgid "Delete only triggered"
+msgstr ""
+
+msgid "Delete row"
 msgstr ""
 
 #, message
@@ -3051,6 +3084,9 @@ msgstr ""
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr ""
 
+msgid "Filter"
+msgstr ""
+
 msgid "Filters in symbol search"
 msgstr ""
 
@@ -3259,6 +3295,9 @@ msgstr ""
 msgid "Go back to the desk"
 msgstr ""
 
+msgid "Go to cell"
+msgstr ""
+
 msgid "Go to date"
 msgstr ""
 
@@ -3359,6 +3398,9 @@ msgstr ""
 msgid "Head and shoulders"
 msgstr ""
 
+msgid "Header row"
+msgstr ""
+
 msgid "Heatmap"
 msgstr ""
 
@@ -3402,6 +3444,9 @@ msgid "Hide the drawing toolbar"
 msgstr ""
 
 msgid "Hide the sidebar"
+msgstr ""
+
+msgid "Hide the tools"
 msgstr ""
 
 msgid "Hide toolbar"
@@ -3675,6 +3720,18 @@ msgid "Inputs share rows, show help and grey out until another turns them on. Ti
 msgstr ""
 
 msgid "Insert an image"
+msgstr ""
+
+msgid "Insert column left"
+msgstr ""
+
+msgid "Insert column right"
+msgstr ""
+
+msgid "Insert row above"
+msgstr ""
+
+msgid "Insert row below"
 msgstr ""
 
 msgid "Inside"
@@ -3984,6 +4041,9 @@ msgid "Left members out of {0}"
 msgstr ""
 
 msgid "Left shoulder"
+msgstr ""
+
+msgid "Left|a new column"
 msgstr ""
 
 msgid "Length"
@@ -4704,6 +4764,9 @@ msgid "More logos"
 msgstr ""
 
 msgid "More scripts run"
+msgstr ""
+
+msgid "More than"
 msgstr ""
 
 msgid "Moscow"
@@ -5989,9 +6052,6 @@ msgstr ""
 msgid "Press keys"
 msgstr ""
 
-msgid "Preview"
-msgstr ""
-
 msgid "Previous 7 days"
 msgstr ""
 
@@ -6687,6 +6747,9 @@ msgstr ""
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr ""
 
+msgid "Right|a new column"
+msgstr ""
+
 msgid "Rises and falls"
 msgstr ""
 
@@ -6718,6 +6781,9 @@ msgid "Routine backups"
 msgstr ""
 
 msgid "Row size"
+msgstr ""
+
+msgid "Rows"
 msgstr ""
 
 msgid "Ruin at drawdown"
@@ -7298,6 +7364,9 @@ msgstr ""
 msgid "Show the drawing toolbar"
 msgstr ""
 
+msgid "Show the tools"
+msgstr ""
+
 msgid "Show turnover"
 msgstr ""
 
@@ -7469,6 +7538,12 @@ msgid "Sort by name"
 msgstr ""
 
 msgid "Sort by weight"
+msgstr ""
+
+msgid "Sort down"
+msgstr ""
+
+msgid "Sort up"
 msgstr ""
 
 msgid "Sortino ratio"
@@ -7712,6 +7787,9 @@ msgstr ""
 msgid "Suggestions"
 msgstr ""
 
+msgid "Sum {n}"
+msgstr ""
+
 msgid "Summer Bank Holiday"
 msgstr ""
 
@@ -7807,6 +7885,9 @@ msgid "TWAP"
 msgstr ""
 
 msgid "Table"
+msgstr ""
+
+msgid "Table tools"
 msgstr ""
 
 msgid "Taipei"
@@ -8300,6 +8381,9 @@ msgid "Tomorrow"
 msgstr ""
 
 msgid "Tone"
+msgstr ""
+
+msgid "Too big to show as text"
 msgstr ""
 
 msgid "Too many wrong codes. Start again."
@@ -9778,6 +9862,9 @@ msgid "{n} months"
 msgstr ""
 
 msgid "{n} of {total}"
+msgstr ""
+
+msgid "{n} of {total} rows"
 msgstr ""
 
 msgid "{n} seconds"

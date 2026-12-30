@@ -353,7 +353,7 @@ impl App {
             }
             (t.started, t.last) = (now, now);
             if let Some(d) = self.editor.docs.iter_mut().find(|d| d.key == t.file) {
-                d.text = t.text(now);
+                d.text = t.text(now).into();
             }
             self.typing.now = Some(t);
             self.egui_ctx.request_repaint();
@@ -577,7 +577,7 @@ impl App {
         let text = t.text(now);
         let (file, done) = (t.file.clone(), t.complete && t.result.is_some() && t.caught_up());
         match self.editor.docs.iter_mut().find(|d| d.key == file) {
-            Some(d) => d.text = text,
+            Some(d) => d.text = text.into(),
             None => {
                 self.typing.now = None;
                 return;
