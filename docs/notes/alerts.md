@@ -70,7 +70,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   in settings (`email_smtp_*`, `email_to`). Never tested against a real mail server.
   lettre knows no proxies: with one, it connects to a one-use port on this machine
   that leads through it (`net::forward`, Dec 2026), still checking the mail server's
-  own certificate. A proxy that refuses the mail port means no email, never a direct one.
+  own certificate. A typed proxy that refuses the mail port means no email, never a direct
+  one; the computer's own is asked first, then gone around (many are for web pages only).
 - `opentern --daemon` and off-chart alerts: done Nov 2026 (see "Background
   alerts" above).
 

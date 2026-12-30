@@ -67,13 +67,16 @@ pub fn send_email(e: &EmailTo, password: &str, subject: &str, body: &str) -> Res
     };
     let limit = std::time::Duration::from_secs(20);
     // lettre knows no proxies and always connects by itself.
+    let direct = (e.host.clone(), e.port);
     let (host, port) = match opentern_core::net::route() {
-        opentern_core::net::Route::Direct => (e.host.clone(), e.port),
-        opentern_core::net::Route::Proxy(_) => {
-            let port = opentern_core::net::forward(&e.host, e.port, limit)
-                .map_err(|err| msg!("Couldn't reach {}: {err}", e.host))?;
-            ("127.0.0.1".to_string(), port)
-        }
+        opentern_core::net::Route::Direct => direct,
+        opentern_core::net::Route::Proxy(_) => match opentern_core::net::forward(&e.host, e.port, limit) {
+            Ok(port) => ("127.0.0.1".to_string(), port),
+            // The computer's own proxy is often for web pages only and
+            // refuses mail. One typed in Settings is never gone around.
+            Err(_) if opentern_core::net::typed().is_none() => direct,
+            Err(err) => return Err(msg!("Couldn't reach {}: {err}", e.host)),
+        },
     };
     let mailer = SmtpTransport::builder_dangerous(host)
         .port(port)

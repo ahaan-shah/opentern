@@ -1104,6 +1104,17 @@ mod tests {
         assert_eq!(proxy.count("CONNECT mail.example.invalid:587 "), 1);
         eventually("STARTTLS", || proxy.count("STARTTLS") == 1);
         assert_eq!(proxy.count("AUTH") + proxy.count(PASSWORD), 0);
+        // The computer's own proxy, which refuses: straight there instead,
+        // as mail is often none of its business.
+        opentern_core::net::set_typed(None);
+        let own = Proxy::start(Some("nobody has this".into()));
+        // SAFETY: this process runs only this test.
+        unsafe { std::env::set_var("HTTPS_PROXY", format!("http://127.0.0.1:{}", own.port)) };
+        send(to("127.0.0.2", port));
+        assert_eq!(own.count("CONNECT 127.0.0.2:"), 1, "asked first");
+        if !at.ends_with(":9") {
+            eventually("direct", || direct.load(HOW) == 1);
+        }
     }
 
     #[test]

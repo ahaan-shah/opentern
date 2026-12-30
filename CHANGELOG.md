@@ -92,7 +92,7 @@
 - **Charts come back exactly where you left them** when you return to a workspace: the empty space on the right, and monthly charts you had scrolled back. Another chart type shows the same days too.
 - **Moving the chart while a date range loads** no longer jumps back to the range.
 - **Escape and Enter leave an empty Text panel**, and undo while typing no longer brings in another drawing's text.
-- **Alerts use your proxy while Opentern is closed.** The background alerts connected directly when the proxy was typed in Settings, and so did alert emails, even with Opentern open. When the proxy is down or refuses, they fail instead of going around it.
+- **Alerts use your proxy while Opentern is closed.** The background alerts connected directly when the proxy was typed in Settings, and so did alert emails, even with Opentern open. When that proxy is down or refuses, they fail instead of going around it.
 
 ## 0.4.1 (2026-12-26)
 
