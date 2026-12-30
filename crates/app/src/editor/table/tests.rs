@@ -232,7 +232,7 @@ fn arrows_show_whole_columns() {
     let head: Vec<String> = (0..30).map(|i| format!("column number {i}")).collect();
     let mut d = table("table-arrows", &format!("{}\n{}\n", head.join(","), "word,".repeat(29)));
     click(&mut d, 1, 0);
-    for k in 1..30 {
+    for (k, name) in head.iter().enumerate().skip(1) {
         key(&mut d, K::ArrowRight);
         frames(&mut d, 2);
         let g = &doc(&d).table.grid;
@@ -241,7 +241,7 @@ fn arrows_show_whole_columns() {
             r.left() >= body.left() - 0.5 && r.right() <= body.right() + 0.5,
             "{k}: {r:?} in {body:?}"
         );
-        let name = d.inked().into_iter().find(|x| x.0 == head[k]).expect("its heading");
+        let name = d.inked().into_iter().find(|x| x.0 == *name).expect("its heading");
         assert!(name.2.contains_rect(name.1.intersect(name.2)) && name.1.right() <= name.2.right() + 0.5);
     }
 }

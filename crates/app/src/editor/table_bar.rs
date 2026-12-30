@@ -302,7 +302,6 @@ impl App {
             .unwrap_or(Room::One);
         let words = matches!(room, Room::Labels | Room::Some);
         let mut used = None;
-        let finds;
         let mut filters = false;
         let can = |x: Tool| table && d.can(x);
         let ui = &mut bar;
@@ -349,14 +348,14 @@ impl App {
             });
         };
         let find_tip = self.keys.tip(find, Action::Editor(Ed::Find));
-        match room {
+        let finds = match room {
             Room::One => {
                 let mut groups: Vec<&[Tool]> = vec![&ROWS, &COLUMNS, &SORT, &[Tool::Header]];
                 if filtered {
                     groups.push(&[Tool::ClearFilters]);
                 }
                 drop(ui, ph::TABLE, tr("Table tools"), &groups, &mut used);
-                finds = button(ui, t, ph::MAGNIFYING_GLASS, "", &find_tip, true, false).clicked();
+                button(ui, t, ph::MAGNIFYING_GLASS, "", &find_tip, true, false).clicked()
             }
             _ => {
                 if room == Room::Menus {
@@ -387,9 +386,9 @@ impl App {
                 }
                 w::vdivider(ui, t);
                 let said = if words { find } else { "" };
-                finds = button(ui, t, ph::MAGNIFYING_GLASS, said, &find_tip, true, false).clicked();
+                button(ui, t, ph::MAGNIFYING_GLASS, said, &find_tip, true, false).clicked()
             }
-        }
+        };
         if switch > 0.0 {
             let at = Rect::from_min_max(
                 pos2(whole.right() - 8.0 - switch, whole.top()),

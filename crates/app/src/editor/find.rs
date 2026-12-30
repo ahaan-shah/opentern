@@ -105,15 +105,13 @@ impl Query {
     }
 
     /// Whether a cell has a match; None when the expression doesn't read.
-    pub(super) fn matcher(&self) -> Option<Box<dyn Fn(&str) -> bool + Send + Sync>> {
-        if self.text.is_empty() {
-            return Some(Box::new(|_| false));
-        }
+    pub(super) fn matcher(&self) -> Option<impl Fn(&str) -> bool + Send + Sync + use<>> {
+        // (With nothing to look for, every match is empty.)
         let (re, word) = (self.compile()?, self.word);
-        Some(Box::new(move |s| {
+        Some(move |s: &str| {
             re.find_iter(s)
                 .any(|m| !m.is_empty() && (!word || whole_word(s, &m.range())))
-        }))
+        })
     }
 
     /// `cell` with its matches replaced.
