@@ -412,3 +412,29 @@ fn a_shape_is_taken_where_its_drawn() {
     assert_eq!(clicked(&mut d, far), Some(fib), "its halfway level, extended");
     assert_eq!(d.app.panics, 0);
 }
+
+/// Shift+drag moves a drawing straight, or measures where there's none to
+/// move: with every drawing locked it did neither.
+#[test]
+fn shift_drag_measures_over_drawings_that_cant_move() {
+    let mut d = still("pick-shift");
+    let rect = put(&mut d, Tool::Rectangle, &[(0.2, 0.3), (0.8, 0.8)]);
+    let was = get(&d, rect).pts.clone();
+    let (a, b) = (d.at(0.35, 0.5), d.at(0.5, 0.6));
+    let measured = |d: &mut Driver| {
+        d.app.chart_ui.draw.cancel_measure();
+        d.mods = Modifiers::SHIFT;
+        d.drag(a, b);
+        d.mods = Modifiers::NONE;
+        d.app.chart_ui.draw.measure().is_some()
+    };
+    d.app.layout.lock_drawings = true;
+    assert!(measured(&mut d), "all locked");
+    d.app.layout.lock_drawings = false;
+    set(&mut d, rect, |x| x.locked = true);
+    assert!(measured(&mut d), "this one locked");
+    assert_eq!(get(&d, rect).pts, was);
+    set(&mut d, rect, |x| x.locked = false);
+    assert!(!measured(&mut d), "it moves");
+    assert_ne!(get(&d, rect).pts, was);
+}

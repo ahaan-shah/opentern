@@ -297,7 +297,7 @@ pub fn handle(
     // as on TradingView; anywhere else it measures.
     let on_drawing = |p: Pos2| {
         let g = geo(chart, x, y, rect);
-        under(chart, du, tools, &g, p).is_some_and(|(_, _, locked)| !locked)
+        !tools.lock_all && under(chart, du, tools, &g, p).is_some_and(|(_, _, locked)| !locked)
     };
     let moving =
         du.drag.is_some() || (tools.straight && !active && resp.drag_started() && origin.is_some_and(on_drawing));
