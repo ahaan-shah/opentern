@@ -3962,6 +3962,9 @@ msgstr "भाषा"
 msgid "Large numbers"
 msgstr "बड़ी संख्याएँ"
 
+msgid "Largest first, Z to A"
+msgstr "सबसे बड़ा पहले, Z से A"
+
 msgid "Largest losing trade"
 msgstr "सबसे बड़ा हानि ट्रेड"
 
@@ -7460,6 +7463,9 @@ msgstr "धीमी लंबाई"
 
 msgid "Small numbers: added (+) or pulled (−) in the last {win}"
 msgstr "छोटी संख्या: पिछले {win} में जोड़ा (+) या हटाया (−)"
+
+msgid "Smallest first, A to Z"
+msgstr "सबसे छोटा पहले, A से Z"
 
 msgid "Smallest max drawdown"
 msgstr "सबसे कम अधिकतम ड्रॉडाउन"

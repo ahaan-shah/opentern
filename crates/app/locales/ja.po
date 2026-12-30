@@ -3962,6 +3962,9 @@ msgstr "言語"
 msgid "Large numbers"
 msgstr "大きな数"
 
+msgid "Largest first, Z to A"
+msgstr "大きい順、ZからA"
+
 msgid "Largest losing trade"
 msgstr "最大負けトレード"
 
@@ -7460,6 +7463,9 @@ msgstr "長期期間"
 
 msgid "Small numbers: added (+) or pulled (−) in the last {win}"
 msgstr "小さい数字: 直近{win}に追加 (+) または取り消し (−)"
+
+msgid "Smallest first, A to Z"
+msgstr "小さい順、AからZ"
 
 msgid "Smallest max drawdown"
 msgstr "最小の最大ドローダウン"

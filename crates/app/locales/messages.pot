@@ -3962,6 +3962,9 @@ msgstr ""
 msgid "Large numbers"
 msgstr ""
 
+msgid "Largest first, Z to A"
+msgstr ""
+
 msgid "Largest losing trade"
 msgstr ""
 
@@ -7459,6 +7462,9 @@ msgid "Slow length"
 msgstr ""
 
 msgid "Small numbers: added (+) or pulled (−) in the last {win}"
+msgstr ""
+
+msgid "Smallest first, A to Z"
 msgstr ""
 
 msgid "Smallest max drawdown"

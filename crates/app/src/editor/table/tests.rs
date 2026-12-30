@@ -197,7 +197,7 @@ fn an_input_method_writes_in_cells() {
 #[test]
 fn a_cell_being_typed_in_keeps_its_place() {
     let long = "Watch the gap at 298, then the 50-day average";
-    let csv = format!("name,price,note\nAnn,312.55,{long}\nBob,7,x\n");
+    let csv = format!("name,price,note\nAnn,312.55,\"{long}\"\nBob,7,x\n");
     let mut d = table("table-place", &csv);
     let place = |d: &mut Driver, s: &str| {
         let all = d.all_texts();
@@ -774,7 +774,7 @@ fn the_stills_open() {
         assert_eq!(t.typing(), what == "table:edit", "{what}");
         assert_eq!(t.card.is_some(), what == "table:filter", "{what}");
         assert_eq!(t.grid.sel.single(), what != "table:select", "{what}");
-        assert_eq!(find(&mut d, "Header row").is_none(), what == "table:folded", "{what}");
+        assert_eq!(d.app.table_bar_open(), what != "table:folded", "{what}");
     }
 }
 

@@ -3962,6 +3962,9 @@ msgstr "Språk"
 msgid "Large numbers"
 msgstr "Stora tal"
 
+msgid "Largest first, Z to A"
+msgstr "Störst först, Ö till A"
+
 msgid "Largest losing trade"
 msgstr "Största förlustaffär"
 
@@ -7460,6 +7463,9 @@ msgstr "Långsam längd"
 
 msgid "Small numbers: added (+) or pulled (−) in the last {win}"
 msgstr "Små tal: tillagt (+) eller borttaget (−) de senaste {win}"
+
+msgid "Smallest first, A to Z"
+msgstr "Minst först, A till Ö"
 
 msgid "Smallest max drawdown"
 msgstr "Minsta största nedgång"

@@ -3962,6 +3962,9 @@ msgstr "Sprache"
 msgid "Large numbers"
 msgstr "Große Zahlen"
 
+msgid "Largest first, Z to A"
+msgstr "Größte zuerst, Z bis A"
+
 msgid "Largest losing trade"
 msgstr "Größter Verlusttrade"
 
@@ -7460,6 +7463,9 @@ msgstr "Langsame Länge"
 
 msgid "Small numbers: added (+) or pulled (−) in the last {win}"
 msgstr "Kleine Zahlen: in den letzten {win} hinzugefügt (+) oder zurückgezogen (−)"
+
+msgid "Smallest first, A to Z"
+msgstr "Kleinste zuerst, A bis Z"
 
 msgid "Smallest max drawdown"
 msgstr "Kleinster max. Drawdown"

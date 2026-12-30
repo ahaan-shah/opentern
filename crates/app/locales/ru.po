@@ -3962,6 +3962,9 @@ msgstr "Язык"
 msgid "Large numbers"
 msgstr "Большие числа"
 
+msgid "Largest first, Z to A"
+msgstr "Сначала большие, от Я до А"
+
 msgid "Largest losing trade"
 msgstr "Крупнейшая убыточная сделка"
 
@@ -7460,6 +7463,9 @@ msgstr "Медленная длина"
 
 msgid "Small numbers: added (+) or pulled (−) in the last {win}"
 msgstr "Мелкие числа: добавлено (+) или снято (−) за последние {win}"
+
+msgid "Smallest first, A to Z"
+msgstr "Сначала меньшие, от А до Я"
 
 msgid "Smallest max drawdown"
 msgstr "Наименьшая макс. просадка"

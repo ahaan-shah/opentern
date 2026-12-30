@@ -3962,6 +3962,9 @@ msgstr "语言"
 msgid "Large numbers"
 msgstr "大数字"
 
+msgid "Largest first, Z to A"
+msgstr "从大到小，Z 到 A"
+
 msgid "Largest losing trade"
 msgstr "最大亏损交易"
 
@@ -7460,6 +7463,9 @@ msgstr "慢线长度"
 
 msgid "Small numbers: added (+) or pulled (−) in the last {win}"
 msgstr "小数字：最近{win}内新增 (+) 或撤销 (−)"
+
+msgid "Smallest first, A to Z"
+msgstr "从小到大，A 到 Z"
 
 msgid "Smallest max drawdown"
 msgstr "最小的最大回撤"

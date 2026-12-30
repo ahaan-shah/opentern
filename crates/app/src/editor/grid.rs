@@ -1196,7 +1196,7 @@ impl Grid {
                             top: above,
                             bottom: above,
                         }))
-                        .horizontal_align(if e.right { Align::RIGHT } else { Align::LEFT })
+                        .horizontal_align(if e.right { egui::Align::RIGHT } else { egui::Align::LEFT })
                         .font(font)
                         .text_color(c.text)
                         .desired_width(inside.width())
