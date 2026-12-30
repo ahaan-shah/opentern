@@ -81,6 +81,14 @@ pub struct AlertForm {
     not_set_up: NotSetUp,
 }
 
+#[cfg(test)]
+impl AlertForm {
+    /// What it watches, as picked.
+    pub(crate) fn picked(&self) -> &Condition {
+        &self.sources[self.sel].cond
+    }
+}
+
 impl App {
     /// Opens the alert dialog for a new alert on the chart (or to edit one).
     pub(crate) fn open_alert_dialog(&mut self, edit: Option<Alert>) {
@@ -90,6 +98,15 @@ impl App {
     /// A new price alert at `price` (the "+" by the price scale).
     pub(crate) fn open_alert_at(&mut self, price: f64) {
         self.alert_dialog(None, Some(price));
+    }
+
+    /// A new alert on this line of the chart (its right-click menu).
+    pub(crate) fn open_alert_on(&mut self, drawing: u64) {
+        self.open_alert_dialog(None);
+        if let Some(super::Modal::Alert(form)) = &mut self.modal {
+            let on = |s: &Source| matches!(&s.cond, Condition::Line { drawing: Some(d), .. } if *d == drawing);
+            form.sel = form.sources.iter().position(on).unwrap_or(form.sel);
+        }
     }
 
     fn alert_dialog(&mut self, edit: Option<Alert>, at: Option<f64>) {

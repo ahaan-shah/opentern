@@ -379,6 +379,9 @@ msgstr "Añade primero una estrategia al gráfico. Una estrategia es un script q
 msgid "Add agent"
 msgstr "Añadir agente"
 
+msgid "Add alert"
+msgstr "Añadir alerta"
+
 msgid "Add alert at {0}"
 msgstr "Añadir alerta en {0}"
 
@@ -1460,6 +1463,9 @@ msgstr "Gráfico de abajo"
 msgid "Chart margins"
 msgstr "Márgenes del gráfico"
 
+msgid "Chart menu"
+msgstr "Menú del gráfico"
+
 msgid "Chart settings"
 msgstr "Ajustes del gráfico"
 
@@ -1906,6 +1912,9 @@ msgstr "Copiar stop loss"
 msgid "Copy take profit"
 msgstr "Copiar toma de beneficios"
 
+msgid "Copy the selected drawing"
+msgstr "Copiar el dibujo seleccionado"
+
 msgid "Copy this chart"
 msgstr "Copiar este gráfico"
 
@@ -2208,6 +2217,12 @@ msgstr "Índices personalizados"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Personalizado: 7m, 3h, 2D"
+
+msgid "Cut"
+msgstr "Cortar"
+
+msgid "Cut the selected drawing"
+msgstr "Cortar el dibujo seleccionado"
 
 msgid "Cyan"
 msgstr "Cian"
@@ -2593,6 +2608,9 @@ msgstr "Dublín"
 
 msgid "Duplicate"
 msgstr "Duplicar"
+
+msgid "Duplicate the selected drawing"
+msgstr "Duplicar el dibujo seleccionado"
 
 msgid "During market hours"
 msgstr "En horario de mercado"
@@ -5726,6 +5744,9 @@ msgstr "Pega una lista"
 msgid "Paste an image"
 msgstr "Pegar una imagen"
 
+msgid "Paste drawings"
+msgstr "Pegar dibujos"
+
 msgid "Paste it anywhere."
 msgstr "Pégala donde quieras."
 
@@ -8527,6 +8548,9 @@ msgstr "Desagrupó dibujos"
 msgid "Union Budget session"
 msgstr "Sesión del presupuesto de la Unión"
 
+msgid "Unlock"
+msgstr "Desbloquear"
+
 msgid "Unpin"
 msgstr "Dejar de fijar"
 
@@ -8777,6 +8801,9 @@ msgstr "Precio medio visible"
 
 msgid "Visible as {0}"
 msgstr "Visible como {0}"
+
+msgid "Visual order"
+msgstr "Orden visual"
 
 msgid "Visual order and visibility on intervals"
 msgstr "Orden visual y visibilidad por intervalo"

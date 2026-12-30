@@ -128,6 +128,11 @@ pub struct App {
     pub desks: crate::desk::Desks,
     /// The chart's right-click menu: (chart, where, the price there).
     pub chart_menu: Option<(u64, egui::Pos2, Option<f64>)>,
+    /// A right-clicked drawing's menu (`drawmenu.rs`).
+    pub(crate) drawing_menu: Option<crate::drawmenu::DrawingMenu>,
+    /// The drawings copied last, for any chart.
+    pub(crate) clip: Option<crate::chart::clip::Clip>,
+    pub(crate) paste_keys: crate::drawmenu::PasteKeys,
     /// The price scale's right-click menu: on which chart, where.
     pub scale_menu: Option<(u64, u64, egui::Pos2)>,
     /// The intervals menu from the legend's interval: on which chart, and
@@ -238,6 +243,9 @@ pub struct App {
     /// `position`, `position:sizing` or `rect`: one selected drawing of that
     /// kind (with the sizing panel open).
     still_tool: Option<(Tool, bool)>,
+    /// `drawing-menu[:inside]`, `chart-menu:paste` and `paste:<symbol>`:
+    /// what's done with the still's drawing (`drawmenu.rs`).
+    pub(crate) still_clip: Option<String>,
     /// `OPENTERN_STILL=rect:under`: a horizontal line behind that rectangle.
     still_under: bool,
     /// For screenshots: lines on the chart, three of them a group,
@@ -486,6 +494,9 @@ impl App {
             price_menu: None,
             alert_menu: None,
             chart_menu: None,
+            drawing_menu: None,
+            clip: None,
+            paste_keys: Default::default(),
             scale_menu: None,
             interval_menu: None,
             ws: Default::default(),
@@ -542,6 +553,7 @@ impl App {
             still_workspaces: None,
             still_fib: None,
             still_tool: None,
+            still_clip: None,
             still_under: false,
             still_groups: false,
             still_drag: false,
@@ -923,6 +935,12 @@ impl App {
                 self.still_text = Some(part.trim_start_matches("text").trim_start_matches(':').to_string());
             } else if let Some(mode) = part.strip_prefix("workspaces") {
                 self.still_workspaces = Some(mode.trim_start_matches(':').to_string());
+            } else if part == "drawing-menu" || part == "drawing-menu:inside" {
+                self.still_clip = Some(part.trim_start_matches("drawing-menu").trim_start_matches(':').into());
+            } else if part == "chart-menu:paste" {
+                self.still_clip = Some("chart".into());
+            } else if part.starts_with("paste:") {
+                self.still_clip = Some(part.into());
             } else if part == "chart-menu" {
                 self.still_chart_menu = true;
             } else if let Some(id) = part.strip_prefix("select:") {
@@ -2156,6 +2174,9 @@ impl App {
                     self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
                 }
                 Action::ChartMenu { pos, price } => self.chart_menu = Some((self.chart.id, pos, price)),
+                Action::DrawingMenu { id, pos, inside, price } => {
+                    self.open_drawing_menu(&[id], pos, inside.then_some(price));
+                }
                 Action::ScaleMenu(pane, pos) => self.scale_menu = Some((self.chart.id, pane, pos)),
                 Action::MoveAlert(id, price) => self.move_alert(id, price),
                 Action::EditAlert(id) => {
@@ -2376,9 +2397,13 @@ impl App {
             self.keys.label(crate::keys::Action::ResetView),
             self.keys.label(crate::keys::Action::Alert),
         );
+        // Only once drawings were copied.
+        let paste = self.clip.is_some();
+        let can_paste = self.can_paste();
         enum Pick {
             Reset,
             Copy(String),
+            Paste,
             Alert(f64),
             Drawings,
             Studies,
@@ -2436,10 +2461,26 @@ impl App {
                     {
                         pick = Some(Pick::Reset);
                     }
-                    if let (Some(p), Some(text)) = (price, price_text.clone()) {
+                    if let Some(text) = price_text.clone() {
                         if w::menu_item(ui, &t, Some(ph::COPY), &copy, "", false).clicked() {
                             pick = Some(Pick::Copy(text));
                         }
+                    }
+                    if paste
+                        && w::menu_row(
+                            ui,
+                            &t,
+                            Some(ph::CLIPBOARD_TEXT),
+                            tr("Paste"),
+                            crate::drawmenu::PASTE,
+                            false,
+                            can_paste,
+                        )
+                        .clicked()
+                    {
+                        pick = Some(Pick::Paste);
+                    }
+                    if let Some(p) = price {
                         if w::menu_item(ui, &t, Some(ph::ALARM), &alert, &alert_key, false).clicked() {
                             pick = Some(Pick::Alert(p));
                         }
@@ -2504,6 +2545,7 @@ impl App {
         match pick {
             Some(Pick::Reset) => self.chart.reset_view(),
             Some(Pick::Copy(text)) => ctx.copy_text(text),
+            Some(Pick::Paste) => self.paste_drawings(),
             Some(Pick::Alert(p)) => self.open_alert_at(p),
             Some(Pick::Drawings) => {
                 self.chart.push_undo();
@@ -3572,6 +3614,7 @@ impl App {
     /// TradingView's keys: start typing for symbol search, `/` for
     /// indicators, Alt+R to reset the chart.
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
+        let pasted = self.paste_keys.follow(ctx);
         // A mouse button clicked on the chart (last frame), a text field
         // with the keyboard or not.
         if let Some(c) = self.chart_ui.click.take()
@@ -3634,6 +3677,10 @@ impl App {
                 })
                 .collect()
         };
+        // (Not into a list that has the keyboard and pastes by itself.)
+        if pasted && !crate::listnav::claims(ctx, &egui::Event::Paste(String::new())) {
+            self.paste_key(ctx, None);
+        }
         // A shortcut on a letter with only Shift (Shift F) also sends that
         // letter as text right after the key: it belongs to the shortcut, not
         // to symbol search. Keys that type nothing (F1 to F12) don't count, or
@@ -3690,6 +3737,13 @@ impl App {
                         self.run_shortcut(ctx, a);
                     }
                 }
+                egui::Event::Copy => {
+                    self.copy_key(ctx, false);
+                }
+                egui::Event::Cut => {
+                    self.copy_key(ctx, true);
+                }
+                egui::Event::Paste(text) => self.paste_key(ctx, Some(&text)),
                 // Redo's second key, as in most apps, unless it's been
                 // given to something.
                 egui::Event::Key {
@@ -3706,9 +3760,15 @@ impl App {
                     ..
                 } => {
                     if self.chart_in_sight(ctx) {
+                        self.drawing_menu = None;
                         self.delete_selected_drawing();
                     }
                 }
+                egui::Event::Key {
+                    key: egui::Key::Escape,
+                    pressed: true,
+                    ..
+                } if self.drawing_menu.is_some() => self.drawing_menu = None,
                 egui::Event::Key {
                     key: egui::Key::Escape,
                     pressed: true,
@@ -3767,6 +3827,8 @@ impl App {
             Action::Magnet => self.layout.magnet = !self.layout.magnet,
             Action::Show(shows) if self.chart_in_sight(ctx) => self.show_selected_on(shows),
             Action::Show(_) => {}
+            Action::Duplicate if self.chart_in_sight(ctx) => self.duplicate_selected(),
+            Action::Duplicate => {}
             Action::Hold(_) | Action::Editor(_) => {}
             Action::LogScale => self.toggle_log_scale(),
             Action::PercentScale => self.toggle_percent_scale(),
@@ -3990,6 +4052,7 @@ impl App {
             self.chart_ui.draw.select_with(ids[0], [ids[1], ids[2]]);
             self.group_selected();
         }
+        self.still_clip_step();
         if self.chart.bars.len() > 80 {
             self.still_samples();
         }
@@ -4116,6 +4179,7 @@ impl App {
         self.price_menu(ctx);
         self.alert_line_menu(ctx);
         self.chart_menu(ctx);
+        self.drawing_menu(ctx);
         self.scale_menu(ctx);
         self.legend_interval_menu(ctx);
     }
@@ -4311,6 +4375,7 @@ impl App {
         self.price_menu = None;
         self.alert_menu = None;
         self.chart_menu = None;
+        self.drawing_menu = None;
         self.scale_menu = None;
         self.interval_menu = None;
         if self.panics <= 3 {

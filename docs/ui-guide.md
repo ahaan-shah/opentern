@@ -52,6 +52,8 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
   `t.edge()` 1 px edge, 12 px corners, `ui.visuals().popup_shadow`, 5 px padding,
   32 px buttons, sitting 12 px above the pane's bottom. See `chart/replay.rs::controls`.
 - **Popups and menus**: `egui::Popup::menu(&response)` with our menu rows.
+- **Right-click** opens the menu of what a click there would take (`drawmenu.rs`). When that
+  covers something else with a menu of its own (a filled box over the chart), the last row leads there.
 - **Panels** are cards on a desk (`desk/`): any of them can stand anywhere, wide or
   narrow, so a first row wraps or drops labels instead of running out of the card, and
   leaves `desks.corner` free at its right for the fold button it has on its own. A

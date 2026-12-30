@@ -379,6 +379,9 @@ msgstr "Сначала добавьте стратегию на график. С
 msgid "Add agent"
 msgstr "Добавить агента"
 
+msgid "Add alert"
+msgstr "Добавить оповещение"
+
 msgid "Add alert at {0}"
 msgstr "Оповещение на {0}"
 
@@ -1460,6 +1463,9 @@ msgstr "График ниже"
 msgid "Chart margins"
 msgstr "Поля графика"
 
+msgid "Chart menu"
+msgstr "Меню графика"
+
 msgid "Chart settings"
 msgstr "Настройки графика"
 
@@ -1906,6 +1912,9 @@ msgstr "Копировать стоп-лосс"
 msgid "Copy take profit"
 msgstr "Копировать тейк-профит"
 
+msgid "Copy the selected drawing"
+msgstr "Копировать выбранный рисунок"
+
 msgid "Copy this chart"
 msgstr "Копировать этот график"
 
@@ -2208,6 +2217,12 @@ msgstr "Свои индексы"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Свой: 7m, 3h, 2D"
+
+msgid "Cut"
+msgstr "Вырезать"
+
+msgid "Cut the selected drawing"
+msgstr "Вырезать выбранный рисунок"
 
 msgid "Cyan"
 msgstr "Голубой"
@@ -2593,6 +2608,9 @@ msgstr "Дублин"
 
 msgid "Duplicate"
 msgstr "Дублировать"
+
+msgid "Duplicate the selected drawing"
+msgstr "Дублировать выбранный рисунок"
 
 msgid "During market hours"
 msgstr "Во время торгов"
@@ -5726,6 +5744,9 @@ msgstr "Вставьте список"
 msgid "Paste an image"
 msgstr "Вставить изображение"
 
+msgid "Paste drawings"
+msgstr "Вставить рисунки"
+
 msgid "Paste it anywhere."
 msgstr "Вставьте его куда угодно."
 
@@ -8527,6 +8548,9 @@ msgstr "Рисунки разгруппированы"
 msgid "Union Budget session"
 msgstr "Сессия бюджета Индии"
 
+msgid "Unlock"
+msgstr "Открепить"
+
 msgid "Unpin"
 msgstr "Открепить"
 
@@ -8777,6 +8801,9 @@ msgstr "Видимая средняя цена"
 
 msgid "Visible as {0}"
 msgstr "Видно как {0}"
+
+msgid "Visual order"
+msgstr "Порядок"
 
 msgid "Visual order and visibility on intervals"
 msgstr "Порядок и видимость на интервалах"

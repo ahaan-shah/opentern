@@ -1397,6 +1397,14 @@ impl App {
             };
             clicked |= self.shortcut_edit_row(ui, t, Some(icon), Action::Hold(h), recording);
         }
+        for (icon, what, key) in [
+            (ph::SCISSORS, nt!("Cut the selected drawing"), crate::drawmenu::CUT),
+            (ph::COPY, nt!("Copy the selected drawing"), crate::drawmenu::COPY),
+            (ph::CLIPBOARD_TEXT, nt!("Paste drawings"), crate::drawmenu::PASTE),
+        ] {
+            shortcut_row(ui, t, Some(icon), tr(what), key);
+        }
+        clicked |= self.shortcut_edit_row(ui, t, Some(ph::COPY_SIMPLE), Action::Duplicate, recording);
         for s in crate::chart::draw::Shows::ALL {
             clicked |= self.shortcut_edit_row(ui, t, Some(ph::EYE), Action::Show(s), recording);
         }

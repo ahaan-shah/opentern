@@ -379,6 +379,9 @@ msgstr "Füge zuerst eine Strategie zum Chart hinzu. Eine Strategie ist ein Skri
 msgid "Add agent"
 msgstr "Agent hinzufügen"
 
+msgid "Add alert"
+msgstr "Alarm hinzufügen"
+
 msgid "Add alert at {0}"
 msgstr "Alarm bei {0} hinzufügen"
 
@@ -1460,6 +1463,9 @@ msgstr "Chart darunter"
 msgid "Chart margins"
 msgstr "Chartränder"
 
+msgid "Chart menu"
+msgstr "Chartmenü"
+
 msgid "Chart settings"
 msgstr "Charteinstellungen"
 
@@ -1906,6 +1912,9 @@ msgstr "Stop-Loss kopieren"
 msgid "Copy take profit"
 msgstr "Take-Profit kopieren"
 
+msgid "Copy the selected drawing"
+msgstr "Ausgewählte Zeichnung kopieren"
+
 msgid "Copy this chart"
 msgstr "Diesen Chart kopieren"
 
@@ -2208,6 +2217,12 @@ msgstr "Eigene Indizes"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Eigenes: 7m, 3h, 2D"
+
+msgid "Cut"
+msgstr "Ausschneiden"
+
+msgid "Cut the selected drawing"
+msgstr "Ausgewählte Zeichnung ausschneiden"
 
 msgid "Cyan"
 msgstr "Cyan"
@@ -2593,6 +2608,9 @@ msgstr "Dublin"
 
 msgid "Duplicate"
 msgstr "Duplizieren"
+
+msgid "Duplicate the selected drawing"
+msgstr "Ausgewählte Zeichnung duplizieren"
 
 msgid "During market hours"
 msgstr "Während der Handelszeit"
@@ -5726,6 +5744,9 @@ msgstr "Eine Watchlist einfügen"
 msgid "Paste an image"
 msgstr "Bild einfügen"
 
+msgid "Paste drawings"
+msgstr "Zeichnungen einfügen"
+
 msgid "Paste it anywhere."
 msgstr "Füge ihn irgendwo ein."
 
@@ -8527,6 +8548,9 @@ msgstr "Gruppierung der Zeichnungen aufgehoben"
 msgid "Union Budget session"
 msgstr "Sitzung zum Unionshaushalt"
 
+msgid "Unlock"
+msgstr "Entsperren"
+
 msgid "Unpin"
 msgstr "Lösen"
 
@@ -8777,6 +8801,9 @@ msgstr "Sichtbarer Durchschnittspreis"
 
 msgid "Visible as {0}"
 msgstr "Sichtbar als {0}"
+
+msgid "Visual order"
+msgstr "Reihenfolge"
 
 msgid "Visual order and visibility on intervals"
 msgstr "Reihenfolge und Sichtbarkeit nach Intervall"

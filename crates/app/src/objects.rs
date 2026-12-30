@@ -241,7 +241,11 @@ impl App {
                         }
                         Some(Pick::Double) => renaming = Some((tag.id, tag.name.clone(), false)),
                         Some(Pick::Row) => act.push(Act::Select(ids, ctrl)),
-                        None => {}
+                        None => {
+                            if let Some(p) = right_clicked(&resp) {
+                                act.push(Act::Menu(ids, p));
+                            }
+                        }
                     }
                     if resp.dragged() || resp.drag_stopped() {
                         drag = Some((Src::Group(tag.id), resp.drag_stopped()));
@@ -341,6 +345,10 @@ impl App {
     }
 
     fn tree_act(&mut self, a: Act) {
+        if let Act::Menu(ids, at) = a {
+            self.open_drawing_menu(&ids, at, None);
+            return;
+        }
         let c = &mut self.chart;
         match a {
             Act::Hide(ids, on) => {
@@ -385,7 +393,7 @@ impl App {
                 groups::rename(&mut c.drawings, g, &name);
                 c.drawings_changed += 1;
             }
-            Act::RenameDone | Act::Range(_) => {}
+            Act::RenameDone | Act::Range(_) | Act::Menu(..) => {}
             Act::Drop(src, into, above) => {
                 let mut list = c.drawings.clone();
                 let ids = match src {
@@ -507,6 +515,8 @@ enum Act {
     Range(u64),
     Rename(u64, String),
     RenameDone,
+    /// Right-clicked, at this place: their menu.
+    Menu(Vec<u64>, egui::Pos2),
     /// Dropped into a group (or none), just in front of a drawing (or at
     /// the very back).
     Drop(Src, Option<u64>, Option<u64>),
@@ -662,7 +672,12 @@ fn drawing_row(
         Some(Pick::Button(_)) => act.push(Act::Remove(vec![d.id])),
         Some(Pick::Row | Pick::Double) if shift => act.push(Act::Range(d.id)),
         Some(Pick::Row | Pick::Double) => act.push(Act::Select(vec![d.id], ctrl)),
-        Some(Pick::Caret) | None => {}
+        Some(Pick::Caret) => {}
+        None => {
+            if let Some(p) = right_clicked(&resp) {
+                act.push(Act::Menu(vec![d.id], p));
+            }
+        }
     }
     if resp.dragged() || resp.drag_stopped() {
         *drag = Some((Src::Drawing(d.id), resp.drag_stopped()));
@@ -673,6 +688,11 @@ fn drawing_row(
         id: d.id,
         rect: resp.rect,
     });
+}
+
+/// Where a row was right-clicked, if it was.
+fn right_clicked(resp: &egui::Response) -> Option<egui::Pos2> {
+    resp.secondary_clicked().then(|| resp.interact_pointer_pos())?
 }
 
 /// What was clicked on an object row.

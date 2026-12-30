@@ -379,6 +379,9 @@ msgstr ""
 msgid "Add agent"
 msgstr ""
 
+msgid "Add alert"
+msgstr ""
+
 msgid "Add alert at {0}"
 msgstr ""
 
@@ -1460,6 +1463,9 @@ msgstr ""
 msgid "Chart margins"
 msgstr ""
 
+msgid "Chart menu"
+msgstr ""
+
 msgid "Chart settings"
 msgstr ""
 
@@ -1906,6 +1912,9 @@ msgstr ""
 msgid "Copy take profit"
 msgstr ""
 
+msgid "Copy the selected drawing"
+msgstr ""
+
 msgid "Copy this chart"
 msgstr ""
 
@@ -2207,6 +2216,12 @@ msgid "Custom indices"
 msgstr ""
 
 msgid "Custom: 7m, 3h, 2D"
+msgstr ""
+
+msgid "Cut"
+msgstr ""
+
+msgid "Cut the selected drawing"
 msgstr ""
 
 msgid "Cyan"
@@ -2592,6 +2607,9 @@ msgid "Dublin"
 msgstr ""
 
 msgid "Duplicate"
+msgstr ""
+
+msgid "Duplicate the selected drawing"
 msgstr ""
 
 msgid "During market hours"
@@ -5726,6 +5744,9 @@ msgstr ""
 msgid "Paste an image"
 msgstr ""
 
+msgid "Paste drawings"
+msgstr ""
+
 msgid "Paste it anywhere."
 msgstr ""
 
@@ -8527,6 +8548,9 @@ msgstr ""
 msgid "Union Budget session"
 msgstr ""
 
+msgid "Unlock"
+msgstr ""
+
 msgid "Unpin"
 msgstr ""
 
@@ -8776,6 +8800,9 @@ msgid "Visible Average Price"
 msgstr ""
 
 msgid "Visible as {0}"
+msgstr ""
+
+msgid "Visual order"
 msgstr ""
 
 msgid "Visual order and visibility on intervals"

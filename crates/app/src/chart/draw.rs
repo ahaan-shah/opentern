@@ -1190,6 +1190,20 @@ impl Visibility {
         v
     }
 
+    /// Also on `tf`: its unit's range reaches just far enough.
+    pub fn add(&mut self, tf: Timeframe) {
+        let s = self.span_mut(tf.unit);
+        if s.on {
+            (s.from, s.to) = (s.from.min(tf.count), s.to.max(tf.count));
+        } else {
+            *s = Span {
+                on: true,
+                from: tf.count,
+                to: tf.count,
+            };
+        }
+    }
+
     /// None when it's every interval (what a drawing keeps).
     pub fn or_all(self) -> Option<Visibility> {
         (self != Visibility::default()).then_some(self)
@@ -3383,7 +3397,7 @@ pub fn drag(d: &mut Drawing, part: Part, from: Anchor, to: Anchor, tm: &TimeMap)
     }
 }
 
-fn time_at(tm: &TimeMap, i: f64) -> i64 {
+pub(super) fn time_at(tm: &TimeMap, i: f64) -> i64 {
     let b = tm.bars;
     if b.is_empty() {
         return 0;

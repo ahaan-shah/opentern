@@ -379,6 +379,9 @@ msgstr "पहले चार्ट पर स्ट्रैटेजी ज�
 msgid "Add agent"
 msgstr "एजेंट जोड़ें"
 
+msgid "Add alert"
+msgstr "अलर्ट जोड़ें"
+
 msgid "Add alert at {0}"
 msgstr "{0} पर अलर्ट जोड़ें"
 
@@ -1460,6 +1463,9 @@ msgstr "नीचे वाला चार्ट"
 msgid "Chart margins"
 msgstr "चार्ट मार्जिन"
 
+msgid "Chart menu"
+msgstr "चार्ट मेनू"
+
 msgid "Chart settings"
 msgstr "चार्ट सेटिंग्स"
 
@@ -1906,6 +1912,9 @@ msgstr "स्टॉप लॉस कॉपी करें"
 msgid "Copy take profit"
 msgstr "टेक प्रॉफ़िट कॉपी करें"
 
+msgid "Copy the selected drawing"
+msgstr "चुनी ड्रॉइंग कॉपी करें"
+
 msgid "Copy this chart"
 msgstr "यह चार्ट कॉपी करें"
 
@@ -2208,6 +2217,12 @@ msgstr "कस्टम सूचकांक"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "कस्टम: 7m, 3h, 2D"
+
+msgid "Cut"
+msgstr "काटें"
+
+msgid "Cut the selected drawing"
+msgstr "चुनी ड्रॉइंग काटें"
 
 msgid "Cyan"
 msgstr "आसमानी"
@@ -2593,6 +2608,9 @@ msgstr "डबलिन"
 
 msgid "Duplicate"
 msgstr "प्रतिलिपि"
+
+msgid "Duplicate the selected drawing"
+msgstr "चुनी ड्रॉइंग की प्रतिलिपि बनाएँ"
 
 msgid "During market hours"
 msgstr "बाज़ार के समय में"
@@ -5726,6 +5744,9 @@ msgstr "वॉचलिस्ट पेस्ट करें"
 msgid "Paste an image"
 msgstr "चित्र पेस्ट करें"
 
+msgid "Paste drawings"
+msgstr "ड्रॉइंग पेस्ट करें"
+
 msgid "Paste it anywhere."
 msgstr "कहीं भी पेस्ट करें।"
 
@@ -8527,6 +8548,9 @@ msgstr "ड्रॉइंग का समूह हटाया"
 msgid "Union Budget session"
 msgstr "केंद्रीय बजट सत्र"
 
+msgid "Unlock"
+msgstr "अनलॉक करें"
+
 msgid "Unpin"
 msgstr "पिन हटाएँ"
 
@@ -8777,6 +8801,9 @@ msgstr "दृश्य औसत भाव"
 
 msgid "Visible as {0}"
 msgstr "{0} के रूप में दिख रहा है"
+
+msgid "Visual order"
+msgstr "दृश्य क्रम"
 
 msgid "Visual order and visibility on intervals"
 msgstr "दृश्य क्रम और इंटरवल पर दृश्यता"

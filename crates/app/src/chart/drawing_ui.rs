@@ -220,7 +220,7 @@ impl DrawUi {
     }
 }
 
-pub(super) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a> {
+pub(crate) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a> {
     Geo {
         tm: draw::TimeMap {
             bars: &chart.bars,
@@ -241,6 +241,16 @@ fn under(chart: &Chart, du: &DrawUi, tools: &Tools, g: &Geo, p: Pos2) -> Option<
         return None;
     }
     draw::under(&chart.drawings, chart.tf, g, p, |id| du.is_selected(id)).map(|(d, h)| (d.id, h, d.locked))
+}
+
+/// The drawing a right-click at `p` is about: the one a click would take
+/// (with the cross, or the eraser), and whether `p` is only inside its
+/// shape, where the chart behind it is as likely meant.
+pub fn right_clicked(chart: &Chart, du: &DrawUi, tools: &Tools, g: &Geo, p: Pos2) -> Option<(u64, bool)> {
+    if !matches!(tools.tool, Tool::Cross | Tool::Eraser) {
+        return None;
+    }
+    under(chart, du, tools, g, p).map(|(id, h, _)| (id, h.grip == draw::Grip::Inside))
 }
 
 /// Whether `p` is on a handle of a selected drawing: they're on show, so

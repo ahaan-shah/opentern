@@ -61,6 +61,15 @@ pub enum Action {
         pos: Pos2,
         price: Option<f64>,
     },
+    /// A drawing was right-clicked: its menu at `pos`. `inside` its shape
+    /// (not on a line of it) the chart's own menu is offered too, with the
+    /// price there.
+    DrawingMenu {
+        id: u64,
+        pos: Pos2,
+        inside: bool,
+        price: Option<f64>,
+    },
     /// An alert line was right-clicked: its menu at the position.
     AlertMenu(i64, Pos2),
     /// An alert line was dragged to a new price.
@@ -108,6 +117,9 @@ pub struct ChartUi {
     pub(crate) input_markers: InputMarkers,
     /// Where the main pane was last frame (the drawing toolbar sits on it).
     pub main_rect: Rect,
+    /// The main pane's price scale as last drawn, and the chart (symbol and
+    /// interval) it was for: where drawings are on screen, between frames.
+    pub(crate) main_y: Option<(String, opentern_core::Timeframe, YMap)>,
     /// The bar under the crosshair (for the data window).
     pub hover_index: Option<usize>,
     /// Which pane a scale drag started on.
@@ -147,6 +159,7 @@ impl Default for ChartUi {
             click: None,
             input_markers: Default::default(),
             main_rect: Rect::NOTHING,
+            main_y: None,
             hover_index: None,
             scale_drag: None,
             time_drag: None,
@@ -851,6 +864,11 @@ fn show_as(
     for (k, scale) in settled {
         chart.panes[k].scale = scale;
     }
+    match &mut cui.main_y {
+        _ if n == 0 => cui.main_y = None,
+        Some((s, tf, y)) if *s == chart.symbol.id && *tf == chart.tf => *y = geos[0].y,
+        kept => *kept = Some((chart.symbol.id.clone(), chart.tf, geos[0].y)),
+    }
     // Keep the auto range in the pane state, so a drag starts from it.
     for (k, (pane, g)) in chart.panes.iter_mut().zip(&geos).enumerate() {
         if pane.scale.fitting() {
@@ -1157,7 +1175,19 @@ fn show_as(
             .first()
             .filter(|g| g.rect.contains(p))
             .map(|g| (g.y.value(p.y) / tick).round() * tick);
-        actions.push(Action::ChartMenu { pos: p, price });
+        let on = geos.first().filter(|g| g.rect.contains(p)).and_then(|g| {
+            let geo = super::drawing_ui::geo(chart, main_x, g.y, g.rect);
+            super::drawing_ui::right_clicked(chart, &cui.draw, tools, &geo, p)
+        });
+        actions.push(match on {
+            Some((id, inside)) => Action::DrawingMenu {
+                id,
+                pos: p,
+                inside,
+                price,
+            },
+            None => Action::ChartMenu { pos: p, price },
+        });
     }
     if plot_resp.hovered() && (interactive || placing) {
         let (scroll, zoom) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
@@ -2542,6 +2572,7 @@ fn show_as(
             !matches!(
                 a,
                 Action::ChartMenu { .. }
+                    | Action::DrawingMenu { .. }
                     | Action::ScaleMenu(..)
                     | Action::AlertMenu(..)
                     | Action::CompareMenu(..)

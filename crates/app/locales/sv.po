@@ -379,6 +379,9 @@ msgstr "Lägg först till en strategi i diagrammet. En strategi är ett skript s
 msgid "Add agent"
 msgstr "Lägg till agent"
 
+msgid "Add alert"
+msgstr "Lägg till larm"
+
 msgid "Add alert at {0}"
 msgstr "Lägg till larm vid {0}"
 
@@ -1460,6 +1463,9 @@ msgstr "Diagrammet nedanför"
 msgid "Chart margins"
 msgstr "Diagrammarginaler"
 
+msgid "Chart menu"
+msgstr "Diagrammeny"
+
 msgid "Chart settings"
 msgstr "Diagraminställningar"
 
@@ -1906,6 +1912,9 @@ msgstr "Kopiera stop loss"
 msgid "Copy take profit"
 msgstr "Kopiera ta hem vinst"
 
+msgid "Copy the selected drawing"
+msgstr "Kopiera den valda ritningen"
+
 msgid "Copy this chart"
 msgstr "Kopiera detta diagram"
 
@@ -2208,6 +2217,12 @@ msgstr "Egna index"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Eget: 7m, 3h, 2D"
+
+msgid "Cut"
+msgstr "Klipp ut"
+
+msgid "Cut the selected drawing"
+msgstr "Klipp ut den valda ritningen"
 
 msgid "Cyan"
 msgstr "Cyan"
@@ -2593,6 +2608,9 @@ msgstr "Dublin"
 
 msgid "Duplicate"
 msgstr "Duplicera"
+
+msgid "Duplicate the selected drawing"
+msgstr "Duplicera den valda ritningen"
 
 msgid "During market hours"
 msgstr "Under handelstid"
@@ -5726,6 +5744,9 @@ msgstr "Klistra in en bevakningslista"
 msgid "Paste an image"
 msgstr "Klistra in en bild"
 
+msgid "Paste drawings"
+msgstr "Klistra in ritningar"
+
 msgid "Paste it anywhere."
 msgstr "Klistra in den var som helst."
 
@@ -8527,6 +8548,9 @@ msgstr "Delade upp grupperade ritningar"
 msgid "Union Budget session"
 msgstr "Budgetsession"
 
+msgid "Unlock"
+msgstr "Lås upp"
+
 msgid "Unpin"
 msgstr "Lossa"
 
@@ -8777,6 +8801,9 @@ msgstr "Synligt snittpris"
 
 msgid "Visible as {0}"
 msgstr "Synlig som {0}"
+
+msgid "Visual order"
+msgstr "Visuell ordning"
 
 msgid "Visual order and visibility on intervals"
 msgstr "Visuell ordning och synlighet per intervall"

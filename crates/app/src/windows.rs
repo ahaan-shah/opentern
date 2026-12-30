@@ -130,6 +130,7 @@ impl App {
             || self.price_menu.is_some()
             || self.alert_menu.is_some()
             || self.chart_menu.is_some()
+            || self.drawing_menu.is_some()
             || self.scale_menu.is_some()
             || self.interval_menu.is_some()
     }

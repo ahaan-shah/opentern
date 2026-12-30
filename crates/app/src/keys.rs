@@ -76,6 +76,8 @@ pub enum Action {
     /// The intervals the selected drawings show on, as in the eye's panel
     /// (no keys by default).
     Show(Shows),
+    /// A second one of the selected drawings, beside them.
+    Duplicate,
     /// Picks a drawing tool.
     Tool(Tool),
     /// A key held while drawing (`Keymap::hold`); listed on the sheet,
@@ -328,6 +330,7 @@ impl Action {
             .chain(Action::WORKSPACES)
             .chain(Action::CHARTS)
             .chain([Action::Magnet])
+            .chain([Action::Duplicate])
             .chain(Shows::ALL.map(Action::Show))
             .chain(Tool::ALL.into_iter().filter(|t| *t != Tool::Cross).map(Action::Tool))
     }
@@ -380,6 +383,7 @@ impl Action {
             Action::MaximizeChart => nt!("Maximize chart, or show all"),
             Action::Magnet => nt!("Magnet mode"),
             Action::Show(s) => s.name(),
+            Action::Duplicate => nt!("Duplicate the selected drawing"),
             Action::Tool(t) => t.name(),
             Action::Hold(Hold::Magnet) => nt!("Hold for magnet"),
             Action::Hold(Hold::Straight) => nt!("Hold for straight lines"),
@@ -441,6 +445,7 @@ impl Action {
             Action::MaximizeChart => "Alt Enter",
             Action::Tool(t) => t.shortcut(),
             Action::Editor(e) => e.default_chord(),
+            Action::Duplicate => "Ctrl D",
             Action::Magnet | Action::Show(_) | Action::Hold(_) => return None,
         };
         Chord::parse(s)

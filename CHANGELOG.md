@@ -14,6 +14,9 @@
 - **Auto and Log for each indicator pane** (issue #170): right-click the pane's price scale.
 - **Shortcuts for the intervals a drawing shows on** (issue #180): only this one, this one and below, this one and above, or all, for the drawings you've selected. Pick the keys in Settings → Keyboard shortcuts. Thanks to JakeHPark for this and the next one.
 - **Default visibility for new drawings** (issue #180), in Settings → Drawings: all intervals, or only the one you draw on, and those below or above it.
+- **Copy, cut and paste drawings** (issue #182): `Ctrl C`, `Ctrl X` and `Ctrl V`, on one, several or a group, to any chart. On the same symbol they keep their dates and prices; on another one they do too if that's in view, otherwise they land in the middle with their shape kept. Thanks to JakeHPark for this and the next one.
+- **Duplicate a drawing** with `Ctrl D`. You can change the keys in Settings → Keyboard shortcuts.
+- **A right-click menu for drawings** (issue #182), on the chart and in the Object tree: cut, copy, paste, duplicate, visibility, order, group, lock, an alert on a line, and delete. Inside a filled shape, **Chart menu** at the bottom opens the chart's own.
 - **The extended hours by name** (issue #175): Pre-market, After hours or Overnight beside the icon in the chart's top line, where there's room. **Session name** in Chart settings → Status line turns it off.
 - **Your own colours for pre-market, after hours and overnight** (issue #175), in Chart settings → Canvas: the icon, the name, the price's label and line, and the stripes behind the candles.
 - **The agent sees your charts wherever they are:** behind another tab, collapsed, or not on the desk at all. Its pictures are of the chart, and nothing on your desk moves for them.

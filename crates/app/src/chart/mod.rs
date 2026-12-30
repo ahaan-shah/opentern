@@ -3,6 +3,7 @@
 //! `paint.rs` and `ui.rs`; this file owns the data and its life cycle.
 
 pub mod agent;
+pub mod clip;
 pub mod draw;
 pub mod drawing_ui;
 pub mod footprint;
@@ -3081,6 +3082,8 @@ impl Chart {
     }
 }
 
+#[cfg(test)]
+mod clip_tests;
 #[cfg(test)]
 mod move_tests;
 #[cfg(test)]

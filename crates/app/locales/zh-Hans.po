@@ -379,6 +379,9 @@ msgstr "请先向图表添加策略。策略是以 strategy(…) 开头的脚本
 msgid "Add agent"
 msgstr "添加代理"
 
+msgid "Add alert"
+msgstr "添加警报"
+
 msgid "Add alert at {0}"
 msgstr "在 {0} 添加警报"
 
@@ -1460,6 +1463,9 @@ msgstr "下方图表"
 msgid "Chart margins"
 msgstr "图表边距"
 
+msgid "Chart menu"
+msgstr "图表菜单"
+
 msgid "Chart settings"
 msgstr "图表设置"
 
@@ -1906,6 +1912,9 @@ msgstr "复制止损价"
 msgid "Copy take profit"
 msgstr "复制止盈价"
 
+msgid "Copy the selected drawing"
+msgstr "复制选中的绘图"
+
 msgid "Copy this chart"
 msgstr "复制已选图表"
 
@@ -2208,6 +2217,12 @@ msgstr "自定义指数"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "自定义：7m, 3h, 2D"
+
+msgid "Cut"
+msgstr "剪切"
+
+msgid "Cut the selected drawing"
+msgstr "剪切选中的绘图"
 
 msgid "Cyan"
 msgstr "青色"
@@ -2593,6 +2608,9 @@ msgstr "都柏林"
 
 msgid "Duplicate"
 msgstr "复制一份"
+
+msgid "Duplicate the selected drawing"
+msgstr "将选中的绘图复制一份"
 
 msgid "During market hours"
 msgstr "交易时段内"
@@ -5726,6 +5744,9 @@ msgstr "粘贴自选列表"
 msgid "Paste an image"
 msgstr "粘贴图片"
 
+msgid "Paste drawings"
+msgstr "粘贴绘图"
+
 msgid "Paste it anywhere."
 msgstr "可粘贴到任何地方。"
 
@@ -8527,6 +8548,9 @@ msgstr "已取消绘图编组"
 msgid "Union Budget session"
 msgstr "联邦预算特别时段"
 
+msgid "Unlock"
+msgstr "解锁"
+
 msgid "Unpin"
 msgstr "取消固定"
 
@@ -8777,6 +8801,9 @@ msgstr "可见平均价"
 
 msgid "Visible as {0}"
 msgstr "显示为 {0}"
+
+msgid "Visual order"
+msgstr "显示顺序"
 
 msgid "Visual order and visibility on intervals"
 msgstr "显示顺序和各周期的可见性"

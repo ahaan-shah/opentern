@@ -500,6 +500,7 @@ impl App {
         self.price_menu = None;
         self.alert_menu = None;
         self.chart_menu = None;
+        self.drawing_menu = None;
         self.scale_menu = None;
         self.interval_menu = None;
     }

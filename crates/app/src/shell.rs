@@ -1719,6 +1719,7 @@ impl App {
             && self.compare_menu.is_none()
             && self.price_menu.is_none()
             && self.chart_menu.is_none()
+            && self.drawing_menu.is_none()
             && self.interval_menu.is_none()
             && !self.desks.building
             && !self.desks.beneath

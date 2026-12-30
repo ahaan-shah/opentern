@@ -245,6 +245,35 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   gets its points in `pick_tests.rs`' sweep. An alert's line comes before the drawings,
   but not before a selected one's handles (`on_own_handle`). `DrawUi::hovered` is cleared
   every frame before `handle`: nothing stays lit under an alert's line, a bar or the legend.
+- **Copy, cut, paste, duplicate** (issue #182; `chart/clip.rs` places, `drawmenu.rs` does).
+  `App::clip` holds copies of the drawings and where each point was on screen; one for the
+  whole app, so it reaches any symbol, workspace, desk or window, until the app closes.
+  Pastes go in front, selected, one undo, with new ids (past any an alert on this symbol
+  still follows) and groups of their own; one drawing out of a group comes alone.
+  - *Same symbol:* the same dates and prices. If the same drawing is there, all move 16 px
+    down and right (up or left at an edge, left for a tool that needs bars) until none lies
+    on another.
+  - *Another symbol:* the same dates and prices if any of them that has a price would be at
+    least half in view and big enough to see (`in_view`), else the middle of the bars in
+    view (`centre`). The shape is kept in pixels, prices counted toward the higher ones, so
+    log, percent and inverted scales and other intervals need nothing special; it shrinks to
+    80% of the pane, grows to 40 px, and points on bars of their own keep bars of their own.
+    A position keeps its risk/reward ratio, on ticks. VWAP, volume profiles and regressions
+    end at the newest bar at the latest.
+  - *Visibility:* one that wouldn't show on this interval gets it added (`Visibility::add`:
+    its unit's range reaches just that far). If the same drawing is at that very place but
+    off on this interval, the copy shows on this interval only, so the two never overlap. A
+    hidden one is pasted shown, and "Hide all drawings" goes off.
+  - *Keys:* the names (or texts) go on the system clipboard, and Ctrl+V pastes only when
+    the same text comes back: anything copied since wins. It's compared, never parsed. With
+    no text there egui sends nothing but the V's release (`PasteKeys`), which pastes too; a
+    held V pastes once. Not while a text field, a list that pastes, the Editor or the
+    agent's chat has the keys, nor with label text marked.
+- **A drawing's menu** (`App::drawing_menu`; `Action::DrawingMenu` from the chart,
+  `Act::Menu` from the Object tree): a right-click takes what a click would (`right_clicked`,
+  the same `under`) and keeps a selection it's part of. Inside a shape (`Grip::Inside`) its
+  last row, Chart menu, opens the chart's own at the same place and price. A locked drawing
+  can be cut and deleted, as with the Delete key.
 - **Several selected** (`DrawUi::also` besides `selected`; `select`, `all_selected`,
   `is_selected`): Ctrl/Cmd+click toggles, Ctrl+drag from an empty spot draws a box
   (`boxing`) that adds what it touches. Dragging a selected body moves all

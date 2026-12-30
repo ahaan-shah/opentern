@@ -379,6 +379,9 @@ msgstr "まずチャートにストラテジーを追加してください。ス
 msgid "Add agent"
 msgstr "エージェントを追加"
 
+msgid "Add alert"
+msgstr "アラートを追加"
+
 msgid "Add alert at {0}"
 msgstr "{0} にアラートを追加"
 
@@ -1460,6 +1463,9 @@ msgstr "下のチャート"
 msgid "Chart margins"
 msgstr "チャートの余白"
 
+msgid "Chart menu"
+msgstr "チャートのメニュー"
+
 msgid "Chart settings"
 msgstr "チャート設定"
 
@@ -1906,6 +1912,9 @@ msgstr "ストップロスをコピー"
 msgid "Copy take profit"
 msgstr "テイクプロフィットをコピー"
 
+msgid "Copy the selected drawing"
+msgstr "選択した描画をコピー"
+
 msgid "Copy this chart"
 msgstr "このチャートをコピー"
 
@@ -2208,6 +2217,12 @@ msgstr "カスタム指数"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "カスタム: 7m, 3h, 2D"
+
+msgid "Cut"
+msgstr "切り取り"
+
+msgid "Cut the selected drawing"
+msgstr "選択した描画を切り取り"
 
 msgid "Cyan"
 msgstr "シアン"
@@ -2593,6 +2608,9 @@ msgstr "ダブリン"
 
 msgid "Duplicate"
 msgstr "複製"
+
+msgid "Duplicate the selected drawing"
+msgstr "選択した描画を複製"
 
 msgid "During market hours"
 msgstr "取引時間中"
@@ -5726,6 +5744,9 @@ msgstr "ウォッチリストを貼り付け"
 msgid "Paste an image"
 msgstr "画像を貼り付け"
 
+msgid "Paste drawings"
+msgstr "描画を貼り付け"
+
 msgid "Paste it anywhere."
 msgstr "どこにでも貼り付けられます。"
 
@@ -8527,6 +8548,9 @@ msgstr "描画のグループを解除しました"
 msgid "Union Budget session"
 msgstr "連邦予算セッション"
 
+msgid "Unlock"
+msgstr "ロックを解除"
+
 msgid "Unpin"
 msgstr "ピン留めを外す"
 
@@ -8777,6 +8801,9 @@ msgstr "可視平均価格"
 
 msgid "Visible as {0}"
 msgstr "{0} として表示中"
+
+msgid "Visual order"
+msgstr "表示順"
 
 msgid "Visual order and visibility on intervals"
 msgstr "表示順と時間足ごとの表示"
