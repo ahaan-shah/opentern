@@ -1078,7 +1078,7 @@ impl App {
     /// every tool's new drawings start with (the same defaults the drawing
     /// bar's star saves).
     fn drawings_page(&mut self, ui: &mut Ui, t: &Theme) {
-        use crate::chart::draw::{DrawStyle, Group, Tool};
+        use crate::chart::draw::{DrawStyle, Group, Shows, Tool};
         crate::dialogs::section(ui, t, tr("After drawing"));
         ui.add_space(4.0);
         let mut back = self.back_to_cursor;
@@ -1092,6 +1092,20 @@ impl App {
             self.save_value(AFTER_DRAWING, if back { "cursor" } else { "keep" });
         }
         ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Default visibility"));
+        ui.add_space(4.0);
+        let mut shows = self.draw_shows;
+        for s in Shows::ALL {
+            let r = crate::widgets::radio(ui, &mut shows, s, tr(s.name()));
+            if s != Shows::All {
+                r.tip(tr("The interval you draw on."));
+            }
+            ui.add_space(2.0);
+        }
+        if shows != self.draw_shows {
+            self.set_draw_shows(shows);
+        }
+        ui.add_space(20.0);
         crate::dialogs::section(ui, t, tr("Default look"));
         // "Reset all" at the heading's right, once any tool has its own look.
         // The rows' right edge (they take the whole width), not the widest

@@ -2305,6 +2305,9 @@ msgstr "Standard ({0})"
 msgid "Default look"
 msgstr "Standardutseende"
 
+msgid "Default visibility"
+msgstr "Standardsynlighet"
+
 msgid "Defaults  {0}"
 msgstr "Standard  {0}"
 
@@ -8035,6 +8038,9 @@ msgstr "Gateway-URL:en ska se ut som https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Installationskommandot försöker igen när en anslutning bryts och laddar ned någon annanstans när den tillfälliga mappen är full."
+
+msgid "The interval you draw on."
+msgstr "Intervallet du ritar på."
 
 msgid "The last {0} bars"
 msgstr "De senaste {0} staplarna"

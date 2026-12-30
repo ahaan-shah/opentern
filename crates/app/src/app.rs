@@ -20,6 +20,8 @@ use std::time::{Duration, Instant};
 
 /// Settings key for the symbols picked in symbol search.
 const RECENTS_KEY: &str = "recent_symbols";
+/// The intervals new drawings show on, among the tools' default looks.
+const DRAW_SHOWS: &str = "visible_on";
 /// Symbol search's filter (kind, exchange, type), kept between runs.
 const SEARCH_FILTER_KEY: &str = "search_filter";
 /// How many recent symbols are kept.
@@ -280,6 +282,8 @@ pub struct App {
     /// Settings → Drawings: after each drawing, back to the cursor (else
     /// the tool stays picked until another is, or Esc).
     pub(crate) back_to_cursor: bool,
+    /// Settings → Drawings: the intervals new drawings show on.
+    pub(crate) draw_shows: Shows,
     /// Settings → General → "Agent animations": the agent's cursor draws
     /// on the chart, works the panels and types in the Script Editor.
     pub(crate) agent_anim: bool,
@@ -558,6 +562,7 @@ impl App {
             draw_styles: HashMap::new(),
             styles_unsaved: HashMap::new(),
             back_to_cursor: false,
+            draw_shows: Default::default(),
             agent_anim: true,
             cursor: Default::default(),
             typing: Default::default(),
@@ -580,6 +585,9 @@ impl App {
         app.read_editor_settings();
         app.layout_autosave = app.store.value(crate::layouts::AUTOSAVE).as_deref() != Some("off");
         for t in app.store.templates("drawing") {
+            if t.name == DRAW_SHOWS {
+                app.draw_shows = serde_json::from_str(&t.json).unwrap_or_default();
+            }
             if let (Some(tool), Ok(style)) = (
                 crate::chart::draw::Group::ALL
                     .iter()
@@ -1623,6 +1631,19 @@ impl App {
         self.styles_unsaved.remove(&tool);
         if self.draw_styles.remove(&tool).is_some() {
             let _ = self.store.delete_template("drawing", &tool.key());
+        }
+    }
+
+    /// The intervals new drawings show on, whatever the tool. Kept with
+    /// the tools' default looks, so it's exported and imported with them.
+    pub(crate) fn set_draw_shows(&mut self, shows: Shows) {
+        self.draw_shows = shows;
+        let saved = match serde_json::to_string(&shows) {
+            Ok(j) if shows != Shows::All => self.store.save_template("drawing", DRAW_SHOWS, &j),
+            _ => self.store.delete_template("drawing", DRAW_SHOWS),
+        };
+        if let Err(e) = saved {
+            self.couldnt_save(e);
         }
     }
 

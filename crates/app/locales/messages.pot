@@ -2305,6 +2305,9 @@ msgstr ""
 msgid "Default look"
 msgstr ""
 
+msgid "Default visibility"
+msgstr ""
+
 msgid "Defaults  {0}"
 msgstr ""
 
@@ -8034,6 +8037,9 @@ msgid "The gateway URL should look like https://localhost:5000"
 msgstr ""
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
+msgstr ""
+
+msgid "The interval you draw on."
 msgstr ""
 
 msgid "The last {0} bars"

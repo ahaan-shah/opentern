@@ -2305,6 +2305,9 @@ msgstr "Predeterminado ({0})"
 msgid "Default look"
 msgstr "Aspecto predeterminado"
 
+msgid "Default visibility"
+msgstr "Visibilidad predeterminada"
+
 msgid "Defaults  {0}"
 msgstr "Predeterminados  {0}"
 
@@ -8035,6 +8038,9 @@ msgstr "La URL de la pasarela debe ser como https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "El comando de instalación vuelve a intentarlo cuando se corta la conexión y descarga en otro lugar cuando la carpeta temporal está llena."
+
+msgid "The interval you draw on."
+msgstr "El intervalo en el que dibujas."
 
 msgid "The last {0} bars"
 msgstr "Las últimas {0} barras"

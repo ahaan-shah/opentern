@@ -28,6 +28,8 @@ pub struct Tools<'a> {
     pub hide_all: bool,
     /// The style a new drawing of this tool starts with.
     pub style: &'a dyn Fn(Tool) -> DrawStyle,
+    /// The intervals a new drawing shows on, from the one it's made on.
+    pub shows: draw::Shows,
     /// Symbol logos for the legend.
     pub logos: Option<&'a crate::logos::Logos>,
 }
@@ -393,7 +395,7 @@ pub fn handle(
                 }
             }
             if stopped {
-                finish(chart, du);
+                finish(chart, du, tools);
             }
             return true;
         }
@@ -412,7 +414,7 @@ pub fn handle(
                 span,
             );
             du.placing = Some(d);
-            finish(chart, du);
+            finish(chart, du, tools);
             // Not picked: its bar shows once it's clicked. (A text is, to
             // be typed.)
             if du.write.is_none() {
@@ -452,7 +454,7 @@ pub fn handle(
                     du.clicks = 1;
                     if tools.tool.points() == 1 {
                         du.placing = Some(d);
-                        finish(chart, du);
+                        finish(chart, du, tools);
                     } else {
                         du.placing = Some(d);
                     }
@@ -473,7 +475,7 @@ pub fn handle(
                         }
                         du.clicks += 1;
                         if du.clicks >= tools.tool.points() {
-                            finish(chart, du);
+                            finish(chart, du, tools);
                         } else {
                             d.pts.push(a);
                         }
@@ -486,7 +488,7 @@ pub fn handle(
                 // The double-click placed two extra points.
                 d.pts.truncate(d.pts.len().saturating_sub(2).max(2));
             }
-            finish(chart, du);
+            finish(chart, du, tools);
         }
         return true;
     }
@@ -718,8 +720,9 @@ fn anchor_at_raw(chart: &Chart, x: XMap, y: YMap, rect: Rect, p: Pos2, magnet: b
     a
 }
 
-fn finish(chart: &mut Chart, du: &mut DrawUi) {
-    if let Some(d) = du.placing.take() {
+fn finish(chart: &mut Chart, du: &mut DrawUi, tools: &Tools) {
+    if let Some(mut d) = du.placing.take() {
+        d.visible_on = tools.shows.on(chart.tf);
         chart.push_undo();
         du.select(Some(d.id));
         // A text is typed straight away.
@@ -917,6 +920,7 @@ mod tests {
             lock_all: false,
             hide_all: false,
             style: &style,
+            shows: draw::Shows::All,
             logos: None,
         };
         let du = DrawUi::default();

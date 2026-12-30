@@ -1739,6 +1739,7 @@ impl App {
             lock_all: self.layout.lock_drawings,
             hide_all: self.layout.hide_drawings,
             style: &styles,
+            shows: self.draw_shows,
             logos: Some(&self.logos),
         };
         let actions = crate::chart::ui::show(ui, &mut self.chart, &mut self.chart_ui, t, interactive, &tools);

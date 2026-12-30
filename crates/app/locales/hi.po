@@ -2305,6 +2305,9 @@ msgstr "डिफ़ॉल्ट ({0})"
 msgid "Default look"
 msgstr "डिफ़ॉल्ट रूप"
 
+msgid "Default visibility"
+msgstr "डिफ़ॉल्ट दृश्यता"
+
 msgid "Defaults  {0}"
 msgstr "डिफ़ॉल्ट  {0}"
 
@@ -8035,6 +8038,9 @@ msgstr "गेटवे URL https://localhost:5000 जैसा होना च
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "कनेक्शन टूटने पर इंस्टॉल कमांड फिर से कोशिश करता है, और अस्थायी फ़ोल्डर भर जाने पर कहीं और डाउनलोड करता है।"
+
+msgid "The interval you draw on."
+msgstr "वह इंटरवल जिस पर आप ड्रॉ करते हैं।"
 
 msgid "The last {0} bars"
 msgstr "पिछले {0} बार"

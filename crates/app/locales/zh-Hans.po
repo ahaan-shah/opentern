@@ -2305,6 +2305,9 @@ msgstr "默认（{0}）"
 msgid "Default look"
 msgstr "默认外观"
 
+msgid "Default visibility"
+msgstr "默认可见性"
+
 msgid "Defaults  {0}"
 msgstr "默认  {0}"
 
@@ -8035,6 +8038,9 @@ msgstr "网关 URL 应类似 https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "连接中断时，安装命令会自动重试；临时文件夹已满时，会改为下载到其他位置。"
+
+msgid "The interval you draw on."
+msgstr "绘图时所在的周期。"
 
 msgid "The last {0} bars"
 msgstr "最近 {0} 根 K 线"

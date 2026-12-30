@@ -2305,6 +2305,9 @@ msgstr "По умолчанию ({0})"
 msgid "Default look"
 msgstr "Вид по умолчанию"
 
+msgid "Default visibility"
+msgstr "Видимость по умолчанию"
+
 msgid "Defaults  {0}"
 msgstr "Умолчания  {0}"
 
@@ -8035,6 +8038,9 @@ msgstr "URL шлюза должен быть вида https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Команда установки повторяет попытку при обрыве соединения и загружает в другое место, если временная папка заполнена."
+
+msgid "The interval you draw on."
+msgstr "Интервал, на котором вы рисуете."
 
 msgid "The last {0} bars"
 msgstr "Последние бары: {0}"

@@ -937,10 +937,14 @@ the Object tree dims them; the agent sees `on_this_interval`. The drawing bar's 
 chart's interval, unless its panel was opened on this interval (it was just turned off
 there). Templates keep the look only, not visibility.
 The panel's choices are `draw::Shows` (Only, Below, Above, All), always about one interval
-(`Shows::on(tf)`), used by the shortcuts too (issue #180):
+(`Shows::on(tf)`), used in two more places (issue #180):
 - **Shortcuts** (`Action::Show`, under Drawing tools on the sheet, no default keys): the
   selected drawings, on the chart's interval, one undo step; nothing when none is selected
   or nothing changes (`App::set_visible_on`, the several-drawings bar's too).
+- **Default visibility** (Settings → Drawings): what a drawing placed by hand gets, on the
+  interval it's finished on (`drawing_ui::finish`). One for every tool, kept beside their
+  default looks (templates kind `drawing`, name `visible_on`; All keeps nothing), so Export
+  and import's Templates carry it. The agent's drawings show everywhere, as before.
 
 ## Keeping frames light (Dec 2026, after PR #42)
 - Renko, Kagi, Line break and Point & figure rebuild from every bar: a tick

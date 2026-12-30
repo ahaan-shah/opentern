@@ -2305,6 +2305,9 @@ msgstr "Padrão ({0})"
 msgid "Default look"
 msgstr "Aparência padrão"
 
+msgid "Default visibility"
+msgstr "Visibilidade padrão"
+
 msgid "Defaults  {0}"
 msgstr "Padrões  {0}"
 
@@ -8035,6 +8038,9 @@ msgstr "A URL do gateway deve ser como https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "O comando de instalação tenta de novo quando a conexão cai e baixa em outro lugar quando a pasta temporária está cheia."
+
+msgid "The interval you draw on."
+msgstr "O intervalo em que você desenha."
 
 msgid "The last {0} bars"
 msgstr "As últimas {0} barras"

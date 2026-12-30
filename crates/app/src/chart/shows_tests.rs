@@ -1,4 +1,5 @@
-//! The eye panel's four choices from the keyboard (issue #180).
+//! The eye panel's four choices from the keyboard and as the default for
+//! new drawings (issue #180).
 
 use super::draw::{Shows, Tool, Visibility};
 use crate::drive::Driver;
@@ -6,6 +7,7 @@ use crate::i18n::tr;
 use crate::keys::{Action, Chord};
 use crate::settings::Cat;
 use egui::{Key, Modifiers};
+use opentern_core::Timeframe;
 
 fn shown(d: &Driver) -> Vec<Option<Visibility>> {
     d.app.chart.drawings.iter().map(|x| x.visible_on.clone()).collect()
@@ -95,4 +97,65 @@ fn shortcuts_set_the_intervals_of_the_selected_drawings() {
     d.key(Key::Z, Modifiers::COMMAND);
     assert_eq!(shown(&d), [None, None, None]);
     assert_eq!(d.app.panics, 0);
+}
+
+/// Settings → Drawings: every choice, for tools of every way of placing, on
+/// the interval at hand, after a restart too, and in an export.
+#[test]
+fn new_drawings_start_with_the_default_visibility() {
+    use opentern_core::transfer::{self, Item, Mode};
+    let mut d = Driver::new("shows-default");
+    line(&mut d, 0.3);
+    assert_eq!(shown(&d), [None], "all to start with");
+    for s in Shows::ALL {
+        d.app.open_settings(Cat::Drawings);
+        d.frame(vec![]);
+        let at = d.text_rect(tr(s.name())).expect("the choice").center();
+        d.click(at);
+        assert_eq!(d.app.draw_shows, s);
+        d.app.settings = None;
+        d.frame(vec![]);
+        // Kept, on another interval than the last.
+        let dir = d.dir.clone();
+        d.app.on_exit_for_tests();
+        std::mem::forget(d);
+        d = Driver::open(dir);
+        assert_eq!(d.app.draw_shows, s, "after a restart");
+        let tf = Timeframe::parse(if s == Shows::Below { "15m" } else { "4h" }).unwrap();
+        d.app.set_interval(tf);
+        d.wait(|a| a.chart.tf == tf && !a.chart.bars.is_empty());
+        d.app.chart.drawings.clear();
+        line(&mut d, 0.3);
+        d.pick(Tool::Rectangle);
+        d.click(d.at(0.3, 0.4));
+        d.click(d.at(0.5, 0.6));
+        d.pick(Tool::Brush);
+        d.drag(d.at(0.6, 0.4), d.at(0.7, 0.6));
+        d.app.pick_tool(Tool::Cross);
+        d.frame(vec![]);
+        let want = match s {
+            Shows::Only => Some(Visibility::only(tf)),
+            Shows::Below => Some(Visibility::and_below(tf)),
+            Shows::Above => Some(Visibility::and_above(tf)),
+            Shows::All => None,
+        };
+        assert_eq!(shown(&d), [want.clone(), want.clone(), want], "{s:?}");
+        assert_eq!(Shows::of(&shown(&d)[0], tf), Some(s), "the eye's panel says so");
+        d.app.save_drawings_now();
+    }
+    assert!(d.app.store.templates("drawing").is_empty(), "All is nothing to keep");
+
+    // Exported with the drawings' default looks, and imported.
+    d.app.set_draw_shows(Shows::Below);
+    let file = d.dir.join("x.opentern");
+    transfer::export(&d.dir, &[Item::Templates], &file).unwrap();
+    let mut to = Driver::new("shows-default-to");
+    to.app.on_exit_for_tests();
+    let dir = to.dir.clone();
+    std::mem::forget(to);
+    transfer::stage(&dir, &file, &[Item::Templates], Mode::Merge).unwrap();
+    transfer::apply_pending(&dir);
+    let to = Driver::open(dir);
+    assert_eq!(to.app.draw_shows, Shows::Below);
+    assert_eq!(d.app.panics + to.app.panics, 0);
 }

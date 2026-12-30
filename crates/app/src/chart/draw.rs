@@ -1196,12 +1196,15 @@ impl Visibility {
     }
 }
 
-/// The choices of the eye's panel, each about one interval: the chart's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// The choices of the eye's panel, each about one interval: the chart's, or
+/// for new drawings (Settings → Drawings) the one they're made on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Shows {
     Only,
     Below,
     Above,
+    #[default]
     All,
 }
 

@@ -2305,6 +2305,9 @@ msgstr "既定 ({0})"
 msgid "Default look"
 msgstr "既定の見た目"
 
+msgid "Default visibility"
+msgstr "既定の表示"
+
 msgid "Defaults  {0}"
 msgstr "既定  {0}"
 
@@ -8035,6 +8038,9 @@ msgstr "ゲートウェイURLは https://localhost:5000 の形式です"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "インストールコマンドは接続が切れると再試行し、一時フォルダーがいっぱいのときは別の場所にダウンロードします。"
+
+msgid "The interval you draw on."
+msgstr "描画するときの時間足です。"
 
 msgid "The last {0} bars"
 msgstr "直近{0}本"

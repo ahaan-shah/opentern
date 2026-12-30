@@ -2305,6 +2305,9 @@ msgstr "Par défaut ({0})"
 msgid "Default look"
 msgstr "Apparence par défaut"
 
+msgid "Default visibility"
+msgstr "Visibilité par défaut"
+
 msgid "Defaults  {0}"
 msgstr "Par défaut  {0}"
 
@@ -8035,6 +8038,9 @@ msgstr "L'URL de la passerelle doit ressembler à https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "La commande d'installation réessaie quand la connexion se coupe et télécharge ailleurs quand le dossier temporaire est plein."
+
+msgid "The interval you draw on."
+msgstr "L'intervalle sur lequel vous dessinez."
 
 msgid "The last {0} bars"
 msgstr "Les {0} dernières barres"
