@@ -9,6 +9,7 @@ use crate::app::App;
 use crate::chart::Chart;
 use opentern_core::calendar::{self, Market, State};
 use opentern_core::{AssetKind, Symbol, bartime};
+use opentern_data::hub::late;
 use opentern_data::{expr, hub};
 use std::collections::HashMap;
 
@@ -173,11 +174,6 @@ impl Seen {
 
 /// By symbol, and whether it's a chart's price or the quote's.
 pub(crate) type SeenPrices = HashMap<(String, bool), Seen>;
-
-/// How late the free prices of `s` are (ms).
-fn late(s: &Symbol) -> i64 {
-    hub::delayed_minutes(s).unwrap_or(0) as i64 * 60_000
-}
 
 impl App {
     /// The symbols a price is made of: a formula's or an index's legs, or

@@ -466,6 +466,8 @@ pub struct Row {
     pub error: Option<String>,
     pub done: bool,
     market: Market,
+    /// How late its live prices come (ms).
+    late: i64,
     /// Its bars, kept live (`live.rs`), and how often they've changed.
     bars: Option<Arc<Vec<Bar>>>,
     stamp: u64,
@@ -492,6 +494,7 @@ impl Row {
     fn new(symbol: Symbol, whole: bool) -> Row {
         Row {
             market: Market::of(&symbol),
+            late: opentern_data::hub::late(&symbol),
             symbol,
             whole,
             values: HashMap::new(),

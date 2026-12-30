@@ -124,7 +124,7 @@ pub(crate) fn last_bar_forming(symbol: &Symbol, tf: Timeframe, bars: &[Bar], ext
 /// a future's newest bar on 5 minutes, always over on the clock, was closed
 /// to scripts with half its trades still to come.
 pub(crate) fn forming_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64) -> bool {
-    forming_late(symbol, tf, t, ext, now, late(symbol))
+    forming_late(symbol, tf, t, ext, now, opentern_data::hub::late(symbol))
 }
 
 /// [`forming_at`], for prices that come `late` (ms).
@@ -158,7 +158,7 @@ pub(crate) fn bar_end(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i64 
 pub(crate) fn settles_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i64 {
     const PRINT: i64 = 60_000;
     let after = if ext && !tf.is_intraday() { 4 * 3_600_000 } else { 0 };
-    bar_end(symbol, tf, t, ext) + after + PRINT + late(symbol)
+    bar_end(symbol, tf, t, ext) + after + PRINT + opentern_data::hub::late(symbol)
 }
 
 /// What's left of the bar stamped `t` (ms), for the countdown. None once it's
@@ -166,12 +166,7 @@ pub(crate) fn settles_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i
 /// the countdown waits for it at 00:00 (negative here), for a bar's length
 /// at most (a pair that stopped trading long ago has none).
 pub(crate) fn countdown_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64) -> Option<i64> {
-    countdown_late(symbol, tf, t, ext, now, late(symbol))
-}
-
-/// How late the free prices of `symbol` are (ms).
-fn late(symbol: &Symbol) -> i64 {
-    i64::from(opentern_data::hub::delayed_minutes(symbol).unwrap_or(0)) * 60_000
+    countdown_late(symbol, tf, t, ext, now, opentern_data::hub::late(symbol))
 }
 
 /// [`countdown_at`], for prices that come `late` (ms).

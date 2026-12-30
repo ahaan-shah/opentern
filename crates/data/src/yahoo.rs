@@ -1206,7 +1206,7 @@ impl Provider for Yahoo {
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {
         let market = opentern_core::calendar::Market::of(sym);
         let mut last_poll = provider::now_ms();
-        let late = i64::from(crate::hub::delayed_minutes(sym).unwrap_or(0)) * 60_000;
+        let late = crate::hub::late(sym);
         let mut since = stream_from(late, tf, last_poll);
         let mut own = OwnBar::default();
         let mut forming: Option<Bar> = None;

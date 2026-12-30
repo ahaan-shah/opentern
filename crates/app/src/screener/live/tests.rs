@@ -123,6 +123,45 @@ fn coins_go_from_bar_to_bar_while_followed() {
     assert!(r.due && r.bars.as_ref().unwrap().len() == 2);
 }
 
+/// A future's prices come 10 minutes late: each is on the candle it traded
+/// in, which ends, and the next begins, that much after the clock's.
+#[test]
+fn a_late_price_stays_on_its_own_bar() {
+    let ten = ms("2026-12-17T15:00:00Z");
+    let hour = 3_600_000;
+    let bars = |t: i64| vec![bar(t - hour, 10.0, 5.0), bar(t, 11.0, 5.0)];
+    let late_row = |bars: Vec<Bar>, at: i64| {
+        let mut r = row("CME_MINI:ES1!", bars, at);
+        r.late = 600_000;
+        r
+    };
+    let mut r = late_row(bars(ten), ten + 40 * 60_000);
+    let min = |m: i64| ten + m * 60_000;
+    assert!(r.take_price(tf("1h"), 12.0, 10.0, min(61), min(61)));
+    assert_eq!((newest(&r).time, newest(&r).close), (ten, 12.0), "traded at 10:51");
+    assert!(r.take_price(tf("1h"), 12.5, 10.0, min(69), min(69)));
+    assert!(r.take_price(tf("1h"), 13.0, 10.0, min(70), min(70)));
+    let b = r.bars.clone().unwrap();
+    assert_eq!((b.len(), b[1].close, b[2].time, b[2].open), (3, 12.5, ten + hour, 13.0));
+
+    // Bars from a minute after the end lack its last ten.
+    let mut r = late_row(bars(ten), min(61));
+    assert!(!r.take_price(tf("1h"), 13.0, 10.0, min(71), min(71)));
+    assert!(r.due);
+
+    // Shut at 17:00 New York (22:00 UTC): prices come for ten minutes more,
+    // then its final bars are asked for, once. It's back at 18:10.
+    let last = ms("2026-12-17T21:00:00Z");
+    let min = |m: i64| last + m * 60_000;
+    let mut r = late_row(bars(last), min(55));
+    assert_eq!([65, 71, 125, 131].map(|m| r.trades(min(m))), [true, false, false, true]);
+    assert!(r.need(false, min(71)) > 0);
+    r.fetched_at = min(62);
+    assert!(r.need(false, min(75)) > 0, "eight minutes short");
+    r.fetched_at = min(71);
+    assert_eq!(r.need(false, min(75)), 0);
+}
+
 #[test]
 fn a_split_waits_for_new_bars() {
     let mut r = stock();

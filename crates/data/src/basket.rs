@@ -35,17 +35,27 @@ pub struct Leg {
 }
 
 /// The bar a price at `now` makes of a symbol's newest one: moved, or the
-/// next one started. `None` when it changes nothing.
-fn with_price(m: Market, tz: &jiff::tz::TimeZone, tf: Timeframe, newest: Bar, price: f64, now: i64) -> Option<Bar> {
-    if !(price.is_finite() && price > 0.0) || calendar::auction(m, now) {
+/// next one started. `None` when it changes nothing. Prices that come `late`
+/// (ms) are on the bar they traded in.
+fn with_price(
+    m: Market,
+    tz: &jiff::tz::TimeZone,
+    tf: Timeframe,
+    newest: Bar,
+    price: f64,
+    now: i64,
+    late: i64,
+) -> Option<Bar> {
+    let at = now - late;
+    if !(price.is_finite() && price > 0.0) || calendar::auction(m, at) {
         return None;
     }
     let time = match tf.unit {
-        Unit::Day if tf.count == 1 => calendar::bar_day(m, newest.time, now),
+        Unit::Day if tf.count == 1 => calendar::bar_day(m, newest.time, at),
         // (After the close an intraday bar keeps the last trade in it.)
-        _ if tf.is_intraday() && calendar::state(m, now) != State::Open => return None,
+        _ if tf.is_intraday() && calendar::state(m, at) != State::Open => return None,
         _ => BarBuilder::new(tf, tz.clone(), Some(newest))
-            .bucket(now)
+            .bucket(at)
             .max(newest.time),
     };
     if time > newest.time {
@@ -132,7 +142,8 @@ pub fn follow(
                 };
                 let indian = matches!(l.symbol.exchange(), "NSE" | "BSE");
                 let Some((price, _)) = s.quote(indian) else { continue };
-                let Some(b) = l.bar.and_then(|b| with_price(x.market, &x.tz, tf, b, price, now)) else {
+                let late = crate::hub::late(&l.symbol);
+                let Some(b) = l.bar.and_then(|b| with_price(x.market, &x.tz, tf, b, price, now, late)) else {
                     continue;
                 };
                 l.bar = Some(b);
@@ -193,7 +204,7 @@ mod tests {
         let hour = Timeframe::parse("1h").unwrap();
         let day = Timeframe::parse("1D").unwrap();
         // Friday 18 December 2026: 09:30 to 16:00 is 14:30 to 21:00 UTC.
-        let at = |tf, b, p, t: &str| with_price(Market::Us, &ny, tf, bar(ms(b)), p, ms(t));
+        let at = |tf, b, p, t: &str| with_price(Market::Us, &ny, tf, bar(ms(b)), p, ms(t), 0);
         let b = at(hour, "2026-12-18T15:30:00Z", 13.0, "2026-12-18T16:10:00Z").unwrap();
         assert_eq!(
             (b.time, b.open, b.high, b.close),
@@ -212,5 +223,40 @@ mod tests {
         assert!(at(day, fri, 13.0, "2026-12-21T14:20:00Z").is_none(), "the auction's");
         let b = at(day, fri, 13.0, "2026-12-21T14:31:00Z").unwrap();
         assert_eq!(b.time, ms("2026-12-21T00:00:00Z"));
+    }
+
+    /// A future's price is 10 minutes old: it's on the candle it traded in,
+    /// not on the one the clock is in.
+    #[test]
+    fn a_late_price_stays_on_its_own_bar() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        let es = Market::of(&Symbol::bare("CME_MINI:ES1!"));
+        let after = |tf: &str, newest: &str, now: &str| {
+            let newest = Bar {
+                time: ms(newest),
+                open: 10.0,
+                high: 12.0,
+                low: 9.0,
+                close: 11.0,
+                quote_volume: None,
+                volume: 5.0,
+            };
+            let tf = Timeframe::parse(tf).unwrap();
+            with_price(es, &ny, tf, newest, 13.0, ms(now), 600_000).map(|b| b.time)
+        };
+        // Friday 18 December 2026, shut from 17:00 New York (22:00 UTC).
+        let (nine, ten) = ("2026-12-18T14:00:00Z", "2026-12-18T15:00:00Z");
+        assert_eq!(after("1h", nine, "2026-12-18T15:09:00Z"), Some(ms(nine)));
+        assert_eq!(after("1h", nine, "2026-12-18T15:10:00Z"), Some(ms(ten)));
+        // The last ones come after the close, and none later.
+        let last = "2026-12-18T21:00:00Z";
+        assert_eq!(after("1h", last, "2026-12-18T22:09:00Z"), Some(ms(last)));
+        assert_eq!(after("1h", last, "2026-12-18T22:10:00Z"), None);
+        // Monday's day starts on Sunday at 18:00, its first price at 18:10.
+        let fri = "2026-12-18T00:00:00Z";
+        assert_eq!(after("1D", fri, "2026-12-20T23:09:00Z"), None);
+        let mon = ms("2026-12-21T00:00:00Z");
+        assert_eq!(after("1D", fri, "2026-12-20T23:10:00Z"), Some(mon));
     }
 }
