@@ -622,7 +622,7 @@ struct StopGuard {
     held: bool,
     /// The last press came too early to count.
     early: bool,
-    /// Stop was just clicked.
+    /// Stop was just clicked, with messages queued.
     stopped: bool,
 }
 
@@ -4163,7 +4163,10 @@ impl App {
                                 send = true;
                             } else if busy {
                                 stop = true;
-                                self.claude.stop_guard.stopped = true;
+                                // (With nothing to put back there's nothing
+                                // to send twice.)
+                                let queued = self.claude.chat().is_some_and(|c| !c.queued.is_empty());
+                                self.claude.stop_guard.stopped = queued;
                             }
                         }
                         // Model and effort.
@@ -7552,6 +7555,8 @@ for line in sys.stdin:
         let box_id = egui::Id::new("claude-input");
         let frames = |d: &mut Driver, n: usize| (0..n).for_each(|_| d.frame(vec![]));
         let said = |d: &Driver| d.app.claude.chat().map_or(0, |c| d.app.claude.said_in(c.id));
+        // (The turn may have ended already: the agent can answer at once.)
+        let stopped = |d: &Driver| d.app.claude.chat().is_some_and(|c| c.stopping || !c.busy);
         // Works on one message, with another queued.
         let start = |d: &mut Driver| {
             for text in ["Work", "Then this"] {
@@ -7565,7 +7570,7 @@ for line in sys.stdin:
         start(&mut d);
         let at = d.app.claude.footer[2].center();
         d.click(at);
-        assert!(d.app.claude.chat().unwrap().stopping, "stopped");
+        assert!(stopped(&d), "stopped");
         assert_eq!(d.app.claude.input, "Then this", "back in the box");
         assert_eq!(said(&d), 1);
         d.ctx.memory_mut(|m| m.request_focus(box_id));
@@ -7597,7 +7602,7 @@ for line in sys.stdin:
         d.app.claude_send();
         frames(&mut d, 60);
         d.click(at);
-        assert!(d.app.claude.chat().unwrap().stopping && d.app.claude.input.is_empty());
+        assert!(stopped(&d) && d.app.claude.input.is_empty());
         d.app.claude.input = "Then this".into();
         d.click(at);
         assert!(d.app.claude.input.is_empty(), "sent");
