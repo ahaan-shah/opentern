@@ -111,6 +111,8 @@ pub(crate) struct Edit {
     was: String,
     /// Begun by typing over it: arrows go on to the next cell.
     typed: bool,
+    /// Lined up at the right, as the cell was.
+    right: bool,
 }
 
 /// What the keys or the pointer want done.
@@ -199,6 +201,10 @@ impl Grid {
         }
         let was = cells.cell(line, column).into_owned();
         self.sel = Sel::cell(line, column);
+        let right = match was.is_empty() || (cells.header() && line == 0) {
+            true => cells.right_heading(column),
+            false => cells.right(column, &was),
+        };
         let text = if typed { String::new() } else { was.clone() };
         let end = CCursor::new(text.chars().count());
         self.edit = Some(Edit {
@@ -207,6 +213,7 @@ impl Grid {
             text,
             was,
             typed,
+            right,
         });
         self.reveal = true;
         cursor(ctx, id, Some(end));
@@ -591,6 +598,9 @@ impl Grid {
         }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("grid"));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
+        // Cells go to the edge, under the bars: what scrolls into view is all
+        // in view.
+        child.spacing_mut().scroll.floating_allocated_width = 0.0;
         let mut area = egui::ScrollArea::both()
             .id_salt(id)
             .auto_shrink([false; 2])
@@ -1132,14 +1142,25 @@ impl Grid {
             );
             return;
         };
-        // As wide as it takes, then as high.
+        // As wide as it takes, then as high. It grows away from the text,
+        // which stays where the cell had it.
         let heading = cells.header() && e.line == 0;
         let font = if heading { theme::semibold(12.5) } else { font };
         let natural = ui.fonts_mut(|f| f.layout_no_wrap(e.text.clone(), font.clone(), c.text).size().x);
         let inner = 2.0 * PAD;
-        let widest = (rect.right() - 6.0 - body.left()).min(460.0).max(40.0);
-        let wide = (natural + inner + 6.0).clamp(cell.width().min(widest), widest);
-        let x = cell.left().min(rect.right() - 6.0 - wide).max(body.left() - 1.0);
+        let need = natural + inner + 2.0;
+        let edge = rect.right() - 1.0;
+        let end = cell.right().min(edge);
+        let room = match e.right {
+            true => end - body.left(),
+            false => edge - cell.left().max(body.left()),
+        };
+        // (Too near the view's edge to read: it moves in.)
+        let all = (edge - body.left()).max(40.0);
+        let widest = room.min(cell.width().max(460.0)).max(need.min(120.0)).min(all);
+        let wide = need.clamp(cell.width().min(widest), widest);
+        let x = if e.right { end - wide } else { cell.left() };
+        let x = x.min(edge - wide).max(body.left());
         let wrapped = ui.fonts_mut(|f| f.layout(e.text.clone(), font.clone(), c.text, wide - inner).size().y);
         let row = ui.fonts_mut(|f| f.row_height(&font));
         let tall = (wrapped + cell.height() - row).max(cell.height());
@@ -1169,7 +1190,13 @@ impl Grid {
                 ui.add(
                     egui::TextEdit::multiline(&mut e.text)
                         .id(id)
-                        .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(PAD as i8 - 1, above)))
+                        .frame(egui::Frame::NONE.inner_margin(egui::Margin {
+                            left: PAD as i8 - 1,
+                            right: PAD as i8 - 2,
+                            top: above,
+                            bottom: above,
+                        }))
+                        .horizontal_align(if e.right { Align::RIGHT } else { Align::LEFT })
                         .font(font)
                         .text_color(c.text)
                         .desired_width(inside.width())

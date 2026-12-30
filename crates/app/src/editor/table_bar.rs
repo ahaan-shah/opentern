@@ -44,8 +44,9 @@ fn icon(tool: Tool) -> &'static str {
         Tool::ColumnsLeft => ph::COLUMNS_PLUS_LEFT,
         Tool::ColumnsRight => ph::COLUMNS_PLUS_RIGHT,
         Tool::DeleteRows | Tool::DeleteColumns => ph::TRASH,
-        Tool::SortUp => ph::SORT_ASCENDING,
-        Tool::SortDown => ph::SORT_DESCENDING,
+        // (Phosphor names them by their lines; the arrow is what one sees.)
+        Tool::SortUp => ph::SORT_DESCENDING,
+        Tool::SortDown => ph::SORT_ASCENDING,
         Tool::ClearFilters => ph::FUNNEL_X,
         Tool::Header => ph::TABLE,
         Tool::Cut => ph::SCISSORS,
@@ -72,6 +73,15 @@ fn name(tool: Tool) -> &'static str {
         Tool::Copy => tr("Copy"),
         Tool::Paste => tr("Paste"),
         Tool::Clear => tr("Clear cells"),
+    }
+}
+
+/// Its tooltip: more than its name where that could be plainer.
+fn tip_of(tool: Tool) -> &'static str {
+    match tool {
+        Tool::SortUp => tr("Smallest first, A to Z"),
+        Tool::SortDown => tr("Largest first, Z to A"),
+        _ => name(tool),
     }
 }
 
@@ -299,9 +309,9 @@ impl App {
         let tools = |ui: &mut Ui, tools: &[Tool], words: bool, used: &mut Option<Tool>| {
             for x in tools {
                 let free = can(*x);
-                let tip = tip::keys(name(*x), &key(*x));
+                let tip = tip::keys(tip_of(*x), &key(*x));
                 let said = if words { text(*x) } else { "" };
-                let tip = if said == name(*x) && key(*x).is_empty() {
+                let tip = if said == tip_of(*x) && key(*x).is_empty() {
                     String::new()
                 } else {
                     tip

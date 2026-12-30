@@ -193,6 +193,59 @@ fn an_input_method_writes_in_cells() {
     assert_eq!(text(&d), PEOPLE.replace("Ann", "日本"));
 }
 
+/// A cell's text stays put when it's typed in, and the box grows away from it.
+#[test]
+fn a_cell_being_typed_in_keeps_its_place() {
+    let long = "Watch the gap at 298, then the 50-day average";
+    let csv = format!("name,price,note\nAnn,312.55,{long}\nBob,7,x\n");
+    let mut d = table("table-place", &csv);
+    let place = |d: &mut Driver, s: &str| {
+        let all = d.all_texts();
+        all.iter()
+            .rev()
+            .find(|x| x.0 == s)
+            .map(|x| x.1)
+            .unwrap_or_else(|| panic!("{s}"))
+    };
+    for (column, s) in [(0, "Ann"), (1, "312.55"), (2, long)] {
+        click(&mut d, 1, column);
+        let was = place(&mut d, s);
+        key(&mut d, K::F2);
+        assert!(doc(&d).table.typing());
+        let now = place(&mut d, s);
+        assert!((now.min - was.min).length() < 1.0, "{s}: {was:?} to {now:?}");
+        // More of it: a number's end stays, words' start does.
+        typed(&mut d, "00");
+        let more = place(&mut d, &format!("{s}00"));
+        match column {
+            1 => assert!((more.right() - was.right()).abs() < 1.0, "{was:?} to {more:?}"),
+            _ => assert!((more.left() - was.left()).abs() < 1.0, "{was:?} to {more:?}"),
+        }
+        key(&mut d, K::Escape);
+        assert!((place(&mut d, s).min - was.min).length() < 1.0);
+    }
+}
+
+/// The arrow keys bring all of a column into view.
+#[test]
+fn arrows_show_whole_columns() {
+    let head: Vec<String> = (0..30).map(|i| format!("column number {i}")).collect();
+    let mut d = table("table-arrows", &format!("{}\n{}\n", head.join(","), "word,".repeat(29)));
+    click(&mut d, 1, 0);
+    for k in 1..30 {
+        key(&mut d, K::ArrowRight);
+        frames(&mut d, 2);
+        let g = &doc(&d).table.grid;
+        let (body, r) = (g.body.unwrap(), g.heading(k));
+        assert!(
+            r.left() >= body.left() - 0.5 && r.right() <= body.right() + 0.5,
+            "{k}: {r:?} in {body:?}"
+        );
+        let name = d.inked().into_iter().find(|x| x.0 == head[k]).expect("its heading");
+        assert!(name.2.contains_rect(name.1.intersect(name.2)) && name.1.right() <= name.2.right() + 0.5);
+    }
+}
+
 #[test]
 fn moving_and_selecting_by_keys() {
     let mut d = table("table-move", "h,k\n1,a\n2,b\n,c\n4,\n5,e\n");
@@ -647,6 +700,40 @@ fn nothing_is_lost_or_written_over() {
     assert_eq!(d.app.panics, 0);
 }
 
+/// The agent writes the file that's open as a table.
+#[test]
+fn the_agent_never_writes_over_a_cell() {
+    let mut d = table("table-agent", PEOPLE);
+    let path = d.app.scripts_dir().join("t.csv");
+    let theirs = PEOPLE.replace("bob", "Bea");
+    let write = |d: &mut Driver, id: &str, s: &str| {
+        d.app.typing_call(0, id, "Bash", &serde_json::json!({"command": "…"}));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&path, s).unwrap();
+        d.app.typing_answer(0, id, false);
+    };
+    // With nothing of the user's in it, it's shown and then a table again.
+    click(&mut d, 3, 2);
+    write(&mut d, "one", &theirs);
+    frames(&mut d, 2);
+    d.frame(vec![Event::Text("z".into()), event(K::Enter, Modifiers::NONE)]);
+    frames(&mut d, 300);
+    assert!(d.app.typing.now.is_none() && d.app.table_doc().is_some());
+    assert_eq!(text(&d), theirs, "nothing typed meanwhile went in");
+    d.app.modal = None;
+    // In the middle of a cell: it's kept, and saving asks first.
+    click(&mut d, 1, 0);
+    typed(&mut d, "mine");
+    write(&mut d, "two", PEOPLE);
+    frames(&mut d, 300);
+    assert_eq!(on_disk(&d), PEOPLE.as_bytes());
+    keys(&mut d, K::S, Modifiers::COMMAND);
+    assert_eq!(on_disk(&d), PEOPLE.as_bytes(), "asked before it's replaced");
+    assert_eq!(text(&d), theirs.replace("Ann", "mine"));
+    assert!(doc(&d).dirty());
+    assert_eq!(d.app.panics, 0);
+}
+
 /// Opened and saved, a file is what it was.
 #[test]
 fn a_file_saved_unchanged_is_the_same() {
@@ -673,6 +760,21 @@ fn a_file_saved_unchanged_is_the_same() {
         undo(&mut d);
         d.app.save_script();
         assert_eq!(on_disk(&d), *b, "{i}, undone");
+    }
+}
+
+/// The stills show what they're named for.
+#[test]
+fn the_stills_open() {
+    for what in ["table", "table:folded", "table:select", "table:edit", "table:filter"] {
+        let mut d = Driver::new(&format!("still-{}", what.replace(':', "-")));
+        d.app.open_still(what);
+        frames(&mut d, 60);
+        let t = &doc(&d).table;
+        assert_eq!(t.typing(), what == "table:edit", "{what}");
+        assert_eq!(t.card.is_some(), what == "table:filter", "{what}");
+        assert_eq!(t.grid.sel.single(), what != "table:select", "{what}");
+        assert_eq!(find(&mut d, "Header row").is_none(), what == "table:folded", "{what}");
     }
 }
 
