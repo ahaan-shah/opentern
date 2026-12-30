@@ -2407,23 +2407,31 @@ impl Chart {
         }
     }
 
+    /// The view on its place once other bars took `old`'s: as far from the
+    /// newest one as it was while that's in view (someone may have just
+    /// scrolled there: issue #181), else with the same bar at the right edge.
+    /// (Counted in the bars shown: a Renko chart gets fewer or more bricks
+    /// than bars.) The newest bars at the usual margin when there were none.
+    fn keep_place(&mut self, old: &[Bar]) {
+        let Some(newest) = old.len().checked_sub(1) else {
+            self.view.right = self.latest_right();
+            return;
+        };
+        if self.view.right >= newest as f64 {
+            self.view.right += self.last_index() - newest as f64;
+            return;
+        }
+        let edge = old[self.view.right.max(0.0) as usize].time;
+        let at = |bars: &[Bar]| bars.partition_point(|b| b.time < edge) as f64;
+        self.view.right += at(&self.bars) - at(old);
+    }
+
     fn replace_bars(&mut self, bars: Vec<Bar>, complete: bool) {
         let was_empty = self.bars.is_empty();
-        let following = self.following();
         self.raw = bars;
         self.rebuild_due = false;
         let shown = self.display();
         let old = std::mem::replace(&mut self.bars, shown);
-        // Older history arrived at the front: the bar at the right edge
-        // stays there. (Counted in the bars shown: a Renko chart gets fewer
-        // or more bricks than bars.)
-        let shift = match old.get((self.view.right.max(0.0) as usize).min(old.len().saturating_sub(1))) {
-            Some(edge) => {
-                let at = |bars: &[Bar]| bars.partition_point(|b| b.time < edge.time) as f64;
-                at(&self.bars) - at(&old)
-            }
-            None => 0.0,
-        };
         self.complete = complete;
         self.asked_more = false;
         self.sessions = self.day_starts(&self.bars);
@@ -2444,10 +2452,8 @@ impl Chart {
                 (Some(t), Some(step)) => crate::multi::index_at(&self.bars, step, t),
                 _ => self.latest_right(),
             };
-        } else if was_empty || following {
-            self.view.right = self.latest_right();
         } else {
-            self.view.right += shift;
+            self.keep_place(&old);
         }
     }
 
@@ -2646,7 +2652,6 @@ impl Chart {
     /// was (a brick still forming), the studies only step over the new end.
     fn rebuild_with(&mut self, tick: bool) {
         self.rebuild_due = false;
-        let following = self.following();
         let shown = self.display();
         let old = std::mem::replace(&mut self.bars, shown);
         self.sessions = self.day_starts(&self.bars);
@@ -2657,9 +2662,7 @@ impl Chart {
             self.recompute_all();
         }
         self.data_version += 1;
-        if following {
-            self.view.right = self.latest_right();
-        }
+        self.keep_place(&old);
     }
 
     /// Rebuilds when the chart type's transform changed (after a style edit).
@@ -3034,6 +3037,8 @@ impl Chart {
     }
 }
 
+#[cfg(test)]
+mod move_tests;
 #[cfg(test)]
 mod scale_tests;
 #[cfg(test)]

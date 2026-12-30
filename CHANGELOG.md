@@ -71,6 +71,7 @@
 - **`risk_free_rate` in a Pine strategy** is used for Sharpe and Sortino. It was ignored, and 2% used instead.
 - **Security update for notifications on Linux** (RUSTSEC-2026-0724): another program on the same computer could stop Opentern's desktop notifications until it was restarted.
 - **Futures show as trading on every interval** (issue #179). In the evening, ES on 5m and 1D had no countdown and a price that stood still, as if the market were shut, while 15m went on. The new day's candle also had the date of the day before, or a Sunday's.
+- **The first move after switching the interval stays** (issue #181). Dragged to the right, the chart was pulled back as the rest of the candles came in.
 
 ## 0.4.1 (2026-12-26)
 

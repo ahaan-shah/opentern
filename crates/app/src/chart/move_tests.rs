@@ -1,0 +1,133 @@
+//! Moves made by hand stay, whatever bars come in after them (issue #181).
+
+use super::{Chart, style::SeriesKind};
+use crate::drive::Driver;
+use egui::{Key, Modifiers};
+use opentern_core::{Bar, Timeframe};
+use opentern_data::{Event, Status};
+
+/// How far the right edge is past the newest bar.
+fn ahead(c: &Chart) -> f64 {
+    c.view.right - c.last_index()
+}
+
+/// The source's bars again, `more` newer ones after them.
+fn bars_again(c: &mut Chart, more: usize) {
+    let mut bars = c.raw.clone();
+    let last = *bars.last().unwrap();
+    let step = c.tf.millis().unwrap();
+    bars.extend((1..=more as i64).map(|k| Bar {
+        time: last.time + k * step,
+        ..last
+    }));
+    c.apply(Event::Bars {
+        chart: c.id,
+        bars,
+        complete: true,
+    });
+}
+
+fn settle(d: &mut Driver) {
+    for _ in 0..30 {
+        d.frame(vec![]);
+    }
+}
+
+/// Switches to `tf`, its bars in.
+fn go(d: &mut Driver, tf: &str) {
+    let tf = Timeframe::parse(tf).unwrap();
+    d.app.set_interval(tf);
+    d.wait(|a| a.chart.tf == tf && a.chart.bars.len() > 100 && a.chart.status == Status::Live);
+    let c = &d.app.chart;
+    assert_eq!(c.view.right, c.latest_right(), "opens at the newest bar");
+}
+
+/// After a switch the cached bars show first and the source's follow: a first
+/// move into the space on the right was taken back by those.
+#[test]
+fn the_first_move_after_a_switch_stays() {
+    let mut d = Driver::new("first-move");
+    type Move = (&'static str, fn(&mut Driver));
+    let moves: [Move; 5] = [
+        ("dragged left", |d| d.drag(d.at(0.7, 0.4), d.at(0.4, 0.4))),
+        ("dragged right", |d| d.drag(d.at(0.4, 0.4), d.at(0.7, 0.4))),
+        ("wheel", |d| d.scroll(d.at(0.5, 0.4), 10.0)),
+        ("right key", |d| d.key(Key::ArrowRight, Modifiers::NONE)),
+        ("left key", |d| d.key(Key::ArrowLeft, Modifiers::NONE)),
+    ];
+    for (k, (name, by_hand)) in moves.into_iter().enumerate() {
+        go(&mut d, ["1h", "4h"][k % 2]);
+        let usual = d.app.chart.view.right;
+        by_hand(&mut d);
+        settle(&mut d);
+        let (edge, w) = (ahead(&d.app.chart), d.app.chart.view.bar_w);
+        assert_ne!(d.app.chart.view.right, usual, "{name} moved it");
+        bars_again(&mut d.app.chart, 0);
+        d.frame(vec![]);
+        assert_eq!((ahead(&d.app.chart), d.app.chart.view.bar_w), (edge, w), "{name}");
+        if d.app.chart.following() {
+            // It follows from there.
+            bars_again(&mut d.app.chart, 3);
+            d.frame(vec![]);
+            assert!((ahead(&d.app.chart) - edge).abs() < 1e-6, "{name}, new bars");
+        }
+    }
+    assert_eq!(d.app.panics, 0);
+}
+
+/// The same for older bars, another chart type and dividends.
+#[test]
+fn the_space_on_the_right_stays() {
+    let mut d = Driver::new("space-stays");
+    d.wait(|a| a.chart.bars.len() > 100 && a.chart.status == Status::Live);
+    d.drag(d.at(0.7, 0.4), d.at(0.4, 0.4));
+    let c = &mut d.app.chart;
+    let edge = ahead(c);
+    assert!(edge > c.latest_right() - c.last_index() + 5.0, "{edge}");
+    let same = |c: &Chart, what: &str| assert!((ahead(c) - edge).abs() < 1e-3, "{what}: {} {edge}", ahead(c));
+    let mut older = c.raw.clone();
+    let (first, step) = (older[0], c.tf.millis().unwrap());
+    older.splice(
+        0..0,
+        (1..=40).rev().map(|k| Bar {
+            time: first.time - k * step,
+            ..first
+        }),
+    );
+    c.apply(Event::Bars {
+        chart: c.id,
+        bars: older,
+        complete: true,
+    });
+    same(c, "older bars");
+    for kind in [SeriesKind::HeikinAshi, SeriesKind::Renko, SeriesKind::Candles] {
+        c.style.kind = kind;
+        c.style_changed();
+        same(c, "another type");
+    }
+    c.set_adj(true);
+    same(c, "ADJ");
+    c.set_adj(false);
+}
+
+/// Scrolled back, another chart type shows the same days; it kept the count
+/// of bars, which are other days in bricks.
+#[test]
+fn another_chart_type_shows_the_same_days() {
+    let mut d = Driver::new("type-same-days");
+    d.wait(|a| a.chart.bars.len() > 300 && a.chart.status == Status::Live);
+    let c = &mut d.app.chart;
+    c.view.right = c.last_index() - 150.0;
+    let edge = |c: &Chart| c.bars[c.view.right as usize].time;
+    let (was, right) = (edge(c), c.view.right);
+    for kind in [SeriesKind::Renko, SeriesKind::LineBreak, SeriesKind::HeikinAshi] {
+        c.style.kind = kind;
+        c.style_changed();
+        // The first brick or line from then on.
+        let first = c.bars.iter().map(|b| b.time).find(|t| *t >= was).unwrap();
+        assert_eq!(edge(c), first, "{kind:?}");
+        c.style.kind = SeriesKind::Candles;
+        c.style_changed();
+        c.view.right = right;
+    }
+}

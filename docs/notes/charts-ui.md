@@ -264,6 +264,11 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   lightweight-charts (`PriceScale::startScroll`/`scrollTo` return early when
   auto): with it on, a drag only scrolls through time. A vertical twitch used
   to end autoscale, so zooming afterwards squashed the candles.
+- **New bars never move a chart someone moved** (issue #181): whatever replaces the bars
+  (the source's after the cached ones, older ones, ADJ, another chart type) ends in
+  `Chart::keep_place`, which keeps the distance from the newest bar, or the bar at the
+  right edge when scrolled back. `latest_right()` is for opening and the buttons that ask
+  for it.
 - The price pane's legend ends in a faint caret button (`legend_toggle`) that
   folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
   in `ChartState`); the symbol's row stays. Lower panes don't fold.
