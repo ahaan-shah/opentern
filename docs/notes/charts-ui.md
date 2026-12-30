@@ -180,6 +180,8 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   handle moves the anchor, the tail both. A text just placed takes the keyboard
   (`DrawUi::write`). `drawbar::text_box`
   is the field: Shift+Enter a new line, Enter done, it scrolls past `TEXT_BOX_MOST`.
+  Its id comes from the drawing's (issue #183): one egui counts changes when something
+  is put around the field or before it, and the keyboard and cursor go with the old id.
   Stills: `text:wrap`, `text:wrap:text`.
 - **A scale set by hand outlives an interval change** (issue #158): `reset_series` marks
   it `PaneScale::kept`, and the first frame with bars settles it (`settle`): the price

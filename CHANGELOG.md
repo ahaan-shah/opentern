@@ -72,6 +72,7 @@
 - **Security update for notifications on Linux** (RUSTSEC-2026-0724): another program on the same computer could stop Opentern's desktop notifications until it was restarted.
 - **Futures show as trading on every interval** (issue #179). In the evening, ES on 5m and 1D had no countdown and a price that stood still, as if the market were shut, while 15m went on. The new day's candle also had the date of the day before, or a Sunday's.
 - **The first move after switching the interval stays** (issue #181). Dragged to the right, the chart was pulled back as the rest of the candles came in.
+- **A callout keeps the keyboard while you type** (issue #183), on any number of lines. It let go at the sixth line, and on the way back to the fifth.
 
 ## 0.4.1 (2026-12-26)
 

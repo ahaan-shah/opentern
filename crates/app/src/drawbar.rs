@@ -153,7 +153,7 @@ impl App {
                                 width_and_line(ui, &t, &mut edit.style, BTN);
                             }
                             if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown | Tool::Callout) {
-                                let field = text_box(ui, &mut edit.text, 180.0);
+                                let field = text_box(ui, ("bar", id), &mut edit.text, 180.0);
                                 // Just placed: typed straight away. Asked for
                                 // until it has it (the bar's first frame only
                                 // measures it).
@@ -711,8 +711,11 @@ pub(crate) fn text_size(ui: &mut egui::Ui, font: &mut u8) {
 const TEXT_BOX_MOST: f32 = 122.0;
 
 /// The box a drawing's text is typed in: Shift+Enter starts a new line
-/// (Enter is done), and it grows with its lines, up to six.
-fn text_box(ui: &mut egui::Ui, text: &mut String, width: f32) -> egui::Response {
+/// (Enter is done), and it grows with its lines, up to six. `of`: where it is
+/// and the drawing's id. The field's own id comes from that alone: one counted
+/// from what's around it changed as it started to scroll, and the keyboard
+/// went with it (issue #183).
+fn text_box(ui: &mut egui::Ui, of: (&str, u64), text: &mut String, width: f32) -> egui::Response {
     use egui::{Key, KeyboardShortcut, Modifiers};
     // (Long lines wrap in the box too: about 24 letters in the narrow one.)
     let fits = (width / 7.5).max(1.0) as usize;
@@ -721,6 +724,7 @@ fn text_box(ui: &mut egui::Ui, text: &mut String, width: f32) -> egui::Response 
     let mut add = |ui: &mut egui::Ui| {
         ui.add(
             w::area(text)
+                .id(egui::Id::new(("drawing-text-field", of)))
                 .hint_text(tr("Text"))
                 .desired_rows(1)
                 .desired_width(width)
@@ -768,7 +772,7 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
                 .shadow(ui.visuals().popup_shadow)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(4.0, 8.0);
-                    let field = text_box(ui, &mut d.text, 236.0);
+                    let field = text_box(ui, ("panel", d.id), &mut d.text, 236.0);
                     if ui.memory(|m| m.focused().is_none()) && d.text.is_empty() {
                         field.request_focus();
                     }

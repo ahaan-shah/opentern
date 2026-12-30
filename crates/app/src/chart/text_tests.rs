@@ -293,3 +293,88 @@ fn exits_show_what_they_would_bring() {
         .for_each(|l| assert_eq!(l.text(1.0), l.label));
     assert_eq!(d.app.panics, 0);
 }
+
+fn focused(d: &Driver) -> bool {
+    d.ctx.memory(|m| m.focused().is_some())
+}
+
+/// One line more and one less, over and over: a price comes in between.
+fn lines_and_back(d: &mut Driver, name: &str) {
+    typed(d, "A");
+    for n in 2..=9 {
+        d.key(Key::Enter, Modifiers::SHIFT);
+        typed(d, "A");
+        let mut bar = *d.app.chart.raw.last().unwrap();
+        bar.close *= 1.001;
+        let chart = d.app.chart.id;
+        d.app.chart.apply(opentern_data::Event::Tick { chart, bar });
+        d.frame(vec![]);
+        assert_eq!(last(d).text, vec!["A"; n].join("\n"), "{name}, {n} lines");
+        assert!(focused(d), "{name}, {n} lines");
+    }
+    for n in (2..=8).rev() {
+        d.key(Key::Backspace, Modifiers::NONE);
+        d.key(Key::Backspace, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(last(d).text, vec!["A"; n].join("\n"), "{name}, back to {n}");
+    }
+}
+
+/// Issue #183: a callout lost the keyboard at its sixth line, and going back
+/// to the fifth, where its box starts to scroll. Every tool with text, in the
+/// bar and in the Text panel.
+#[test]
+fn typing_keeps_the_keyboard_on_any_number_of_lines() {
+    let mut d = Driver::new("lines-focus");
+    d.wait(|a| a.chart.bars.len() > 100);
+    let tools = [
+        Tool::Callout,
+        Tool::Text,
+        Tool::ArrowUp,
+        Tool::ArrowDown,
+        Tool::TrendLine,
+        Tool::Rectangle,
+    ];
+    for (k, tool) in tools.into_iter().enumerate() {
+        let name = format!("{tool:?}");
+        d.pick(tool);
+        let y = 0.35 + 0.05 * k as f32;
+        for p in 0..tool.points() {
+            d.click(d.at(0.3 + 0.2 * p as f32, y + 0.1 * p as f32));
+        }
+        d.pick(Tool::Cross);
+        let id = last(&d).id;
+        assert_eq!(last(&d).tool, tool);
+        d.app.chart_ui.draw.select(Some(id));
+        d.frame(vec![]);
+        d.frame(vec![]);
+        if tool.carries_text() {
+            let open = d.text_rect(ph::TEXT_T).expect("the Text button").center();
+            d.click(open);
+            d.frame(vec![]);
+        } else if !focused(&d) {
+            // (An arrow's box, or one let go of by picking the cursor.)
+            let boxes = d.text_rects(tr("Text"));
+            let top = boxes.into_iter().min_by(|a, b| a.top().total_cmp(&b.top()));
+            d.click(top.expect("the text's box").center());
+        }
+        assert!(focused(&d), "{name} is typed in");
+        lines_and_back(&mut d, &name);
+        // Several lines pasted at once, and long ones that wrap.
+        d.frame(vec![Event::Paste("\none\ntwo\nthree\nfour\nfive\nsix".into())]);
+        d.frame(vec![]);
+        typed(&mut d, "!");
+        assert!(last(&d).text.ends_with("six!"), "{name}: {}", last(&d).text);
+        d.key(Key::A, Modifiers::COMMAND);
+        typed(&mut d, &"word ".repeat(40));
+        assert_eq!(last(&d).text, "word ".repeat(40), "{name}, wrapped");
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(!focused(&d), "{name}: Enter is done with it");
+        assert_eq!(d.app.chart.drawings.len(), k + 1, "nothing was deleted");
+        assert!(d.app.modal.is_none());
+        d.app.chart_ui.draw.select(None);
+        d.frame(vec![]);
+    }
+    assert_eq!(d.app.panics, 0);
+}
