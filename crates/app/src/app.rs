@@ -2461,10 +2461,10 @@ impl App {
                     {
                         pick = Some(Pick::Reset);
                     }
-                    if let Some(text) = price_text.clone() {
-                        if w::menu_item(ui, &t, Some(ph::COPY), &copy, "", false).clicked() {
-                            pick = Some(Pick::Copy(text));
-                        }
+                    if let Some(text) = price_text.clone()
+                        && w::menu_item(ui, &t, Some(ph::COPY), &copy, "", false).clicked()
+                    {
+                        pick = Some(Pick::Copy(text));
                     }
                     if paste
                         && w::menu_row(
@@ -2480,10 +2480,10 @@ impl App {
                     {
                         pick = Some(Pick::Paste);
                     }
-                    if let Some(p) = price {
-                        if w::menu_item(ui, &t, Some(ph::ALARM), &alert, &alert_key, false).clicked() {
-                            pick = Some(Pick::Alert(p));
-                        }
+                    if let Some(p) = price
+                        && w::menu_item(ui, &t, Some(ph::ALARM), &alert, &alert_key, false).clicked()
+                    {
+                        pick = Some(Pick::Alert(p));
                     }
                     w::menu_rule(ui, &t);
                     if w::menu_row(

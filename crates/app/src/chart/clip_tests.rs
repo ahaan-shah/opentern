@@ -243,7 +243,7 @@ fn every_tool_lands_in_view_on_another_symbol() {
         let mut pts: Vec<(f32, f32)> = (0..n)
             .map(|k| {
                 let k = k as f32;
-                (0.3 + 0.05 * k, if k as usize % 2 == 0 { 0.55 } else { 0.4 })
+                (0.3 + 0.05 * k, if (k as usize).is_multiple_of(2) { 0.55 } else { 0.4 })
             })
             .collect();
         match tool {

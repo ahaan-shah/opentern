@@ -1548,7 +1548,7 @@ mod tests {
         const DAY: i64 = 86_400_000;
         let m = Market::of(s);
         let day = bartime::local_day_in(m, now);
-        let windows = (day - 7..=day + 1).flat_map(|d| {
+        let mut windows = (day - 7..=day + 1).flat_map(|d| {
             match m {
                 Market::Crypto => vec![(d * DAY, (d + 1) * DAY)],
                 _ => opentern_core::calendar::windows_on(m, bartime::date_of(d)),
@@ -1557,7 +1557,7 @@ mod tests {
             .map(move |w| (d, w))
         });
         let seen = now - late;
-        let (d, (open, close)) = windows.filter(|(_, w)| w.0 <= seen).last().unwrap();
+        let (d, (open, close)) = windows.rfind(|(_, w)| w.0 <= seen).unwrap();
         let date = bartime::date_of(d);
         match tf.unit {
             Unit::Day => d * DAY,

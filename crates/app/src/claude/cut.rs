@@ -314,8 +314,8 @@ mod tests {
                 let said = d.text_rect("I'll start with the weekly chart and mark each high and low. The first one");
                 let said = said.expect("its reply");
                 let near = Rect::from_x_y_ranges(said.left() - 2.0..=first.left(), first.y_range());
-                let square = d.filled_rects().into_iter().map(|(r, _)| r);
-                let square = square.filter(|r| near.contains_rect(*r)).last().expect("its square");
+                let mut square = d.filled_rects().into_iter().map(|(r, _)| r);
+                let square = square.rfind(|r| near.contains_rect(*r)).expect("its square");
                 assert!((square.left() - said.left()).abs() <= 0.5, "{square:?} {said:?}");
                 // In the middle of the capital I.
                 let word = d

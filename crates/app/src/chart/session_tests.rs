@@ -274,7 +274,7 @@ fn chart_settings_has_the_name_and_the_colours() {
             all.iter()
                 .filter(|x| x.0 == s && x.2.contains_rect(x.1))
                 .map(|x| x.1)
-                .last()
+                .next_back()
         };
         if let (Some(label), Some(theme)) = (find(tr("Overnight")), find(tr("Theme"))) {
             row = Some((label, theme));
