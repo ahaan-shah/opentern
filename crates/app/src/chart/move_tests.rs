@@ -75,7 +75,8 @@ fn the_first_move_after_a_switch_stays() {
     assert_eq!(d.app.panics, 0);
 }
 
-/// The same for older bars, another chart type and dividends.
+/// The same for older bars, another chart type and dividends, and a workspace
+/// comes back to where it was.
 #[test]
 fn the_space_on_the_right_stays() {
     let mut d = Driver::new("space-stays");
@@ -108,6 +109,20 @@ fn the_space_on_the_right_stays() {
     c.set_adj(true);
     same(c, "ADJ");
     c.set_adj(false);
+    let view = c.saved_view().expect("a view");
+    let bars = c.raw.clone();
+    c.bars.clear();
+    c.raw.clear();
+    c.pending_view = Some(view);
+    c.apply(Event::Bars {
+        chart: c.id,
+        bars,
+        complete: true,
+    });
+    same(c, "back in the workspace");
+    // At the usual margin nothing more is saved.
+    c.view.right = c.latest_right();
+    assert_eq!(c.saved_view().map(|v| (v.right_time, v.ahead)), Some((None, None)));
 }
 
 /// Scrolled back, another chart type shows the same days; it kept the count
@@ -130,4 +145,26 @@ fn another_chart_type_shows_the_same_days() {
         c.style_changed();
         c.view.right = right;
     }
+}
+
+/// Months come back scrolled where they were: they came back at the newest.
+#[test]
+fn a_monthly_chart_keeps_its_place() {
+    let mut d = Driver::new("months-place");
+    d.app.set_interval(Timeframe::parse("1M").unwrap());
+    d.wait(|a| a.chart.tf.label() == "1M" && a.chart.bars.len() > 40 && a.chart.status == Status::Live);
+    let c = &mut d.app.chart;
+    c.view.right = c.last_index() - 20.5;
+    let right = c.view.right;
+    let view = c.saved_view().expect("a view");
+    let bars = c.raw.clone();
+    c.bars.clear();
+    c.raw.clear();
+    c.pending_view = Some(view);
+    c.apply(Event::Bars {
+        chart: c.id,
+        bars,
+        complete: true,
+    });
+    assert!((c.view.right - right).abs() < 1e-3, "{} {right}", c.view.right);
 }

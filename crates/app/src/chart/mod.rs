@@ -741,6 +741,10 @@ pub struct SavedView {
     pub bar_w: f32,
     #[serde(default)]
     pub right_time: Option<i64>,
+    /// Following it from somewhere else than the usual margin: how many bars
+    /// past it the right edge is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ahead: Option<f64>,
 }
 
 impl ChartState {
@@ -1056,13 +1060,23 @@ impl Chart {
         Some(SavedView {
             bar_w: self.view.bar_w,
             right_time,
+            // (Rounded: it's the same as new bars come in.)
+            ahead: (self.following() && (self.view.right - self.latest_right()).abs() > 1e-3)
+                .then(|| ((self.view.right - self.last_index()) * 1000.0).round() / 1000.0),
         })
+    }
+
+    /// A bar's length in ms, a month's about (only what lies past the bars'
+    /// ends is counted by it).
+    fn step(&self) -> i64 {
+        let months = 30 * 86_400_000 * i64::from(self.tf.count.max(1));
+        self.tf.millis().unwrap_or(months)
     }
 
     /// The time at a fractional bar index (past the ends by the interval).
     fn time_at(&self, i: f64) -> Option<i64> {
         let n = self.bars.len();
-        let step = self.tf.millis()? as f64;
+        let step = self.step() as f64;
         let last = (n - 1) as f64;
         Some(if i <= 0.0 {
             self.bars[0].time + (i * step) as i64
@@ -2448,8 +2462,9 @@ impl Chart {
             // Back as it was left: its zoom, and the same time at the right
             // edge (or the newest bar, if it was following).
             self.view.bar_w = v.bar_w.clamp(0.4, self.max_bar_w());
-            self.view.right = match (v.right_time, self.tf.millis()) {
-                (Some(t), Some(step)) => crate::multi::index_at(&self.bars, step, t),
+            self.view.right = match (v.right_time, v.ahead) {
+                (Some(t), _) => crate::multi::index_at(&self.bars, self.step(), t),
+                (None, Some(ahead)) if ahead.is_finite() => self.last_index() + ahead.max(0.0),
                 _ => self.latest_right(),
             };
         } else {

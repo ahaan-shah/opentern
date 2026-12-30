@@ -334,8 +334,8 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   snapshot, Settings) sat at the row's right until Dec 2026; they're back at
   the top bar's right (the maintainer's call, so the row is a title bar with
   only tabs and the window's buttons). `TOP_H` went 44 → 36. Charts keep their
-  scroll and zoom: `ChartState::view` (`SavedView { bar_w, right_time }`, none time
-  = following) goes into `Chart::pending_view` and is put back on the first bars
+  scroll and zoom: `ChartState::view` (`SavedView { bar_w, right_time, ahead }`, none time
+  = following, `ahead` bars past the newest one when not at the usual margin) goes into `Chart::pending_view` and is put back on the first bars
   (`replace_bars`); a symbol or interval change drops it. A blank chart shows only a "Pick a
   symbol" button (`Action::PickSymbol`; no legend, watermark, scale numbers or
   "Loading…"). Charts in other workspaces follow workspace 1's main chart's `ChartStyle`
