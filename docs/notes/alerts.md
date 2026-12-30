@@ -14,7 +14,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (deduped by bar time and message). Fired → log, a notification (its card pops up; `notes.rs`), and a
   delivery thread: desktop notification (`notify-rust`; Windows: `tauri-winrt-notification`
   directly, for its dismissed event), the sound (`sound.rs`), webhook (JSON or text
-  body; logs only the host), Telegram (bot token in the OS keychain via `keyring`,
+  body; logs only the host), Telegram (bot token in the OS keychain,
   service `opentern`; chat id in settings `telegram_chat_id`; the message is
   `telegram_text`, in Telegram's HTML: a dot (green up, red down, orange either), a
   headline saying what happened, a blank line, then label: value rows

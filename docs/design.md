@@ -391,7 +391,7 @@ scripts, included **only when the script's licence allows it**.
 ## 10. Dependencies (expected)
 eframe/egui 0.36 (glow), egui-phosphor, rusqlite (bundled), jiff, serde/serde_json,
 tokio, tokio-tungstenite (rustls), reqwest or ureq (same as Magpie), crossbeam-channel,
-arc-swap, rayon, keyring, notify, notify-rust, arrow (IPC), parquet/polars (optional),
+arc-swap, rayon, keyring (macOS, Windows), secret-service (Linux), notify, notify-rust, arrow (IPC), parquet/polars (optional),
 mlua (luau feature), rquickjs, tree-sitter, logos (Pine lexer), thiserror, sha2/zip (the
 updater). TA crates **wickra** and **mantis-ta** are only consulted or benchmarked. Built-in
 indicators are hand-written so they share the series runtime.

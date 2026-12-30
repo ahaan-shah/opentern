@@ -150,7 +150,7 @@ their own from the first launch. Nothing about the maintainer may be baked in.
   get its key.
 - **All user state** lives in the OS data dir (`directories` crate:
   `~/.local/share/opentern`, `%APPDATA%\opentern`, `~/Library/Application
-  Support/opentern`). API keys are stored only in the OS keychain (`keyring`). There are
+  Support/opentern`). API keys are stored only in the OS keychain (`core/src/secrets.rs`). There are
   no hardcoded paths. Settings → Export and import moves the workspace to another
   machine, as one file or directly over the local network.
 - **No telemetry.** The only outbound traffic is the update check (GitHub releases, can be
@@ -235,7 +235,8 @@ Key decisions:
   watchlists, layouts, drawings, scripts, alerts, paper accounts and the bar cache
   (`bars(symbol_id, tf, ts) WITHOUT ROWID`). Ticks are kept in memory only, with an
   optional Parquet export. Only base timeframes are stored, and higher ones are resampled.
-- **Secrets** (API keys) go in the OS keychain via the `keyring` crate, never in SQLite.
+- **Secrets** (API keys) go in the OS keychain (`core/src/secrets.rs`; `docs/notes/transfer-security.md` → Keychain),
+  never in SQLite. It can be slow or locked: the app reaches it only through `app/src/keychain.rs`.
 - **Crash shield:** each frame runs in `catch_unwind` with `panic = "unwind"`. Script
   hosts are isolated too: Python runs in a separate process, and Luau and JS run with
   instruction and memory limits. A bad script must never take the app down.

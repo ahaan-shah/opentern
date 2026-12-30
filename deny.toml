@@ -27,11 +27,6 @@ ignore = [
     # builds on stable, so it isn't in the app. Drop this once spake2 moves to
     # curve25519-dalek >= 5.1 (the maintainer's call, 30 Nov 2026).
     { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend only built on nightly; Opentern builds on stable" },
-    # zbus 4.4.0 (through keyring's secret-service, Linux only): a program
-    # already running on the same computer can cut Opentern off from the
-    # keychain until it's restarted. It can't read a key. Drop this once
-    # keyring's Linux store uses zbus >= 6.9 (the maintainer's call, Dec 2026).
-    { id = "RUSTSEC-2026-0724", reason = "a local program can only cut Opentern off from the keychain until a restart; keyring has no fixed version yet" },
 ]
 
 [licenses]

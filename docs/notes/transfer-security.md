@@ -90,15 +90,27 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   caught: bound every allocation and recursion a script or reply controls.
 - **cargo-deny** (`deny.toml`, CI job `deny`): crates.io only, an allow-list
   of licences, yanked crates fail. Known and accepted: rustix's xattr and
-  tokio's `AsyncFd` "unsound" notices (no fix yet; neither is called), and
-  zvariant 4 and zbus_names 3 unmaintained (via keyring). Ignored (both `deny.toml` and
+  tokio's `AsyncFd` "unsound" notices (no fix yet; neither is called). Ignored (both `deny.toml` and
   `.cargo/audit.toml`, 30 Nov 2026): RUSTSEC-2026-0620, curve25519-dalek 4's
   AVX-512 backend (via spake2), compiled only on nightly; we build on stable.
   Drop it when spake2 moves to curve25519-dalek 5.1+.
-  The second (28 Dec 2026): RUSTSEC-2026-0724 in zbus 4.4, which keyring 3 brings in on
-  Linux. A program already on the computer can cut Opentern off from the keychain until a
-  restart; it can't read a key. Notifications use the fixed zbus 6.9. Remove it once keyring's
-  Linux store uses zbus 6.9 or later.
+- **Keychain** (`core/src/secrets.rs`; 30 Dec 2026, RUSTSEC-2026-0724, -0740 and -0741 in the
+  zbus 4 that keyring 3 brings in on Linux). macOS and Windows keep keyring 3's own stores
+  (`secrets/native.rs`), which wrote every key so far. Linux uses `secret-service` 6 on zbus 6
+  directly (`secrets/secret_service.rs`), not keyring 4: that brings zbus 5 along, has no time
+  limits, refuses duplicates, and its errors carry the service's own words.
+  - **Entries stay as keyring wrote them** (`service`, `username`, `target` = `default`,
+    `application` = `rust-keyring`), so older versions find them too. Don't change these.
+  - Of duplicates the newest counts; the others go only once the new value reads back. An item
+    is changed or deleted only when it's unlocked and its own attributes are ours.
+  - Locked, missing, silent and broken are errors, never "no key" for a save or a removal.
+    An answer gets 25 s, a whole call 240 s (time to type a password).
+  - D-Bus error texts can hold the secret: only our own sentences leave the module.
+  - The session is always encrypted (DH); never `EncryptionType::Plain`. No fallback store.
+  - **Never on the UI thread:** the app goes through `app/src/keychain.rs` (`with_keychain`,
+    `look_for_keys`, `save_keys`), which finishes in `run_logic`.
+  - Tests use a stand-in service on a D-Bus of their own; with `OPENTERN_HEADLESS` set there is
+    no keychain. macOS' and Windows' tests run only on CI (`CI` set), under a made-up name.
 - **macOS notifications** go through `mac-notification-sys` directly: `notify-rust` 4.18 and later
   send when the handle is dropped and lose the error, which an alert's row shows.
 - **Permissions:** Windows Firewall and macOS Local Network ask once. `NetHelp` offers the way

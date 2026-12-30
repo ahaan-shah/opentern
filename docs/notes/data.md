@@ -294,7 +294,8 @@ a pair with fewer.
   which answered (`binance::get`; depth and hotlists use it too). Connects time
   out after 8 s (`provider::agent`, `provider::websocket`). Jio also resets
   some handshakes to `api.kraken.com` (SNI); not worked around.
-- Secrets: `opentern_core::secrets` (keyring, service `opentern`); Settings → Data
+- Secrets: `opentern_core::secrets` (the OS keychain, service `opentern`; never on the UI thread:
+  `transfer-security.md` → Keychain); Settings → Data
   providers (☰ menu) saves keys there and non-secret options (`alpaca_sip`,
   `oanda_account`, `oanda_live`, `ibkr_url`) in settings; keys load on a background
   thread at start.
