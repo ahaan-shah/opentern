@@ -330,9 +330,19 @@ impl Store {
 
     /// A free-form setting the app owns (current layout, active watchlist).
     pub fn value(&self, key: &str) -> Option<String> {
-        self.conn
+        self.read_value(key).ok().flatten()
+    }
+
+    /// [`Store::value`], for one whose absence mustn't be guessed at.
+    pub fn read_value(&self, key: &str) -> Result<Option<String>> {
+        match self
+            .conn
             .query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0))
-            .ok()
+        {
+            Ok(v) => Ok(Some(v)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
     }
 
     pub fn set_value(&mut self, key: &str, value: &str) -> Result<()> {
@@ -539,6 +549,17 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A setting that can't be read isn't one that was never set.
+    #[test]
+    fn a_failed_read_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::open(dir.path()).unwrap();
+        assert!(matches!(s.read_value("proxy"), Ok(None)));
+        s.conn.execute("ALTER TABLE settings RENAME TO gone", []).unwrap();
+        assert!(s.read_value("proxy").is_err());
+        assert_eq!(s.value("proxy"), None);
+    }
 
     #[test]
     fn templates_defaults_favorites_and_layout_persist() {

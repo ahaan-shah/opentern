@@ -11,7 +11,13 @@ use std::time::{Duration, Instant};
 /// Where secrets are. The app has one, the system's keychain; a stand-in
 /// exists in tests only.
 pub(crate) trait Store: Send + Sync {
-    fn get(&self, key: &str) -> Option<String>;
+    /// The secret; an error when the keychain can't say.
+    fn read(&self, key: &str) -> Result<Option<String>, String>;
+    /// `read` without asking for an unlock password.
+    fn peek(&self, key: &str) -> Result<Option<String>, String>;
+    fn get(&self, key: &str) -> Option<String> {
+        self.read(key).ok().flatten()
+    }
     fn has(&self, key: &str) -> Option<bool>;
     fn set(&self, key: &str, value: &str) -> Result<(), String>;
     /// It never waits (headless runs have no keychain).
@@ -23,8 +29,11 @@ pub(crate) trait Store: Send + Sync {
 pub(crate) struct System;
 
 impl Store for System {
-    fn get(&self, key: &str) -> Option<String> {
-        secrets::get(key)
+    fn read(&self, key: &str) -> Result<Option<String>, String> {
+        secrets::read(key)
+    }
+    fn peek(&self, key: &str) -> Result<Option<String>, String> {
+        secrets::peek(key)
     }
     fn has(&self, key: &str) -> Option<bool> {
         secrets::has(key)
@@ -285,9 +294,12 @@ pub(crate) mod tests {
     }
 
     impl Store for StandIn {
-        fn get(&self, key: &str) -> Option<String> {
+        fn read(&self, key: &str) -> Result<Option<String>, String> {
             self.wait();
-            self.saved(key)
+            Ok(self.saved(key))
+        }
+        fn peek(&self, key: &str) -> Result<Option<String>, String> {
+            self.read(key)
         }
         fn has(&self, key: &str) -> Option<bool> {
             self.wait();

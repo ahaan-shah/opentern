@@ -25,13 +25,24 @@ mod store;
 
 /// A stored secret, if there is one (and the keychain is reachable).
 pub fn get(key: &str) -> Option<String> {
+    read(key).ok().flatten()
+}
+
+/// [`get`], telling "there's none" from "the keychain can't say".
+pub fn read(key: &str) -> Result<Option<String>, String> {
     if off() {
-        return None;
+        return Err(MISSING.into());
     }
-    store::get(crate::app_name(), key)
-        .ok()
-        .flatten()
-        .filter(|s| !s.is_empty())
+    Ok(store::get(crate::app_name(), key)?.filter(|s| !s.is_empty()))
+}
+
+/// [`read`] without ever asking for an unlock password, to try now and then.
+/// macOS can't promise that, so there it's always an error.
+pub fn peek(key: &str) -> Result<Option<String>, String> {
+    if off() {
+        return Err(MISSING.into());
+    }
+    Ok(store::peek(crate::app_name(), key)?.filter(|s| !s.is_empty()))
 }
 
 /// Whether a secret is stored; `None` when the keychain can't say. On Linux

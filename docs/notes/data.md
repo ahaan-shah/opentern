@@ -1011,7 +1011,11 @@ requests, no account here to try):
 - HTTP: every agent starts from `net::agent_builder()` (it also overrides ureq's
   own env proxy, which had no fallback); long-lived sources hold
   `provider::Shared`, which derefs to the agent for the current route, so a
-  change applies at once. Live streams: `provider::websocket` dials through
+  change applies at once. Anything else that keeps an agent uses `net::Kept` (logos), and a
+  library that connects by itself `net::forward` (email). A proxy that can't be built or
+  read leads nowhere, never direct. Every way to start calls `dialogs::proxy::apply_saved`
+  before its hub (the app, `--daemon`); the updater's `gh` gets the relay below. Not
+  covered: what a Python script downloads itself. Live streams: `provider::websocket` dials through
   `net::dial` (CONNECT or SOCKS5 handshake, then TLS). IBKR's gateway on this
   machine, and anything on localhost, goes direct; a gateway elsewhere uses `Shared`.
 - UI: never blocks on a check (`system_now`, `answering_now` ask in the

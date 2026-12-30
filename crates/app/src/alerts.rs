@@ -44,6 +44,7 @@ pub struct EmailTo {
 pub fn send_email(e: &EmailTo, password: &str, subject: &str, body: &str) -> Result<(), String> {
     use lettre::message::header::ContentType;
     use lettre::transport::smtp::authentication::Credentials;
+    use lettre::transport::smtp::client::{Tls, TlsParameters};
     use lettre::{Message, SmtpTransport, Transport};
     let from = e
         .user
@@ -57,16 +58,28 @@ pub fn send_email(e: &EmailTo, password: &str, subject: &str, body: &str) -> Res
         .header(ContentType::TEXT_PLAIN)
         .body(body.to_string())
         .map_err(|err| err.to_string())?;
-    let builder = if e.port == 465 {
-        SmtpTransport::relay(&e.host)
+    // Encrypted or not at all, and the certificate is always the server's own.
+    let tls = TlsParameters::new(e.host.clone()).map_err(|err| msg!("Couldn't reach {}: {err}", e.host))?;
+    let tls = if e.port == 465 {
+        Tls::Wrapper(tls)
     } else {
-        SmtpTransport::starttls_relay(&e.host)
-    }
-    .map_err(|err| msg!("Couldn't reach {}: {err}", e.host))?;
-    let mailer = builder
-        .port(e.port)
+        Tls::Required(tls)
+    };
+    let limit = std::time::Duration::from_secs(20);
+    // lettre knows no proxies and always connects by itself.
+    let (host, port) = match opentern_core::net::route() {
+        opentern_core::net::Route::Direct => (e.host.clone(), e.port),
+        opentern_core::net::Route::Proxy(_) => {
+            let port = opentern_core::net::forward(&e.host, e.port, limit)
+                .map_err(|err| msg!("Couldn't reach {}: {err}", e.host))?;
+            ("127.0.0.1".to_string(), port)
+        }
+    };
+    let mailer = SmtpTransport::builder_dangerous(host)
+        .port(port)
+        .tls(tls)
         .credentials(Credentials::new(e.user.clone(), password.to_string()))
-        .timeout(Some(std::time::Duration::from_secs(20)))
+        .timeout(Some(limit))
         .build();
     mailer.send(&msg).map(|_| ()).map_err(|err| err.to_string())
 }

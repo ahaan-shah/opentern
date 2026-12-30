@@ -398,7 +398,7 @@ impl App {
         let theme = ThemeState::new(ctx, &store.settings().theme);
         // The proxy before anything connects (its password, if any, comes
         // from the keychain with the keys).
-        opentern_core::net::set_typed(store.value(crate::dialogs::proxy::PROXY).as_deref());
+        crate::dialogs::proxy::apply_saved(&store);
         let wake_ctx = ctx.clone();
         let hub = Hub::start(
             store.dir().join("cache"),

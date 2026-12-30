@@ -12,11 +12,14 @@
 //! no alert is active.
 
 use crate::alerts::Alerts;
+use crate::keychain;
 use crate::watcher::Priced;
 use opentern_core::Store;
-use opentern_data::{Event, Hub};
+use opentern_data::creds::keys::PROXY_PASSWORD;
+use opentern_data::{Credentials, Event, Hub};
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Settings: keep running in the background (default on), start at login
@@ -107,7 +110,7 @@ pub fn spawn(dir: &Path, demo: bool) {
 /// active. Returns the exit code.
 #[cfg(not(target_os = "macos"))]
 pub fn run(dir: PathBuf, demo: bool) -> i32 {
-    watch(dir, demo)
+    watch(dir, demo, Arc::new(keychain::System))
 }
 
 /// macOS tells a process about its notifications (clicked, Stop, cleared)
@@ -118,7 +121,7 @@ pub fn run(dir: PathBuf, demo: bool) -> i32 {
     use core_foundation_sys::runloop::{CFRunLoopRunInMode, kCFRunLoopDefaultMode};
     let worker = match std::thread::Builder::new()
         .name("alerts".into())
-        .spawn(move || watch(dir, demo))
+        .spawn(move || watch(dir, demo, Arc::new(keychain::System)))
     {
         Ok(w) => w,
         Err(_) => return 1,
@@ -134,7 +137,82 @@ pub fn run(dir: PathBuf, demo: bool) -> i32 {
     worker.join().unwrap_or(1)
 }
 
-fn watch(dir: PathBuf, demo: bool) -> i32 {
+/// What the keychain had.
+struct Keys {
+    /// The proxy's password, once it could be read.
+    password: Option<String>,
+    credentials: Option<Credentials>,
+}
+
+/// Never asks to unlock.
+struct Quiet<'a>(&'a dyn keychain::Store);
+
+impl keychain::Store for Quiet<'_> {
+    fn read(&self, key: &str) -> Result<Option<String>, String> {
+        self.0.peek(key)
+    }
+    fn peek(&self, key: &str) -> Result<Option<String>, String> {
+        self.0.peek(key)
+    }
+    fn has(&self, key: &str) -> Option<bool> {
+        self.0.has(key)
+    }
+    fn set(&self, key: &str, value: &str) -> Result<(), String> {
+        self.0.set(key, value)
+    }
+}
+
+/// How often a proxy password that couldn't be read is tried again.
+const AGAIN: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 30_000 });
+
+/// Reads the proxy's password (when it has a login) and the providers' keys
+/// (with their `settings`) on a thread of its own: the keychain can be slow,
+/// or wait for somebody to unlock it. At login it often is locked still, so
+/// a password it couldn't give is tried again, without asking twice.
+fn read_keys(
+    keychain: Arc<dyn keychain::Store>,
+    login: bool,
+    settings: Option<Vec<(String, Option<String>)>>,
+) -> crossbeam_channel::Receiver<Keys> {
+    let (tx, rx) = crossbeam_channel::unbounded();
+    let _ = std::thread::Builder::new().name("alert-keys".into()).spawn(move || {
+        let load = |k: &dyn keychain::Store| {
+            settings
+                .as_ref()
+                .map(|s| crate::dialogs::providers::load_credentials(k, s))
+        };
+        let mut read = if login { keychain.read(PROXY_PASSWORD) } else { Ok(None) };
+        let failed = read.is_err();
+        if failed {
+            crate::diag::note(
+                "ALERTS",
+                "Couldn't read the proxy's password from the keychain. The proxy may refuse connections until \
+                 it can be read; none go around it.",
+            );
+        }
+        let credentials = if failed {
+            load(&Quiet(&*keychain))
+        } else {
+            load(&*keychain)
+        };
+        let password = read.as_ref().ok().cloned().flatten();
+        if tx.send(Keys { password, credentials }).is_err() || !failed {
+            return;
+        }
+        while read.is_err() {
+            std::thread::sleep(AGAIN);
+            read = keychain.peek(PROXY_PASSWORD);
+        }
+        crate::diag::note("ALERTS", "The keychain answers now.");
+        let _ = tx.send(Keys {
+            password: read.ok().flatten(),
+            credentials: load(&Quiet(&*keychain)),
+        });
+    });
+    rx
+}
+
+fn watch(dir: PathBuf, demo: bool, keychain: Arc<dyn keychain::Store>) -> i32 {
     // The app is restarting to apply an import: it'll take over from here.
     if opentern_core::transfer::pending(&dir) {
         return 0;
@@ -164,6 +242,9 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
     if !background_on(&store) {
         return 0;
     }
+    // Before anything can connect. The proxy only changes in the app, and
+    // the watcher is gone while that runs: the next one reads it anew.
+    let proxy = crate::dialogs::proxy::apply_saved(&store);
     crate::i18n::set(crate::i18n::Lang::saved(&store));
     let scripts = crate::settings::Folders::load(&store)
         .scripts
@@ -173,24 +254,44 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
     if alerts.snoozed || !alerts.list.iter().any(|(a, _)| a.active) {
         return 0;
     }
+    let settings = (!demo).then(|| {
+        crate::dialogs::providers::SETTINGS
+            .iter()
+            .map(|k| (k.to_string(), store.value(k)))
+            .collect()
+    });
+    let keys = read_keys(keychain, proxy.is_some(), settings);
+    let password = |k: &Keys| {
+        if let (Some(address), Some(p)) = (&proxy, &k.password) {
+            crate::dialogs::proxy::with_password(address, p);
+        }
+    };
+    // Nothing connects until the keychain has answered, one way or the
+    // other: a proxy with a login is no use before its password, and each
+    // market's prices should come from the source it's set to.
+    let mut first = None;
+    while first.is_none() {
+        match keys.recv_timeout(Duration::from_millis(200)) {
+            Ok(k) => {
+                password(&k);
+                first = Some(k);
+            }
+            Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                if held(&dir, APP_LOCK) {
+                    return 0;
+                }
+            }
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+        }
+    }
     let (wake_tx, wake_rx) = crossbeam_channel::bounded::<()>(1);
     let hub = Hub::start(
         dir.join("cache"),
         demo,
-        std::sync::Arc::new(move || {
+        Arc::new(move || {
             let _ = wake_tx.try_send(());
         }),
     );
-    // Keys for the providers that need one (the keychain).
-    if !demo {
-        let settings: Vec<(String, Option<String>)> = crate::dialogs::providers::SETTINGS
-            .iter()
-            .map(|k| (k.to_string(), store.value(k)))
-            .collect();
-        hub.send(opentern_data::Request::Credentials(
-            crate::dialogs::providers::load_credentials(&crate::keychain::System, &settings),
-        ));
-    }
     crate::diag::crumb(format!(
         "alerts: watching {} in the background",
         alerts.list.iter().filter(|(a, _)| a.active).count()
@@ -201,6 +302,13 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
     let (lists, _) = crate::app::App::load_watchlists(&store);
     let known: Vec<opentern_core::Symbol> = lists.iter().flat_map(|w| w.symbols()).collect();
     loop {
+        // (The first time round, the keys that came before the hub.)
+        while let Some(k) = first.take().or_else(|| keys.try_recv().ok()) {
+            password(&k);
+            if let Some(c) = k.credentials {
+                hub.send(opentern_data::Request::Credentials(c));
+            }
+        }
         let _ = wake_rx.recv_timeout(Duration::from_millis(250));
         if last_app_check.elapsed() >= Duration::from_millis(200) {
             last_app_check = Instant::now();
@@ -533,7 +641,8 @@ mod tests {
         // A second window on the same workspace doesn't get it.
         assert!(take_app_lock(&dir).is_none());
         drop(lock);
-        assert!(!held(&dir, APP_LOCK));
+        // (A process another test is just starting can keep it a moment.)
+        eventually("free", || !held(&dir, APP_LOCK));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -662,6 +771,345 @@ mod tests {
         assert_eq!(saved.fired, 1);
         assert_eq!(store.value(FIRED_AWAY).as_deref(), Some("1"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // ------------------------------------------------ through the proxy
+    //
+    // The proxy is one for the whole process, and other tests set it: the
+    // watcher (and an email) runs in a process of its own here, this test
+    // binary again with one ignored test. Nothing leaves this computer:
+    // the stand-in proxy opens no connection.
+
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Mutex;
+
+    /// Set for a process of its own: the workspace it works in.
+    const ALONE: &str = "OPENTERN_TEST_ALONE";
+    const LOGIN: &str = "someone";
+    const PASSWORD: &str = "made-up-3f9a";
+
+    /// The keychain in there: locked until the file "unlocked" is, and slow.
+    struct Locked(PathBuf);
+    impl keychain::Store for Locked {
+        fn read(&self, key: &str) -> Result<Option<String>, String> {
+            if !self.0.join("unlocked").exists() {
+                return Err("The keychain wasn't unlocked.".into());
+            }
+            std::thread::sleep(Duration::from_secs(2));
+            Ok((key == PROXY_PASSWORD).then(|| PASSWORD.to_string()))
+        }
+        fn peek(&self, key: &str) -> Result<Option<String>, String> {
+            self.read(key)
+        }
+        fn has(&self, _: &str) -> Option<bool> {
+            None
+        }
+        fn set(&self, _: &str, _: &str) -> Result<(), String> {
+            Err("Not here.".into())
+        }
+    }
+
+    struct Child(std::process::Child);
+    impl Drop for Child {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    fn alone(test: &str, dir: &Path, demo: bool) -> Child {
+        let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", &format!("daemon::tests::{test}"), "--ignored", "--nocapture"])
+            .env(ALONE, dir)
+            // It really sends; the keychain is a stand-in all the same, and
+            // the real one's bus out of reach.
+            .env_remove("OPENTERN_HEADLESS")
+            .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/bus")
+            .stdin(std::process::Stdio::null());
+        if demo {
+            cmd.env("OPENTERN_DEMO", "1");
+        }
+        for k in ["ALL_PROXY", "HTTPS_PROXY", "HTTP_PROXY"] {
+            cmd.env_remove(k).env_remove(k.to_lowercase());
+        }
+        Child(cmd.spawn().unwrap())
+    }
+
+    #[test]
+    #[ignore = "run by the tests below, in a process of its own"]
+    fn a_watcher_alone() {
+        let Some(dir) = std::env::var_os(ALONE).map(PathBuf::from) else {
+            return;
+        };
+        crate::diag::init(&dir);
+        let demo = std::env::var_os("OPENTERN_DEMO").is_some();
+        assert_eq!(watch(dir.clone(), demo, Arc::new(Locked(dir))), 0);
+    }
+
+    /// Notes the head of every request, and refuses it: 407 without the
+    /// login it wants, else 403 (or, for email's port, plays the server).
+    struct Proxy {
+        port: u16,
+        seen: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl Proxy {
+        fn start(wants: Option<String>) -> Proxy {
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = l.local_addr().unwrap().port();
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let s = seen.clone();
+            std::thread::spawn(move || {
+                for mut c in l.incoming().flatten() {
+                    let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
+                    let line = |c: &mut std::net::TcpStream, end: &[u8]| {
+                        let (mut got, mut b) = (Vec::new(), [0u8; 1]);
+                        while !got.ends_with(end) && c.read(&mut b).is_ok_and(|n| n == 1) {
+                            got.push(b[0]);
+                        }
+                        String::from_utf8_lossy(&got).into_owned()
+                    };
+                    let head = line(&mut c, b"\r\n\r\n");
+                    let let_in = wants.as_ref().is_none_or(|w| head.contains(w.as_str()));
+                    let mail = head.contains(":587 ");
+                    s.lock().unwrap().push(head);
+                    let answer = match (let_in, mail) {
+                        (false, _) => "407 Proxy Authentication Required",
+                        (true, false) => "403 Forbidden",
+                        (true, true) => "200 Connection established",
+                    };
+                    let length = if answer.starts_with('2') {
+                        ""
+                    } else {
+                        "Content-Length: 0\r\n"
+                    };
+                    let _ = c.write_all(format!("HTTP/1.1 {answer}\r\n{length}\r\n").as_bytes());
+                    if let_in && mail {
+                        let _ = c.write_all(b"220 mail.example.invalid\r\n");
+                        let hello = line(&mut c, b"\r\n");
+                        let _ = c.write_all(b"250-mail.example.invalid\r\n250 STARTTLS\r\n");
+                        let next = line(&mut c, b"\r\n");
+                        s.lock().unwrap().push(format!("{hello}{next}"));
+                    }
+                }
+            });
+            Proxy { port, seen }
+        }
+
+        fn count(&self, what: &str) -> usize {
+            self.seen.lock().unwrap().iter().filter(|h| h.contains(what)).count()
+        }
+    }
+
+    /// Something outside, as far as the proxy goes: this machine by an
+    /// address that isn't among those that skip it. Counts who comes
+    /// directly. (macOS has no 127.0.0.2: nobody gets there at all.)
+    fn outside() -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+        let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let Ok(l) = TcpListener::bind("127.0.0.2:0") else {
+            return ("127.0.0.2:9".into(), count);
+        };
+        let at = l.local_addr().unwrap().to_string();
+        let n = count.clone();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let mut buf = [0u8; 1024];
+                let _ = c.read(&mut buf);
+                let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+            }
+        });
+        (at, count)
+    }
+
+    /// A workspace with one alert that always fires, to a webhook there.
+    fn firing(name: &str, webhook: &str, proxy: Option<&str>) -> PathBuf {
+        use opentern_engine::alerts::{Alert, Condition, Freq, Op};
+        let dir = std::env::temp_dir().join(format!("opentern-proxied-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = Store::open(&dir).unwrap();
+        let a = Alert {
+            symbol: "BINANCE:BTCUSDT".into(),
+            tf: "1h".into(),
+            condition: Condition::Price {
+                op: Op::GreaterThan,
+                value: 0.0,
+            },
+            freq: Freq::EveryTime,
+            sym: opentern_core::starter_watchlist().into_iter().next(),
+            webhook: format!("http://{webhook}/hook"),
+            notify: false,
+            sound: false,
+            ..Alert::default()
+        };
+        store.save_alert(0, &serde_json::to_string(&a).unwrap()).unwrap();
+        set_proxy(&mut store, proxy);
+        dir
+    }
+
+    fn set_proxy(store: &mut Store, proxy: Option<&str>) {
+        let key = crate::dialogs::proxy::PROXY;
+        store.set_value(key, proxy.unwrap_or_default()).unwrap();
+    }
+
+    fn eventually(what: &str, f: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !f() {
+            assert!(start.elapsed() < Duration::from_secs(60), "never: {what}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    const HOW: std::sync::atomic::Ordering = std::sync::atomic::Ordering::SeqCst;
+
+    /// A proxy set while the app was open: the watcher from before has
+    /// left, and the next one uses it for what it sends.
+    #[test]
+    fn the_next_watcher_uses_the_proxy_set_meanwhile() {
+        let (at, direct) = outside();
+        let dir = firing("next", &at, None);
+        let mut first = alone("a_watcher_alone", &dir, true);
+        // (So the count does see what goes direct.)
+        if !at.ends_with(":9") {
+            eventually("direct without a proxy", || direct.load(HOW) > 0);
+        }
+        let app = std::cell::RefCell::new(None);
+        eventually("the app's lock", || {
+            *app.borrow_mut() = take_app_lock(&dir);
+            app.borrow().is_some()
+        });
+        let start = Instant::now();
+        while first.0.try_wait().unwrap().is_none() {
+            assert!(start.elapsed() < Duration::from_secs(60), "it didn't hand over");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // (What it sent last may still be on its way to the count.)
+        std::thread::sleep(Duration::from_millis(300));
+        let before = direct.load(HOW);
+        for typed in ["http://127.0.0.1", "127.0.0.1"] {
+            let proxy = Proxy::start(None);
+            set_proxy(
+                &mut Store::open(&dir).unwrap(),
+                Some(&format!("{typed}:{}", proxy.port)),
+            );
+            app.borrow_mut().take();
+            eventually("the lock is free", || !held(&dir, APP_LOCK));
+            let next = alone("a_watcher_alone", &dir, true);
+            eventually("through the proxy", || proxy.count(&at) > 1);
+            assert_eq!(direct.load(HOW), before, "nothing went direct");
+            drop(next);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Prices too: the first thing it asks for already goes that way.
+    #[test]
+    fn the_watchers_prices_come_through_the_proxy() {
+        let proxy = Proxy::start(None);
+        let dir = firing(
+            "prices",
+            "127.0.0.2:9",
+            Some(&format!("http://127.0.0.1:{}", proxy.port)),
+        );
+        let watcher = alone("a_watcher_alone", &dir, false);
+        eventually("prices through the proxy", || proxy.count("binance") > 0);
+        drop(watcher);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A proxy that's down, or an address that isn't one: nothing goes
+    /// around it, and the alert says it failed.
+    #[test]
+    fn a_dead_proxy_is_never_gone_around() {
+        let (at, direct) = outside();
+        let dead = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        for (name, typed) in [
+            ("dead", format!("http://127.0.0.1:{dead}")),
+            ("dead-socks", format!("socks5://127.0.0.1:{dead}")),
+            ("no-address", "nonsense".into()),
+        ] {
+            let dir = firing(name, &at, Some(&typed));
+            let watcher = alone("a_watcher_alone", &dir, true);
+            eventually("a failed webhook", || {
+                let list = Store::open(&dir).unwrap().alerts();
+                list.iter().any(|(_, json)| json.contains("\"Webhook\""))
+            });
+            assert_eq!(direct.load(HOW), 0, "{typed}");
+            drop(watcher);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// Locked at login: the proxy refuses what comes without the password,
+    /// nothing goes around it, the log says why without the login, and it
+    /// works once the keychain is unlocked.
+    #[test]
+    fn a_proxy_password_that_cant_be_read_is_waited_for() {
+        use base64::Engine;
+        let right = base64::engine::general_purpose::STANDARD.encode(format!("{LOGIN}:{PASSWORD}"));
+        let (at, direct) = outside();
+        let proxy = Proxy::start(Some(right.clone()));
+        let typed = format!("http://{LOGIN}@127.0.0.1:{}", proxy.port);
+        let dir = firing("locked", &at, Some(&typed));
+        let watcher = alone("a_watcher_alone", &dir, true);
+        eventually("refused", || proxy.count(&at) > 1);
+        assert_eq!((direct.load(HOW), proxy.count(&right)), (0, 0));
+        let log = || std::fs::read_to_string(dir.join("opentern-diagnostics.log")).unwrap_or_default();
+        assert!(log().contains("Couldn't read the proxy's password"), "{}", log());
+        std::fs::write(dir.join("unlocked"), "").unwrap();
+        eventually("let in", || proxy.count(&right) > 1);
+        assert_eq!(direct.load(HOW), 0);
+        assert!(!log().contains(LOGIN) && !log().contains(PASSWORD), "{}", log());
+        drop(watcher);
+        // Readable from the start, if slowly: nothing is sent before it.
+        let proxy = Proxy::start(Some(right.clone()));
+        let typed = format!("http://{LOGIN}@127.0.0.1:{}", proxy.port);
+        set_proxy(&mut Store::open(&dir).unwrap(), Some(&typed));
+        let watcher = alone("a_watcher_alone", &dir, true);
+        eventually("let in at once", || proxy.count(&right) > 1);
+        assert!(proxy.seen.lock().unwrap().iter().all(|h| h.contains(&right)));
+        assert_eq!(direct.load(HOW), 0);
+        drop(watcher);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[ignore = "run by the test below, in a process of its own"]
+    fn an_email_alone() {
+        if std::env::var_os(ALONE).is_none() {
+            return;
+        }
+        let to = |host: &str, port| crate::alerts::EmailTo {
+            host: host.into(),
+            port,
+            user: "me@example.invalid".into(),
+            to: "you@example.invalid".into(),
+        };
+        let send = |e| crate::alerts::send_email(&e, PASSWORD, "Test", "Test").unwrap_err();
+        let (at, direct) = outside();
+        let port = at.rsplit_once(':').unwrap().1.parse().unwrap();
+        // A dead proxy: no email, whichever way it's encrypted.
+        let dead = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        opentern_core::net::set_typed(Some(&format!("http://127.0.0.1:{dead}")));
+        send(to("127.0.0.2", port));
+        send(to("127.0.0.2", 465));
+        assert_eq!(direct.load(HOW), 0, "went around the proxy");
+        // One that works: the server's name goes to the proxy to look up,
+        // and nothing more is said before it's encrypted.
+        let proxy = Proxy::start(None);
+        opentern_core::net::set_typed(Some(&format!("http://127.0.0.1:{}", proxy.port)));
+        let error = send(to("mail.example.invalid", 587));
+        assert!(!error.contains(PASSWORD), "{error}");
+        assert_eq!(proxy.count("CONNECT mail.example.invalid:587 "), 1);
+        eventually("STARTTLS", || proxy.count("STARTTLS") == 1);
+        assert_eq!(proxy.count("AUTH") + proxy.count(PASSWORD), 0);
+    }
+
+    #[test]
+    fn alert_emails_go_through_the_proxy() {
+        let mut child = alone("an_email_alone", Path::new("-"), true);
+        assert!(child.0.wait().unwrap().success());
     }
 
     #[cfg(target_os = "linux")]

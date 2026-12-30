@@ -68,6 +68,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Email (Oct 2026): `lettre` over SMTP with rustls (STARTTLS, or TLS on 465);
   password in the keychain (`email-smtp-password`), server/port/login/recipient
   in settings (`email_smtp_*`, `email_to`). Never tested against a real mail server.
+  lettre knows no proxies: with one, it connects to a one-use port on this machine
+  that leads through it (`net::forward`, Dec 2026), still checking the mail server's
+  own certificate. A proxy that refuses the mail port means no email, never a direct one.
 - `opentern --daemon` and off-chart alerts: done Nov 2026 (see "Background
   alerts" above).
 
@@ -145,6 +148,14 @@ no Snooze of their own.
   one for the window (`daemon::Login::App`; `opentern.desktop`, label
   `…opentern`, value "Opentern"; the dev copy's names carry `-dev`). Both
   may run at login: the daemon then sees `app.lock` and steps down.
+  **The typed proxy** (Dec 2026; the daemon used to ignore it) goes in place with the
+  app's own function (`dialogs::proxy::apply_saved`) before anything else, and the hub
+  starts only once the keychain has answered (`read_keys`, on its own thread, so the app
+  can still open meanwhile). A password it can't read: logged, the proxy is used without
+  it (it refuses, nothing goes around it; what fires then fails like any send), and it's
+  tried again every 30 s without asking to unlock. On macOS a try that can't ask
+  never succeeds: it's the first read or the next start. The proxy only changes in the app,
+  which the daemon never runs beside, so the next one reads it anew.
 - **Sound** (issue #43): `alerts::SOUND` is the name each system knows:
   "Default" on Windows (notify-rust turns an unknown name into a silent
   toast), `NSUserNotificationDefaultSoundName` on macOS,

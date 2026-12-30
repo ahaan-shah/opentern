@@ -180,14 +180,24 @@ fn unusable() -> Spec {
 /// using an environment proxy that doesn't answer). Connections to this
 /// machine skip it.
 pub fn ureq_proxy() -> Option<ureq::Proxy> {
-    let Route::Proxy(s) = route() else {
-        return None;
+    match route() {
+        // One that can't be built mustn't turn into a direct connection.
+        Route::Proxy(s) => for_ureq(&s).or_else(|| for_ureq(&unusable())),
+        Route::Direct => None,
+    }
+}
+
+fn for_ureq(s: &Spec) -> Option<ureq::Proxy> {
+    let host = if s.host.contains(':') {
+        format!("[{}]", s.host)
+    } else {
+        s.host.clone()
     };
     let mut b = ureq::Proxy::builder(match s.kind {
         Kind::Http => ureq::ProxyProtocol::Http,
         Kind::Socks5 => ureq::ProxyProtocol::Socks5h,
     })
-    .host(&s.host)
+    .host(&host)
     .port(s.port)
     .no_proxy("localhost,127.0.0.1,::1")
     .resolve_target(false);
@@ -205,6 +215,61 @@ pub fn agent_builder() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScop
 /// A plain agent with the proxy (for one-off requests).
 pub fn agent() -> ureq::Agent {
     agent_builder().build().into()
+}
+
+/// An agent kept for longer than one job: built again when the route
+/// changes, so a proxy set meanwhile isn't gone around.
+pub struct Kept {
+    build: fn() -> ureq::Agent,
+    now: Mutex<Option<(Route, ureq::Agent)>>,
+}
+
+impl Kept {
+    pub const fn new(build: fn() -> ureq::Agent) -> Kept {
+        Kept {
+            build,
+            now: Mutex::new(None),
+        }
+    }
+
+    pub fn get(&self) -> ureq::Agent {
+        let route = route();
+        let mut now = self.now.lock().unwrap_or_else(|e| e.into_inner());
+        match &*now {
+            Some((r, a)) if *r == route => a.clone(),
+            _ => {
+                let a = (self.build)();
+                *now = Some((route, a.clone()));
+                a
+            }
+        }
+    }
+}
+
+/// For a library that only connects by itself (email's): a port on this
+/// machine that leads to `host:port` the way [`dial`] goes, for the one
+/// connection made to it within `timeout`.
+pub fn forward(host: &str, port: u16, timeout: Duration) -> std::io::Result<u16> {
+    let up = dial(host, port, timeout)?;
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
+    let at = listener.local_addr()?.port();
+    listener.set_nonblocking(true)?;
+    std::thread::Builder::new()
+        .name("proxy-forward".into())
+        .spawn(move || {
+            let end = Instant::now() + timeout;
+            while Instant::now() < end {
+                if let Ok((c, _)) = listener.accept() {
+                    drop(listener);
+                    if c.set_nonblocking(false).is_ok() {
+                        let _ = crate::relay::pipe(c, up);
+                    }
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        })?;
+    Ok(at)
 }
 
 /// A TCP connection to `host:port`, through the proxy when there is one
@@ -631,9 +696,46 @@ fn from_os() -> Option<String> {
     None
 }
 
+/// Held by tests that set the typed proxy: there's one for the process.
+#[cfg(test)]
+pub(crate) static TYPING: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whatever is typed, a request never gets an agent without a proxy.
+    #[test]
+    fn a_typed_proxy_is_never_dropped() {
+        let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
+        for (typed, host) in [
+            ("http://proxy.example:8080", "proxy.example"),
+            ("socks5://[::1]:1080", "[::1]"),
+            ("socks5://me:p%40ss@10.0.0.1:1080", "10.0.0.1"),
+            // Can't be built, or read: nowhere.
+            ("http://not a host:8080", "0.0.0.0"),
+            ("https://proxy.example:443", "0.0.0.0"),
+        ] {
+            set_typed(Some(typed));
+            let p = ureq_proxy();
+            set_typed(None);
+            assert_eq!(p.expect(typed).host(), host, "{typed}");
+        }
+    }
+
+    /// An agent that's kept follows a proxy set after it was made.
+    #[test]
+    fn a_kept_agent_follows_the_proxy() {
+        static KEPT: Kept = Kept::new(agent);
+        let _typing = TYPING.lock().unwrap_or_else(|e| e.into_inner());
+        let host = || KEPT.get().config().proxy().map(|p| p.host().to_string());
+        for typed in ["one.example", "two.example"] {
+            set_typed(Some(&format!("http://{typed}:8080")));
+            let got = host();
+            set_typed(None);
+            assert_eq!(got.as_deref(), Some(typed));
+        }
+    }
     use std::net::TcpListener;
 
     #[test]

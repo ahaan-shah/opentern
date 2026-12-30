@@ -13,6 +13,29 @@ use opentern_data::creds::keys;
 /// The proxy's address, without its password (`opentern_core::net`).
 pub const PROXY: &str = "proxy";
 
+/// Puts the proxy typed in Settings in place, for the app and the background
+/// alerts alike: before anything can connect. Its address, when it has a
+/// login: the password comes from the keychain, for [`with_password`].
+/// Until then the proxy refuses; nothing goes around it.
+pub(crate) fn apply_saved(store: &opentern_core::Store) -> Option<String> {
+    match store.read_value(PROXY) {
+        Ok(address) => {
+            opentern_core::net::set_typed(address.as_deref());
+            address.filter(|a| a.contains('@'))
+        }
+        // There may be one: an address that leads nowhere, not direct.
+        Err(_) => {
+            opentern_core::net::set_typed(Some("unreadable"));
+            None
+        }
+    }
+}
+
+/// Puts in place the proxy at `address` with its password.
+pub(crate) fn with_password(address: &str, password: &str) {
+    opentern_core::net::set_typed(Some(&opentern_core::net::join_password(address, password)));
+}
+
 pub struct ProxyForm {
     /// The proxy typed (its password shows only as saved).
     proxy: String,
@@ -159,11 +182,10 @@ impl ProxyForm {
                     .set_value(PROXY, &address)
                     .map_err(|e| msg!("Couldn't save: {e}"))?;
                 app.keychain.proxies += 1;
-                let full = match &password {
-                    Some(p) => opentern_core::net::join_password(&address, p),
-                    None => address,
-                };
-                opentern_core::net::set_typed(Some(&full));
+                match &password {
+                    Some(p) => with_password(&address, p),
+                    None => opentern_core::net::set_typed(Some(&address)),
+                }
                 if keep {
                     app.send_credentials(true);
                 } else {

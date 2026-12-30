@@ -171,7 +171,7 @@ impl App {
                 if let (Some(p), Some(pass)) = (&proxy, &pass)
                     && app.keychain.proxies == proxies
                 {
-                    opentern_core::net::set_typed(Some(&opentern_core::net::join_password(p, pass)));
+                    super::proxy::with_password(p, pass);
                 }
                 if app.keychain.reads == read {
                     app.hub.send(opentern_data::Request::Credentials(c));

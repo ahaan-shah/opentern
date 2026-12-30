@@ -25,6 +25,13 @@ pub fn get(service: &str, key: &str) -> Result<Option<String>, String> {
     }
 }
 
+pub fn peek(service: &str, key: &str) -> Result<Option<String>, String> {
+    if cfg!(target_os = "macos") {
+        return Err(super::LOCKED.into());
+    }
+    get(service, key)
+}
+
 pub fn has(service: &str, key: &str) -> Result<bool, String> {
     get(service, key).map(|s| s.is_some_and(|s| !s.is_empty()))
 }

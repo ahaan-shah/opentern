@@ -32,6 +32,10 @@ pub fn get(service: &str, key: &str) -> Result<Option<String>, String> {
     Ok(Keychain::new(service).get(key)?)
 }
 
+pub fn peek(service: &str, key: &str) -> Result<Option<String>, String> {
+    Ok(Keychain::new(service).peek(key)?)
+}
+
 pub fn has(service: &str, key: &str) -> Result<bool, String> {
     Ok(Keychain::new(service).has(key)?)
 }
@@ -135,6 +139,8 @@ struct Keychain {
 enum Job {
     Has,
     Get,
+    /// Get, without asking for an unlock.
+    Peek,
     Set(String),
     Remove,
 }
@@ -163,7 +169,15 @@ impl Keychain {
     }
 
     fn get(&self, key: &str) -> Result<Option<String>> {
-        match self.run(key, Job::Get)? {
+        self.value(key, Job::Get)
+    }
+
+    fn peek(&self, key: &str) -> Result<Option<String>> {
+        self.value(key, Job::Peek)
+    }
+
+    fn value(&self, key: &str, job: Job) -> Result<Option<String>> {
+        match self.run(key, job)? {
             Done::Value(v) => Ok(v),
             _ => Err(Fail::Broken),
         }
@@ -230,7 +244,8 @@ impl Keychain {
                 }
                 Ok(Done::Found(there))
             }
-            Job::Get => self.read(ss, key).await.map(Done::Value),
+            Job::Get => self.read(ss, key, true).await.map(Done::Value),
+            Job::Peek => self.read(ss, key, false).await.map(Done::Value),
             Job::Set(value) => self.write(ss, key, &value).await.map(|()| Done::Written),
             Job::Remove => {
                 for item in self.all(ss, key).await? {
@@ -241,16 +256,21 @@ impl Keychain {
         }
     }
 
-    async fn read(&self, ss: &SecretService<'_>, key: &str) -> Result<Option<String>> {
+    async fn read(&self, ss: &SecretService<'_>, key: &str, ask: bool) -> Result<Option<String>> {
         let found = ss.search_items(self.wanted(key)).await?;
         let mut ours = self.ours(found.unlocked, key).await?;
         // Asks for an unlock only when there's nothing without it.
         if ours.is_empty() && !found.locked.is_empty() {
+            if !ask {
+                return Err(Fail::Locked);
+            }
             unlock(ss, &found.locked).await?;
             ours = self.ours(found.locked, key).await?;
         }
         match newest(ours).await?.first() {
             Some(item) => text(item).await.map(Some),
+            // (A locked wallet can hide what's in it.)
+            None if default_locked(ss).await? => Err(Fail::Locked),
             None => Ok(None),
         }
     }

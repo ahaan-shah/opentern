@@ -606,7 +606,9 @@ fn a_locked_keychain_is_never_taken_for_an_empty_one() {
     // Looking whether there's a key asks for nothing.
     let asked = s.called("Unlock");
     assert_eq!(k.has("alpaca_key"), Ok(true));
-    assert_eq!(k.get("alpaca_secret"), Ok(None), "no such key: nothing to unlock for");
+    assert_eq!(k.peek("alpaca_key"), Err(Fail::Locked));
+    // No such key: nothing to unlock for, but it could be hidden.
+    assert_eq!(k.get("alpaca_secret"), Err(Fail::Locked));
     s.with(|s| s.hides = true);
     assert_eq!(k.has("alpaca_key"), Err(Fail::Locked), "it can't say");
     s.with(|s| s.hides = false);
@@ -619,6 +621,8 @@ fn a_locked_keychain_is_never_taken_for_an_empty_one() {
         k.set("alpaca_key", "made-up-new").unwrap();
         assert_eq!(s.secrets(), ["made-up-new"]);
     }
+    assert_eq!(k.peek("alpaca_key"), Ok(Some("made-up-new".into())), "unlocked");
+    assert_eq!(k.get("alpaca_secret"), Ok(None));
     s.with(|s| (s.locked, s.hides) = (true, false));
     assert_eq!(k.get("alpaca_key"), Ok(Some("made-up-new".into())));
     s.with(|s| (s.locked, s.hides) = (true, true));

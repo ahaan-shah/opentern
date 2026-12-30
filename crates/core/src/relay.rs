@@ -238,7 +238,7 @@ fn serve(mut c: TcpStream, login: &str) -> std::io::Result<()> {
 }
 
 /// Copies both ways until either side ends, then closes both.
-fn pipe(a: TcpStream, b: TcpStream) -> std::io::Result<()> {
+pub(crate) fn pipe(a: TcpStream, b: TcpStream) -> std::io::Result<()> {
     for s in [&a, &b] {
         s.set_read_timeout(None)?;
         s.set_write_timeout(None)?;
@@ -415,6 +415,7 @@ mod tests {
 
     #[test]
     fn an_http_client_gets_through_a_socks_proxy() {
+        let _typing = net::TYPING.lock().unwrap_or_else(|e| e.into_inner());
         let (port, asked) = socks();
         net::set_typed(Some(&format!("socks5://127.0.0.1:{port}")));
         let r = Relay::start().unwrap();

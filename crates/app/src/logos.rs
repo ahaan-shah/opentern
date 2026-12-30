@@ -414,6 +414,9 @@ fn candidates(s: &Symbol, slugs: &HashSet<String>) -> Vec<String> {
     out
 }
 
+/// The workers live as long as the app; the proxy can change meanwhile.
+static AGENT: opentern_core::net::Kept = opentern_core::net::Kept::new(agent);
+
 fn agent() -> ureq::Agent {
     opentern_core::net::agent_builder()
         .timeout_global(Some(std::time::Duration::from_secs(5)))
@@ -931,15 +934,14 @@ impl Logos {
                 });
             }
             let _ = std::fs::create_dir_all(&dir);
-            let agent = agent();
             let slugs = std::sync::Arc::new(std::sync::OnceLock::new());
             let mirrors = std::sync::Arc::new(Mirrors(Default::default()));
             for _ in 0..NET_WORKERS {
                 let (out, ctx, dir, net_rx) = (self.got_tx.clone(), ctx.clone(), dir.clone(), net_rx.clone());
-                let (agent, slugs, mirrors) = (agent.clone(), slugs.clone(), mirrors.clone());
+                let (slugs, mirrors) = (slugs.clone(), mirrors.clone());
                 let _ = std::thread::Builder::new().name("logos-net".into()).spawn(move || {
                     while let Ok((key, sym)) = net_rx.recv() {
-                        let kept = match find(&sym, &agent, &mirrors, &slugs, &dir) {
+                        let kept = match find(&sym, &AGENT.get(), &mirrors, &slugs, &dir) {
                             // Offline: nothing kept, so it's tried again.
                             Some(k) if k.is_empty() => k,
                             found => {

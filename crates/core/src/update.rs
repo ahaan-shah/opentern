@@ -148,12 +148,26 @@ fn get(url: &str) -> Result<ureq::http::Response<ureq::Body>> {
 
 /// Runs the GitHub CLI with fixed arguments; its stdout on success.
 fn gh(args: &[&str]) -> Option<Vec<u8>> {
-    let out = std::process::Command::new("gh")
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .ok()?;
+    let mut cmd = std::process::Command::new("gh");
+    cmd.args(args).stdin(std::process::Stdio::null());
+    let _relay = through_typed_proxy(&mut cmd)?;
+    let out = cmd.output().ok()?;
     out.status.success().then_some(out.stdout)
+}
+
+/// A program of someone else's knows nothing of the proxy typed in Settings:
+/// hands it the relay to that (held while it runs). `None`: it can't be had,
+/// and the program mustn't run without it.
+fn through_typed_proxy(cmd: &mut std::process::Command) -> Option<Option<std::sync::Arc<crate::relay::Relay>>> {
+    if crate::net::typed().is_none() {
+        return Some(None);
+    }
+    let relay = crate::relay::shared().ok()?;
+    for k in ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"] {
+        cmd.env(k, relay.url());
+    }
+    cmd.env("NO_PROXY", "").env("no_proxy", "");
+    Some(Some(relay))
 }
 
 /// The latest release: from the API, else (rate limited) from the release
@@ -728,6 +742,26 @@ fn clean_work_dirs(dir: &Path, keep: u32) {
 
 #[cfg(test)]
 mod tests {
+    /// The GitHub CLI isn't a way around the proxy, and never sees its login.
+    #[test]
+    fn the_github_cli_gets_the_typed_proxy() {
+        let _typing = crate::net::TYPING.lock().unwrap_or_else(|e| e.into_inner());
+        let var = |cmd: &std::process::Command| {
+            cmd.get_envs()
+                .find(|(k, _)| *k == "HTTPS_PROXY")
+                .and_then(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()))
+        };
+        let mut cmd = std::process::Command::new("gh");
+        assert!(through_typed_proxy(&mut cmd).unwrap().is_none());
+        assert_eq!(var(&cmd), None);
+        crate::net::set_typed(Some("socks5://me:made-up@127.0.0.1:9"));
+        let relay = through_typed_proxy(&mut cmd);
+        crate::net::set_typed(None);
+        let relay = relay.unwrap().expect("a relay");
+        assert_eq!(var(&cmd), Some(relay.url()));
+        assert!(!relay.url().contains("made-up"));
+    }
+
     /// Issue #67: rate limited by the API, the version comes from where
     /// "latest" points, and the links follow GitHub's pattern.
     #[test]
