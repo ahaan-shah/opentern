@@ -2104,6 +2104,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
             // from the third point by the first leg's height.
             let (x0, x1) = (pts[0].x.min(pts[pts.len() - 1].x), pts[0].x.max(pts[pts.len() - 1].x));
             let (base, span) = fib_base_span(d);
+            let x1 = if d.style.extend_right { r.right() } else { x1 };
             if d.tool == FibExtension && pts.len() >= 2 {
                 let tl = Stroke::new(1.0, s.color.gamma_multiply(0.7));
                 p.extend(Shape::dashed_line(&pts, tl, 5.0, 4.0));
@@ -2442,14 +2443,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
         }
         Ellipse if pts.len() >= 2 => {
             let rect = Rect::from_two_pos(pts[0], pts[1]);
-            let c = rect.center();
-            let (rx, ry) = (rect.width() / 2.0, rect.height() / 2.0);
-            let ring: Vec<Pos2> = (0..64)
-                .map(|i| {
-                    let a = i as f32 / 64.0 * std::f32::consts::TAU;
-                    c + vec2(a.cos() * rx, a.sin() * ry)
-                })
-                .collect();
+            let ring = ellipse_ring(rect);
             p.add(Shape::convex_polygon(ring.clone(), fill, Stroke::NONE));
             p.add(Shape::Path(PathShape::closed_line(
                 ring,
@@ -3176,11 +3170,12 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Hit> {
             )
             .or_else(|| shape(&corners(rect)))
         }
-        Ellipse if pts.len() >= 2 => shape(&corners(Rect::from_two_pos(pts[0], pts[1]))),
+        Ellipse if pts.len() >= 2 => shape(&ellipse_ring(Rect::from_two_pos(pts[0], pts[1]))),
         FibRetracement | FibExtension if pts.len() >= 2 => {
             // Every level that's drawn, even those past 0 and 1.
             let (a, b) = (pts[0], pts[pts.len() - 1]);
             let (x0, x1) = (a.x.min(b.x), a.x.max(b.x));
+            let x1 = if d.style.extend_right { r.right() } else { x1 };
             let (base, span) = fib_base_span(d);
             let ys: Vec<f32> = shown_levels(d)
                 .into_iter()
@@ -3243,6 +3238,17 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Hit> {
         _ => None,
     };
     on(Part::Body, grip?)
+}
+
+/// An ellipse in `rect`, as the many-sided shape it's drawn with.
+fn ellipse_ring(rect: Rect) -> Vec<Pos2> {
+    let half = rect.size() / 2.0;
+    (0..64)
+        .map(|i| {
+            let a = i as f32 / 64.0 * std::f32::consts::TAU;
+            rect.center() + vec2(a.cos() * half.x, a.sin() * half.y)
+        })
+        .collect()
 }
 
 fn point_in_poly(p: Pos2, poly: &[Pos2]) -> bool {

@@ -394,3 +394,21 @@ fn a_drawing_stays_lit_only_while_it_would_be_taken() {
     assert_eq!(lit(&mut d, bar.center()), None, "on the bar");
     assert_eq!(d.app.panics, 0);
 }
+
+/// An ellipse isn't in the corners round it, and a Fib's levels are there
+/// as far as they're drawn.
+#[test]
+fn a_shape_is_taken_where_its_drawn() {
+    let mut d = still("pick-drawn");
+    let ellipse = put(&mut d, Tool::Ellipse, &[(0.3, 0.3), (0.7, 0.8)]);
+    let (mid, corner) = (d.at(0.45, 0.5), d.at(0.33, 0.35));
+    assert_eq!(clicked(&mut d, mid), Some(ellipse));
+    assert_eq!(clicked(&mut d, corner), None);
+    d.app.chart.drawings.clear();
+    let fib = put(&mut d, Tool::FibRetracement, &[(0.3, 0.3), (0.5, 0.8)]);
+    let far = Pos2::new(d.at(0.8, 0.0).x, d.at(0.0, 0.55).y);
+    assert_eq!(clicked(&mut d, far), None);
+    set(&mut d, fib, |x| x.style.extend_right = true);
+    assert_eq!(clicked(&mut d, far), Some(fib), "its halfway level, extended");
+    assert_eq!(d.app.panics, 0);
+}
