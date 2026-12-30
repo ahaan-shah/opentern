@@ -158,6 +158,7 @@ impl App {
                                 // until it has it (the bar's first frame only
                                 // measures it).
                                 if write && !field.has_focus() {
+                                    forget_typing(ui.ctx(), field.id);
                                     field.request_focus();
                                     ui.ctx().request_repaint();
                                 } else if write {
@@ -377,7 +378,10 @@ impl App {
             let at = Pos2::new(text_x, bar.response.rect.bottom() + 6.0);
             text_panel(ctx, &t, at, d.tool, &mut edit);
         } else {
-            ctx.data_mut(|m| m.remove_temp::<u64>(text_key));
+            ctx.data_mut(|m| {
+                m.remove_temp::<u64>(text_key);
+                m.remove_temp::<u64>(egui::Id::new(TEXT_ASKED));
+            });
         }
         if coords_open {
             ctx.data_mut(|m| m.insert_temp(coords_key, id));
@@ -577,10 +581,13 @@ const PANELS: [&str; 4] = [
     "drawing-visibility-open",
 ];
 
+/// The drawing whose open Text panel has had the keyboard.
+const TEXT_ASKED: &str = "drawing-text-asked";
+
 /// Closes every drawing panel.
 fn close_panels(ctx: &egui::Context) {
     ctx.data_mut(|m| {
-        for key in PANELS {
+        for key in PANELS.into_iter().chain([TEXT_ASKED]) {
             m.remove_temp::<u64>(egui::Id::new(key));
         }
     });
@@ -757,6 +764,15 @@ fn text_box(ui: &mut egui::Ui, of: (&str, u64), text: &mut String, width: f32) -
     field.tip(crate::tip::keys(tr("New line"), "Shift Enter"))
 }
 
+/// Undo in the field `id` starts afresh: a new drawing can have the id of one
+/// that was deleted, and undo brought that one's text back.
+fn forget_typing(ctx: &egui::Context, id: egui::Id) {
+    if let Some(mut state) = egui::TextEdit::load_state(ctx, id) {
+        state.clear_undoer();
+        state.store(ctx, id);
+    }
+}
+
 /// The Text panel under the bar for lines and boxes: the text, its colour, size
 /// and weight, italics and where it sits.
 fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &mut crate::chart::draw::Drawing) {
@@ -773,8 +789,16 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(4.0, 8.0);
                     let field = text_box(ui, ("panel", d.id), &mut d.text, 236.0);
-                    if ui.memory(|m| m.focused().is_none()) && d.text.is_empty() {
-                        field.request_focus();
+                    // An empty one is typed in straight away. Once: asked for
+                    // on every frame, Escape and Enter couldn't leave it.
+                    let asked = egui::Id::new(TEXT_ASKED);
+                    if ui.data(|m| m.get_temp::<u64>(asked)) != Some(d.id) {
+                        if field.has_focus() || !d.text.is_empty() {
+                            forget_typing(ui.ctx(), field.id);
+                            ui.data_mut(|m| m.insert_temp(asked, d.id));
+                        } else if ui.memory(|m| m.focused().is_none()) {
+                            field.request_focus();
+                        }
                     }
                     let style = &mut d.style;
                     let mut place = style.text_at(tool);

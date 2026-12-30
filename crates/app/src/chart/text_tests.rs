@@ -378,3 +378,74 @@ fn typing_keeps_the_keyboard_on_any_number_of_lines() {
     }
     assert_eq!(d.app.panics, 0);
 }
+
+/// An empty Text panel took the keyboard back on every frame: Escape and
+/// Enter couldn't leave it.
+#[test]
+fn an_empty_text_panel_can_be_left() {
+    let mut d = Driver::new("text-panel-left");
+    d.pick(Tool::TrendLine);
+    d.click(d.at(0.3, 0.3));
+    d.click(d.at(0.6, 0.6));
+    d.pick(Tool::Cross);
+    let id = last(&d).id;
+    for key in [Key::Enter, Key::Escape] {
+        d.app.chart_ui.draw.select(Some(id));
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let open = d.text_rect(ph::TEXT_T).expect("the Text button").center();
+        d.click(open);
+        d.frame(vec![]);
+        assert!(focused(&d), "typed in straight away");
+        d.key(key, Modifiers::NONE);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        assert!(!focused(&d), "{key:?} leaves it");
+        // Closed, so the next one starts afresh.
+        d.app.chart_ui.draw.select(None);
+        d.frame(vec![]);
+    }
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Undo while typing stays in that drawing's own text: it brought back the
+/// text of the one typed in before.
+#[test]
+fn undo_while_typing_keeps_to_its_own_drawing() {
+    let mut d = Driver::new("text-own-undo");
+    // (The field keeps a step once the text has stood for a second.)
+    let rest = |d: &mut Driver| {
+        for _ in 0..120 {
+            d.frame(vec![]);
+        }
+    };
+    let place = |d: &mut Driver, x: f32| {
+        d.pick(Tool::Text);
+        d.click(d.at(x, 0.5));
+    };
+    place(&mut d, 0.3);
+    typed(&mut d, "first");
+    rest(&mut d);
+    d.key(Key::Enter, Modifiers::NONE);
+    place(&mut d, 0.6);
+    for _ in 0..3 {
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert_eq!(last(&d).text, "", "another drawing's");
+    }
+    typed(&mut d, "second");
+    rest(&mut d);
+    d.key(Key::Enter, Modifiers::NONE);
+    let id = last(&d).id;
+    d.app.chart_ui.draw.select(Some(id));
+    d.app.delete_selected_drawing();
+    d.frame(vec![]);
+    // The deleted one's id is the next one's.
+    place(&mut d, 0.6);
+    assert_eq!(last(&d).id, id);
+    for _ in 0..3 {
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert_eq!(last(&d).text, "", "a deleted one's");
+    }
+    assert_eq!(d.app.chart.drawings[0].text, "first");
+    assert_eq!(d.app.panics, 0);
+}

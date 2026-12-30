@@ -76,6 +76,7 @@
 - **Scripts and strategies wait for a late candle's last prices.** Futures from free sources are 10 minutes behind, and on short intervals the newest candle counted as closed while it was still changing.
 - **Charts come back exactly where you left them** when you return to a workspace: the empty space on the right, and monthly charts you had scrolled back. Another chart type shows the same days too.
 - **Moving the chart while a date range loads** no longer jumps back to the range.
+- **Escape and Enter leave an empty Text panel**, and undo while typing no longer brings in another drawing's text.
 
 ## 0.4.1 (2026-12-26)
 
