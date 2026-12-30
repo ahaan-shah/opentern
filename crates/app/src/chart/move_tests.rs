@@ -75,6 +75,66 @@ fn the_first_move_after_a_switch_stays() {
     assert_eq!(d.app.panics, 0);
 }
 
+/// The issue's own intervals. Their whole history is in view, so the chart
+/// asks for more as soon as it's there, and the answer comes mid-drag.
+#[test]
+fn the_first_move_stays_on_months_and_years() {
+    use std::time::{Duration, Instant};
+    let mut d = Driver::new("first-move-years");
+    let w = d.at(1.0, 0.0).x - d.at(0.0, 0.0).x;
+    for (tf, count) in [("1M", 250.0), ("3M", 84.0), ("12M", 21.0)] {
+        let interval = Timeframe::parse(tf).unwrap();
+        for to in [0.55, 0.85] {
+            go(&mut d, "4h");
+            d.app.chart.view.bar_w = (w * 0.6 / count).min(20.0);
+            d.app.set_interval(interval);
+            let until = Instant::now() + Duration::from_secs(60);
+            while d.app.chart.tf != interval || d.app.chart.bars.is_empty() {
+                assert!(Instant::now() < until, "{tf}: its candles");
+                std::thread::sleep(Duration::from_millis(5));
+                d.frame(vec![]);
+            }
+            assert!(d.app.chart.asked_more, "{tf}: the chart asked for more");
+            // The source's answer to that, on its way until the drag is on.
+            let id = d.app.chart.id;
+            let mut answer = Vec::new();
+            let bars = |e: &Event| matches!(e, Event::Bars { chart, .. } if *chart == id);
+            while !answer.iter().any(bars) {
+                assert!(Instant::now() < until, "{tf}: the answer");
+                std::thread::sleep(Duration::from_millis(5));
+                answer.extend(d.app.hub.poll());
+            }
+            let opened = ahead(&d.app.chart);
+            let (from, to) = (d.at(0.7, 0.4), d.at(to, 0.4));
+            let halfway = from + (to - from) * 0.5;
+            d.move_to(from);
+            d.frame(vec![Driver::button(from, true)]);
+            for k in 1..=4 {
+                let p = from + (halfway - from) * (k as f32 / 4.0);
+                d.frame(vec![egui::Event::PointerMoved(p)]);
+            }
+            let moved = ahead(&d.app.chart);
+            assert!((moved - opened).abs() > 1.0, "{tf} moved: {opened} {moved}");
+            for e in answer.into_iter().filter(bars) {
+                d.app.chart.apply(e);
+            }
+            d.frame(vec![]);
+            let now = ahead(&d.app.chart);
+            assert!((now - moved).abs() < 1e-6, "{tf}, more came: {opened} {moved} {now}");
+            d.frame(vec![egui::Event::PointerMoved(to)]);
+            d.frame(vec![Driver::button(to, false)]);
+            let end = ahead(&d.app.chart);
+            assert!(
+                (end - opened).abs() > (moved - opened).abs() + 1.0,
+                "{tf} goes on: {moved} {end}"
+            );
+            settle(&mut d);
+            assert!((ahead(&d.app.chart) - end).abs() < 1e-6, "{tf} stays");
+        }
+    }
+    assert_eq!(d.app.panics, 0);
+}
+
 /// The same for older bars, another chart type and dividends, and a workspace
 /// comes back to where it was.
 #[test]
