@@ -97,6 +97,8 @@ impl App {
         let mut order = None;
         let write = self.chart_ui.draw.write == Some(id);
         let mut wrote = self.chart_ui.draw.write.is_some() && !write;
+        // (Drawings count from 1 on every symbol.)
+        let whose = egui::Id::new((self.chart.id, &self.chart.symbol.id));
         let bar = egui::Area::new(egui::Id::new("drawing-bar"))
             .order(egui::Order::Foreground)
             .pivot(egui::Align2::CENTER_TOP)
@@ -153,12 +155,11 @@ impl App {
                                 width_and_line(ui, &t, &mut edit.style, BTN);
                             }
                             if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown | Tool::Callout) {
-                                let field = text_box(ui, ("bar", id), &mut edit.text, 180.0);
+                                let field = text_box(ui, ("bar", whose, id), &mut edit.text, 180.0);
                                 // Just placed: typed straight away. Asked for
                                 // until it has it (the bar's first frame only
                                 // measures it).
                                 if write && !field.has_focus() {
-                                    forget_typing(ui.ctx(), field.id);
                                     field.request_focus();
                                     ui.ctx().request_repaint();
                                 } else if write {
@@ -376,7 +377,7 @@ impl App {
         if text_open {
             ctx.data_mut(|m| m.insert_temp(text_key, id));
             let at = Pos2::new(text_x, bar.response.rect.bottom() + 6.0);
-            text_panel(ctx, &t, at, d.tool, &mut edit);
+            text_panel(ctx, &t, at, d.tool, whose, &mut edit);
         } else {
             ctx.data_mut(|m| {
                 m.remove_temp::<u64>(text_key);
@@ -718,12 +719,22 @@ pub(crate) fn text_size(ui: &mut egui::Ui, font: &mut u8) {
 const TEXT_BOX_MOST: f32 = 122.0;
 
 /// The box a drawing's text is typed in: Shift+Enter starts a new line
-/// (Enter is done), and it grows with its lines, up to six. `of`: where it is
-/// and the drawing's id. The field's own id comes from that alone: one counted
-/// from what's around it changed as it started to scroll, and the keyboard
-/// went with it (issue #183).
-fn text_box(ui: &mut egui::Ui, of: (&str, u64), text: &mut String, width: f32) -> egui::Response {
+/// (Enter is done), and it grows with its lines, up to six. `of`: where it is,
+/// the chart and symbol, and the drawing's id. The field's own id comes from
+/// that alone: one counted from what's around it changed as it started to
+/// scroll, and the keyboard went with it (issue #183).
+fn text_box(ui: &mut egui::Ui, of: (&str, egui::Id, u64), text: &mut String, width: f32) -> egui::Response {
     use egui::{Key, KeyboardShortcut, Modifiers};
+    let id = egui::Id::new(("drawing-text-field", of));
+    // Undo is for what's typed while it has the keyboard, and starts afresh
+    // each time: a new drawing can have the id of one that was deleted, and
+    // undo brought that one's text back.
+    if !ui.memory(|m| m.has_focus(id))
+        && let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id)
+    {
+        state.clear_undoer();
+        state.store(ui.ctx(), id);
+    }
     // (Long lines wrap in the box too: about 24 letters in the narrow one.)
     let fits = (width / 7.5).max(1.0) as usize;
     let rows: usize = text.split('\n').map(|l| l.chars().count() / fits + 1).sum();
@@ -731,7 +742,7 @@ fn text_box(ui: &mut egui::Ui, of: (&str, u64), text: &mut String, width: f32) -
     let mut add = |ui: &mut egui::Ui| {
         ui.add(
             w::area(text)
-                .id(egui::Id::new(("drawing-text-field", of)))
+                .id(id)
                 .hint_text(tr("Text"))
                 .desired_rows(1)
                 .desired_width(width)
@@ -764,18 +775,16 @@ fn text_box(ui: &mut egui::Ui, of: (&str, u64), text: &mut String, width: f32) -
     field.tip(crate::tip::keys(tr("New line"), "Shift Enter"))
 }
 
-/// Undo in the field `id` starts afresh: a new drawing can have the id of one
-/// that was deleted, and undo brought that one's text back.
-fn forget_typing(ctx: &egui::Context, id: egui::Id) {
-    if let Some(mut state) = egui::TextEdit::load_state(ctx, id) {
-        state.clear_undoer();
-        state.store(ctx, id);
-    }
-}
-
 /// The Text panel under the bar for lines and boxes: the text, its colour, size
 /// and weight, italics and where it sits.
-fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &mut crate::chart::draw::Drawing) {
+fn text_panel(
+    ctx: &egui::Context,
+    t: &theme::Theme,
+    at: Pos2,
+    tool: Tool,
+    whose: egui::Id,
+    d: &mut crate::chart::draw::Drawing,
+) {
     egui::Area::new(egui::Id::new("drawing-text"))
         .order(egui::Order::Foreground)
         .fixed_pos(at)
@@ -788,13 +797,12 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
                 .shadow(ui.visuals().popup_shadow)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(4.0, 8.0);
-                    let field = text_box(ui, ("panel", d.id), &mut d.text, 236.0);
+                    let field = text_box(ui, ("panel", whose, d.id), &mut d.text, 236.0);
                     // An empty one is typed in straight away. Once: asked for
                     // on every frame, Escape and Enter couldn't leave it.
                     let asked = egui::Id::new(TEXT_ASKED);
                     if ui.data(|m| m.get_temp::<u64>(asked)) != Some(d.id) {
                         if field.has_focus() || !d.text.is_empty() {
-                            forget_typing(ui.ctx(), field.id);
                             ui.data_mut(|m| m.insert_temp(asked, d.id));
                         } else if ui.memory(|m| m.focused().is_none()) {
                             field.request_focus();

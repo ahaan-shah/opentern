@@ -449,3 +449,100 @@ fn undo_while_typing_keeps_to_its_own_drawing() {
     assert_eq!(d.app.chart.drawings[0].text, "first");
     assert_eq!(d.app.panics, 0);
 }
+
+/// The same between drawings that are already there: each symbol, and each
+/// chart, counts its drawings from 1.
+#[test]
+fn undo_in_a_text_never_brings_another_symbols() {
+    undo_between_drawings(false);
+}
+
+#[test]
+fn undo_in_a_text_never_brings_another_charts() {
+    undo_between_drawings(true);
+}
+
+fn undo_between_drawings(charts: bool) {
+    use crate::multi::Grid;
+    let rest = |d: &mut Driver| {
+        for _ in 0..120 {
+            d.frame(vec![]);
+        }
+    };
+    // The text's box in the bar, on the row of the tool's name.
+    let click_box = |d: &mut Driver, text: &str| {
+        let name = d.text_rect(tr("Callout")).expect("the bar").center();
+        let on_row = |r: &egui::Rect| (r.center().y - name.y).abs() < 14.0 && r.left() > name.x;
+        let at = d.text_rects(text).into_iter().find(on_row).expect("the box").center();
+        d.click(at);
+        d.frame(vec![]);
+        assert!(d.ctx.egui_wants_keyboard_input());
+    };
+    let place = |d: &mut Driver, text: &str| {
+        d.pick(Tool::Callout);
+        d.click(d.at(0.3, 0.8));
+        d.click(d.at(0.5, 0.6));
+        typed(d, text);
+        d.key(Key::Enter, Modifiers::NONE);
+        d.pick(Tool::Cross);
+        d.frame(vec![]);
+    };
+    let sym = |t: &str| {
+        let list = opentern_core::starter_watchlist();
+        list.into_iter().find(|s| s.ticker() == t).unwrap()
+    };
+    let mut d = Driver::new(if charts {
+        "text-undo-charts"
+    } else {
+        "text-undo-symbols"
+    });
+    if charts {
+        d.app.set_grid(Grid::TwoCols);
+        d.app.with_slot(1, |a| a.open_symbol(sym("ETHUSDT")));
+    }
+    let go = |d: &mut Driver, t: &str| {
+        if charts {
+            d.app.activate(usize::from(t == "ETHUSDT"));
+        } else {
+            d.app.pick_symbol(sym(t));
+        }
+        d.wait(|a| a.chart.symbol.ticker() == t && !a.chart.bars.is_empty());
+    };
+    for (t, text) in [("BTCUSDT", "bitcoin"), ("ETHUSDT", "ether")] {
+        go(&mut d, t);
+        place(&mut d, text);
+        assert_eq!((last(&d).id, last(&d).text.as_str()), (1, text));
+    }
+    let select = |d: &mut Driver| {
+        d.app.chart_ui.draw.select(Some(1));
+        d.frame(vec![]);
+        d.frame(vec![]);
+    };
+    // Typed in one that's there, long enough for undo to keep it.
+    go(&mut d, "BTCUSDT");
+    select(&mut d);
+    click_box(&mut d, "bitcoin");
+    d.key(Key::End, Modifiers::NONE);
+    rest(&mut d);
+    typed(&mut d, " up");
+    rest(&mut d);
+    assert_eq!(last(&d).text, "bitcoin up");
+    go(&mut d, "ETHUSDT");
+    select(&mut d);
+    click_box(&mut d, "ether");
+    for _ in 0..3 {
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert_eq!(last(&d).text, "ether", "two charts: {charts}");
+    }
+    // Its own typing still goes back.
+    d.key(Key::End, Modifiers::NONE);
+    rest(&mut d);
+    typed(&mut d, " too");
+    rest(&mut d);
+    assert_eq!(last(&d).text, "ether too");
+    d.key(Key::Z, Modifiers::COMMAND);
+    assert_eq!(last(&d).text, "ether");
+    go(&mut d, "BTCUSDT");
+    assert_eq!(last(&d).text, "bitcoin up");
+    assert_eq!(d.app.panics, 0);
+}
