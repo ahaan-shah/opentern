@@ -328,9 +328,6 @@ msgstr "Sobre {0}"
 msgid "Above"
 msgstr "Acima"
 
-msgid "Above|a new row"
-msgstr "Acima"
-
 msgid "Absolute"
 msgstr "Absoluto"
 
@@ -1070,9 +1067,6 @@ msgstr "Belgrado"
 msgid "Below"
 msgstr "Abaixo"
 
-msgid "Below|a new row"
-msgstr "Abaixo"
-
 msgid "Berchtold's Day"
 msgstr "Dia de Berchtold"
 
@@ -1803,8 +1797,8 @@ msgstr "Colore as horas de cada sessão atrás dos candles, em intervalos intrad
 msgid "Columns"
 msgstr "Colunas"
 
-msgid "Columns|of a table"
-msgstr "Colunas"
+msgid "Column|of a table"
+msgstr "Coluna"
 
 msgid "Coming of Age Day"
 msgstr "Dia da Maioridade"
@@ -4045,9 +4039,6 @@ msgstr "Deixou membros de {0} de fora"
 
 msgid "Left shoulder"
 msgstr "Ombro esquerdo"
-
-msgid "Left|a new column"
-msgstr "À esquerda"
 
 msgid "Length"
 msgstr "Período"
@@ -6750,9 +6741,6 @@ msgstr "Clique com o botão direito numa linha da lista e escolha Abrir em novo 
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Clique com o botão direito na régua de preço para ajustá-la aos candles, assim um indicador longe do preço não os achata mais."
 
-msgid "Right|a new column"
-msgstr "À direita"
-
 msgid "Rises and falls"
 msgstr "Altas e baixas"
 
@@ -6783,11 +6771,11 @@ msgstr "Rotação"
 msgid "Routine backups"
 msgstr "Backups periódicos"
 
+msgid "Row"
+msgstr "Linha"
+
 msgid "Row size"
 msgstr "Tamanho da linha"
-
-msgid "Rows"
-msgstr "Linhas"
 
 msgid "Ruin at drawdown"
 msgstr "Ruína no drawdown"

@@ -822,7 +822,15 @@ needs its greeting in `greeting.py` (a test says so). Stills: `whatsnew:christma
   drawing) and knows only the `Cells` trait and the `Ask`s it hands back; `table.rs` is
   the CSV behind it (tools, jobs, undo, find); `csv.rs` the bytes; `values.rs` numbers,
   dates and the clipboard's text; `filter.rs` the rules and their card; `table_bar.rs` the
-  bar. Another file kind brings its own `Cells` and answers the same `Ask`s.
+  bar; `find_row.rs` Find's row. Another file kind brings its own `Cells` and answers the
+  same `Ask`s.
+- **From the top** (the maintainer, 31 Dec 2026): tabs, tools, Find's row while it's open,
+  headings. No breadcrumbs for a CSV, as text either, so nothing moves with the switch; the
+  tab's tooltip has the path. The bar has three sizes: labels, icons, and one menu beside
+  Filter and Find.
+- **Find's row** takes `find.rs`'s state, keys and actions and only draws them differently:
+  `find_row_room` makes room under the tools, then `find_bar` hands over to `find_row`.
+  Replace is in the same row, or a second one where it doesn't fit.
 - **`Doc::text` stays the source of truth.** `csv::Index` holds only where rows start. An
   edit is a `Change` (patches, or a new row order) that `history.rs` keeps and plays back.
   `text::Text` counts its changes (`rev`), so nothing compares a big file every frame.

@@ -328,9 +328,6 @@ msgstr "О {0}"
 msgid "Above"
 msgstr "Над линией"
 
-msgid "Above|a new row"
-msgstr "Выше"
-
 msgid "Absolute"
 msgstr "Абсолютное"
 
@@ -1070,9 +1067,6 @@ msgstr "Белград"
 msgid "Below"
 msgstr "Под линией"
 
-msgid "Below|a new row"
-msgstr "Ниже"
-
 msgid "Berchtold's Day"
 msgstr "День Берхтольда"
 
@@ -1803,8 +1797,8 @@ msgstr "Закрашивает часы каждой сессии за свеч�
 msgid "Columns"
 msgstr "Столбцы"
 
-msgid "Columns|of a table"
-msgstr "Столбцы"
+msgid "Column|of a table"
+msgstr "Столбец"
 
 msgid "Coming of Age Day"
 msgstr "День совершеннолетия"
@@ -4045,9 +4039,6 @@ msgstr "Исключены участники {0}"
 
 msgid "Left shoulder"
 msgstr "Левое плечо"
-
-msgid "Left|a new column"
-msgstr "Слева"
 
 msgid "Length"
 msgstr "Длина"
@@ -6750,9 +6741,6 @@ msgstr "Нажмите правой кнопкой на строку списк�
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Щёлкните правой кнопкой по шкале цен, чтобы подогнать её под свечи: индикатор далеко от цены больше их не сжимает."
 
-msgid "Right|a new column"
-msgstr "Справа"
-
 msgid "Rises and falls"
 msgstr "Рост и падение"
 
@@ -6783,11 +6771,11 @@ msgstr "Ротация"
 msgid "Routine backups"
 msgstr "Регулярные резервные копии"
 
+msgid "Row"
+msgstr "Строка"
+
 msgid "Row size"
 msgstr "Размер строки"
-
-msgid "Rows"
-msgstr "Строки"
 
 msgid "Ruin at drawdown"
 msgstr "Разорение при просадке"

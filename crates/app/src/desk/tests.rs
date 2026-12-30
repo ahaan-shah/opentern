@@ -1411,6 +1411,7 @@ fn fits_small_tiles(lang: &str) {
 }
 
 /// (`csv`: only the Editor, with a table.)
+/// Then once more with Find and Replace open, and as text.
 fn tiles_fit(lang: &str, csv: bool) {
     let mut bad = Vec::new();
     let panels = Piece::ALL
@@ -1444,36 +1445,54 @@ fn tiles_fit(lang: &str, csv: bool) {
                 Piece::Tab(Tab::Screener) => !s.is_empty(),
                 _ => false,
             };
-            if let (true, Ok(to)) = (csv, std::env::var("TABLE_PICTURES")) {
-                d.picture(&std::path::Path::new(&to).join(format!("tile-{lang}-{w}x{h}.png")), 2.0);
-            }
-            let card = tile(&d, *p);
-            // (So does a CSV's; its bar and status don't.)
-            let cells = d.app.editor.table_area().filter(|_| csv);
-            for (s, r, clip) in d.inked() {
-                let c = clip.intersect(card);
-                // (Boxes as wide as the window are the desk's own.)
-                let here = r.width() > 0.0
-                    && r.width() < 600.0
-                    && r.left() > card.left()
-                    && c.intersects(r)
-                    && c.y_range().contains(r.center().y);
-                let cell = cells.is_some_and(|b| b.intersects(r));
-                // (The files' tabs scroll sideways too.)
-                let tab =
-                    csv && r.center().y < card.top() + 36.0 && (s == "holdings.csv" || s == crate::icons::ph::FILE_CSV);
-                if here && r.right() > c.right() + 1.5 && !table(&s) && !cell && !tab {
-                    let s: String = s.chars().take(30).collect();
-                    let by = r.right() - c.right();
-                    bad.push(format!(
-                        "{} {w}x{h}: {:?} is cut by {by:.0}",
-                        p.title(),
-                        s.escape_unicode_icons()
-                    ));
+            for finding in [false, true] {
+                if finding && !csv {
+                    break;
+                }
+                if finding {
+                    d.app.still_table("table:replace");
+                    settle(&mut d, 40);
+                }
+                if let (true, Ok(to)) = (csv, std::env::var("TABLE_PICTURES")) {
+                    let name = format!("tile-{lang}-{w}x{h}{}.png", if finding { "-find" } else { "" });
+                    d.picture(&std::path::Path::new(&to).join(name), 2.0);
+                }
+                let card = tile(&d, *p);
+                // (So does a CSV's; its bar and status don't.)
+                let cells = d.app.editor.table_area().filter(|_| csv);
+                for (s, r, clip) in d.inked() {
+                    let c = clip.intersect(card);
+                    // (Boxes as wide as the window are the desk's own.)
+                    let here = r.width() > 0.0
+                        && r.width() < 600.0
+                        && r.left() > card.left()
+                        && c.intersects(r)
+                        && c.y_range().contains(r.center().y);
+                    let cell = cells.is_some_and(|b| b.intersects(r));
+                    // (The files' tabs scroll sideways too.)
+                    let tab = csv
+                        && r.center().y < card.top() + 36.0
+                        && (s == "holdings.csv" || s == crate::icons::ph::FILE_CSV);
+                    if here && r.right() > c.right() + 1.5 && !table(&s) && !cell && !tab {
+                        let s: String = s.chars().take(30).collect();
+                        let by = r.right() - c.right();
+                        bad.push(format!(
+                            "{} {w}x{h}: {:?} is cut by {by:.0}",
+                            p.title(),
+                            s.escape_unicode_icons()
+                        ));
+                    }
+                }
+                for x in collisions(&mut d, *p) {
+                    bad.push(format!("{} {w}x{h}: {x}", p.title()));
                 }
             }
-            for x in collisions(&mut d, *p) {
-                bad.push(format!("{} {w}x{h}: {x}", p.title()));
+            if csv {
+                d.app.editor.docs[0].preview = false;
+                settle(&mut d, 10);
+                d.app.editor.docs[0].preview = true;
+                d.app.editor.find.bar = None;
+                settle(&mut d, 40);
             }
         }
     }

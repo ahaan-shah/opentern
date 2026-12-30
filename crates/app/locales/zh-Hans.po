@@ -328,9 +328,6 @@ msgstr "关于 {0}"
 msgid "Above"
 msgstr "上方"
 
-msgid "Above|a new row"
-msgstr "上方"
-
 msgid "Absolute"
 msgstr "绝对值"
 
@@ -1070,9 +1067,6 @@ msgstr "贝尔格莱德"
 msgid "Below"
 msgstr "下方"
 
-msgid "Below|a new row"
-msgstr "下方"
-
 msgid "Berchtold's Day"
 msgstr "贝希托尔德日"
 
@@ -1803,7 +1797,7 @@ msgstr "在日内周期上，用颜色标出每个时段在K线后面的时间"
 msgid "Columns"
 msgstr "柱状图"
 
-msgid "Columns|of a table"
+msgid "Column|of a table"
 msgstr "列"
 
 msgid "Coming of Age Day"
@@ -4045,9 +4039,6 @@ msgstr "已将成分移出 {0}"
 
 msgid "Left shoulder"
 msgstr "左肩"
-
-msgid "Left|a new column"
-msgstr "左侧"
 
 msgid "Length"
 msgstr "长度"
@@ -6750,9 +6741,6 @@ msgstr "右键点击自选列表中的一行，选择“在新工作区中打开
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "右键点击价格刻度使其适配K线，偏离价格的指标不再让K线变小。"
 
-msgid "Right|a new column"
-msgstr "右侧"
-
 msgid "Rises and falls"
 msgstr "涨跌"
 
@@ -6783,11 +6771,11 @@ msgstr "轮动"
 msgid "Routine backups"
 msgstr "定期备份"
 
+msgid "Row"
+msgstr "行"
+
 msgid "Row size"
 msgstr "行高"
-
-msgid "Rows"
-msgstr "行"
 
 msgid "Ruin at drawdown"
 msgstr "破产回撤"

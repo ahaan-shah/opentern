@@ -328,9 +328,6 @@ msgstr "{0}について"
 msgid "Above"
 msgstr "上"
 
-msgid "Above|a new row"
-msgstr "上"
-
 msgid "Absolute"
 msgstr "絶対値"
 
@@ -1070,9 +1067,6 @@ msgstr "ベオグラード"
 msgid "Below"
 msgstr "下"
 
-msgid "Below|a new row"
-msgstr "下"
-
 msgid "Berchtold's Day"
 msgstr "ベルヒトルトの日"
 
@@ -1803,7 +1797,7 @@ msgstr "日中足で、各セッションの時間帯をローソク足の背景
 msgid "Columns"
 msgstr "カラム"
 
-msgid "Columns|of a table"
+msgid "Column|of a table"
 msgstr "列"
 
 msgid "Coming of Age Day"
@@ -4045,9 +4039,6 @@ msgstr "{0}の構成銘柄を除外しました"
 
 msgid "Left shoulder"
 msgstr "左肩"
-
-msgid "Left|a new column"
-msgstr "左"
 
 msgid "Length"
 msgstr "期間"
@@ -6750,9 +6741,6 @@ msgstr "ウォッチリストの行を右クリックして「新しいワーク
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "価格スケールを右クリックしてローソク足に合わせると、価格から外れたインジケーターでローソク足がつぶれなくなります。"
 
-msgid "Right|a new column"
-msgstr "右"
-
 msgid "Rises and falls"
 msgstr "上昇と下落"
 
@@ -6783,11 +6771,11 @@ msgstr "ローテーション"
 msgid "Routine backups"
 msgstr "定期バックアップ"
 
+msgid "Row"
+msgstr "行"
+
 msgid "Row size"
 msgstr "行の幅"
-
-msgid "Rows"
-msgstr "行"
 
 msgid "Ruin at drawdown"
 msgstr "破産とみなすドローダウン"

@@ -2,6 +2,7 @@
 //! code's top right corner, with Pine Editor's keys (Ctrl+F, Ctrl+H, Ctrl+G,
 //! F3). The match the bar is on
 //! is simply the code's selection, so closing it leaves the cursor there.
+//! In a table's file it's a row of its own instead (`find_row.rs`).
 
 use super::{CRUMB_H, code_colors};
 use crate::app::App;
@@ -87,6 +88,10 @@ pub(crate) struct Find {
     selected: Option<(Id, (usize, usize))>,
     /// Characters of the code to bring into view.
     pub(super) reveal: Option<(usize, usize)>,
+    /// Its row, in a table's file.
+    pub(super) row: Option<row::Row>,
+    /// The bar that was open last: it's still there as it slides shut.
+    last: Option<Bar>,
 }
 
 impl Query {
@@ -174,6 +179,59 @@ impl Query {
         match re.captures_at(text, hit.bytes.start).filter(|_| self.regex) {
             Some(caps) => expand(with, &caps),
             None => with.to_string(),
+        }
+    }
+}
+
+/// What was asked of the bar this frame.
+#[derive(Default)]
+struct Did {
+    changed: bool,
+    /// To the next match, or the one before (true).
+    step: Option<bool>,
+    one: bool,
+    all: bool,
+    close: bool,
+}
+
+impl Find {
+    /// The search options, under their button. True: one was changed.
+    fn options_menu(&mut self, t: &Theme, more: &egui::Response) -> bool {
+        let mut changed = false;
+        let q = &mut self.query;
+        let menu = egui::Popup::menu(more)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                ui.set_width(220.0);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                for (on, label) in [
+                    (&mut q.case, tr("Match case")),
+                    (&mut q.word, tr("Whole word")),
+                    (&mut q.regex, tr("Regular expression")),
+                ] {
+                    let icon = if *on { ph::CHECK } else { " " };
+                    if w::menu_item(ui, t, Some(icon), label, "", *on).clicked() {
+                        *on = !*on;
+                        changed = true;
+                    }
+                }
+            });
+        self.options = menu.is_some();
+        if more.clicked() || changed {
+            // Typing stays in the field, not symbol search.
+            self.focus = Some((Field::Find, false));
+        }
+        changed
+    }
+
+    /// Where it is: "3 of 12".
+    fn count(&self, current: Option<usize>, total: usize) -> String {
+        match current {
+            _ if self.query.text.is_empty() => String::new(),
+            _ if self.bad => tr("Invalid pattern").to_string(),
+            _ if total == 0 => tr("No matches").to_string(),
+            Some(k) => trf!("{n} of {total}", n = k + 1),
+            None => trf!("{n} of {total}", n = "–"),
         }
     }
 }
@@ -594,6 +652,9 @@ impl App {
 
     /// How much of the code's top the bar covers.
     pub(super) fn find_covers(&self) -> f32 {
+        if self.editor.find.row.is_some() {
+            return 0.0;
+        }
         match self.editor.find.bar {
             Some(Bar::Find) if self.editor.find.replacing => 2.0 * ROW - LIFT + 8.0,
             Some(_) => ROW - LIFT + 8.0,
@@ -605,6 +666,9 @@ impl App {
     /// buttons, rules, padding and corners): one surface at the top right, up over the breadcrumbs' empty
     /// end, so a single row only covers the end of the code's (`area`) first line.
     pub(super) fn find_bar(&mut self, ui: &mut Ui, t: &Theme, area: Rect, id: Id) {
+        if let Some(row) = self.editor.find.row {
+            return self.find_row(ui, t, row, id);
+        }
         const BTN: f32 = 32.0;
         const RULE: f32 = 9.0;
         const GUTTER: f32 = 40.0;
@@ -756,38 +820,9 @@ impl App {
             let tip = tr("Search options");
             let more = w::tool_button(&mut at(b, "options"), t, ph::SLIDERS_HORIZONTAL, tip, on, BTN);
             right -= BTN;
-            let mut picked = more.clicked();
-            let menu = egui::Popup::menu(&more)
-                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-                .show(|ui| {
-                    ui.set_width(220.0);
-                    ui.spacing_mut().item_spacing.y = 1.0;
-                    for (on, label) in [
-                        (&mut f.query.case, tr("Match case")),
-                        (&mut f.query.word, tr("Whole word")),
-                        (&mut f.query.regex, tr("Regular expression")),
-                    ] {
-                        let icon = if *on { ph::CHECK } else { " " };
-                        if w::menu_item(ui, t, Some(icon), label, "", *on).clicked() {
-                            *on = !*on;
-                            changed = true;
-                        }
-                    }
-                });
-            f.options = menu.is_some();
-            picked |= changed;
-            if picked {
-                // Typing stays in the field, not symbol search.
-                f.focus = Some((Field::Find, false));
-            }
+            changed |= f.options_menu(t, &more);
             // Where it is: "3 of 12".
-            let count = match current {
-                _ if f.query.text.is_empty() => String::new(),
-                _ if f.bad => tr("Invalid pattern").to_string(),
-                _ if total == 0 => tr("No matches").to_string(),
-                Some(k) => trf!("{n} of {total}", n = k + 1),
-                None => trf!("{n} of {total}", n = "–"),
-            };
+            let count = f.count(current, total);
             let count = painter.text(
                 pos2(right - 6.0, top + ROW / 2.0),
                 Align2::RIGHT_CENTER,
@@ -838,24 +873,41 @@ impl App {
                     false,
                 );
             }
-            if changed {
-                self.find_typed(&ctx, id);
-            }
-            if let Some(back) = step {
-                self.find_step(&ctx, id, back);
-                self.editor.find.focus = Some((Field::Find, false));
-            }
-            if one {
-                self.replace_one(&ctx, id);
-                self.editor.find.focus = Some((Field::Replace, false));
-            } else if all {
-                self.replace_all(&ctx, id);
-            }
-            if close {
-                self.close_find(&ctx, id);
-            }
+            let did = Did {
+                changed,
+                step,
+                one,
+                all,
+                close,
+            };
+            self.find_did(&ctx, id, did);
         }
 
+        self.find_focus(&ctx, id);
+    }
+
+    /// Does what was asked of the bar.
+    fn find_did(&mut self, ctx: &egui::Context, id: Id, did: Did) {
+        if did.changed {
+            self.find_typed(ctx, id);
+        }
+        if let Some(back) = did.step {
+            self.find_step(ctx, id, back);
+            self.editor.find.focus = Some((Field::Find, false));
+        }
+        if did.one {
+            self.replace_one(ctx, id);
+            self.editor.find.focus = Some((Field::Replace, false));
+        } else if did.all {
+            self.replace_all(ctx, id);
+        }
+        if did.close {
+            self.close_find(ctx, id);
+        }
+    }
+
+    /// Gives a field the keyboard, when one is to have it.
+    fn find_focus(&mut self, ctx: &egui::Context, id: Id) {
         if let Some((field, all)) = self.editor.find.focus.take() {
             ctx.memory_mut(|m| m.request_focus(field.id()));
             if all {
@@ -865,16 +917,16 @@ impl App {
                     Field::Replace => &f.with,
                     Field::Line => &f.line,
                 };
-                let mut state = egui::TextEdit::load_state(&ctx, field.id()).unwrap_or_default();
+                let mut state = egui::TextEdit::load_state(ctx, field.id()).unwrap_or_default();
                 state.cursor.set_char_range(Some(CCursorRange::two(
                     CCursor::new(0),
                     CCursor::new(text.chars().count()),
                 )));
-                state.store(&ctx, field.id());
+                state.store(ctx, field.id());
             }
             ctx.request_repaint();
         }
-        let on = self.find_field(&ctx);
+        let on = self.find_field(ctx);
         self.editor.find.near = on.is_some() || ctx.memory(|m| m.has_focus(id));
     }
 
@@ -929,5 +981,7 @@ impl App {
     }
 }
 
+#[path = "find_row.rs"]
+mod row;
 #[cfg(test)]
 mod tests;

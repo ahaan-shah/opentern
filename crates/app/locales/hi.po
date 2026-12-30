@@ -328,9 +328,6 @@ msgstr "{0} के बारे में"
 msgid "Above"
 msgstr "ऊपर"
 
-msgid "Above|a new row"
-msgstr "ऊपर"
-
 msgid "Absolute"
 msgstr "निरपेक्ष"
 
@@ -1070,9 +1067,6 @@ msgstr "बेलग्रेड"
 msgid "Below"
 msgstr "नीचे"
 
-msgid "Below|a new row"
-msgstr "नीचे"
-
 msgid "Berchtold's Day"
 msgstr "बेर्श्टोल्ड दिवस"
 
@@ -1803,7 +1797,7 @@ msgstr "इंट्राडे अंतरालों पर, हर सत�
 msgid "Columns"
 msgstr "कॉलम"
 
-msgid "Columns|of a table"
+msgid "Column|of a table"
 msgstr "कॉलम"
 
 msgid "Coming of Age Day"
@@ -4045,9 +4039,6 @@ msgstr "{0} के सदस्य छोड़े"
 
 msgid "Left shoulder"
 msgstr "लेफ़्ट शोल्डर"
-
-msgid "Left|a new column"
-msgstr "बाएँ"
 
 msgid "Length"
 msgstr "लंबाई"
@@ -6750,9 +6741,6 @@ msgstr "वॉचलिस्ट की किसी पंक्ति पर �
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "प्राइस स्केल पर राइट-क्लिक करके उसे कैंडल्स पर फ़िट करें, ताकि भाव से दूर का इंडिकेटर उन्हें दबा न दे।"
 
-msgid "Right|a new column"
-msgstr "दाएँ"
-
 msgid "Rises and falls"
 msgstr "उतार-चढ़ाव"
 
@@ -6783,11 +6771,11 @@ msgstr "रोटेशन"
 msgid "Routine backups"
 msgstr "नियमित बैकअप"
 
+msgid "Row"
+msgstr "पंक्ति"
+
 msgid "Row size"
 msgstr "पंक्ति का आकार"
-
-msgid "Rows"
-msgstr "पंक्तियाँ"
 
 msgid "Ruin at drawdown"
 msgstr "इस ड्रॉडाउन पर बर्बादी"

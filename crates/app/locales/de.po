@@ -328,9 +328,6 @@ msgstr "Über {0}"
 msgid "Above"
 msgstr "Darüber"
 
-msgid "Above|a new row"
-msgstr "Darüber"
-
 msgid "Absolute"
 msgstr "Absolut"
 
@@ -1070,9 +1067,6 @@ msgstr "Belgrad"
 msgid "Below"
 msgstr "Darunter"
 
-msgid "Below|a new row"
-msgstr "Darunter"
-
 msgid "Berchtold's Day"
 msgstr "Berchtoldstag"
 
@@ -1803,8 +1797,8 @@ msgstr "Färbt die Stunden jeder Sitzung hinter den Kerzen ein, bei Intraday-Int
 msgid "Columns"
 msgstr "Säulen"
 
-msgid "Columns|of a table"
-msgstr "Spalten"
+msgid "Column|of a table"
+msgstr "Spalte"
 
 msgid "Coming of Age Day"
 msgstr "Tag der Volljährigkeit"
@@ -4045,9 +4039,6 @@ msgstr "Mitglieder von {0} ausgelassen"
 
 msgid "Left shoulder"
 msgstr "Linke Schulter"
-
-msgid "Left|a new column"
-msgstr "Links"
 
 msgid "Length"
 msgstr "Länge"
@@ -6750,9 +6741,6 @@ msgstr "Klicke mit rechts auf eine Zeile der Watchlist und wähle In neuem Arbei
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Rechtsklick auf die Preisskala passt sie an die Kerzen an, sodass ein Indikator weit vom Preis sie nicht mehr zusammendrückt."
 
-msgid "Right|a new column"
-msgstr "Rechts"
-
 msgid "Rises and falls"
 msgstr "Anstiege und Rückgänge"
 
@@ -6783,11 +6771,11 @@ msgstr "Rotation"
 msgid "Routine backups"
 msgstr "Regelmäßige Sicherungen"
 
+msgid "Row"
+msgstr "Zeile"
+
 msgid "Row size"
 msgstr "Zeilenhöhe"
-
-msgid "Rows"
-msgstr "Zeilen"
 
 msgid "Ruin at drawdown"
 msgstr "Ruin bei Drawdown"

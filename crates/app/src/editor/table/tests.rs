@@ -2,8 +2,10 @@
 
 use super::*;
 use crate::drive::Driver;
+use crate::editor::find::Field;
 use crate::editor::grid::{HEAD_H, ROW_H};
 use crate::editor::tests::{editor_with, frames, typed};
+use crate::icons::ph;
 use egui::{Event, ImeEvent, Key as K, Pos2};
 
 const PEOPLE: &str = "name,qty,day\nAnn,10,2026-01-02\nbob,9,2026-03-01\nCid,\"1,200\",2025-12-31\n";
@@ -599,7 +601,8 @@ fn the_bar_folds_and_remembers() {
     frames(&mut d, 40);
     // A click on a tool leaves the keyboard with the table.
     click(&mut d, 1, 0);
-    press(&mut d, "Below");
+    press(&mut d, "Row");
+    press(&mut d, "Insert row below");
     assert_eq!(sel(&d), Sel::cell(2, 0));
     typed(&mut d, "new");
     assert!(doc(&d).table.typing() && d.app.modal.is_none());
@@ -618,6 +621,124 @@ fn the_bar_folds_and_remembers() {
     keys(&mut d, K::Z, Modifiers::COMMAND);
     keys(&mut d, K::Z, Modifiers::COMMAND);
     assert_eq!(text(&d), PEOPLE);
+}
+
+/// Rows and columns have a menu each; Esc gives the cells the keys back.
+#[test]
+fn rows_and_columns_in_their_menus() {
+    let mut d = table("table-menus", PEOPLE);
+    d.screen = vec2(1400.0, 900.0);
+    frames(&mut d, 40);
+    click(&mut d, 1, 0);
+    press(&mut d, "Row");
+    assert!(find(&mut d, "Insert row above").is_some() && find(&mut d, "Insert column left").is_none());
+    key(&mut d, K::Escape);
+    frames(&mut d, 4);
+    assert!(find(&mut d, "Insert row above").is_none());
+    typed(&mut d, "x");
+    assert!(doc(&d).table.typing(), "the cells have the keys");
+    key(&mut d, K::Escape);
+    press(&mut d, "Row");
+    press(&mut d, "Delete row");
+    assert!(!text(&d).contains("Ann"));
+    undo(&mut d);
+    press(&mut d, "Column");
+    press(&mut d, "Insert column right");
+    assert!(text(&d).starts_with("name,,qty,day\n"), "{}", text(&d));
+    press(&mut d, "Column");
+    press(&mut d, "Delete column");
+    assert_eq!(text(&d), PEOPLE);
+    // In the narrowest bar they share one, and Filter is still there.
+    d.app.editor.table_bar = Some(true);
+    d.screen = vec2(620.0, 700.0);
+    frames(&mut d, 40);
+    assert!(find(&mut d, "Row").is_none());
+    // (The bar's, not a tab's icon over it.)
+    let bar = doc(&d).table.grid.body.unwrap().top() - HEAD_H - 40.0;
+    let funnel = |d: &mut Driver| {
+        let all = d.all_texts();
+        let here = |x: &&(String, egui::Rect)| x.0 == ph::FUNNEL && x.1.top() > bar;
+        all.iter().find(here).map(|x| x.1.center())
+    };
+    let p = funnel(&mut d).expect("Filter");
+    click(&mut d, 1, 0);
+    d.click(p);
+    frames(&mut d, 4);
+    assert!(doc(&d).table.card.is_some());
+    assert_eq!(d.app.panics, 0);
+}
+
+/// With no breadcrumbs, the tab says which folder a table is in.
+#[test]
+fn a_tables_tab_names_its_folder() {
+    let mut d = table("table-folder", PEOPLE);
+    let dir = d.app.scripts_dir().join("old");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("t.csv"), PEOPLE).unwrap();
+    d.app.open_in_editor("old/t.csv");
+    frames(&mut d, 40);
+    assert!(find(&mut d, "old/t.csv").is_none());
+    let p = find(&mut d, "t.csv").unwrap();
+    d.move_to(p);
+    frames(&mut d, 90);
+    assert!(find(&mut d, "old/t.csv").is_some());
+}
+
+/// Find is a row between the tools and the headings: it slides, leaves no
+/// gap, and is where it was when the file shows as text.
+#[test]
+fn find_slides_open_in_a_row_of_its_own() {
+    use super::super::table_bar::BAR_H;
+    let mut d = table("table-find-row", PEOPLE);
+    d.screen = vec2(1500.0, 900.0);
+    frames(&mut d, 40);
+    let top = |d: &Driver| doc(d).table.grid.body.unwrap().top();
+    // Runs until it's still; never a jump on the way.
+    let slide = |d: &mut Driver| {
+        let mut last = top(d);
+        for _ in 0..45 {
+            d.frame(vec![]);
+            assert!((top(d) - last).abs() < 14.0, "{last} to {}", top(d));
+            last = top(d);
+        }
+        last
+    };
+    let y = |d: &mut Driver, s: &str| find(d, s).unwrap_or_else(|| panic!("{s}")).y;
+    let shut = top(&d);
+    let tools = y(&mut d, "Header row");
+    // The headings are right under the tools.
+    assert!((shut - HEAD_H - (tools + BAR_H / 2.0)).abs() < 1.5);
+    click(&mut d, 1, 0);
+    d.frame(vec![event(K::F, Modifiers::COMMAND)]);
+    assert!((slide(&mut d) - shut - BAR_H).abs() < 1.0);
+    typed(&mut d, "b");
+    // Replace is in the same row when there's room.
+    d.frame(vec![event(K::H, Modifiers::COMMAND)]);
+    assert!((slide(&mut d) - shut - BAR_H).abs() < 1.0);
+    let row = y(&mut d, "Replace all");
+    assert!((row - tools - BAR_H).abs() < 1.5, "{row} under {tools}");
+    // As text: the same row, at the same place.
+    press(&mut d, "Text");
+    frames(&mut d, 40);
+    assert!((y(&mut d, "Replace all") - row).abs() < 0.5 && (y(&mut d, "Header row") - tools).abs() < 0.5);
+    press(&mut d, "Table");
+    // Where there isn't, in a second one.
+    d.screen = vec2(760.0, 900.0);
+    frames(&mut d, 40);
+    assert!((top(&d) - shut - 2.0 * BAR_H).abs() < 1.0);
+    // Esc shuts it, and the cells have the keys.
+    let p = Field::Find.id();
+    d.ctx.clone().memory_mut(|m| m.request_focus(p));
+    frames(&mut d, 2);
+    d.frame(vec![event(K::Escape, Modifiers::NONE)]);
+    assert!((slide(&mut d) - shut).abs() < 1.0);
+    typed(&mut d, "z");
+    assert!(doc(&d).table.typing());
+    key(&mut d, K::Escape);
+    // Go to cell is one too.
+    d.frame(vec![event(K::G, Modifiers::COMMAND)]);
+    assert!((slide(&mut d) - shut - BAR_H).abs() < 1.0);
+    assert_eq!(d.app.panics, 0);
 }
 
 #[test]
@@ -766,7 +887,16 @@ fn a_file_saved_unchanged_is_the_same() {
 /// The stills show what they're named for.
 #[test]
 fn the_stills_open() {
-    for what in ["table", "table:folded", "table:select", "table:edit", "table:filter"] {
+    let all = [
+        "table",
+        "table:folded",
+        "table:select",
+        "table:edit",
+        "table:filter",
+        "table:find",
+        "table:replace",
+    ];
+    for what in all {
         let mut d = Driver::new(&format!("still-{}", what.replace(':', "-")));
         d.app.open_still(what);
         frames(&mut d, 60);
@@ -775,6 +905,9 @@ fn the_stills_open() {
         assert_eq!(t.card.is_some(), what == "table:filter", "{what}");
         assert_eq!(t.grid.sel.single(), what != "table:select", "{what}");
         assert_eq!(d.app.table_bar_open(), what != "table:folded", "{what}");
+        let find = &d.app.editor.find;
+        assert_eq!(find.bar.is_some(), what == "table:find" || what == "table:replace");
+        assert_eq!(find.replacing, what == "table:replace");
     }
 }
 
@@ -1009,12 +1142,27 @@ fn table_pictures() {
         d.right_click(p);
         shot(&mut d, "8-menu");
         key(&mut d, K::Escape);
-        keys(&mut d, K::H, Modifiers::COMMAND);
+        keys(&mut d, K::F, Modifiers::COMMAND);
         typed(&mut d, "Technology");
         shot(&mut d, "9-find");
+        keys(&mut d, K::H, Modifiers::COMMAND);
+        shot(&mut d, "11-find-replace");
+        press(&mut d, "Text");
+        shot(&mut d, "13-text-find");
+        press(&mut d, "Table");
+        let field = Field::Find.id();
+        ctx.memory_mut(|m| m.request_focus(field));
+        frames(&mut d, 2);
+        key(&mut d, K::Escape);
+        frames(&mut d, 40);
+        press(&mut d, "Row");
+        shot(&mut d, "12-row-menu");
         key(&mut d, K::Escape);
         d.screen = vec2(620.0, 700.0);
         d.app.layout.panel_h = 420.0;
         shot(&mut d, "10-narrow");
+        keys(&mut d, K::H, Modifiers::COMMAND);
+        typed(&mut d, "Tech");
+        shot(&mut d, "14-narrow-find-replace");
     }
 }

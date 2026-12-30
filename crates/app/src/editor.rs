@@ -3027,13 +3027,17 @@ impl App {
             }
         }
 
+        // Its Find is a row of its own, under them (as text too: nothing
+        // moves with the switch).
+        self.editor.find.row = None;
+        if csv {
+            let room = Rect::from_min_max(pos2(full.left(), top), full.max);
+            top += self.find_row_room(ui, room);
+        }
+
         // Breadcrumbs: folder › file › the definition the cursor is in.
-        // (A small tile's table needs their room.)
-        let crumb_h = if csv && full.height() < TAB_H + table_bar::BAR_H + 150.0 {
-            0.0
-        } else {
-            CRUMB_H
-        };
+        // (A table's file is on its tab.)
+        let crumb_h = if csv { 0.0 } else { CRUMB_H };
         let crumbs = Rect::from_min_size(pos2(full.left(), top), vec2(full.width(), crumb_h));
         if crumb_h > 0.0 {
             self.breadcrumbs(ui, t, crumbs);
@@ -3051,8 +3055,10 @@ impl App {
             motion::lerp(28.0, self.editor.panel_h.clamp(PANEL_H, tallest), open)
         };
         let panel = Rect::from_min_max(pos2(full.left(), full.bottom() - panel_h), full.max);
-        let code = Rect::from_min_max(pos2(full.left(), crumbs.bottom()), pos2(full.right(), panel.top()));
-        if code.height() > 30.0 {
+        let end = pos2(full.right(), panel.top().max(crumbs.bottom()));
+        let code = Rect::from_min_max(pos2(full.left(), crumbs.bottom()), end);
+        // (Find's keys are the view's, so a table's is always there.)
+        if csv || code.height() > 30.0 {
             // (The agent writes a table as text: then it's a table again.)
             if self.table_doc().is_some() {
                 self.table_view(ui, t, code);
@@ -3249,7 +3255,7 @@ impl App {
                         || resp.middle_clicked()
                     {
                         close = Some(i);
-                    } else if resp.tip(&d.title).clicked() {
+                    } else if resp.tip(if d.readonly { &d.title } else { &d.key }).clicked() {
                         pick = Some(i);
                     }
                 }

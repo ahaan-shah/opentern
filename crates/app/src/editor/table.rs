@@ -1399,13 +1399,8 @@ impl App {
         self.find_keys(ui, id);
         self.find_refresh();
         let c = code_colors(t);
-        // The bar over it moves it down: a heading is never under it.
-        let covered = crate::motion::glide(&ctx, id.with("find-room"), self.editor.find.bar.is_some());
-        let area = rect;
-        let rect = rect.with_min_y(rect.top() + self.find_covers() * covered);
-        ui.painter().rect_filled(area, egui::CornerRadius::ZERO, c.bg);
+        ui.painter().rect_filled(rect, egui::CornerRadius::ZERO, c.bg);
         let free = self.typing_view(&self.editor.docs[a].key).is_none();
-        let keys = &self.keys;
         let d = &mut self.editor.docs[a];
         d.read_table(&ctx);
         let mut used = None;
@@ -1423,7 +1418,7 @@ impl App {
         }
         let can = |tool| d.can(tool);
         let asks = grid.show(ui, t, &c, rect, id, &shown, free && !d.table.busy(), &mut |ui, over| {
-            super::table_bar::menu(ui, t, keys, over, &can, &mut used);
+            super::table_bar::menu(ui, t, over, &can, &mut used);
         });
         d.table.grid = grid;
         d.table.measured = !d.table.part;
@@ -1450,7 +1445,7 @@ impl App {
             }
         }
         self.filter_card(ui, t, id);
-        self.find_bar(ui, t, area, id);
+        self.find_bar(ui, t, rect, id);
     }
 
     /// Cells being typed in in files that aren't in front any more.
@@ -1517,7 +1512,7 @@ impl super::Editor {
 impl App {
     /// `OPENTERN_STILL=table`: a sample CSV; `:folded` without its tools,
     /// `:select` with cells selected, `:edit` one being typed in, `:filter`
-    /// a column's filter open. True: again next frame, once it's on screen.
+    /// a column's filter open, `:find` and `:replace` with Find. True: again next frame, once it's on screen.
     pub(crate) fn still_table(&mut self, what: &str) -> bool {
         const FILE: &str = "holdings.csv";
         let ctx = self.egui_ctx.clone();
@@ -1553,6 +1548,10 @@ impl App {
         ctx.memory_mut(|m| m.request_focus(id));
         if what == "table:filter" {
             self.filter_here(&ctx);
+        }
+        if what == "table:find" || what == "table:replace" {
+            self.editor.find.query.text = "Technology".into();
+            self.open_find(&ctx, id, what == "table:replace");
         }
         false
     }

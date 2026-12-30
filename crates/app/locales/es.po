@@ -328,9 +328,6 @@ msgstr "Acerca de {0}"
 msgid "Above"
 msgstr "Encima"
 
-msgid "Above|a new row"
-msgstr "Arriba"
-
 msgid "Absolute"
 msgstr "Absoluto"
 
@@ -1070,9 +1067,6 @@ msgstr "Belgrado"
 msgid "Below"
 msgstr "Debajo"
 
-msgid "Below|a new row"
-msgstr "Abajo"
-
 msgid "Berchtold's Day"
 msgstr "Día de Berchtold"
 
@@ -1803,8 +1797,8 @@ msgstr "Colorea las horas de cada sesión detrás de las velas, en intervalos in
 msgid "Columns"
 msgstr "Columnas"
 
-msgid "Columns|of a table"
-msgstr "Columnas"
+msgid "Column|of a table"
+msgstr "Columna"
 
 msgid "Coming of Age Day"
 msgstr "Día de la Mayoría de Edad"
@@ -4045,9 +4039,6 @@ msgstr "Dejó fuera miembros de {0}"
 
 msgid "Left shoulder"
 msgstr "Hombro izquierdo"
-
-msgid "Left|a new column"
-msgstr "Izquierda"
 
 msgid "Length"
 msgstr "Longitud"
@@ -6750,9 +6741,6 @@ msgstr "Haz clic derecho en una fila de la lista y elige Abrir en un espacio nue
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Haz clic derecho en la escala de precios para ajustarla a las velas, así un indicador lejos del precio ya no las aplasta."
 
-msgid "Right|a new column"
-msgstr "Derecha"
-
 msgid "Rises and falls"
 msgstr "Subidas y bajadas"
 
@@ -6783,11 +6771,11 @@ msgstr "Rotación"
 msgid "Routine backups"
 msgstr "Copias de seguridad periódicas"
 
+msgid "Row"
+msgstr "Fila"
+
 msgid "Row size"
 msgstr "Tamaño de fila"
-
-msgid "Rows"
-msgstr "Filas"
 
 msgid "Ruin at drawdown"
 msgstr "Ruina con drawdown"

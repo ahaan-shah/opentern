@@ -328,9 +328,6 @@ msgstr "Om {0}"
 msgid "Above"
 msgstr "Ovanför"
 
-msgid "Above|a new row"
-msgstr "Ovanför"
-
 msgid "Absolute"
 msgstr "Absolut"
 
@@ -1070,9 +1067,6 @@ msgstr "Belgrad"
 msgid "Below"
 msgstr "Nedanför"
 
-msgid "Below|a new row"
-msgstr "Nedanför"
-
 msgid "Berchtold's Day"
 msgstr "Berchtoldsdagen"
 
@@ -1803,8 +1797,8 @@ msgstr "Färgar varje sessions timmar bakom ljusen, på intradagsintervall"
 msgid "Columns"
 msgstr "Kolumner"
 
-msgid "Columns|of a table"
-msgstr "Kolumner"
+msgid "Column|of a table"
+msgstr "Kolumn"
 
 msgid "Coming of Age Day"
 msgstr "Myndighetsdagen"
@@ -4045,9 +4039,6 @@ msgstr "Utelämnade medlemmar ur {0}"
 
 msgid "Left shoulder"
 msgstr "Vänster skuldra"
-
-msgid "Left|a new column"
-msgstr "Vänster"
 
 msgid "Length"
 msgstr "Längd"
@@ -6750,9 +6741,6 @@ msgstr "Högerklicka på en rad i bevakningslistan och välj Öppna i ny arbetsy
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Högerklicka på prisskalan för att anpassa den efter ljusen, så att en indikator långt från priset inte längre trycker ihop dem."
 
-msgid "Right|a new column"
-msgstr "Höger"
-
 msgid "Rises and falls"
 msgstr "Upp- och nedgångar"
 
@@ -6783,11 +6771,11 @@ msgstr "Rotation"
 msgid "Routine backups"
 msgstr "Regelbundna säkerhetskopior"
 
+msgid "Row"
+msgstr "Rad"
+
 msgid "Row size"
 msgstr "Radstorlek"
-
-msgid "Rows"
-msgstr "Rader"
 
 msgid "Ruin at drawdown"
 msgstr "Ruin vid nedgång"
