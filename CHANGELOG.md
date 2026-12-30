@@ -25,6 +25,7 @@
 - **Drawing tools remember how you last set them up** (issue #167): colours, line, text size and wrap. **Reset to default** in Settings → Drawings puts one back.
 - **Drag a callout by its bubble** (issue #167) and only the bubble moves. Its point moves the point, and the tail between them moves both.
 - **Auto-scale off stays off** (issue #170) when you open another symbol or turn Log or % on or off: the chart is fitted once, then left alone.
+- **A line under a filled drawing can be picked** (issue #180). Point right at it: lines, edges, levels and text come before the inside of a shape, whichever is in front. What lights up is what a click takes. Thanks to JakeHPark for this one too.
 - **The agent's chat stays with you** when you go to another workspace or desk, new ones too, with what's typed in its box. It used to change to the chat that workspace had open. A new chat starts when you ask for one.
 - **You notice when the agent is interrupted.** The Stop button and the agent's status answer at once, and "Interrupted" shows under what it wrote, its letters lighting up softly one after another, once. It was a small grey "Stopped.".
 - **A message you steer the agent with is tagged "Steered"**, with an arrow of its own, as soon as you press `Ctrl Enter`.

@@ -967,9 +967,20 @@ fn show_as(
     // Alert lines: drag one to move its alert; a right-click opens its
     // menu. Only with the cross, so drawing over one still works, and
     // only while the lines show (the tags on the scale are on their own).
+    // The handles of a selected drawing come before the lines, while no
+    // line is held.
     let mut alert_used = false;
+    let at = ui.input(|i| i.pointer.press_origin()).or(pointer);
+    let own_handle = chart.style.alert_lines
+        && !chart.alerts.is_empty()
+        && cui.alert_drag.is_none()
+        && at.zip(geos.first()).is_some_and(|(p, g)| {
+            let geo = super::drawing_ui::geo(chart, main_x, g.y, g.rect);
+            super::drawing_ui::on_own_handle(chart, &cui.draw, tools, &geo, p)
+        });
     if interactive
         && chart.style.alert_lines
+        && !own_handle
         && !paper_used
         && !tools.tool.is_drawing()
         && tools.tool != super::draw::Tool::Measure

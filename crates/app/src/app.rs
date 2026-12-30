@@ -236,6 +236,8 @@ pub struct App {
     /// `position`, `position:sizing` or `rect`: one selected drawing of that
     /// kind (with the sizing panel open).
     still_tool: Option<(Tool, bool)>,
+    /// `OPENTERN_STILL=rect:under`: a horizontal line behind that rectangle.
+    still_under: bool,
     /// For screenshots: lines on the chart, three of them a group,
     /// picked, with the Object tree open (`groups`).
     still_groups: bool,
@@ -536,6 +538,7 @@ impl App {
             still_workspaces: None,
             still_fib: None,
             still_tool: None,
+            still_under: false,
             still_groups: false,
             still_drag: false,
             still_price_menu: false,
@@ -1231,6 +1234,7 @@ impl App {
                 "position:drag",
                 "rect",
                 "rect:visibility",
+                "rect:under",
                 "hline",
                 "trend",
                 "trend:coords",
@@ -1238,14 +1242,16 @@ impl App {
             .contains(&part)
             {
                 let tool = match part {
-                    "rect" | "rect:visibility" => Tool::Rectangle,
+                    "rect" | "rect:visibility" | "rect:under" => Tool::Rectangle,
                     "hline" => Tool::HorizontalLine,
                     "trend" | "trend:coords" => Tool::TrendLine,
                     _ => Tool::LongPosition,
                 };
                 // `position:drag` shows it mid-drag, not a panel.
                 self.still_drag = part == "position:drag";
-                self.still_tool = Some((tool, part.contains(':') && !self.still_drag));
+                self.still_under = part == "rect:under";
+                let panel = part.contains(':') && !self.still_drag && !self.still_under;
+                self.still_tool = Some((tool, panel));
             } else if part == "groups" {
                 self.still_groups = true;
                 self.layout.widget = Some(crate::shell::Widget::ObjectTree);
@@ -3822,6 +3828,20 @@ impl App {
                     },
                 ]
             };
+            if std::mem::take(&mut self.still_under) {
+                let id = self.chart.next_drawing_id();
+                self.chart.drawings.push(Drawing {
+                    id,
+                    tool: Tool::HorizontalLine,
+                    pts: vec![Anchor { t: a.time, p: e }],
+                    style: DrawStyle::for_tool(Tool::HorizontalLine),
+                    text: String::new(),
+                    locked: false,
+                    hidden: false,
+                    visible_on: None,
+                    group: None,
+                });
+            }
             let id = self.chart.next_drawing_id();
             self.chart.drawings.push(Drawing {
                 id,

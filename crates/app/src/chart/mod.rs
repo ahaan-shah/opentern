@@ -3062,6 +3062,8 @@ impl Chart {
 #[cfg(test)]
 mod move_tests;
 #[cfg(test)]
+mod pick_tests;
+#[cfg(test)]
 mod scale_tests;
 #[cfg(test)]
 mod text_tests;

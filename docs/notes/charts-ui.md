@@ -233,6 +233,17 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   two buttons that draw their value (a line and "2px"; a solid, dashed or dotted
   line) and cycle on click, backwards on right-click. No dropdowns (the maintainer,
   Nov 2026).
+- **What's under the pointer** (`draw::under`, issue #180) is one rule for hover and its
+  cursor, clicks, Ctrl+click, drags, Shift+drag and the eraser, so what lights up is what's
+  taken. `draw::hit` says how finely (`Grip`): a selected drawing's handles (not a locked
+  one's) come first of all, then anything thin (other handles, lines, edges, levels, text
+  and its bubble), then a highlighter's stroke away from its middle, then the inside of a
+  shape. Between two alike the front one wins, so a small box behind a big one is taken by
+  its edge. A line beats the inside of a box even while the box is selected, and a locked
+  drawing is picked as any other (a drag from it pans). A new filled tool returns
+  `Grip::Inside` for its inside and `Grip::Line` for its outline (`shape` in `hit`), and
+  gets its points in `pick_tests.rs`' sweep. An alert's line comes before the drawings,
+  but not before a selected one's handles (`on_own_handle`).
 - **Several selected** (`DrawUi::also` besides `selected`; `select`, `all_selected`,
   `is_selected`): Ctrl/Cmd+click toggles, Ctrl+drag from an empty spot draws a box
   (`boxing`) that adds what it touches. Dragging a selected body moves all

@@ -232,6 +232,23 @@ pub(super) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a>
     }
 }
 
+/// The drawing under `p`, the part of it and whether it's locked
+/// (`draw::under`): what lights up is what a click or a drag takes.
+fn under(chart: &Chart, du: &DrawUi, tools: &Tools, g: &Geo, p: Pos2) -> Option<(u64, draw::Hit, bool)> {
+    if tools.hide_all {
+        return None;
+    }
+    draw::under(&chart.drawings, chart.tf, g, p, |id| du.is_selected(id)).map(|(d, h)| (d.id, h, d.locked))
+}
+
+/// Whether `p` is on a handle of a selected drawing: they're on show, so
+/// they come before an alert's line too.
+pub fn on_own_handle(chart: &Chart, du: &DrawUi, tools: &Tools, g: &Geo, p: Pos2) -> bool {
+    !tools.lock_all
+        && under(chart, du, tools, g, p)
+            .is_some_and(|(id, h, locked)| h.grip == draw::Grip::Handle && !locked && du.is_selected(id))
+}
+
 /// Handles pointer input for drawings. Returns true when it used the drag
 /// (so the chart doesn't pan).
 #[allow(clippy::too_many_arguments)]
@@ -280,11 +297,7 @@ pub fn handle(
     // as on TradingView; anywhere else it measures.
     let on_drawing = |p: Pos2| {
         let g = geo(chart, x, y, rect);
-        !tools.hide_all
-            && chart
-                .drawings
-                .iter()
-                .any(|d| d.shows_on(chart.tf) && !d.locked && draw::hit(d, &g, p).is_some())
+        under(chart, du, tools, &g, p).is_some_and(|(_, _, locked)| !locked)
     };
     let moving =
         du.drag.is_some() || (tools.straight && !active && resp.drag_started() && origin.is_some_and(on_drawing));
@@ -480,18 +493,13 @@ pub fn handle(
 
     // ---- the cross: hover, select, move
     let g = geo(chart, x, y, rect);
-    let hit_at = |p: Pos2| {
-        if tools.hide_all {
-            return None;
-        }
-        chart
-            .drawings
-            .iter()
-            .rev()
-            .filter(|d| d.shows_on(chart.tf))
-            .find_map(|d| draw::hit(d, &g, p).map(|part| (d.id, part, d.locked)))
+    // One being dragged stays the one lit, whatever it's taken over.
+    let hover = match du.drag {
+        Some((id, part, _)) => Some((id, part, false)),
+        None => pointer
+            .and_then(|p| under(chart, du, tools, &g, p))
+            .map(|(id, h, locked)| (id, h.part, locked)),
     };
-    let hover = pointer.and_then(hit_at);
     du.hovered = hover.map(|h| h.0);
     if let Some((id, part, locked)) = hover {
         let held = chart.drawings.iter().find(|d| d.id == id);
@@ -511,7 +519,7 @@ pub fn handle(
     }
     if tools.tool == Tool::Eraser {
         if resp.clicked()
-            && let Some((id, _, _)) = press.and_then(hit_at)
+            && let Some((id, _, _)) = press.and_then(|p| under(chart, du, tools, &g, p))
         {
             chart.push_undo();
             chart.drawings.retain(|d| d.id != id);
@@ -527,7 +535,8 @@ pub fn handle(
         du.select_with(id, super::groups::with_groups(&chart.drawings, &[id]));
     };
     if resp.clicked() {
-        match press.and_then(hit_at).map(|h| h.0) {
+        let at = press.and_then(|p| under(chart, du, tools, &g, p));
+        match at.map(|h| h.0) {
             Some(id) if ctrl => du.toggle(id),
             Some(id) if !ctrl => with_group(du, chart, id),
             None if !ctrl => du.select(None),
@@ -537,7 +546,7 @@ pub fn handle(
     if ctrl
         && resp.drag_started()
         && let Some(p) = origin
-        && hit_at(p).is_none()
+        && under(chart, du, tools, &g, p).is_none()
     {
         du.boxing = Some((p, p));
     }
@@ -564,7 +573,7 @@ pub fn handle(
     }
     if resp.drag_started()
         && let Some(p) = origin
-        && let Some((id, part, locked)) = hit_at(p)
+        && let Some((id, draw::Hit { part, .. }, locked)) = under(chart, du, tools, &g, p)
         && !locked
         && !tools.lock_all
     {
