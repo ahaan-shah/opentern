@@ -243,7 +243,8 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   drawing is picked as any other (a drag from it pans). A new filled tool returns
   `Grip::Inside` for its inside and `Grip::Line` for its outline (`shape` in `hit`), and
   gets its points in `pick_tests.rs`' sweep. An alert's line comes before the drawings,
-  but not before a selected one's handles (`on_own_handle`).
+  but not before a selected one's handles (`on_own_handle`). `DrawUi::hovered` is cleared
+  every frame before `handle`: nothing stays lit under an alert's line, a bar or the legend.
 - **Several selected** (`DrawUi::also` besides `selected`; `select`, `all_selected`,
   `is_selected`): Ctrl/Cmd+click toggles, Ctrl+drag from an empty spot draws a box
   (`boxing`) that adds what it touches. Dragging a selected body moves all

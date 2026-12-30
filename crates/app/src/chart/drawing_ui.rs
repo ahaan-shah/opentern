@@ -496,7 +496,9 @@ pub fn handle(
     // One being dragged stays the one lit, whatever it's taken over.
     let hover = match du.drag {
         Some((id, part, _)) => Some((id, part, false)),
+        // (Not through a bar or the legend, which would take the click.)
         None => pointer
+            .filter(|_| resp.hovered())
             .and_then(|p| under(chart, du, tools, &g, p))
             .map(|(id, h, locked)| (id, h.part, locked)),
     };

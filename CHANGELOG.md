@@ -74,6 +74,7 @@
 - **Futures show as trading on every interval** (issue #179). In the evening, ES on 5m and 1D had no countdown and a price that stood still, as if the market were shut, while 15m went on. The new day's candle also had the date of the day before, or a Sunday's.
 - **The first move after switching the interval stays** (issue #181). Dragged to the right, the chart was pulled back as the rest of the candles came in.
 - **A callout keeps the keyboard while you type** (issue #183), on any number of lines. It let go at the sixth line, and on the way back to the fifth.
+- **A drawing lights up only where a click would take it.** It stayed lit with the pointer on an alert's line or off the chart, and lit up through the drawing's own bar.
 - **Scripts and strategies wait for a late candle's last prices.** Futures from free sources are 10 minutes behind, and on short intervals the newest candle counted as closed while it was still changing.
 - **A late price is on the candle it traded in**, in the live Screener, custom indices and symbol maths. Futures and Brazilian stocks could start their next candle 10 to 15 minutes early, on the last one's prices.
 - **Charts come back exactly where you left them** when you return to a workspace: the empty space on the right, and monthly charts you had scrolled back. Another chart type shows the same days too.

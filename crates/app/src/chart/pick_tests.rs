@@ -4,7 +4,7 @@
 use super::draw::{self, Anchor, DrawStyle, Drawing, Geo, Grip, Tool};
 use super::paint::{XMap, YMap};
 use crate::drive::Driver;
-use egui::{Event, Key, Modifiers, Pos2, vec2};
+use egui::{Event, Key, Modifiers, Pos2, Rect, vec2};
 
 fn geo(d: &Driver) -> Geo<'_> {
     let (c, r) = (&d.app.chart, d.app.chart_ui.main_rect);
@@ -370,5 +370,27 @@ fn a_picked_drawings_handles_come_before_an_alerts_line() {
     d.app.chart_ui.draw.select(None);
     d.drag(corner, corner + vec2(0.0, 30.0));
     assert!(d.app.chart.alerts[0].price < price, "the alert went down");
+    assert_eq!(d.app.panics, 0);
+}
+
+/// A drawing is lit only while a click would take it: not once the pointer
+/// is on an alert's line, on the drawing's bar or off the chart.
+#[test]
+fn a_drawing_stays_lit_only_while_it_would_be_taken() {
+    let mut d = still("pick-lit");
+    let rect = put(&mut d, Tool::Rectangle, &[(0.1, 0.02), (0.9, 0.8)]);
+    let (inside, alert) = (d.at(0.35, 0.6), d.at(0.35, 0.5));
+    alert_at(&mut d, alert);
+    assert_eq!(lit(&mut d, inside), Some(rect));
+    assert_eq!(lit(&mut d, alert), None, "the alert's line is what a drag takes");
+    assert_eq!(lit(&mut d, inside), Some(rect));
+    let scale = Pos2::new(d.app.chart_ui.main_rect.right() + 20.0, inside.y);
+    assert_eq!(lit(&mut d, scale), None, "on the price scale");
+    // The bar of a picked drawing, over the box.
+    d.app.chart_ui.draw.select(Some(rect));
+    d.frame(vec![]);
+    let bar: Rect = d.text_rect(crate::i18n::tr(Tool::Rectangle.name())).expect("its bar");
+    assert_eq!(grip(&d, rect, bar.center()), Some(Grip::Inside), "over the box");
+    assert_eq!(lit(&mut d, bar.center()), None, "on the bar");
     assert_eq!(d.app.panics, 0);
 }
