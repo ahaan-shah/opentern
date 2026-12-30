@@ -1190,9 +1190,68 @@ impl Visibility {
         v
     }
 
+    /// Also on `tf`: its unit's range reaches just far enough.
+    pub fn add(&mut self, tf: Timeframe) {
+        let s = self.span_mut(tf.unit);
+        if s.on {
+            (s.from, s.to) = (s.from.min(tf.count), s.to.max(tf.count));
+        } else {
+            *s = Span {
+                on: true,
+                from: tf.count,
+                to: tf.count,
+            };
+        }
+    }
+
     /// None when it's every interval (what a drawing keeps).
     pub fn or_all(self) -> Option<Visibility> {
         (self != Visibility::default()).then_some(self)
+    }
+}
+
+/// The choices of the eye's panel, each about one interval: the chart's, or
+/// for new drawings (Settings → Drawings) the one they're made on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Shows {
+    Only,
+    Below,
+    Above,
+    #[default]
+    All,
+}
+
+impl Shows {
+    /// In the panel's order.
+    pub const ALL: [Shows; 4] = [Shows::Only, Shows::Below, Shows::Above, Shows::All];
+
+    /// What a drawing keeps for this choice made on `tf`.
+    pub fn on(self, tf: Timeframe) -> Option<Visibility> {
+        match self {
+            Shows::Only => Visibility::only(tf).or_all(),
+            Shows::Below => Visibility::and_below(tf).or_all(),
+            Shows::Above => Visibility::and_above(tf).or_all(),
+            Shows::All => None,
+        }
+    }
+
+    /// The choice `v` is on `tf`, if it's one of them.
+    pub fn of(v: &Option<Visibility>, tf: Timeframe) -> Option<Shows> {
+        let v = v.clone().and_then(Visibility::or_all);
+        [Shows::All, Shows::Only, Shows::Below, Shows::Above]
+            .into_iter()
+            .find(|s| s.on(tf) == v)
+    }
+
+    /// Its name where no interval is at hand (an English key).
+    pub fn name(self) -> &'static str {
+        match self {
+            Shows::Only => nt!("Only this interval"),
+            Shows::Below => nt!("This interval and below"),
+            Shows::Above => nt!("This interval and above"),
+            Shows::All => nt!("All intervals"),
+        }
     }
 }
 
@@ -2443,14 +2502,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
         }
         Ellipse if pts.len() >= 2 => {
             let rect = Rect::from_two_pos(pts[0], pts[1]);
-            let c = rect.center();
-            let (rx, ry) = (rect.width() / 2.0, rect.height() / 2.0);
-            let ring: Vec<Pos2> = (0..64)
-                .map(|i| {
-                    let a = i as f32 / 64.0 * std::f32::consts::TAU;
-                    c + vec2(a.cos() * rx, a.sin() * ry)
-                })
-                .collect();
+            let ring = ellipse_ring(rect);
             p.add(Shape::convex_polygon(ring.clone(), fill, Stroke::NONE));
             p.add(Shape::Path(PathShape::closed_line(
                 ring,
@@ -3069,106 +3121,193 @@ pub fn handle_points(d: &Drawing, g: &Geo) -> Vec<Pos2> {
     }
 }
 
-/// What part of `d`, if any, is under `p`.
-pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
+/// How finely the pointer is on a drawing, the finest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Grip {
+    /// One of its handles.
+    Handle,
+    /// Something thin: a line, an edge, a level, its text.
+    Line,
+    /// A highlighter's wide stroke, away from its middle.
+    Stroke,
+    /// The inside of a shape.
+    Inside,
+}
+
+/// Where the pointer is on a drawing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hit {
+    pub part: Part,
+    pub grip: Grip,
+}
+
+/// The drawing under `p`: the one rule for hover, clicks, drags and the
+/// eraser. The finest hit wins, whatever the order (a line under a filled
+/// box is still there to take, issue #180); between two alike, the one in
+/// front. The handles of a selected drawing are on show, so they come
+/// first of all, unless it's locked and they do nothing.
+pub fn under<'a>(
+    drawings: &'a [Drawing],
+    tf: Timeframe,
+    g: &Geo,
+    p: Pos2,
+    selected: impl Fn(u64) -> bool,
+) -> Option<(&'a Drawing, Hit)> {
+    drawings
+        .iter()
+        .rev()
+        .filter(|d| d.shows_on(tf))
+        .filter_map(|d| hit(d, g, p).map(|h| (d, h)))
+        .min_by_key(|(d, h)| match h.grip {
+            Grip::Handle if selected(d.id) && !d.locked => Grip::Handle,
+            // (Any other handle counts as the line it's on.)
+            grip => grip.max(Grip::Line),
+        })
+}
+
+/// Where on `d`, if anywhere, `p` is.
+pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Hit> {
     use Tool::*;
     if d.hidden {
         return None;
     }
     const NEAR: f32 = 7.0;
+    let on = |part, grip| Some(Hit { part, grip });
     for (i, h) in handle_points(d, g).into_iter().enumerate() {
         if h.distance(p) <= NEAR + 1.0 && !is_bubble(d.tool, Part::Point(i)) {
-            return Some(Part::Point(i));
+            return on(Part::Point(i), Grip::Handle);
         }
     }
     // A callout's bubble moves alone; its tail takes the anchor along.
     if d.tool == Callout && bubble_rect(d, g, shown_text(d)).is_some_and(|b| b.expand(2.0).contains(p)) {
-        return Some(Part::Point(1));
+        return on(Part::Point(1), Grip::Line);
     }
     if on_carried_text(d, g, p) {
-        return Some(Part::Body);
+        return on(Part::Body, Grip::Line);
     }
     let pts: Vec<Pos2> = d.pts.iter().map(|a| g.pos(*a)).collect();
     let r = g.rect;
     let near_seg = |a: Pos2, b: Pos2| dist_to_segment(p, a, b) <= NEAR;
-    let body = match d.tool {
+    // A shape: on its outline, inside it, or off it.
+    let shape = |outline: &[Pos2]| {
+        let n = outline.len();
+        if (0..n).any(|i| near_seg(outline[i], outline[(i + 1) % n])) {
+            Some(Grip::Line)
+        } else {
+            point_in_poly(p, outline).then_some(Grip::Inside)
+        }
+    };
+    let corners = |q: Rect| [q.left_top(), q.right_top(), q.right_bottom(), q.left_bottom()];
+    let line = |hit: bool| hit.then_some(Grip::Line);
+    let grip = match d.tool {
         TrendLine | Arrow if pts.len() >= 2 => {
             let (a, b) = extend(pts[0], pts[1], d.style.extend_left, d.style.extend_right, r);
-            near_seg(a, b)
+            line(near_seg(a, b))
         }
-        Ray if pts.len() >= 2 => near_seg(pts[0], ray_end(pts[0], pts[1], r)),
+        Ray if pts.len() >= 2 => line(near_seg(pts[0], ray_end(pts[0], pts[1], r))),
         ExtendedLine if pts.len() >= 2 => {
             let (a, b) = extend(pts[0], pts[1], true, true, r);
-            near_seg(a, b)
+            line(near_seg(a, b))
         }
-        HorizontalLine if !pts.is_empty() => (p.y - pts[0].y).abs() <= NEAR,
-        HorizontalRay if !pts.is_empty() => (p.y - pts[0].y).abs() <= NEAR && p.x >= pts[0].x - NEAR,
-        VerticalLine if !pts.is_empty() => (p.x - pts[0].x).abs() <= NEAR,
-        CrossLine if !pts.is_empty() => (p.x - pts[0].x).abs() <= NEAR || (p.y - pts[0].y).abs() <= NEAR,
+        HorizontalLine if !pts.is_empty() => line((p.y - pts[0].y).abs() <= NEAR),
+        HorizontalRay if !pts.is_empty() => line((p.y - pts[0].y).abs() <= NEAR && p.x >= pts[0].x - NEAR),
+        VerticalLine if !pts.is_empty() => line((p.x - pts[0].x).abs() <= NEAR),
+        CrossLine if !pts.is_empty() => line((p.x - pts[0].x).abs() <= NEAR || (p.y - pts[0].y).abs() <= NEAR),
         ParallelChannel if pts.len() >= 3 => {
-            let off = pts[2].y - pts[0].y;
-            let poly = [pts[0], pts[1], pts[1] + vec2(0.0, off), pts[0] + vec2(0.0, off)];
-            point_in_poly(p, &poly)
+            let off = vec2(0.0, pts[2].y - pts[0].y);
+            let (a, b) = (pts[0], pts[1]);
+            line(near_seg(a + off / 2.0, b + off / 2.0)).or_else(|| shape(&[a, b, b + off, a + off]))
         }
-        FibRetracement | FibExtension | Rectangle | Ellipse | PriceRange | DateRange | DatePriceRange
-            if pts.len() >= 2 =>
-        {
-            let (a, b) = if d.tool == FibExtension && pts.len() >= 3 {
-                (pts[0], pts[2])
-            } else {
-                (pts[0], pts[1])
-            };
-            let mut rect = Rect::from_two_pos(a, b);
-            if matches!(d.tool, FibRetracement | FibExtension) {
-                // Every level that's drawn, even those past 0 and 1.
-                let (base, span) = fib_base_span(d);
-                let ys = shown_levels(d).into_iter().map(|l| g.y.y(base + span * l.value));
-                let (lo, hi) = ys.fold((rect.top(), rect.bottom()), |(l, h), y| (l.min(y), h.max(y)));
-                rect = Rect::from_x_y_ranges(rect.x_range(), lo..=hi).expand2(vec2(0.0, 4.0));
-            }
-            rect.contains(p)
+        Rectangle | PriceRange | DateRange | DatePriceRange if pts.len() >= 2 => {
+            let rect = Rect::from_two_pos(pts[0], pts[1]);
+            // A measure's two arrows, through its middle.
+            let (c, arrows) = (rect.center(), d.tool != Rectangle);
+            line(
+                arrows
+                    && (near_seg(pos2(c.x, rect.top()), pos2(c.x, rect.bottom()))
+                        || near_seg(pos2(rect.left(), c.y), pos2(rect.right(), c.y))),
+            )
+            .or_else(|| shape(&corners(rect)))
         }
-        Pitchfork if pts.len() >= 3 => {
-            point_in_poly(p, &[pts[0], pts[1], pts[2]])
-                || near_seg(pts[1], pts[2])
-                || ForkGeo::of(d, &pts).is_some_and(|f| f.segments(d, r).into_iter().any(|(a, b)| near_seg(a, b)))
+        Ellipse if pts.len() >= 2 => shape(&ellipse_ring(Rect::from_two_pos(pts[0], pts[1]))),
+        FibRetracement | FibExtension if pts.len() >= 2 => {
+            // Every level that's drawn, even those past 0 and 1.
+            let (a, b) = (pts[0], pts[pts.len() - 1]);
+            let (x0, x1) = (a.x.min(b.x), a.x.max(b.x));
+            let x1 = if d.style.extend_right { r.right() } else { x1 };
+            let (base, span) = fib_base_span(d);
+            let ys: Vec<f32> = shown_levels(d)
+                .into_iter()
+                .map(|l| g.y.y(base + span * l.value))
+                .collect();
+            let on_line =
+                ys.iter().any(|&y| near_seg(pos2(x0, y), pos2(x1, y))) || pts.windows(2).any(|w| near_seg(w[0], w[1]));
+            line(on_line).or_else(|| {
+                let (lo, hi) = ys
+                    .iter()
+                    .fold((a.y.min(b.y), a.y.max(b.y)), |(l, h), &y| (l.min(y), h.max(y)));
+                Rect::from_x_y_ranges(x0..=x1, lo..=hi)
+                    .contains(p)
+                    .then_some(Grip::Inside)
+            })
         }
+        Pitchfork if pts.len() >= 3 => line(
+            near_seg(pts[1], pts[2])
+                || ForkGeo::of(d, &pts).is_some_and(|f| f.segments(d, r).into_iter().any(|(a, b)| near_seg(a, b))),
+        )
+        .or_else(|| point_in_poly(p, &[pts[0], pts[1], pts[2]]).then_some(Grip::Inside)),
         Path | Brush | Abcd | Xabcd | HeadShoulders | ElliottImpulse | ElliottCorrection | ElliottTriangle => {
-            pts.windows(2).any(|w| near_seg(w[0], w[1]))
+            line(pts.windows(2).any(|w| near_seg(w[0], w[1])))
         }
         Highlighter => {
             let reach = highlighter_width(&d.style) / 2.0 + 2.0;
-            pts.windows(2).any(|w| dist_to_segment(p, w[0], w[1]) <= reach)
+            let off = pts
+                .windows(2)
+                .map(|w| dist_to_segment(p, w[0], w[1]))
+                .fold(f32::MAX, f32::min);
+            (off <= reach).then_some(if off <= NEAR { Grip::Line } else { Grip::Stroke })
         }
-        RegressionTrend => regression(d, g).is_some_and(|f| {
+        RegressionTrend => regression(d, g).and_then(|f| {
             let [up, mid, lo] = regression_lines(d, g, &f);
-            point_in_poly(p, &[up.0, up.1, lo.1, lo.0]) || [up, mid, lo].iter().any(|l| near_seg(l.0, l.1))
+            line(near_seg(mid.0, mid.1)).or_else(|| shape(&[up.0, up.1, lo.1, lo.0]))
         }),
-        FlatTopBottom => {
-            flat_parts(&pts).is_some_and(|q| point_in_poly(p, &q) || near_seg(q[0], q[1]) || near_seg(q[2], q[3]))
-        }
-        FibTimeZone => time_zones(d, g).iter().any(|(_, x)| (p.x - x).abs() <= NEAR),
-        Callout => pts.len() >= 2 && near_seg(pts[0], pts[1]),
-        PriceLabel => bubble_rect(d, g, &price_label_text(d, g)).is_some_and(|b| b.expand(2.0).contains(p)),
-        Triangle if pts.len() >= 3 => point_in_poly(p, &pts),
-        LongPosition | ShortPosition => position_parts(d, g).is_some_and(|(x0, x1, e, t, s)| {
+        FlatTopBottom => flat_parts(&pts).and_then(|q| {
+            line(near_seg(q[0], q[1]) || near_seg(q[2], q[3])).or_else(|| point_in_poly(p, &q).then_some(Grip::Inside))
+        }),
+        FibTimeZone => line(time_zones(d, g).iter().any(|(_, x)| (p.x - x).abs() <= NEAR)),
+        Callout => line(pts.len() >= 2 && near_seg(pts[0], pts[1])),
+        PriceLabel => line(bubble_rect(d, g, &price_label_text(d, g)).is_some_and(|b| b.expand(2.0).contains(p))),
+        Triangle if pts.len() >= 3 => shape(&pts),
+        LongPosition | ShortPosition => position_parts(d, g).and_then(|(x0, x1, e, t, s)| {
             let ys = [g.y.y(e), g.y.y(t), g.y.y(s)];
             let (lo, hi) = (
                 ys.iter().cloned().fold(f32::MAX, f32::min),
                 ys.iter().cloned().fold(f32::MIN, f32::max),
             );
-            p.x >= x0 && p.x <= x1 && p.y >= lo && p.y <= hi
+            line(near_seg(pos2(x0, ys[0]), pos2(x1, ys[0])))
+                .or_else(|| shape(&corners(Rect::from_x_y_ranges(x0..=x1, lo..=hi))))
         }),
-        Text => TextBox::of(d, g).is_some_and(|b| b.contains(p, 3.0)),
-        ArrowUp | ArrowDown if !pts.is_empty() => pts[0].distance(p) <= 16.0,
-        AnchoredVwap => vwap_points(d, g).windows(2).any(|w| near_seg(w[0], w[1])),
-        FixedRangeVolumeProfile | AnchoredVolumeProfile => range_profile(d, g).is_some_and(|(prof, x0, x1)| {
+        Text => line(TextBox::of(d, g).is_some_and(|b| b.contains(p, 3.0))),
+        ArrowUp | ArrowDown if !pts.is_empty() => line(pts[0].distance(p) <= 16.0),
+        AnchoredVwap => line(vwap_points(d, g).windows(2).any(|w| near_seg(w[0], w[1]))),
+        FixedRangeVolumeProfile | AnchoredVolumeProfile => range_profile(d, g).and_then(|(prof, x0, x1)| {
             let (top, bot) = g.y.span(prof.lo + prof.step * prof.rows() as f64, prof.lo);
-            p.x >= x0 && p.x <= x1 && p.y >= top && p.y <= bot
+            shape(&corners(Rect::from_x_y_ranges(x0..=x1, top..=bot)))
         }),
-        _ => false,
+        _ => None,
     };
-    body.then_some(Part::Body)
+    on(Part::Body, grip?)
+}
+
+/// An ellipse in `rect`, as the many-sided shape it's drawn with.
+fn ellipse_ring(rect: Rect) -> Vec<Pos2> {
+    let half = rect.size() / 2.0;
+    (0..64)
+        .map(|i| {
+            let a = i as f32 / 64.0 * std::f32::consts::TAU;
+            rect.center() + vec2(a.cos() * half.x, a.sin() * half.y)
+        })
+        .collect()
 }
 
 fn point_in_poly(p: Pos2, poly: &[Pos2]) -> bool {
@@ -3258,7 +3397,7 @@ pub fn drag(d: &mut Drawing, part: Part, from: Anchor, to: Anchor, tm: &TimeMap)
     }
 }
 
-fn time_at(tm: &TimeMap, i: f64) -> i64 {
+pub(super) fn time_at(tm: &TimeMap, i: f64) -> i64 {
     let b = tm.bars;
     if b.is_empty() {
         return 0;
@@ -3407,6 +3546,10 @@ mod tests {
         assert!(!back.shows_on(tf("15")) && back.shows_on(tf("1D")));
     }
 
+    fn part(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
+        hit(d, g, p).map(|h| h.part)
+    }
+
     fn bars() -> Vec<Bar> {
         (0..10)
             .map(|i| Bar {
@@ -3482,13 +3625,13 @@ mod tests {
             group: None,
         };
         let p0 = g.pos(a0);
-        assert_eq!(hit(&d, &g, p0), Some(Part::Point(0)));
+        assert_eq!(part(&d, &g, p0), Some(Part::Point(0)));
         let mid = g.pos(Anchor {
             t: 4 * 3_600_000,
             p: 4.0,
         });
-        assert_eq!(hit(&d, &g, mid), Some(Part::Body));
-        assert_eq!(hit(&d, &g, mid + vec2(0.0, 30.0)), None);
+        assert_eq!(part(&d, &g, mid), Some(Part::Body));
+        assert_eq!(part(&d, &g, mid + vec2(0.0, 30.0)), None);
         // Moving the body shifts both points by one bar and one unit.
         drag(
             &mut d,
@@ -3518,7 +3661,7 @@ mod tests {
             }
         );
         d.hidden = true;
-        assert_eq!(hit(&d, &g, g.pos(d.pts[0])), None);
+        assert_eq!(part(&d, &g, g.pos(d.pts[0])), None);
     }
 
     #[test]
@@ -3625,8 +3768,8 @@ mod tests {
         let tb = TextBox::of(&d, &g).unwrap();
         let [anchor, size_h, turn_h, _] = tb.handles();
         assert_eq!(anchor, g.pos(d.pts[0]));
-        assert_eq!(hit(&d, &g, size_h), Some(Part::Point(1)));
-        assert_eq!(hit(&d, &g, turn_h), Some(Part::Point(2)));
+        assert_eq!(part(&d, &g, size_h), Some(Part::Point(1)));
+        assert_eq!(part(&d, &g, turn_h), Some(Part::Point(2)));
 
         // Twice as far along the baseline: twice the size.
         let font = d.style.font as f32;
@@ -3649,9 +3792,9 @@ mod tests {
         // Turned, its box turns with it.
         let tb = TextBox::of(&d, &g).unwrap();
         let mid = tb.to_screen(vec2(tb.size.x * 0.8, -tb.size.y / 2.0));
-        assert_eq!(hit(&d, &g, mid), Some(Part::Body));
+        assert_eq!(part(&d, &g, mid), Some(Part::Body));
         let level = tb.anchor + vec2(tb.size.x * 0.8, -tb.size.y / 2.0);
-        assert_eq!(hit(&d, &g, level), None, "not where it would be level");
+        assert_eq!(part(&d, &g, level), None, "not where it would be level");
     }
 
     /// Text of several lines is as tall as its lines; the bar at its side
@@ -3668,9 +3811,9 @@ mod tests {
         d.text = "Watching for a retest before adding".into();
         let tb = TextBox::of(&d, &g).unwrap();
         let side = tb.handles()[3];
-        assert_eq!(hit(&d, &g, side), Some(Part::Point(3)));
+        assert_eq!(part(&d, &g, side), Some(Part::Point(3)));
         assert_eq!(
-            hit(&d, &g, tb.handles()[1]),
+            part(&d, &g, tb.handles()[1]),
             Some(Part::Point(1)),
             "clear of the size's handle"
         );
@@ -3743,7 +3886,7 @@ mod tests {
         assert!(!on);
         let mid = a + (z - a) / 2.0;
         assert!(centre.y < mid.y, "above it");
-        assert_eq!(hit(&d, &g, centre), Some(Part::Body));
+        assert_eq!(part(&d, &g, centre), Some(Part::Body));
 
         d.style.text_at = Some(TextAt {
             along: Along::End,
@@ -3817,7 +3960,7 @@ mod tests {
         assert_eq!(f.start, pos2((pts[0].x + pts[1].x) / 2.0, (pts[0].y + pts[1].y) / 2.0));
         // The lines are hit, past the three points.
         let (q, far) = f.segments(&d, g.rect)[1];
-        assert_eq!(hit(&d, &g, q + (far - q) * 0.8), Some(Part::Body));
+        assert_eq!(part(&d, &g, q + (far - q) * 0.8), Some(Part::Body));
 
         let mut levels = d.style.standard_levels(Tool::Pitchfork);
         levels.iter_mut().find(|l| l.value == 0.5).unwrap().on = true;
@@ -3900,7 +4043,7 @@ mod tests {
             .map(|&i| g.tm.x.x(i))
             .collect();
         assert_eq!(xs, want);
-        assert_eq!(hit(&d, &g, pos2(g.tm.x.x(4.0) + 2.0, 50.0)), Some(Part::Body));
+        assert_eq!(part(&d, &g, pos2(g.tm.x.x(4.0) + 2.0, 50.0)), Some(Part::Body));
     }
 
     /// A flat top/bottom's third handle moves the flat line's price only.
@@ -3927,7 +4070,7 @@ mod tests {
         );
         assert_eq!(d.pts[2], Anchor { t: h(1), p: 9.0 });
         assert_eq!(
-            hit(&d, &g, g.pos(Anchor { t: h(3), p: 6.0 })),
+            part(&d, &g, g.pos(Anchor { t: h(3), p: 6.0 })),
             Some(Part::Body),
             "between the lines"
         );

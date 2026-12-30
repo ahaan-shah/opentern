@@ -379,6 +379,9 @@ msgstr "请先向图表添加策略。策略是以 strategy(…) 开头的脚本
 msgid "Add agent"
 msgstr "添加代理"
 
+msgid "Add alert"
+msgstr "添加警报"
+
 msgid "Add alert at {0}"
 msgstr "在 {0} 添加警报"
 
@@ -562,6 +565,9 @@ msgstr "所有文件"
 
 msgid "All history in 1 month intervals"
 msgstr "全部历史，1 个月周期"
+
+msgid "All intervals"
+msgstr "所有周期"
 
 msgid "All sectors (Esc)"
 msgstr "所有板块 (Esc)"
@@ -1457,6 +1463,9 @@ msgstr "下方图表"
 msgid "Chart margins"
 msgstr "图表边距"
 
+msgid "Chart menu"
+msgstr "图表菜单"
+
 msgid "Chart settings"
 msgstr "图表设置"
 
@@ -1903,6 +1912,9 @@ msgstr "复制止损价"
 msgid "Copy take profit"
 msgstr "复制止盈价"
 
+msgid "Copy the selected drawing"
+msgstr "复制选中的绘图"
+
 msgid "Copy this chart"
 msgstr "复制已选图表"
 
@@ -2206,6 +2218,12 @@ msgstr "自定义指数"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "自定义：7m, 3h, 2D"
 
+msgid "Cut"
+msgstr "剪切"
+
+msgid "Cut the selected drawing"
+msgstr "剪切选中的绘图"
+
 msgid "Cyan"
 msgstr "青色"
 
@@ -2301,6 +2319,9 @@ msgstr "默认（{0}）"
 
 msgid "Default look"
 msgstr "默认外观"
+
+msgid "Default visibility"
+msgstr "默认可见性"
 
 msgid "Defaults  {0}"
 msgstr "默认  {0}"
@@ -2587,6 +2608,9 @@ msgstr "都柏林"
 
 msgid "Duplicate"
 msgstr "复制一份"
+
+msgid "Duplicate the selected drawing"
+msgstr "将选中的绘图复制一份"
 
 msgid "During market hours"
 msgstr "交易时段内"
@@ -3661,6 +3685,12 @@ msgstr "安装 {0}"
 
 msgid "Installing {0}"
 msgstr "正在安装 {0}"
+
+msgid "Interrupted"
+msgstr "已中断"
+
+msgid "Interrupting"
+msgstr "正在中断"
 
 msgid "Interval"
 msgstr "周期"
@@ -5349,6 +5379,9 @@ msgstr "一个布局，多个工作区"
 msgid "Only once"
 msgstr "仅一次"
 
+msgid "Only this interval"
+msgstr "仅此周期"
+
 msgid "Only {here}"
 msgstr "仅 {here}"
 
@@ -5710,6 +5743,9 @@ msgstr "粘贴自选列表"
 
 msgid "Paste an image"
 msgstr "粘贴图片"
+
+msgid "Paste drawings"
+msgstr "粘贴绘图"
 
 msgid "Paste it anywhere."
 msgstr "可粘贴到任何地方。"
@@ -7103,6 +7139,9 @@ msgstr "时段"
 msgid "Session Volume Profile"
 msgstr "时段成交量分布"
 
+msgid "Session name"
+msgstr "时段名称"
+
 msgid "Sessions"
 msgstr "交易时段"
 
@@ -7550,8 +7589,8 @@ msgstr "磁铁下方的「保持绘图模式」会在每次绘图后保持绘图
 msgid "StdDev"
 msgstr "标准差"
 
-msgid "Steered."
-msgstr "已调整方向。"
+msgid "Steered"
+msgstr "已调整方向"
 
 msgid "Step line"
 msgstr "阶梯线"
@@ -8024,6 +8063,9 @@ msgstr "网关 URL 应类似 https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "连接中断时，安装命令会自动重试；临时文件夹已满时，会改为下载到其他位置。"
 
+msgid "The interval you draw on."
+msgstr "绘图时所在的周期。"
+
 msgid "The last {0} bars"
 msgstr "最近 {0} 根 K 线"
 
@@ -8140,6 +8182,12 @@ msgstr "此文件含有 {0} 个 Python 脚本"
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "此文件由更新版本的 Opentern 生成。请更新 Opentern 后导入。"
+
+msgid "This interval and above"
+msgstr "此周期及以上"
+
+msgid "This interval and below"
+msgstr "此周期及以下"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."
@@ -8500,6 +8548,9 @@ msgstr "已取消绘图编组"
 msgid "Union Budget session"
 msgstr "联邦预算特别时段"
 
+msgid "Unlock"
+msgstr "解锁"
+
 msgid "Unpin"
 msgstr "取消固定"
 
@@ -8750,6 +8801,9 @@ msgstr "可见平均价"
 
 msgid "Visible as {0}"
 msgstr "显示为 {0}"
+
+msgid "Visual order"
+msgstr "显示顺序"
 
 msgid "Visual order and visibility on intervals"
 msgstr "显示顺序和各周期的可见性"

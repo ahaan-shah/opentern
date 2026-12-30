@@ -379,6 +379,9 @@ msgstr "まずチャートにストラテジーを追加してください。ス
 msgid "Add agent"
 msgstr "エージェントを追加"
 
+msgid "Add alert"
+msgstr "アラートを追加"
+
 msgid "Add alert at {0}"
 msgstr "{0} にアラートを追加"
 
@@ -562,6 +565,9 @@ msgstr "すべてのファイル"
 
 msgid "All history in 1 month intervals"
 msgstr "月足で全期間"
+
+msgid "All intervals"
+msgstr "すべての時間足"
 
 msgid "All sectors (Esc)"
 msgstr "全セクター (Esc)"
@@ -1457,6 +1463,9 @@ msgstr "下のチャート"
 msgid "Chart margins"
 msgstr "チャートの余白"
 
+msgid "Chart menu"
+msgstr "チャートのメニュー"
+
 msgid "Chart settings"
 msgstr "チャート設定"
 
@@ -1903,6 +1912,9 @@ msgstr "ストップロスをコピー"
 msgid "Copy take profit"
 msgstr "テイクプロフィットをコピー"
 
+msgid "Copy the selected drawing"
+msgstr "選択した描画をコピー"
+
 msgid "Copy this chart"
 msgstr "このチャートをコピー"
 
@@ -2206,6 +2218,12 @@ msgstr "カスタム指数"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "カスタム: 7m, 3h, 2D"
 
+msgid "Cut"
+msgstr "切り取り"
+
+msgid "Cut the selected drawing"
+msgstr "選択した描画を切り取り"
+
 msgid "Cyan"
 msgstr "シアン"
 
@@ -2301,6 +2319,9 @@ msgstr "既定 ({0})"
 
 msgid "Default look"
 msgstr "既定の見た目"
+
+msgid "Default visibility"
+msgstr "既定の表示"
 
 msgid "Defaults  {0}"
 msgstr "既定  {0}"
@@ -2587,6 +2608,9 @@ msgstr "ダブリン"
 
 msgid "Duplicate"
 msgstr "複製"
+
+msgid "Duplicate the selected drawing"
+msgstr "選択した描画を複製"
 
 msgid "During market hours"
 msgstr "取引時間中"
@@ -3661,6 +3685,12 @@ msgstr "{0}をインストール"
 
 msgid "Installing {0}"
 msgstr "{0} をインストールしています"
+
+msgid "Interrupted"
+msgstr "中断しました"
+
+msgid "Interrupting"
+msgstr "中断しています"
 
 msgid "Interval"
 msgstr "時間足"
@@ -5349,6 +5379,9 @@ msgstr "1つのレイアウトを複数のワークスペースで"
 msgid "Only once"
 msgstr "1回のみ"
 
+msgid "Only this interval"
+msgstr "この時間足のみ"
+
 msgid "Only {here}"
 msgstr "{here} のみ"
 
@@ -5710,6 +5743,9 @@ msgstr "ウォッチリストを貼り付け"
 
 msgid "Paste an image"
 msgstr "画像を貼り付け"
+
+msgid "Paste drawings"
+msgstr "描画を貼り付け"
 
 msgid "Paste it anywhere."
 msgstr "どこにでも貼り付けられます。"
@@ -7103,6 +7139,9 @@ msgstr "セッション"
 msgid "Session Volume Profile"
 msgstr "セッション出来高プロファイル"
 
+msgid "Session name"
+msgstr "セッション名"
+
 msgid "Sessions"
 msgstr "セッション"
 
@@ -7550,8 +7589,8 @@ msgstr "マグネットの下の「描画モードを維持」で、描画のた
 msgid "StdDev"
 msgstr "標準偏差"
 
-msgid "Steered."
-msgstr "方向を変えました。"
+msgid "Steered"
+msgstr "方向を変えました"
 
 msgid "Step line"
 msgstr "ステップライン"
@@ -8024,6 +8063,9 @@ msgstr "ゲートウェイURLは https://localhost:5000 の形式です"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "インストールコマンドは接続が切れると再試行し、一時フォルダーがいっぱいのときは別の場所にダウンロードします。"
 
+msgid "The interval you draw on."
+msgstr "描画するときの時間足です。"
+
 msgid "The last {0} bars"
 msgstr "直近{0}本"
 
@@ -8140,6 +8182,12 @@ msgstr "このファイルにはPythonスクリプトが{0}個あります"
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "このファイルは新しいバージョンのOpenternで作られています。Openternを更新するとインポートできます。"
+
+msgid "This interval and above"
+msgstr "この時間足以上"
+
+msgid "This interval and below"
+msgstr "この時間足以下"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."
@@ -8500,6 +8548,9 @@ msgstr "描画のグループを解除しました"
 msgid "Union Budget session"
 msgstr "連邦予算セッション"
 
+msgid "Unlock"
+msgstr "ロックを解除"
+
 msgid "Unpin"
 msgstr "ピン留めを外す"
 
@@ -8750,6 +8801,9 @@ msgstr "可視平均価格"
 
 msgid "Visible as {0}"
 msgstr "{0} として表示中"
+
+msgid "Visual order"
+msgstr "表示順"
 
 msgid "Visual order and visibility on intervals"
 msgstr "表示順と時間足ごとの表示"

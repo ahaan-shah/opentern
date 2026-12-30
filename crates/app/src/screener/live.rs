@@ -23,7 +23,7 @@ use crate::shell::Tab;
 use crate::universe::Universe;
 use opentern_core::calendar::{self, Market, State};
 use opentern_core::{Bar, Symbol, Timeframe, Unit, bartime};
-use opentern_data::Request;
+use opentern_data::{Request, hub};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -111,7 +111,7 @@ impl Screener {
     /// How old the oldest bars of a trading market are, in minutes.
     pub(super) fn oldest_minutes(&self) -> i64 {
         let now = now_ms();
-        let on = |r: &&Row| r.bars.is_some() && calendar::state(r.market, now) == State::Open;
+        let on = |r: &&Row| r.bars.is_some() && r.trades(now);
         let ages = self.rows.iter().filter(on).map(|r| now - r.fetched_at);
         ages.max().unwrap_or(0).max(0) / 60_000 + 1
     }
@@ -158,6 +158,12 @@ fn next_bar(tf: Timeframe, market: Market, tz: &jiff::tz::TimeZone, last: i64, n
 }
 
 impl Row {
+    /// Whether its prices come now. Late ones start and stop that much after
+    /// the market does.
+    fn trades(&self, now: i64) -> bool {
+        calendar::state(self.market, now - self.late) == State::Open
+    }
+
     fn tz(&self) -> jiff::tz::TimeZone {
         jiff::tz::TimeZone::get(&self.symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC)
     }
@@ -165,11 +171,15 @@ impl Row {
     /// A live price from `at`, while its market trades: the newest bar
     /// moves, or the next one begins. Whether the bars changed. What it
     /// can't tell (bars missing in between, a split) makes the row due.
+    /// A late price is on the bar it traded in (`on`), not the clock's.
     pub(super) fn take_price(&mut self, tf: Timeframe, last: f64, prev: f64, at: i64, now: i64) -> bool {
         // (The bars came after that price.)
         if !(last.is_finite() && last > 0.0) || at <= self.fetched_at {
             return false;
         }
+        let on = now - self.late;
+        // How far its bars' prices go.
+        let known = self.fetched_at - self.late;
         let tz = self.tz();
         let Some([before @ .., newest]) = self.bars.as_ref().map(|b| b.as_slice()) else {
             return false;
@@ -177,14 +187,14 @@ impl Row {
         let newest = *newest;
         // A session's bars are of its own prices, not of the hours before.
         let sessions = matches!(self.market, Market::Us | Market::India | Market::Exchange(_));
-        let day = bartime::local_day_in(self.market, now);
-        if sessions && bartime::session_on(self.market, day).is_some_and(|(open, _)| at < open) {
+        let day = bartime::local_day_in(self.market, on);
+        if sessions && bartime::session_on(self.market, day).is_some_and(|(open, _)| at - self.late < open) {
             return false;
         }
         let end = crate::strategy::bar_end(&self.symbol, tf, newest.time, false);
         let daily = tf.unit == Unit::Day && tf.count == 1;
         if daily && self.market != Market::Crypto && prev.is_finite() && prev > 0.0 {
-            let ours = if now < end { before.last() } else { Some(&newest) };
+            let ours = if on < end { before.last() } else { Some(&newest) };
             if ours.is_some_and(|b| (prev / b.close - 1.0).abs() > SPLIT) {
                 if self.odd_at == 0 {
                     self.odd_at = now;
@@ -198,8 +208,8 @@ impl Row {
             }
         }
         let Some(bars) = self.bars.as_mut() else { return false };
-        if now < end {
-            self.seen_at = now;
+        if on < end {
+            self.seen_at = on;
             if newest.close == last {
                 return false;
             }
@@ -209,14 +219,14 @@ impl Row {
                 b.low = b.low.min(last);
             }
         } else {
-            let start = next_bar(tf, self.market, &tz, newest.time, now);
+            let start = next_bar(tf, self.market, &tz, newest.time, on);
             // The bar before has its final close: a session's comes with
             // the closing auction, so its bars have to be from after it.
             let inside = start == Some(newest.time + tf.millis().unwrap_or(i64::MAX / 2)) && tf.is_intraday();
             let done = if inside || self.market == Market::Crypto {
-                self.seen_at.max(self.fetched_at) >= end - TO_THE_END
+                self.seen_at.max(known) >= end - TO_THE_END
             } else {
-                self.fetched_at >= end + SETTLES
+                known >= end + SETTLES
             };
             // Its volume, and what traded before this price, are due.
             self.due = true;
@@ -239,7 +249,7 @@ impl Row {
                 bars.remove(0);
             }
             self.begun = true;
-            self.seen_at = now;
+            self.seen_at = on;
         }
         self.stamp += 1;
         true
@@ -318,11 +328,12 @@ impl Row {
             }
             // Its market shut since: once more, for the final numbers.
             _ => {
+                let (known, now) = (self.fetched_at - self.late, now - self.late);
                 let shut = match self.market {
                     Market::Us | Market::India | Market::Exchange(_) => {
-                        calendar::last_close_in(self.market, self.fetched_at - SETTLES, now - SETTLES).is_some()
+                        calendar::last_close_in(self.market, known - SETTLES, now - SETTLES).is_some()
                     }
-                    m => calendar::closed_between(m, self.fetched_at, now),
+                    m => calendar::closed_between(m, known, now),
                 };
                 if shut { age } else { 0 }
             }
@@ -440,11 +451,9 @@ impl App {
             return;
         }
         let mut rows = std::mem::take(&mut self.screener.rows);
-        let mut open: HashMap<Market, bool> = HashMap::new();
+        let mut open: HashMap<(Market, i64), bool> = HashMap::new();
         for r in &mut rows {
-            let trades = *open
-                .entry(r.market)
-                .or_insert_with(|| calendar::state(r.market, now) == State::Open);
+            let trades = *open.entry((r.market, r.late)).or_insert_with(|| r.trades(now));
             if !trades || r.bars.is_none() {
                 continue;
             }
@@ -514,16 +523,19 @@ impl App {
             a.out &= now - a.at < LOST;
         }
         let mut out = sc.rows.iter().filter(|r| r.out).count() + sc.extra.asked.values().filter(|a| a.out).count();
-        let mut open: HashMap<Market, bool> = HashMap::new();
-        let mut trades = |m: Market| *open.entry(m).or_insert_with(|| calendar::state(m, now) == State::Open);
+        let mut open: HashMap<(Market, i64), bool> = HashMap::new();
+        let mut trades = |m: Market, late: i64| {
+            let open = open.entry((m, late));
+            *open.or_insert_with(|| calendar::state(m, now - late) == State::Open)
+        };
         // (need, row or script's bars)
         let mut needs: Vec<(i64, Result<usize, String>)> = Vec::new();
         for (k, r) in sc.rows.iter().enumerate() {
-            needs.push((r.need(trades(r.market), now), Ok(k)));
+            needs.push((r.need(trades(r.market, r.late), now), Ok(k)));
         }
         for (key, a) in &sc.extra.asked {
             let age = now - a.at;
-            if a.done && !a.out && age >= FRESH && trades(Market::of(&a.symbol)) {
+            if a.done && !a.out && age >= FRESH && trades(Market::of(&a.symbol), hub::late(&a.symbol)) {
                 needs.push((age, Err(key.clone())));
             }
         }
@@ -592,7 +604,7 @@ impl App {
         r.out = false;
         match result {
             Ok(bars) if !bars.is_empty() => {
-                let open = calendar::state(r.market, now) == State::Open;
+                let open = r.trades(now);
                 if r.take_bars(bars, open, now) || r.error.is_some() || !r.done {
                     // Straight away, with whatever else moved since.
                     sc.live.next = sc.live.next.map(|t| t.min(Instant::now() + Duration::from_millis(200)));

@@ -3,6 +3,7 @@
 //! `paint.rs` and `ui.rs`; this file owns the data and its life cycle.
 
 pub mod agent;
+pub mod clip;
 pub mod draw;
 pub mod drawing_ui;
 pub mod footprint;
@@ -66,6 +67,7 @@ pub fn fed_target(end: i64) -> Option<(f64, f64)> {
 }
 
 /// Pre-market amber, after-hours blue, overnight purple (as TradingView's).
+/// A chart's own are `ChartStyle::session_color`.
 pub fn extended_color(t: &crate::theme::Theme, e: opentern_core::calendar::Extended) -> egui::Color32 {
     use opentern_core::calendar::Extended;
     match e {
@@ -474,6 +476,9 @@ pub struct Chart {
     /// The symbol's pre-market or after-hours price (US stocks and funds),
     /// shown beside the regular one; it never moves the bars.
     pub extended: Option<opentern_data::yahoo::Ext>,
+    /// `OPENTERN_STILL=ext-hours:<pre|after|night>` and tests: these hours,
+    /// whatever the time.
+    pub still_session: Option<opentern_core::calendar::Extended>,
     /// A perpetual's funding rate (fraction per period) and next payment
     /// (ms), for the legend; asked once a minute (`App::poll_funding`).
     pub funding: Option<(String, f64, i64)>,
@@ -741,6 +746,10 @@ pub struct SavedView {
     pub bar_w: f32,
     #[serde(default)]
     pub right_time: Option<i64>,
+    /// Following it from somewhere else than the usual margin: how many bars
+    /// past it the right edge is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ahead: Option<f64>,
 }
 
 impl ChartState {
@@ -840,6 +849,7 @@ impl Chart {
             prints: None,
             print_note: None,
             extended: None,
+            still_session: None,
             funding: None,
             funding_asked: None,
             adj: false,
@@ -1056,13 +1066,23 @@ impl Chart {
         Some(SavedView {
             bar_w: self.view.bar_w,
             right_time,
+            // (Rounded: it's the same as new bars come in.)
+            ahead: (self.following() && (self.view.right - self.latest_right()).abs() > 1e-3)
+                .then(|| ((self.view.right - self.last_index()) * 1000.0).round() / 1000.0),
         })
+    }
+
+    /// A bar's length in ms, a month's about (only what lies past the bars'
+    /// ends is counted by it).
+    fn step(&self) -> i64 {
+        let months = 30 * 86_400_000 * i64::from(self.tf.count.max(1));
+        self.tf.millis().unwrap_or(months)
     }
 
     /// The time at a fractional bar index (past the ends by the interval).
     fn time_at(&self, i: f64) -> Option<i64> {
         let n = self.bars.len();
-        let step = self.tf.millis()? as f64;
+        let step = self.step() as f64;
         let last = (n - 1) as f64;
         Some(if i <= 0.0 {
             self.bars[0].time + (i * step) as i64
@@ -2407,23 +2427,31 @@ impl Chart {
         }
     }
 
+    /// The view on its place once other bars took `old`'s: as far from the
+    /// newest one as it was while that's in view (someone may have just
+    /// scrolled there: issue #181), else with the same bar at the right edge.
+    /// (Counted in the bars shown: a Renko chart gets fewer or more bricks
+    /// than bars.) The newest bars at the usual margin when there were none.
+    fn keep_place(&mut self, old: &[Bar]) {
+        let Some(newest) = old.len().checked_sub(1) else {
+            self.view.right = self.latest_right();
+            return;
+        };
+        if self.view.right >= newest as f64 {
+            self.view.right += self.last_index() - newest as f64;
+            return;
+        }
+        let edge = old[self.view.right.max(0.0) as usize].time;
+        let at = |bars: &[Bar]| bars.partition_point(|b| b.time < edge) as f64;
+        self.view.right += at(&self.bars) - at(old);
+    }
+
     fn replace_bars(&mut self, bars: Vec<Bar>, complete: bool) {
         let was_empty = self.bars.is_empty();
-        let following = self.following();
         self.raw = bars;
         self.rebuild_due = false;
         let shown = self.display();
         let old = std::mem::replace(&mut self.bars, shown);
-        // Older history arrived at the front: the bar at the right edge
-        // stays there. (Counted in the bars shown: a Renko chart gets fewer
-        // or more bricks than bars.)
-        let shift = match old.get((self.view.right.max(0.0) as usize).min(old.len().saturating_sub(1))) {
-            Some(edge) => {
-                let at = |bars: &[Bar]| bars.partition_point(|b| b.time < edge.time) as f64;
-                at(&self.bars) - at(&old)
-            }
-            None => 0.0,
-        };
         self.complete = complete;
         self.asked_more = false;
         self.sessions = self.day_starts(&self.bars);
@@ -2440,14 +2468,13 @@ impl Chart {
             // Back as it was left: its zoom, and the same time at the right
             // edge (or the newest bar, if it was following).
             self.view.bar_w = v.bar_w.clamp(0.4, self.max_bar_w());
-            self.view.right = match (v.right_time, self.tf.millis()) {
-                (Some(t), Some(step)) => crate::multi::index_at(&self.bars, step, t),
+            self.view.right = match (v.right_time, v.ahead) {
+                (Some(t), _) => crate::multi::index_at(&self.bars, self.step(), t),
+                (None, Some(ahead)) if ahead.is_finite() => self.last_index() + ahead.max(0.0),
                 _ => self.latest_right(),
             };
-        } else if was_empty || following {
-            self.view.right = self.latest_right();
         } else {
-            self.view.right += shift;
+            self.keep_place(&old);
         }
     }
 
@@ -2646,7 +2673,6 @@ impl Chart {
     /// was (a brick still forming), the studies only step over the new end.
     fn rebuild_with(&mut self, tick: bool) {
         self.rebuild_due = false;
-        let following = self.following();
         let shown = self.display();
         let old = std::mem::replace(&mut self.bars, shown);
         self.sessions = self.day_starts(&self.bars);
@@ -2657,9 +2683,7 @@ impl Chart {
             self.recompute_all();
         }
         self.data_version += 1;
-        if following {
-            self.view.right = self.latest_right();
-        }
+        self.keep_place(&old);
     }
 
     /// Rebuilds when the chart type's transform changed (after a style edit).
@@ -2764,6 +2788,16 @@ impl Chart {
     /// The extended-hours price while those hours are on (an old one from
     /// earlier hours is dropped).
     pub fn extended_now(&self) -> Option<opentern_data::yahoo::Ext> {
+        if let Some(session) = self.still_session {
+            let us = opentern_core::calendar::has_extended_hours(&self.symbol);
+            let base = self.bars.last()?.close;
+            return (us && !self.replaying()).then_some(opentern_data::yahoo::Ext {
+                session,
+                price: base * 1.004,
+                base,
+                at: jiff::Timestamp::now().as_millisecond(),
+            });
+        }
         let e = self.extended?;
         (e.fresh(jiff::Timestamp::now().as_millisecond()) && !self.replaying()).then_some(e)
     }
@@ -2774,7 +2808,11 @@ impl Chart {
     pub fn extended_beside(&self) -> Option<opentern_data::yahoo::Ext> {
         let e = self.extended_now()?;
         let now = jiff::Timestamp::now().as_millisecond();
-        let shown = self.shows_ext() && !leaves_out(&e, self.raw_time(), self.tf, now);
+        let left_out = match self.still_session {
+            Some(s) => s.is_night(),
+            None => leaves_out(&e, self.raw_time(), self.tf, now),
+        };
+        let shown = self.shows_ext() && !left_out;
         (!shown).then_some(e)
     }
 
@@ -2787,7 +2825,10 @@ impl Chart {
             (!self.replaying() && calendar::has_extended_hours(&self.symbol) && calendar::us_night(now))
                 .then_some(calendar::Extended::Night)
         };
-        self.extended_now().map(|e| e.session).or_else(night)
+        match self.still_session {
+            Some(_) => self.extended_now().map(|e| e.session),
+            None => self.extended_now().map(|e| e.session).or_else(night),
+        }
     }
 
     /// Turns dividend adjustment on or off.
@@ -2818,6 +2859,13 @@ impl Chart {
             .precision
             .map(|p| p as usize)
             .unwrap_or_else(|| self.symbol.precision())
+    }
+
+    /// Someone moved the chart: a range it was still being fitted to while
+    /// its bars load mustn't take it back.
+    pub fn moved_by_hand(&mut self) {
+        self.fit_days = None;
+        self.landing = None;
     }
 
     /// Fits `fit_days` of history to `width` pixels, once there are bars.
@@ -3035,7 +3083,17 @@ impl Chart {
 }
 
 #[cfg(test)]
+mod clip_tests;
+#[cfg(test)]
+mod move_tests;
+#[cfg(test)]
+mod pick_tests;
+#[cfg(test)]
 mod scale_tests;
+#[cfg(test)]
+mod session_tests;
+#[cfg(test)]
+mod shows_tests;
 #[cfg(test)]
 mod text_tests;
 #[cfg(test)]

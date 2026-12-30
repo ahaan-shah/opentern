@@ -435,7 +435,6 @@ impl App {
         let main = self.desk_tree().is_none();
         Fit {
             tools: self.tools_out(ctx),
-            snug: false,
             docks: main.then(|| self.docks(ctx.input(|i| i.time))),
         }
     }
@@ -490,7 +489,9 @@ impl App {
                 end - at - seam.pads[1]
             };
             // With charts beside it, it can't take all of their room.
-            let most = (end - from - if seam.across { 236.0 } else { crate::shell::CHART_MIN }).max(TABS_MIN);
+            let bars = seam.bars[0] + seam.bars[1];
+            let least = if seam.across { 236.0 } else { crate::shell::CHART_MIN };
+            let most = (end - from - bars - least).max(TABS_MIN);
             for p in dock {
                 let upright = self.dock_upright(*p);
                 let widgets = matches!(p, Piece::Widget(_));

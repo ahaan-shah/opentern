@@ -20,6 +20,7 @@ use crate::motion;
 use crate::theme::{self, Theme};
 use crate::tip::Tip;
 use egui::{Align, Align2, CornerRadius, Layout, Rect, Sense, Ui, pos2, vec2};
+use opentern_core::calendar::Extended;
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 
@@ -57,6 +58,17 @@ const ALL_KEY: &str = "chart_settings_all";
 const WORKSPACE_KEY: &str = "chart_settings_workspace";
 
 impl ChartSettings {
+    /// `OPENTERN_STILL=chart-settings:<symbol|status|scales|canvas>`.
+    pub fn on_tab(mut self, tab: &str) -> Self {
+        self.tab = match tab {
+            "status" => Tab::Status,
+            "scales" => Tab::Scales,
+            "canvas" => Tab::Canvas,
+            _ => Tab::Symbol,
+        };
+        self
+    }
+
     /// The dialog, on the active chart.
     pub fn new(app: &App) -> ChartSettings {
         ChartSettings {
@@ -347,6 +359,10 @@ impl ChartSettings {
                         // This chart follows at once; all of them on Ok.
                         if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
                             app.set_ext(self.ext);
+                        }
+                        // `OPENTERN_STILL=…,scroll-end` (screenshots): the last rows.
+                        if std::env::var("OPENTERN_STILL").is_ok_and(|v| v.split(',').any(|p| p == "scroll-end")) {
+                            ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
                         }
                     });
                 });
@@ -705,6 +721,7 @@ fn status_tab(ui: &mut Ui, s: &mut ChartStyle) -> bool {
     let mut changed = false;
     for (v, label) in [
         (&mut s.show_title, tr("Title")),
+        (&mut s.show_session, tr("Session name")),
         (&mut s.show_ohlc, tr("Open, high, low and close values")),
         (&mut s.show_bar_change, tr("Bar change values")),
         (&mut s.show_volume, tr("Volume")),
@@ -799,6 +816,16 @@ fn canvas_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, max_right: u32) -> boo
                 changed = true;
             }
             ui.label(egui::RichText::new(unit).font(theme::regular(13.0)).color(t.text3));
+        });
+    }
+    section(ui, t, tr("Extended hours"));
+    for (e, c) in [
+        (Extended::Pre, &mut s.pre_market_color),
+        (Extended::Post, &mut s.after_hours_color),
+        (Extended::Night, &mut s.overnight_color),
+    ] {
+        form_row(ui, t, tr(e.label()), |ui| {
+            changed |= theme_color(ui, t, c, crate::chart::extended_color(t, e));
         });
     }
     changed

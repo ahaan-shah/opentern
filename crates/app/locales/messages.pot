@@ -379,6 +379,9 @@ msgstr ""
 msgid "Add agent"
 msgstr ""
 
+msgid "Add alert"
+msgstr ""
+
 msgid "Add alert at {0}"
 msgstr ""
 
@@ -561,6 +564,9 @@ msgid "All files"
 msgstr ""
 
 msgid "All history in 1 month intervals"
+msgstr ""
+
+msgid "All intervals"
 msgstr ""
 
 msgid "All sectors (Esc)"
@@ -1457,6 +1463,9 @@ msgstr ""
 msgid "Chart margins"
 msgstr ""
 
+msgid "Chart menu"
+msgstr ""
+
 msgid "Chart settings"
 msgstr ""
 
@@ -1903,6 +1912,9 @@ msgstr ""
 msgid "Copy take profit"
 msgstr ""
 
+msgid "Copy the selected drawing"
+msgstr ""
+
 msgid "Copy this chart"
 msgstr ""
 
@@ -2206,6 +2218,12 @@ msgstr ""
 msgid "Custom: 7m, 3h, 2D"
 msgstr ""
 
+msgid "Cut"
+msgstr ""
+
+msgid "Cut the selected drawing"
+msgstr ""
+
 msgid "Cyan"
 msgstr ""
 
@@ -2300,6 +2318,9 @@ msgid "Default ({0})"
 msgstr ""
 
 msgid "Default look"
+msgstr ""
+
+msgid "Default visibility"
 msgstr ""
 
 msgid "Defaults  {0}"
@@ -2586,6 +2607,9 @@ msgid "Dublin"
 msgstr ""
 
 msgid "Duplicate"
+msgstr ""
+
+msgid "Duplicate the selected drawing"
 msgstr ""
 
 msgid "During market hours"
@@ -3660,6 +3684,12 @@ msgid "Install {0}"
 msgstr ""
 
 msgid "Installing {0}"
+msgstr ""
+
+msgid "Interrupted"
+msgstr ""
+
+msgid "Interrupting"
 msgstr ""
 
 msgid "Interval"
@@ -5349,6 +5379,9 @@ msgstr ""
 msgid "Only once"
 msgstr ""
 
+msgid "Only this interval"
+msgstr ""
+
 msgid "Only {here}"
 msgstr ""
 
@@ -5709,6 +5742,9 @@ msgid "Paste a watchlist"
 msgstr ""
 
 msgid "Paste an image"
+msgstr ""
+
+msgid "Paste drawings"
 msgstr ""
 
 msgid "Paste it anywhere."
@@ -7103,6 +7139,9 @@ msgstr ""
 msgid "Session Volume Profile"
 msgstr ""
 
+msgid "Session name"
+msgstr ""
+
 msgid "Sessions"
 msgstr ""
 
@@ -7550,7 +7589,7 @@ msgstr ""
 msgid "StdDev"
 msgstr ""
 
-msgid "Steered."
+msgid "Steered"
 msgstr ""
 
 msgid "Step line"
@@ -8024,6 +8063,9 @@ msgstr ""
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr ""
 
+msgid "The interval you draw on."
+msgstr ""
+
 msgid "The last {0} bars"
 msgstr ""
 
@@ -8139,6 +8181,12 @@ msgstr ""
 
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
+msgstr ""
+
+msgid "This interval and above"
+msgstr ""
+
+msgid "This interval and below"
 msgstr ""
 
 #, message
@@ -8500,6 +8548,9 @@ msgstr ""
 msgid "Union Budget session"
 msgstr ""
 
+msgid "Unlock"
+msgstr ""
+
 msgid "Unpin"
 msgstr ""
 
@@ -8749,6 +8800,9 @@ msgid "Visible Average Price"
 msgstr ""
 
 msgid "Visible as {0}"
+msgstr ""
+
+msgid "Visual order"
 msgstr ""
 
 msgid "Visual order and visibility on intervals"

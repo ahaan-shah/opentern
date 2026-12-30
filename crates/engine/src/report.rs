@@ -256,9 +256,10 @@ pub(crate) fn monthly_returns_at(start: f64, times: impl Iterator<Item = i64>, e
         .collect()
 }
 
-/// Sharpe and Sortino on monthly returns, risk-free rate 2% a year.
-pub(crate) fn sharpe_sortino(rets: &[f64]) -> (f64, f64) {
-    let rf = 0.02 / 12.0;
+/// Sharpe and Sortino on monthly returns, against a risk-free rate in
+/// percent a year.
+pub(crate) fn sharpe_sortino(rets: &[f64], risk_free: f64) -> (f64, f64) {
+    let rf = risk_free / 100.0 / 12.0;
     if rets.len() < 2 {
         return (f64::NAN, f64::NAN);
     }
@@ -305,9 +306,10 @@ impl Report {
             r.buy_hold_pnl = cap * (last_close / first - 1.0);
         }
         r.outperformance = r.all.net_profit - r.buy_hold_pnl;
-        // Sharpe and Sortino on monthly returns, risk-free rate 2% a year.
+        // On the bar-close equity, open trades included: a loss counts while
+        // it's being sat through (TradingView's go by closed trades).
         let rets = monthly_returns(cap, &bars[..n], &b.equity[..n]);
-        (r.sharpe, r.sortino) = sharpe_sortino(&rets);
+        (r.sharpe, r.sortino) = sharpe_sortino(&rets, b.props.risk_free_rate);
         // CAGR on closed trades only, as TradingView's report has it.
         let final_eq = cap + r.all.net_profit;
         let days = (bars[n - 1].time - bars[0].time) as f64 / 86_400_000.0;
@@ -459,6 +461,24 @@ mod tests {
         let r = Report::new(&hold_from(0, &bars), &bars);
         assert!((r.sharpe + 0.491140).abs() < 1e-6, "{}", r.sharpe);
         assert!((r.sortino + 0.441989).abs() < 1e-6, "{}", r.sortino);
+    }
+
+    #[test]
+    fn the_ratios_use_the_strategys_risk_free_rate() {
+        // The months above against 12% a year, 1% a month: mean -6.5% less
+        // 1%, deviation 13.574%, downside deviation 15.5%.
+        let bars = closes(&[
+            (0, 10_000.0),
+            (30, 7_000.0),
+            (58, 7_070.0),
+            (89, 7_211.4),
+            (119, 7_283.514),
+        ]);
+        let mut b = hold_from(0, &bars);
+        b.props.risk_free_rate = 12.0;
+        let r = Report::new(&b, &bars);
+        assert!((r.sharpe + 0.552532).abs() < 1e-6, "{}", r.sharpe);
+        assert!((r.sortino + 0.483871).abs() < 1e-6, "{}", r.sortino);
     }
 
     #[test]

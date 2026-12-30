@@ -532,6 +532,7 @@ impl App {
         self.price_menu = None;
         self.alert_menu = None;
         self.chart_menu = None;
+        self.drawing_menu = None;
         self.layout.overview = false;
         // Its charts stay in memory: saved from there if that failed.
         if !self.save_if_auto() {

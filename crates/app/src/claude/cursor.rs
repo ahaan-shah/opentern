@@ -18,6 +18,7 @@
 //! Settings → General → "Agent animations" turns it off (`App::agent_anim`).
 
 use super::control::{PanelSize, norm, num, st};
+use super::tag::Tag;
 use crate::app::App;
 use crate::chart::ChartStyle;
 use crate::desk::Piece;
@@ -510,8 +511,10 @@ pub fn faded<R>(ui: &mut Ui, alpha: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
 /// The agent's cursor over the app.
 #[derive(Default)]
 pub struct Cursor {
-    name: String,
-    queue: VecDeque<Step>,
+    /// Who the step under way is for.
+    tag: Tag,
+    /// What's to come, and who each step is for.
+    queue: VecDeque<(Step, Tag)>,
     cur: Option<Cur>,
     popped: Vec<(Spot, f64, bool)>,
     scenes: Vec<(Scene, Option<f64>)>,
@@ -542,9 +545,9 @@ pub struct Cursor {
 }
 
 impl Cursor {
-    /// Plays the way to what the agent `name` is about to do. The tool call
+    /// Plays the way to what the agent `tag` is about to do. The tool call
     /// waits while [`Cursor::leading`].
-    pub fn lead(&mut self, name: &str, mut steps: Vec<Step>) {
+    pub fn lead(&mut self, tag: &Tag, mut steps: Vec<Step>) {
         for s in &mut steps {
             s.lead = true;
             s.patience = s.patience.min(MISSING_LEAD);
@@ -552,7 +555,7 @@ impl Cursor {
                 s.patience = MISSING_SLIDE;
             }
         }
-        self.play(name, steps);
+        self.play(tag, steps);
     }
 
     /// A tool call is still waiting for the cursor.
@@ -562,7 +565,7 @@ impl Cursor {
 
     /// The tool call didn't wait any longer.
     pub fn unlead(&mut self) {
-        self.queue.retain(|s| !s.lead);
+        self.queue.retain(|(s, _)| !s.lead);
         self.cur.take_if(|c| c.step.lead);
     }
 
@@ -578,7 +581,7 @@ impl Cursor {
     /// The steps whose effect is still to come.
     fn todo(&self) -> impl Iterator<Item = Step> + '_ {
         let cur = self.cur.iter().filter(|c| !c.fired).map(|c| c.step);
-        cur.chain(self.queue.iter().copied())
+        cur.chain(self.queue.iter().map(|(s, _)| *s))
     }
 
     /// An alert's line at `price` is about to be drawn on chart `id`.
@@ -630,22 +633,21 @@ impl Cursor {
         }
     }
 
-    /// Queues what the agent `name` just did.
-    pub fn play(&mut self, name: &str, steps: impl IntoIterator<Item = Step>) {
+    /// Queues what the agent `tag` just did.
+    pub fn play(&mut self, tag: &Tag, steps: impl IntoIterator<Item = Step>) {
         for s in steps {
             // The same again, still to come: once is enough.
-            if self.queue.back() == Some(&s) {
+            if self.queue.back().is_some_and(|(q, _)| *q == s) {
                 continue;
             }
             if let Some(scene) = s.then {
                 self.scenes.retain(|(x, _)| *x != scene);
                 self.scenes.push((scene, None));
             }
-            self.queue.push_back(s);
+            self.queue.push_back((s, tag.clone()));
         }
-        self.name = name.to_string();
         self.idle = None;
-        let long: f64 = self.queue.iter().map(|s| s.travel(false) + s.after().1).sum();
+        let long: f64 = self.queue.iter().map(|(s, _)| s.travel(false) + s.after().1).sum();
         let most = if self.leading() { MOST_LEAD } else { MOST };
         self.pace = (long / most).max(1.0);
     }
@@ -782,7 +784,7 @@ impl Cursor {
         }
         let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("agent-cursor")));
         // What it pressed stays lit for a moment.
-        let ink = super::dot::ink(&self.name, t);
+        let ink = self.tag.agent.accent(t);
         for (spot, at, _) in &self.popped {
             let Some(r) = marks.get(spot) else { continue };
             let left = 1.0 - ((now - at) / LIT).clamp(0.0, 1.0) as f32;
@@ -875,12 +877,15 @@ impl Cursor {
             self.cur = None;
         }
         if self.cur.is_none() {
-            self.cur = self.queue.pop_front().map(|step| Cur {
-                step,
-                since: now,
-                go: None,
-                there: false,
-                fired: false,
+            self.cur = self.queue.pop_front().map(|(step, tag)| {
+                self.tag = tag;
+                Cur {
+                    step,
+                    since: now,
+                    go: None,
+                    there: false,
+                    fired: false,
+                }
             });
             if self.cur.is_some() {
                 self.idle = None;
@@ -916,7 +921,7 @@ impl Cursor {
             self.trail.pop_front();
         }
         let dot = super::dot::Dot {
-            name: &self.name,
+            tag: &self.tag,
             at,
             trail: &self.trail,
             alpha,
@@ -1335,8 +1340,8 @@ impl App {
     }
 
     fn agent_sets_off(&mut self, chat: u64, steps: Vec<Step>) -> (Instant, u64) {
-        let name = self.claude.chat_agent(chat).name();
-        self.cursor.lead(name, steps);
+        let tag = self.claude.tag(chat);
+        self.cursor.lead(&tag, steps);
         (Instant::now(), self.cursor.frames)
     }
 
@@ -1592,8 +1597,8 @@ impl App {
 
     pub(crate) fn agent_steps(&mut self, chat: u64, steps: Vec<Step>) {
         if !steps.is_empty() {
-            let name = self.claude.chat_agent(chat).name();
-            self.cursor.play(name, steps);
+            let tag = self.claude.tag(chat);
+            self.cursor.play(&tag, steps);
         }
         if self.cursor.active() {
             self.egui_ctx.request_repaint();
@@ -1618,6 +1623,7 @@ fn same(a: &[crate::screener::Field], b: &[crate::screener::Field]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Agent;
     use super::*;
 
     fn marks(spots: &[Spot]) -> Marks {
@@ -1647,7 +1653,7 @@ mod tests {
     fn it_presses_each_place_then_the_result_comes_in() {
         let mut c = Cursor::default();
         let (a, b) = (Spot::ScreenFilter(0), Spot::ScreenRun);
-        c.play("Claude", [Step::add(a), Step::press(b).then(Scene::Screener)]);
+        c.play(&Tag::default(), [Step::add(a), Step::press(b).then(Scene::Screener)]);
         let m = marks(&[a, b]);
         let now = run(&mut c, &m, 0.0, 0.5);
         assert_eq!(c.popped[0].0, a);
@@ -1657,11 +1663,27 @@ mod tests {
         assert!(c.cur.is_none() && c.queue.is_empty());
     }
 
+    /// Two chats at work: each step has its own chat's name.
+    #[test]
+    fn each_step_has_its_own_name() {
+        let mut c = Cursor::default();
+        let (a, b) = (Spot::ScreenFilter(0), Spot::ScreenRun);
+        let opus = Tag::new(Agent::Claude, "", "claude-opus-5-6");
+        let terra = Tag::new(Agent::Codex, "", "gpt-6.1-terra");
+        c.play(&opus, [Step::press(a)]);
+        c.play(&terra, [Step::press(b)]);
+        let m = marks(&[a, b]);
+        let now = run(&mut c, &m, 0.0, 0.2);
+        assert_eq!(c.tag, opus, "still on the first one's");
+        run(&mut c, &m, now, 1.0);
+        assert_eq!(c.tag, terra);
+    }
+
     #[test]
     fn a_place_off_screen_is_passed_over() {
         let mut c = Cursor::default();
         c.play(
-            "Claude",
+            &Tag::default(),
             [
                 Step::press(Spot::LabRun),
                 Step::press(Spot::ScreenRun).then(Scene::Screener),
@@ -1677,7 +1699,7 @@ mod tests {
     fn many_steps_are_played_faster() {
         let mut c = Cursor::default();
         let spots: Vec<Spot> = (0..40).map(Spot::ScreenFilter).collect();
-        c.play("Claude", spots.iter().map(|s| Step::add(*s)));
+        c.play(&Tag::default(), spots.iter().map(|s| Step::add(*s)));
         run(&mut c, &marks(&spots), 0.0, MOST + 2.0);
         assert!(c.queue.is_empty() && c.cur.is_none());
     }
@@ -1740,6 +1762,51 @@ mod drive_tests {
             d.frame(vec![]);
         }
         panic!("never happened");
+    }
+
+    /// The cursor says which model is at work, in its agent's colours
+    /// whatever that name is.
+    #[test]
+    fn the_cursor_carries_its_models_name() {
+        use super::super::Agent;
+        let mut d = Driver::new("cursor-model");
+        d.wait(|a| a.chart.bars.len() > 80);
+        call(&mut d, "open_panel", json!({"tab": "screener"}));
+        for (k, (agent, model, want)) in [
+            (Agent::Claude, "claude-opus-5-6", "Opus"),
+            (Agent::Codex, "gpt-6.1-terra", "Terra"),
+            (Agent::Antigravity, "claude-sonnet-5", "Sonnet"),
+            (Agent::OpenCode, "ollama/qwen3-coder:30b", "Qwen"),
+            // It hasn't said yet.
+            (Agent::OpenCode, "", "OpenCode"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            frames(&mut d, 4.0);
+            assert!(!d.app.cursor.active());
+            d.app.claude.set_chat(70 + k as u64, agent, model);
+            let _ = d
+                .app
+                .claude_tool(70 + k as u64, "r", &json!(1), "screener", &filters_at(k as i32 + 1));
+            until(&mut d, |a| a.cursor.at.is_some() && a.cursor.cur.is_some());
+            frames(&mut d, 0.4);
+            let t = d.app.theme_now();
+            let shapes = d.shapes();
+            let name = shapes
+                .iter()
+                .rev()
+                .find_map(|s| match s {
+                    egui::Shape::Text(x) if x.galley.text() == want => Some(x.visual_bounding_rect().center()),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("no {want} on screen"));
+            let pill = shapes.iter().rev().find_map(|s| match s {
+                egui::Shape::Rect(r) if r.fill.a() > 0 && r.rect.contains(name) => Some(r.fill),
+                _ => None,
+            });
+            assert_eq!(pill, Some(agent.accent(&t)), "{want} in {agent:?}'s colour");
+        }
     }
 
     #[test]

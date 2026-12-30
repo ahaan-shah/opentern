@@ -700,9 +700,15 @@ fn values_are_never_read_as_holes() {
 #[test]
 fn the_language_switches_at_once_and_is_remembered() {
     let mut d = crate::drive::Driver::new("i18n-switch");
+    // (Wide enough for the toolbar to show the layout's name.)
+    d.screen = egui::vec2(1900.0, 900.0);
     d.app.open_settings(crate::settings::Cat::General);
     d.app.rename_layout("Settings");
     d.app.lab.status = msg!("{} runs in {took}.", 12, took = "3 s");
+    // (The page takes its place first.)
+    for _ in 0..30 {
+        d.frame(vec![]);
+    }
     for l in Lang::ALL.into_iter().skip(1) {
         let ctx = d.ctx.clone();
         d.app.set_language(l, &ctx);

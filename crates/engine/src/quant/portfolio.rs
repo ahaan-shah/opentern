@@ -127,7 +127,9 @@ pub fn combine(legs: &[Leg]) -> PortfolioResult {
         }
     }
     let rets = monthly_returns_at(cap, times.iter().copied(), &total);
-    let (sharpe, sortino) = sharpe_sortino(&rets);
+    // (One strategy on every symbol, so one risk-free rate.)
+    let risk_free = legs.first().map_or(2.0, |l| l.broker.props.risk_free_rate);
+    let (sharpe, sortino) = sharpe_sortino(&rets, risk_free);
     let days = match (times.first(), times.last()) {
         (Some(a), Some(b)) => (b - a) as f64 / 86_400_000.0,
         _ => 0.0,

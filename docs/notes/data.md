@@ -298,8 +298,9 @@ a pair with fewer.
   providers (☰ menu) saves keys there and non-secret options (`alpaca_sip`,
   `oanda_account`, `oanda_live`, `ibkr_url`) in settings; keys load on a background
   thread at start.
-- `opentern_core::calendar`: NYSE holidays and early closes by rule, NSE 2025 holidays
-  as announced (**add 2026's when the NSE publishes them**), forex Sun 17:00–Fri 17:00 NY
+- `opentern_core::calendar`: NYSE holidays and early closes by rule, NSE holidays
+  as announced, up to 2027 (**add 2028's when the NSE publishes them**, late in December
+  2027; 2027's Muhurat times once announced), forex Sun 17:00–Fri 17:00 NY
   (Christmas and New Year's Day aren't kept: brokers differ),
   futures by contract, crypto always open. **When a bar ends** has one answer,
   `bartime::bar_closes` (the last its market trades inside it: hours, breaks, holidays,
@@ -552,6 +553,16 @@ a pair with fewer.
   lines, `ext_price_label`/`ext_price_line`), included in auto-scale;
   hidden with EXT on (the bars show it), except where they leave it out
   (`chart::leaves_out`: daily and longer bars, and nights without candles).
+- **Name and colours** (issue #175): the session's name stands beside its icon in the
+  top line (`show_session`, Chart settings → Status line → Session name). It only takes
+  room nothing else needs: `title_block` with and without it must put every value on
+  the same row, else only the icon shows; once gone it comes back with 24 px to spare,
+  so it doesn't blink as the values change width. `pre_market_color`,
+  `after_hours_color` and `overnight_color` (Canvas → Extended hours) are `ThemeColors`:
+  each theme keeps its own, None is the usual (`chart::extended_color`, whose amber is
+  the theme's; the market overview always uses it). Charts ask
+  `ChartStyle::session_color` and `session_stripe` (the stripes keep tints of their own
+  until a colour is picked). Tests and stills set `Chart::still_session`.
 
 ## Overnight (issue #150, 0.4.0, Dec 2026)
 - **The session:** `calendar::Extended::Night`, 20:00 to 04:00 New York, only
@@ -782,6 +793,20 @@ requests, no account here to try):
   `keep_forming` keeps its open, high and low across polls until Yahoo's
   own bar (with volume) replaces it. Before Dec 2026 the point was dropped,
   so a 1m chart's price moved only once a minute.
+- **A future's evening is the next day's** (issue #179, Dec 2026): from 18:00 New York
+  Yahoo stamps the running session's daily row with the latest price's time, so its date
+  is the day just over (or a Sunday). `yahoo::row_day` dates rows by the calendar for markets
+  that open in the evening (`evening_market`; not `=X` pairs, London's days), and
+  `quote_from` counts the change the same way. "Sundays" saved before are dropped once
+  (`Cache::drop_weekend_days`).
+- **Late prices** (`hub::delayed_minutes`): the newest bar is one that's over on the clock.
+  `strategy::countdown_at` then counts down the interval now trading, `forming_at` keeps
+  the bar open until its last prices are in, and a stream's first poll starts that much
+  earlier (`yahoo::stream_from`). `every_interval_agrees_on_whether_it_trades` sweeps
+  the intervals over each kind of market; add a new kind there.
+  Whatever builds a candle from a quote and the clock goes by when the price traded,
+  `now - hub::late(sym)`: the Screener (`Row::late`), `basket::with_price`, an index's
+  members (`MemberData::late`). Streams and `OwnBar` use the source's own times.
 - **`overview::sparks` caches each reply for 15 s**, so the overview's
   30 s prices, its full board (`2y` answers `5d`) and the quote worker share
   fetches (`overview::spark_requests()` counts them). The quote worker also

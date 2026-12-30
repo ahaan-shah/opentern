@@ -545,6 +545,8 @@ struct MemberData {
     /// Bumped on any change: history, a live price, fundamentals.
     stamp: u64,
     market: Option<Market>,
+    /// How late its live prices come (ms), known with its market.
+    late: i64,
     /// The close its live price is measured against, and the day (bar)
     /// that price belongs to.
     prev: Option<(i64, f64)>,
@@ -579,9 +581,21 @@ impl MemberData {
         }
     }
 
+    /// Its market; how late its prices come is looked up with it.
+    fn market(&mut self, s: impl FnOnce() -> Symbol) -> Market {
+        if let Some(m) = self.market {
+            return m;
+        }
+        let s = s();
+        self.late = opentern_data::hub::late(&s);
+        *self.market.insert(Market::of(&s))
+    }
+
     /// A live price, on the daily bar of the session it's from: that bar
     /// moves, or starts. Whether anything changed.
     fn quote(&mut self, market: Market, last: f64, prev: f64, now: i64) -> bool {
+        // (A future's first prices of a new day are still the last one's.)
+        let now = now - self.late;
         let Some(Ok(bars)) = &mut self.bars else { return false };
         let Some(newest) = bars.last().map(|b| b.time) else {
             return false;
@@ -627,6 +641,7 @@ impl Default for MemberData {
             hist: 0,
             stamp: 0,
             market: None,
+            late: 0,
             prev: None,
             odd: None,
         }
@@ -2316,7 +2331,7 @@ impl App {
                 break;
             }
             let d = self.indices.data.entry(m.id.clone()).or_default();
-            let market = *d.market.get_or_insert_with(|| Market::of(&m));
+            let market = d.market(|| m.clone());
             let bars = bars_out < BARS_OUT && {
                 let retry = match &d.bars {
                     Some(Err(e)) if !gone(e) => RETRY_SOON,
@@ -2384,7 +2399,7 @@ impl App {
         }
         // (Most quotes are for other symbols.)
         let Some(d) = self.indices.data.get_mut(id) else { return };
-        let market = *d.market.get_or_insert_with(|| Market::of(&Symbol::bare(id)));
+        let market = d.market(|| Symbol::bare(id));
         let was = d.odd;
         let changed = d.quote(market, last, prev, jiff::Timestamp::now().as_millisecond());
         self.indices.stirred |= d.odd.is_some() && was.is_none();
@@ -5134,6 +5149,25 @@ mod incremental {
         assert_eq!(g.days().unwrap().len(), 2);
         assert!(g.quote(Market::Forex, 101.0, 101.0, ms("2026-12-03T15:00:00Z")));
         assert_eq!(g.days().unwrap().len(), 3);
+    }
+
+    /// A future's prices are 10 minutes old: the new day, from 18:00 New York,
+    /// starts with its own first price, not with the last day's.
+    #[test]
+    fn a_late_price_goes_on_the_day_it_traded() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let wed = ms("2026-12-02T00:00:00Z") / DAY;
+        let es = Market::of(&Symbol::bare("CME_MINI:ES1!"));
+        let mut d = member(vec![bar(wed - 1, 100.0), bar(wed, 100.2)], None);
+        d.late = 600_000;
+        // Wednesday's last trades, in after its close at 17:00 (22:00 UTC).
+        assert!(d.quote(es, 100.3, 100.0, ms("2026-12-02T22:05:00Z")));
+        assert!(!d.quote(es, 100.3, 100.0, ms("2026-12-02T23:09:00Z")));
+        assert_eq!(d.days().unwrap().len(), 2);
+        assert!(d.quote(es, 100.4, 100.3, ms("2026-12-02T23:10:00Z")));
+        let days = d.days().unwrap();
+        assert_eq!((days.len(), days[1].close, days[2].open), (3, 100.3, 100.4));
+        assert_eq!(days[2].time, (wed + 1) * DAY);
     }
 
     /// How long Compare's numbers take, as the maintainer's 63 indices of

@@ -34,6 +34,10 @@ const CHART: &[(&str, &str)] = &[
     ("show_wick", "bool"),
     ("color_on_prev_close", "bool"),
     ("show_title", "bool"),
+    (
+        "show_session",
+        "bool: the extended hours' name (Overnight) beside their icon",
+    ),
     ("show_ohlc", "bool"),
     ("show_bar_change", "bool"),
     (
@@ -48,6 +52,9 @@ const CHART: &[(&str, &str)] = &[
     ("countdown", "bool"),
     ("ext_price_label", "bool"),
     ("ext_price_line", "bool"),
+    ("pre_market_color", SESSION_COLOUR),
+    ("after_hours_color", SESSION_COLOUR),
+    ("overnight_color", SESSION_COLOUR),
     ("study_labels", "bool"),
     ("high_low_labels", "bool"),
     ("price_only", "bool: auto-scale fits the candles only"),
@@ -70,6 +77,10 @@ const CHART: &[(&str, &str)] = &[
     ("watermark", "bool"),
 ];
 
+/// What the extended hours' colours take: their icon, name, price and
+/// stripes on US stocks.
+const SESSION_COLOUR: &str = "#RRGGBB or a name; null = the usual";
+
 /// What alerts do while Opentern is closed, as Settings → Notifications
 /// words it.
 const CLOSED: [&str; 3] = ["pause", "keep_checking", "keep_checking_after_restart"];
@@ -84,6 +95,14 @@ fn chart_value(key: &str, v: &Value) -> Result<Value, String> {
     };
     Ok(match key {
         "alert_style" | "crosshair_style" => style(v.as_str().unwrap_or(""))?,
+        "pre_market_color" | "after_hours_color" | "overnight_color" => match v {
+            Value::Null => Value::Null,
+            Value::String(s) if matches!(norm(s).as_str(), "default" | "theme" | "usual") => Value::Null,
+            _ => {
+                let c = v.as_str().and_then(super::looks::parse_colour);
+                json!(c.ok_or(format!("{key} is #RRGGBB, a name like blue, or null for the usual."))?)
+            }
+        },
         "timezone" => {
             let s = v.as_str().unwrap_or("").trim();
             match norm(s).as_str() {
@@ -109,6 +128,9 @@ fn chart_shown(key: &str, v: &Value) -> Value {
     match (key, v) {
         ("alert_style" | "crosshair_style", Value::String(s)) => json!(s.to_lowercase()),
         ("timezone", Value::String(s)) => json!(s.to_lowercase()),
+        ("pre_market_color" | "after_hours_color" | "overnight_color", Value::Number(n)) => {
+            json!(super::more::hex(opentern_series::Rgba(n.as_u64().unwrap_or(0) as u32)))
+        }
         ("timezone", Value::Object(o)) => o.get("Zone").cloned().unwrap_or(Value::Null),
         _ => v.clone(),
     }
@@ -124,7 +146,7 @@ fn patched(style: &ChartStyle, patch: &Map<String, Value>) -> Result<ChartStyle,
         if !CHART.iter().any(|(c, _)| c == k) {
             let all: Vec<&str> = CHART.iter().map(|(c, _)| *c).collect();
             return Err(format!(
-                "chart has no \"{k}\". It takes: {}, extended_hours. Colours are appearance's, the chart type chart_view's.",
+                "chart has no \"{k}\". It takes: {}, extended_hours. Other colours are appearance's, the chart type chart_view's.",
                 all.join(", ")
             ));
         }
@@ -143,7 +165,7 @@ impl App {
         let c = &self.chart;
         Some(match key {
             "show_volume" => Spot::Setting(c.id, Place::Volume),
-            "show_title" | "show_ohlc" | "show_bar_change" => Spot::Setting(c.id, Place::Legend),
+            "show_title" | "show_session" | "show_ohlc" | "show_bar_change" => Spot::Setting(c.id, Place::Legend),
             "show_study_titles" | "show_study_inputs" | "show_study_values" => {
                 Spot::Study(c.id, c.studies.first()?.uid)
             }
@@ -469,6 +491,21 @@ mod tests {
         assert_eq!(n.countdown, s.countdown);
         let bad: Map<String, Value> = serde_json::from_value(json!({"up_body": 1})).unwrap();
         assert!(patched(&s, &bad).unwrap_err().contains("appearance"));
+        // The extended hours: a colour goes in as written and back to the usual.
+        let set = |s: &ChartStyle, v: Value| patched(s, v.as_object().unwrap());
+        let n = set(&s, json!({"overnight_color": "#26C6DA", "show_session": false})).unwrap();
+        assert_eq!(n.overnight_color, Some(opentern_series::Rgba::hex(0x26C6DA)));
+        assert!(!n.show_session);
+        let shown = serde_json::to_value(&n).unwrap();
+        assert_eq!(
+            chart_shown("overnight_color", &shown["overnight_color"]),
+            json!("#26C6DA")
+        );
+        assert_eq!(
+            set(&n, json!({"overnight_color": null, "show_session": true})).unwrap(),
+            s
+        );
+        assert!(set(&s, json!({"overnight_color": "nice"})).is_err());
         let bad: Map<String, Value> = serde_json::from_value(json!({"show_volume": "maybe"})).unwrap();
         assert!(patched(&s, &bad).is_err());
     }

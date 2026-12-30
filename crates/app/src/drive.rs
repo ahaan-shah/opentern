@@ -5537,38 +5537,16 @@ mod formula_tests {
         d.app.rename_workspace(0, "First");
         d.frame(vec![]);
         let y = crate::workspaces::BAR_H / 2.0;
-        // The window buttons stand in columns over the top bar's layouts and
-        // snapshot, and over the right rail.
-        use crate::icons::ph;
-        let below = |d: &mut Driver, glyph: &str| {
-            d.text_rects(glyph)
-                .into_iter()
-                .filter(|r| {
-                    r.center().y > crate::workspaces::BAR_H
-                        && r.center().y < crate::workspaces::BAR_H + crate::shell::TOP_H
-                })
-                .map(|r| r.center())
-                .max_by(|a, b| a.x.total_cmp(&b.x))
-                .unwrap_or_else(|| panic!("{glyph:?} isn't in the top bar"))
-        };
-        let grid = below(&mut d, ph::LAYOUT);
-        let folder = below(&mut d, ph::FOLDER_SIMPLE);
-        let camera = below(&mut d, ph::CAMERA);
+        // The window buttons stand 32 points apart, the last over the rail.
         let rail = d
             .text_rects(crate::shell::Widget::ALL[0].icon())
             .into_iter()
             .map(|r| r.center())
             .max_by(|a, b| a.x.total_cmp(&b.x))
             .unwrap();
-        assert!(
-            (camera.x - rail.x).abs() < 1.0,
-            "the snapshot, the rail: {} against {}",
-            camera.x,
-            rail.x
-        );
-        assert!(camera.x > d.screen.x - 40.0);
+        assert!(rail.x > d.screen.x - 40.0);
         // Their glyphs are drawn shapes: each button is found by its column.
-        let (min, max, close) = (pos2(grid.x, y), pos2(folder.x, y), pos2(camera.x, y));
+        let [min, max, close] = [64.0, 32.0, 0.0].map(|x| pos2(rail.x - x, y));
         for (at, want) in [(min, V::Minimized(true)), (max, V::Maximized(true)), (close, V::Close)] {
             d.window_cmds.clear();
             d.click(at);

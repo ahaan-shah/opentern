@@ -88,6 +88,7 @@ so the same strategy reads differently here:
 | A reversal a hair short of margin | opens full size, then margin-calls the shortfall at once (an extra trade and commission each time) | Maintenance: opens at what the account can pay for (Strict: as TradingView) |
 | Margin calls | as soon as equity is below the full margin, selling 4× the shortfall at a bar's high/low; at 100% margin every commission calls (144 on that strategy) | Maintenance: below half the margin, selling enough to cover the full margin, where equity crossed the line (1 on that strategy); Strict: as TradingView (144). `strategy.margin_liquidation_price` is the price where the picked rule calls |
 | Close-to-close run-up and drawdown | "Growth and decline": closed-trade equity per trade, periods of one trade left out (see Run-ups and drawdowns) | the bar-close equity curve, open trades included |
+| Sharpe, Sortino | returns of closed trades only, each in the month it closes; short runs go by the day (seen at 12 and 60 days; months at 303) | the bar-close equity curve, open trades included, always by the month: the risk is real while a trade is open, and a long trade's return belongs to the months it was earned in |
 | Net profit, commission | count the open trade's entry commission but not its profit | closed trades only (on that strategy with Strict: 55,052.24 to TradingView's 54,990.62, the open trade's 61.62 entry commission) |
 
 ## Performance
@@ -101,14 +102,15 @@ so the same strategy reads differently here:
 | Open P&L | open position marked at the last close |
 | Buy & hold P&L | initial capital × (last close / first trade's entry price − 1), no costs, as TradingView (the first bar's open with no trades) |
 | Strategy outperformance | net profit − buy & hold P&L |
-| Sharpe | (mean monthly return − 2%/12) / σ(monthly returns), population σ — verify |
-| Sortino | (mean monthly return − 2%/12) / downside deviation vs the risk-free rate — verify |
+| Sharpe | (mean monthly return − risk-free rate / 12) / σ(monthly returns), population σ |
+| Sortino | (mean monthly return − risk-free rate / 12) / downside deviation vs the risk-free rate |
 
 Monthly returns (Sharpe, Sortino; the Strategy Lab's portfolio too) are of the bar-close
 equity curve, by calendar month in UTC. The first month runs from the initial capital,
 each later one from the end of the month before. The first and last month count even when
 the run covers only part of them, and a month out of the market counts as 0%. At least two
-months are needed.
+months are needed. The risk-free rate is the script's `risk_free_rate`, 2% a year unless given.
+Nothing is annualised.
 
 ## Trades analysis (All / Long / Short)
 Total, winners (P&L > 0), losers (< 0), even; percent profitable; average P&L, win, loss;
@@ -128,8 +130,10 @@ trades, winners, losers (exit bar − entry bar); max contracts held.
 | Margin calls | count of margin-call liquidations |
 
 CAGR and drawdowns matched TradingView's on the 19 Dec 2026 check (with its margin
-rules). Sharpe, Sortino, account size and margin efficiency are paid features there,
-so they're still to verify.
+rules). Account size and margin efficiency are paid features there, so they're still to
+verify. TradingView's Sharpe and Sortino were worked out from 22 published reports (28 Dec
+2026, matched to 0.001); ours differ on purpose (Where we differ). The maintainer's call:
+sound maths, and no special rules for short runs.
 
 ## Run-ups and drawdowns
 - **Max drawdown (the headline figure, "intrabar")**: from the peak of *closed-trade*

@@ -457,16 +457,8 @@ fn the_drawing_tools_can_be_hidden() {
         d.app.modal = None;
         settle(&mut d, 30);
         let was = d.app.grid_rect.width();
-        let hide = match own {
-            true => {
-                let bar = tile(&d, Piece::DrawBar);
-                pos2(bar.center().x, bar.bottom() - super::FOLD_ROOM / 2.0)
-            }
-            false => {
-                let bar = tile(&d, Piece::RangeBar);
-                pos2(bar.left() + crate::shell::TOOLBAR_W / 2.0, bar.center().y)
-            }
-        };
+        let bar = tile(&d, Piece::DrawBar);
+        let hide = pos2(bar.center().x, bar.bottom() - super::FOLD_ROOM / 2.0);
         assert!(d.app.desks.pen.rect.is_none());
         d.click(hide);
         settle(&mut d, 30);
@@ -1176,6 +1168,84 @@ fn the_main_desks_docks_move() {
     assert_eq!(d.app.desks.max, None);
     assert_eq!(d.app.layout.tab, Some(Tab::Screener), "open, as before");
     assert_eq!(d.app.panics, 0);
+}
+
+/// The main desk's cards and its icons start level, with the toolbar and
+/// the date ranges in the charts' card, wherever its docks are.
+#[test]
+fn the_charts_card_holds_its_bars_on_the_main_desk() {
+    let mut d = Driver::new("desk-level");
+    d.app.onboarding = None;
+    d.app.modal = None;
+    for screen in [vec2(1400.0, 900.0), vec2(1000.0, 640.0)] {
+        d.screen = screen;
+        for what in ["", "below", "side", "swap"] {
+            d.app.desk_still(what);
+            d.app.layout.widget = Some(Widget::Alerts);
+            settle(&mut d, 60);
+            let c = tile(&d, Piece::Charts);
+            let [bar, days] = [Piece::ChartBar, Piece::RangeBar].map(|p| tile(&d, p));
+            assert_eq!((bar.left_top(), bar.right()), (c.left_top(), c.right()), "{what}");
+            assert_eq!(
+                (days.right_bottom(), days.left()),
+                (c.right_bottom(), c.left()),
+                "{what}"
+            );
+            assert!(d.app.grid_rect.top() >= bar.bottom() && d.app.grid_rect.bottom() <= days.top());
+            assert!(d.app.grid_rect.height() > 60.0, "{what}: {:?}", d.app.grid_rect);
+            let top = d.app.desks.area.top() + super::TOP_GAP;
+            for p in [Piece::Charts, WATCH, EDITOR] {
+                let r = tile(&d, p);
+                assert!(r.top() == top || r.top() > top + 60.0, "{what}: {p:?} at {}", r.top());
+                // Every one of its icons is in it, open and folded.
+                for away in [true, false] {
+                    if p != Piece::Charts {
+                        d.app.fold_panel(p, away);
+                        settle(&mut d, 40);
+                        let r = tile(&d, p).expand(0.5);
+                        let mine = d.app.arrangement().stack_of(p);
+                        for (x, at) in d.app.desks.tabs.iter().filter(|(x, _)| mine.contains(x)) {
+                            assert!(r.contains_rect(*at), "{what}, {screen:?}: {x:?} {at:?} in {r:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Hiding the drawing tools closes the last of their gap as part of the
+/// slide, and the chart ends up in line with the card below it.
+#[test]
+fn the_hidden_tools_leave_the_cards_in_line() {
+    for own in [true, false] {
+        let mut d = match own {
+            true => plain("desk-inline", &[Piece::Charts, Piece::DrawBar, EDITOR]),
+            false => Driver::new("desk-inline-main"),
+        };
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.tab = Some(Tab::Editor);
+        settle(&mut d, 60);
+        let out = d.app.grid_rect.left();
+        d.app.show_tools(false);
+        let mut at = vec![out];
+        for _ in 0..60 {
+            d.frame(vec![]);
+            at.push(d.app.grid_rect.left());
+        }
+        assert!(at.is_sorted_by(|a, b| a >= b), "{at:?}");
+        let end = *at.last().unwrap();
+        let last = at.iter().rposition(|x| *x != end).unwrap();
+        assert!(at[last] - end < 3.0, "a jump at the end: {at:?}");
+        let side = |p: Piece| tile(&d, p).left().max(d.app.desks.area.left() + crate::shell::GAP);
+        assert_eq!(side(Piece::Charts), side(EDITOR), "own desk: {own}");
+        d.app.show_tools(true);
+        settle(&mut d, 60);
+        assert_eq!(d.app.grid_rect.left(), out);
+        assert_eq!(d.app.panics, 0);
+    }
 }
 
 /// A click on a dock's tab opens it and one more folds it; the side panel

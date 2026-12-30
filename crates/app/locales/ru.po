@@ -379,6 +379,9 @@ msgstr "Сначала добавьте стратегию на график. С
 msgid "Add agent"
 msgstr "Добавить агента"
 
+msgid "Add alert"
+msgstr "Добавить оповещение"
+
 msgid "Add alert at {0}"
 msgstr "Оповещение на {0}"
 
@@ -562,6 +565,9 @@ msgstr "Все файлы"
 
 msgid "All history in 1 month intervals"
 msgstr "Вся история с интервалом 1 месяц"
+
+msgid "All intervals"
+msgstr "Все интервалы"
 
 msgid "All sectors (Esc)"
 msgstr "Все секторы (Esc)"
@@ -1457,6 +1463,9 @@ msgstr "График ниже"
 msgid "Chart margins"
 msgstr "Поля графика"
 
+msgid "Chart menu"
+msgstr "Меню графика"
+
 msgid "Chart settings"
 msgstr "Настройки графика"
 
@@ -1903,6 +1912,9 @@ msgstr "Копировать стоп-лосс"
 msgid "Copy take profit"
 msgstr "Копировать тейк-профит"
 
+msgid "Copy the selected drawing"
+msgstr "Копировать выбранный рисунок"
+
 msgid "Copy this chart"
 msgstr "Копировать этот график"
 
@@ -2206,6 +2218,12 @@ msgstr "Свои индексы"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Свой: 7m, 3h, 2D"
 
+msgid "Cut"
+msgstr "Вырезать"
+
+msgid "Cut the selected drawing"
+msgstr "Вырезать выбранный рисунок"
+
 msgid "Cyan"
 msgstr "Голубой"
 
@@ -2301,6 +2319,9 @@ msgstr "По умолчанию ({0})"
 
 msgid "Default look"
 msgstr "Вид по умолчанию"
+
+msgid "Default visibility"
+msgstr "Видимость по умолчанию"
 
 msgid "Defaults  {0}"
 msgstr "Умолчания  {0}"
@@ -2587,6 +2608,9 @@ msgstr "Дублин"
 
 msgid "Duplicate"
 msgstr "Дублировать"
+
+msgid "Duplicate the selected drawing"
+msgstr "Дублировать выбранный рисунок"
 
 msgid "During market hours"
 msgstr "Во время торгов"
@@ -3661,6 +3685,12 @@ msgstr "Установить {0}"
 
 msgid "Installing {0}"
 msgstr "Установка {0}"
+
+msgid "Interrupted"
+msgstr "Прервано"
+
+msgid "Interrupting"
+msgstr "Прерывается"
 
 msgid "Interval"
 msgstr "Интервал"
@@ -5349,6 +5379,9 @@ msgstr "Один макет, много рабочих областей"
 msgid "Only once"
 msgstr "Только один раз"
 
+msgid "Only this interval"
+msgstr "Только этот интервал"
+
 msgid "Only {here}"
 msgstr "Только {here}"
 
@@ -5710,6 +5743,9 @@ msgstr "Вставьте список"
 
 msgid "Paste an image"
 msgstr "Вставить изображение"
+
+msgid "Paste drawings"
+msgstr "Вставить рисунки"
 
 msgid "Paste it anywhere."
 msgstr "Вставьте его куда угодно."
@@ -7103,6 +7139,9 @@ msgstr "Сессия"
 msgid "Session Volume Profile"
 msgstr "Профиль объёма сессии"
 
+msgid "Session name"
+msgstr "Название сессии"
+
 msgid "Sessions"
 msgstr "Сессии"
 
@@ -7550,8 +7589,8 @@ msgstr "«Оставаться в режиме рисования» под ма�
 msgid "StdDev"
 msgstr "Ст. откл."
 
-msgid "Steered."
-msgstr "Перенаправлено."
+msgid "Steered"
+msgstr "Перенаправлено"
 
 msgid "Step line"
 msgstr "Ступенчатая линия"
@@ -8024,6 +8063,9 @@ msgstr "URL шлюза должен быть вида https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Команда установки повторяет попытку при обрыве соединения и загружает в другое место, если временная папка заполнена."
 
+msgid "The interval you draw on."
+msgstr "Интервал, на котором вы рисуете."
+
 msgid "The last {0} bars"
 msgstr "Последние бары: {0}"
 
@@ -8140,6 +8182,12 @@ msgstr "Скриптов Python в этом файле: {0}"
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "Файл создан более новой версией Opentern. Обновите Opentern, чтобы импортировать его."
+
+msgid "This interval and above"
+msgstr "Этот интервал и выше"
+
+msgid "This interval and below"
+msgstr "Этот интервал и ниже"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."
@@ -8500,6 +8548,9 @@ msgstr "Рисунки разгруппированы"
 msgid "Union Budget session"
 msgstr "Сессия бюджета Индии"
 
+msgid "Unlock"
+msgstr "Открепить"
+
 msgid "Unpin"
 msgstr "Открепить"
 
@@ -8750,6 +8801,9 @@ msgstr "Видимая средняя цена"
 
 msgid "Visible as {0}"
 msgstr "Видно как {0}"
+
+msgid "Visual order"
+msgstr "Порядок"
 
 msgid "Visual order and visibility on intervals"
 msgstr "Порядок и видимость на интервалах"

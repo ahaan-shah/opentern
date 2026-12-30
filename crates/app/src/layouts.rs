@@ -455,6 +455,8 @@ mod step_tests {
     #[test]
     fn the_only_saved_layout_can_be_opened_again() {
         let mut d = crate::drive::Driver::new("layout-only-one");
+        // (Wide enough for the toolbar to show the layout's name.)
+        d.screen = egui::vec2(1900.0, 900.0);
         let main = d.app.layout_id;
         d.app.rename_layout("Main one");
         assert_eq!(d.app.layouts_here().len(), 1);

@@ -289,6 +289,12 @@ impl Cache {
             )?;
             c.set_meta("ext_now_points", "1")?;
         }
+        // Futures' Sunday evenings were kept as a daily bar of their own
+        // (issue #179, Dec 2026; `yahoo::row_day`). Removed once.
+        if c.meta("no_weekend_days")?.is_none() {
+            c.drop_weekend_days()?;
+            c.set_meta("no_weekend_days", "1")?;
+        }
         // US stocks' nights (from 21:00 New York on 6 Dec 2026) weren't
         // asked for: Alpaca's free plan's and IBKR's extended-hours bars
         // since are fetched again with them.
@@ -409,6 +415,26 @@ impl Cache {
             )?;
         }
         tx.commit()
+    }
+
+    /// Daily bars on a weekend of markets that have none: futures' and the
+    /// dollar index's Sunday evening, dated by the clock.
+    fn drop_weekend_days(&self) -> Result<()> {
+        use opentern_core::calendar::Market;
+        let syms: Vec<String> = self
+            .conn
+            .prepare("SELECT DISTINCT sym FROM bars WHERE tf = '1D'")?
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_>>()?;
+        let evening = |s: &&String| Market::of(&Symbol::bare(s.split('#').next().unwrap_or(s))).opens_evening();
+        for sym in syms.iter().filter(evening) {
+            // (1 January 1970 was a Thursday: 2 is a Saturday, 3 a Sunday.)
+            self.conn.execute(
+                "DELETE FROM bars WHERE sym = ?1 AND tf = '1D' AND (t / 86400000) % 7 IN (2, 3)",
+                [sym],
+            )?;
+        }
+        Ok(())
     }
 
     fn drop_yahoo_now_points(&self) -> Result<()> {
@@ -665,6 +691,42 @@ mod tests {
         let c = Cache::open(dir.path()).unwrap();
         assert_eq!(c.last("COINBASE:BTCUSD", tf, 10).unwrap(), vec![bar(now - 3_600_000)]);
         assert_eq!(c.last("KRAKEN:BTCUSD", tf, 10).unwrap().len(), 3);
+    }
+
+    /// Once: futures' and the dollar index's "Sundays" go (issue #179);
+    /// their other days, coins' and stocks' stay.
+    #[test]
+    fn weekend_days_of_evening_markets_go_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let tf = Timeframe::parse("1D").unwrap();
+        // Thursday 24 December 2026, and the days to Tuesday.
+        let from = 1_798_070_400_000;
+        let days: Vec<Bar> = (0..6)
+            .map(|k| Bar {
+                time: from + k * 86_400_000,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 0.0,
+                quote_volume: None,
+            })
+            .collect();
+        let ids = ["CME_MINI:ES1!", "TVC:DXY", "BINANCE:BTCUSDT", "CME:BTC1!"];
+        {
+            let c = Cache::open(dir.path()).unwrap();
+            c.conn
+                .execute("DELETE FROM meta WHERE key = 'no_weekend_days'", [])
+                .unwrap();
+            for id in ids {
+                c.save(id, tf, &days).unwrap();
+            }
+        }
+        let c = Cache::open(dir.path()).unwrap();
+        let left = ids.map(|id| c.last(id, tf, 10).unwrap().len());
+        assert_eq!(left, [4, 4, 6, 6]);
+        let es: Vec<i64> = c.last(ids[0], tf, 10).unwrap().iter().map(|b| b.time).collect();
+        assert_eq!(es, [0, 1, 4, 5].map(|k| days[k].time));
     }
 
     /// Once: Coinbase's history (with holes) and Kraken's and Hyperliquid's

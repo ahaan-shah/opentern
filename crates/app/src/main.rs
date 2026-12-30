@@ -35,6 +35,7 @@ mod diag;
 mod dialogs;
 mod dom;
 mod drawbar;
+mod drawmenu;
 mod editor;
 mod emoji;
 mod equity;

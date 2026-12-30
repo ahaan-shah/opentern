@@ -52,12 +52,18 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
   `t.edge()` 1 px edge, 12 px corners, `ui.visuals().popup_shadow`, 5 px padding,
   32 px buttons, sitting 12 px above the pane's bottom. See `chart/replay.rs::controls`.
 - **Popups and menus**: `egui::Popup::menu(&response)` with our menu rows.
+- **Right-click** opens the menu of what a click there would take (`drawmenu.rs`). When that
+  covers something else with a menu of its own (a filled box over the chart), the last row leads there.
 - **Panels** are cards on a desk (`desk/`): any of them can stand anywhere, wide or
   narrow, so a first row wraps or drops labels instead of running out of the card, and
   leaves `desks.corner` free at its right for the fold button it has on its own. A
   row of tabs below (or above) the rest ends in the fold button too, open and folded. No
   maximize or close button, and no fold button on tabs at the sides. On any tabs a click
   on the one in front folds the panel, a double-click fills the window.
+- **Cards line up:** those in a desk's top row start level, with the docks' icons too, and
+  cards above one another at an edge share it. A bar that belongs to one panel goes inside
+  its card, a hairline between them (the chart's toolbar and date ranges), never in a row
+  of its own that pushes some cards and not others.
 - **Nothing overlaps or is cut off in a small tile** (down to 236×130): choices become a
   dropdown, buttons their icons, long names end in "…". The tests
   `nothing_overlaps_in_small_tiles*` (`desk/tests.rs`) check every panel at five sizes, in
@@ -105,6 +111,8 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 | Close | `ph::X` |
 | Delete | `ph::TRASH` |
 | Empty something and keep it (Clear list) | `ph::BROOM` |
+| A turn of the agent's was interrupted | A small soft square, drawn like the composer's Stop (`claude/cut.rs`), not an icon |
+| A message steered the agent | `ph::ARROW_BEND_UP_RIGHT` |
 
 If you need a meaning that isn't here, look for where the app already shows it
 (`grep -rn "ph::" crates/app/src`) before picking a new icon.

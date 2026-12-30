@@ -379,6 +379,9 @@ msgstr "Füge zuerst eine Strategie zum Chart hinzu. Eine Strategie ist ein Skri
 msgid "Add agent"
 msgstr "Agent hinzufügen"
 
+msgid "Add alert"
+msgstr "Alarm hinzufügen"
+
 msgid "Add alert at {0}"
 msgstr "Alarm bei {0} hinzufügen"
 
@@ -562,6 +565,9 @@ msgstr "Alle Dateien"
 
 msgid "All history in 1 month intervals"
 msgstr "Gesamter Verlauf in 1-Monats-Intervallen"
+
+msgid "All intervals"
+msgstr "Alle Intervalle"
 
 msgid "All sectors (Esc)"
 msgstr "Alle Sektoren (Esc)"
@@ -1457,6 +1463,9 @@ msgstr "Chart darunter"
 msgid "Chart margins"
 msgstr "Chartränder"
 
+msgid "Chart menu"
+msgstr "Chartmenü"
+
 msgid "Chart settings"
 msgstr "Charteinstellungen"
 
@@ -1903,6 +1912,9 @@ msgstr "Stop-Loss kopieren"
 msgid "Copy take profit"
 msgstr "Take-Profit kopieren"
 
+msgid "Copy the selected drawing"
+msgstr "Ausgewählte Zeichnung kopieren"
+
 msgid "Copy this chart"
 msgstr "Diesen Chart kopieren"
 
@@ -2206,6 +2218,12 @@ msgstr "Eigene Indizes"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Eigenes: 7m, 3h, 2D"
 
+msgid "Cut"
+msgstr "Ausschneiden"
+
+msgid "Cut the selected drawing"
+msgstr "Ausgewählte Zeichnung ausschneiden"
+
 msgid "Cyan"
 msgstr "Cyan"
 
@@ -2301,6 +2319,9 @@ msgstr "Standard ({0})"
 
 msgid "Default look"
 msgstr "Standardaussehen"
+
+msgid "Default visibility"
+msgstr "Standardsichtbarkeit"
 
 msgid "Defaults  {0}"
 msgstr "Standards  {0}"
@@ -2587,6 +2608,9 @@ msgstr "Dublin"
 
 msgid "Duplicate"
 msgstr "Duplizieren"
+
+msgid "Duplicate the selected drawing"
+msgstr "Ausgewählte Zeichnung duplizieren"
 
 msgid "During market hours"
 msgstr "Während der Handelszeit"
@@ -3661,6 +3685,12 @@ msgstr "{0} installieren"
 
 msgid "Installing {0}"
 msgstr "{0} wird installiert"
+
+msgid "Interrupted"
+msgstr "Unterbrochen"
+
+msgid "Interrupting"
+msgstr "Wird unterbrochen"
 
 msgid "Interval"
 msgstr "Intervall"
@@ -5349,6 +5379,9 @@ msgstr "Ein Layout, viele Arbeitsbereiche"
 msgid "Only once"
 msgstr "Nur einmal"
 
+msgid "Only this interval"
+msgstr "Nur dieses Intervall"
+
 msgid "Only {here}"
 msgstr "Nur {here}"
 
@@ -5710,6 +5743,9 @@ msgstr "Eine Watchlist einfügen"
 
 msgid "Paste an image"
 msgstr "Bild einfügen"
+
+msgid "Paste drawings"
+msgstr "Zeichnungen einfügen"
 
 msgid "Paste it anywhere."
 msgstr "Füge ihn irgendwo ein."
@@ -7103,6 +7139,9 @@ msgstr "Sitzung"
 msgid "Session Volume Profile"
 msgstr "Sitzungs-Volumenprofil"
 
+msgid "Session name"
+msgstr "Name der Sitzung"
+
 msgid "Sessions"
 msgstr "Sitzungen"
 
@@ -7550,8 +7589,8 @@ msgstr "Im Zeichenmodus bleiben, unter dem Magneten, lässt ein Zeichenwerkzeug 
 msgid "StdDev"
 msgstr "StdAbw."
 
-msgid "Steered."
-msgstr "Umgelenkt."
+msgid "Steered"
+msgstr "Umgelenkt"
 
 msgid "Step line"
 msgstr "Stufenlinie"
@@ -8024,6 +8063,9 @@ msgstr "Die Gateway-URL sollte wie https://localhost:5000 aussehen"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Der Installationsbefehl versucht es erneut, wenn eine Verbindung abbricht, und lädt an einen anderen Ort herunter, wenn der temporäre Ordner voll ist."
 
+msgid "The interval you draw on."
+msgstr "Das Intervall, auf dem du zeichnest."
+
 msgid "The last {0} bars"
 msgstr "Die letzten {0} Bars"
 
@@ -8140,6 +8182,12 @@ msgstr "Diese Datei enthält {0} Python-Skripte"
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "Diese Datei stammt von einer neueren Version von Opentern. Aktualisiere Opentern, um sie zu importieren."
+
+msgid "This interval and above"
+msgstr "Dieses Intervall und höher"
+
+msgid "This interval and below"
+msgstr "Dieses Intervall und niedriger"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."
@@ -8500,6 +8548,9 @@ msgstr "Gruppierung der Zeichnungen aufgehoben"
 msgid "Union Budget session"
 msgstr "Sitzung zum Unionshaushalt"
 
+msgid "Unlock"
+msgstr "Entsperren"
+
 msgid "Unpin"
 msgstr "Lösen"
 
@@ -8750,6 +8801,9 @@ msgstr "Sichtbarer Durchschnittspreis"
 
 msgid "Visible as {0}"
 msgstr "Sichtbar als {0}"
+
+msgid "Visual order"
+msgstr "Reihenfolge"
 
 msgid "Visual order and visibility on intervals"
 msgstr "Reihenfolge und Sichtbarkeit nach Intervall"

@@ -379,6 +379,9 @@ msgstr "पहले चार्ट पर स्ट्रैटेजी ज�
 msgid "Add agent"
 msgstr "एजेंट जोड़ें"
 
+msgid "Add alert"
+msgstr "अलर्ट जोड़ें"
+
 msgid "Add alert at {0}"
 msgstr "{0} पर अलर्ट जोड़ें"
 
@@ -562,6 +565,9 @@ msgstr "सभी फ़ाइलें"
 
 msgid "All history in 1 month intervals"
 msgstr "1 महीने के अंतराल में पूरा इतिहास"
+
+msgid "All intervals"
+msgstr "सभी इंटरवल"
 
 msgid "All sectors (Esc)"
 msgstr "सभी सेक्टर (Esc)"
@@ -1457,6 +1463,9 @@ msgstr "नीचे वाला चार्ट"
 msgid "Chart margins"
 msgstr "चार्ट मार्जिन"
 
+msgid "Chart menu"
+msgstr "चार्ट मेनू"
+
 msgid "Chart settings"
 msgstr "चार्ट सेटिंग्स"
 
@@ -1903,6 +1912,9 @@ msgstr "स्टॉप लॉस कॉपी करें"
 msgid "Copy take profit"
 msgstr "टेक प्रॉफ़िट कॉपी करें"
 
+msgid "Copy the selected drawing"
+msgstr "चुनी ड्रॉइंग कॉपी करें"
+
 msgid "Copy this chart"
 msgstr "यह चार्ट कॉपी करें"
 
@@ -2206,6 +2218,12 @@ msgstr "कस्टम सूचकांक"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "कस्टम: 7m, 3h, 2D"
 
+msgid "Cut"
+msgstr "काटें"
+
+msgid "Cut the selected drawing"
+msgstr "चुनी ड्रॉइंग काटें"
+
 msgid "Cyan"
 msgstr "आसमानी"
 
@@ -2301,6 +2319,9 @@ msgstr "डिफ़ॉल्ट ({0})"
 
 msgid "Default look"
 msgstr "डिफ़ॉल्ट रूप"
+
+msgid "Default visibility"
+msgstr "डिफ़ॉल्ट दृश्यता"
 
 msgid "Defaults  {0}"
 msgstr "डिफ़ॉल्ट  {0}"
@@ -2587,6 +2608,9 @@ msgstr "डबलिन"
 
 msgid "Duplicate"
 msgstr "प्रतिलिपि"
+
+msgid "Duplicate the selected drawing"
+msgstr "चुनी ड्रॉइंग की प्रतिलिपि बनाएँ"
 
 msgid "During market hours"
 msgstr "बाज़ार के समय में"
@@ -3661,6 +3685,12 @@ msgstr "{0} इंस्टॉल करें"
 
 msgid "Installing {0}"
 msgstr "{0} इंस्टॉल हो रहा है"
+
+msgid "Interrupted"
+msgstr "बीच में रोका गया"
+
+msgid "Interrupting"
+msgstr "रोका जा रहा है"
 
 msgid "Interval"
 msgstr "अंतराल"
@@ -5349,6 +5379,9 @@ msgstr "एक लेआउट, कई वर्कस्पेस"
 msgid "Only once"
 msgstr "केवल एक बार"
 
+msgid "Only this interval"
+msgstr "केवल यह इंटरवल"
+
 msgid "Only {here}"
 msgstr "केवल {here}"
 
@@ -5710,6 +5743,9 @@ msgstr "वॉचलिस्ट पेस्ट करें"
 
 msgid "Paste an image"
 msgstr "चित्र पेस्ट करें"
+
+msgid "Paste drawings"
+msgstr "ड्रॉइंग पेस्ट करें"
 
 msgid "Paste it anywhere."
 msgstr "कहीं भी पेस्ट करें।"
@@ -7103,6 +7139,9 @@ msgstr "सत्र"
 msgid "Session Volume Profile"
 msgstr "सत्र वॉल्यूम प्रोफ़ाइल"
 
+msgid "Session name"
+msgstr "सत्र का नाम"
+
 msgid "Sessions"
 msgstr "सत्र"
 
@@ -7550,8 +7589,8 @@ msgstr "ड्रॉइंग मोड में रहें, मैग्न�
 msgid "StdDev"
 msgstr "मानक विचलन"
 
-msgid "Steered."
-msgstr "दिशा बदली।"
+msgid "Steered"
+msgstr "दिशा बदली"
 
 msgid "Step line"
 msgstr "स्टेप लाइन"
@@ -8024,6 +8063,9 @@ msgstr "गेटवे URL https://localhost:5000 जैसा होना च
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "कनेक्शन टूटने पर इंस्टॉल कमांड फिर से कोशिश करता है, और अस्थायी फ़ोल्डर भर जाने पर कहीं और डाउनलोड करता है।"
 
+msgid "The interval you draw on."
+msgstr "वह इंटरवल जिस पर आप ड्रॉ करते हैं।"
+
 msgid "The last {0} bars"
 msgstr "पिछले {0} बार"
 
@@ -8140,6 +8182,12 @@ msgstr "इस फ़ाइल में {0} Python स्क्रिप्ट 
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "यह फ़ाइल Opentern के नए संस्करण से बनी है। आयात के लिए Opentern अपडेट करें।"
+
+msgid "This interval and above"
+msgstr "यह इंटरवल और ऊपर"
+
+msgid "This interval and below"
+msgstr "यह इंटरवल और नीचे"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."
@@ -8500,6 +8548,9 @@ msgstr "ड्रॉइंग का समूह हटाया"
 msgid "Union Budget session"
 msgstr "केंद्रीय बजट सत्र"
 
+msgid "Unlock"
+msgstr "अनलॉक करें"
+
 msgid "Unpin"
 msgstr "पिन हटाएँ"
 
@@ -8750,6 +8801,9 @@ msgstr "दृश्य औसत भाव"
 
 msgid "Visible as {0}"
 msgstr "{0} के रूप में दिख रहा है"
+
+msgid "Visual order"
+msgstr "दृश्य क्रम"
 
 msgid "Visual order and visibility on intervals"
 msgstr "दृश्य क्रम और इंटरवल पर दृश्यता"

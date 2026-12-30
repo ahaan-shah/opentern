@@ -17,6 +17,7 @@ pub mod charts;
 pub mod codex;
 pub mod control;
 pub mod cursor;
+mod cut;
 pub mod dot;
 pub mod effort;
 pub mod flow;
@@ -36,6 +37,7 @@ pub mod slash;
 pub mod study;
 pub mod style;
 pub mod surface;
+pub mod tag;
 pub mod tools;
 pub mod typing;
 pub mod undo;
@@ -47,6 +49,7 @@ use crate::theme::{self, Theme};
 use crate::tip::Tip;
 use crate::widgets as w;
 pub use agent::Agent;
+use cut::Cut;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Align, Color32, CornerRadius, FontId, Layout, Margin, RichText, Sense, Stroke, Ui, vec2};
 use process::{Client, Event, Launch, Mode, Usage, Window};
@@ -127,6 +130,9 @@ pub struct Chat {
     /// The model Claude Code reported.
     #[serde(default)]
     pub model_name: String,
+    /// The model writing the answer under way, when the agent says.
+    #[serde(skip)]
+    pub answering: String,
     pub items: Vec<Item>,
     pub usage: Usage,
     pub cost: f64,
@@ -155,10 +161,13 @@ pub struct Chat {
     /// once the turn ends (as in Claude Code).
     #[serde(skip)]
     pub queued: Vec<Queued>,
-    /// Ctrl+Enter interrupted the turn under way: it ends as "Steered.",
-    /// not "Stopped.".
+    /// Ctrl+Enter interrupted the turn under way: it ends as "Steered",
+    /// not "Interrupted".
     #[serde(skip)]
     pub steered: bool,
+    /// Stop was pressed, and the agent hasn't said it stopped yet.
+    #[serde(skip)]
+    pub stopping: bool,
     /// Alerts the agent made that report here when they fire.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alerts: Vec<i64>,
@@ -198,6 +207,7 @@ impl Chat {
             model: model.to_string(),
             effort: effort.to_string(),
             model_name: String::new(),
+            answering: String::new(),
             items: Vec::new(),
             usage: Usage::default(),
             cost: 0.0,
@@ -210,6 +220,7 @@ impl Chat {
             since: None,
             queued: Vec::new(),
             steered: false,
+            stopping: false,
             alerts: Vec::new(),
             fired: Vec::new(),
             helped: Default::default(),
@@ -399,6 +410,8 @@ pub struct Claude {
     renaming: Option<(u64, String)>,
     /// Where the composer was last frame: menus open above it.
     composer: Option<egui::Rect>,
+    /// Keeps a double-click on Send from stopping the turn it started.
+    stop_guard: StopGuard,
     /// `OPENTERN_STILL=claude-menu:<mode|model|usage|account|rename>`: open it (screenshots).
     pub still_menu: Option<String>,
     /// Where the composer's controls landed last frame (tests check they
@@ -476,6 +489,8 @@ pub struct Claude {
     /// its room without being laid out again.
     heights: HashMap<(u64, usize), Heights>,
     column: Column,
+    /// The latest turn cut short, while its notice still moves.
+    cut: Option<cut::Fresh>,
     /// How many messages (or boxes of steps) were laid out, for tests.
     #[cfg(test)]
     laid: usize,
@@ -582,6 +597,63 @@ fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 
+/// How long the button ignores clicks once a click has turned Send into Stop,
+/// or Stop into Send (seconds).
+const STOP_HOLD: f64 = 0.5;
+
+/// Send turns into Stop under the pointer, so the second click of a
+/// double-click would stop the turn the first one started. A click on Stop
+/// counts only when its press came `STOP_HOLD` after the button was first
+/// drawn as Stop for this turn. (Drawn, not sent: starting the CLI can hold
+/// up the frame that sends.)
+///
+/// The other way round, Stop puts queued messages back in the box and turns
+/// into Send: that Send waits as long, or the second click would send them
+/// again. A Send that came about any other way works at once.
+#[derive(Default)]
+struct StopGuard {
+    /// The turn it would stop: its chat and when it started. None: it's Send.
+    turn: Option<(u64, Option<std::time::Instant>)>,
+    /// When it was first drawn as Stop for that turn, and last drawn
+    /// (egui's time).
+    since: f64,
+    seen: f64,
+    /// It's Stop, or the Send that a click on Stop left.
+    held: bool,
+    /// The last press came too early to count.
+    early: bool,
+    /// Stop was just clicked, with messages queued.
+    stopped: bool,
+}
+
+impl StopGuard {
+    /// Each frame, before the button's click is read. `pressed`: a mouse
+    /// button went down this frame.
+    fn frame(&mut self, turn: Option<(u64, Option<std::time::Instant>)>, now: f64, pressed: bool) {
+        let stopped = std::mem::take(&mut self.stopped);
+        if self.turn != turn {
+            let held = turn.is_some() || stopped;
+            *self = StopGuard {
+                turn,
+                since: now,
+                seen: now,
+                held,
+                early: held,
+                stopped: false,
+            };
+            return;
+        }
+        if pressed {
+            // After a slow frame the press may be nearly as old as the frame
+            // before, so that one's time counts; unless it's long ago (no
+            // frames are drawn while nothing moves).
+            let late = self.seen - self.since >= STOP_HOLD || now - self.since >= 2.0 * STOP_HOLD;
+            self.early = self.held && !late;
+        }
+        self.seen = now;
+    }
+}
+
 /// What the panel has open, each window its own (`desk/window.rs`). The
 /// chats themselves are everyone's.
 #[derive(Default)]
@@ -593,6 +665,7 @@ pub(crate) struct Panel {
     chat_query: String,
     renaming: Option<(u64, String)>,
     composer: Option<egui::Rect>,
+    stop_guard: StopGuard,
     attached: Vec<String>,
     active: Option<u64>,
     to_show: Option<u64>,
@@ -631,6 +704,7 @@ impl Claude {
             chat_query,
             renaming,
             composer,
+            stop_guard,
             attached,
             active,
             to_show,
@@ -680,6 +754,15 @@ impl Claude {
             self.chats.push(Chat::new(1, Agent::Claude, Mode::default(), "", ""));
         }
         self.chats.iter_mut().filter(|c| c.id == 1).for_each(|c| c.busy = on);
+    }
+
+    /// Chat `id`, with `agent` on `model`.
+    #[cfg(test)]
+    pub(crate) fn set_chat(&mut self, id: u64, agent: Agent, model: &str) {
+        self.chats.retain(|c| c.id != id);
+        let mut c = Chat::new(id, agent, Mode::default(), "", "");
+        c.model_name = model.to_string();
+        self.chats.push(c);
     }
 
     /// Shows chat `id`; 0 or one that's gone, a new one's box.
@@ -745,6 +828,27 @@ impl Claude {
             .find(|c| c.id == id)
             .map(|c| c.agent)
             .unwrap_or(self.current())
+    }
+
+    /// The name tag of chat `id`'s agent on what it does: the model doing
+    /// it, else (none reported yet) the agent's own name.
+    pub fn tag(&self, id: u64) -> tag::Tag {
+        let agent = self.chat_agent(id);
+        let model = (self.chats.iter().find(|c| c.id == id))
+            .and_then(|c| {
+                [&c.answering, &c.model_name, &c.model]
+                    .into_iter()
+                    .find(|m| !m.is_empty())
+            })
+            .map_or("", String::as_str);
+        tag::Tag::new(agent, &self.model_label(agent, model), model)
+    }
+
+    /// Stills: the made-up agent at work (chat 0) is the panel's, on `model`.
+    pub(crate) fn still_model(&mut self, model: &str) {
+        let mut c = Chat::new(0, self.current(), Mode::default(), "", "");
+        c.model_name = model.to_string();
+        self.chats.push(c);
     }
 
     /// The agent the panel shows (Claude until one is picked).
@@ -1563,6 +1667,9 @@ impl App {
             c.interrupt();
             if let Some(chat) = self.claude.chat_mut(id) {
                 chat.steered = true;
+                // Its tag shows over what's queued at once.
+                self.claude.cut = Some(cut::Fresh::new(id, Cut::Steered));
+                self.claude.to_end = true;
             }
         }
     }
@@ -1676,6 +1783,7 @@ impl App {
         }
         chat.busy = true;
         chat.steered = false;
+        chat.stopping = false;
         chat.thinking = true;
         chat.since = Some(std::time::Instant::now());
         chat.updated = now_ms();
@@ -1961,6 +2069,7 @@ impl App {
             _ => {}
         }
         let mut exited = false;
+        let mut ended = None;
         let mut done = false;
         let mut signed_out = false;
         let Some(chat) = self.claude.chat_mut(id) else { return };
@@ -1976,7 +2085,16 @@ impl App {
                     chat.room = 0;
                 }
                 chat.model_name = model;
+                chat.answering.clear();
             }
+            Event::Model(model) => {
+                if !model.is_empty() && chat.model_name != model {
+                    chat.model_name = model;
+                    chat.room = 0;
+                }
+                chat.answering.clear();
+            }
+            Event::Answering(model) => chat.answering = model,
             Event::TextStart => {
                 chat.thinking = false;
                 if !matches!(chat.items.last(), Some(Item::Assistant(t)) if t.is_empty()) {
@@ -2042,16 +2160,18 @@ impl App {
                 chat.cost += cost;
                 chat.busy = false;
                 chat.thinking = false;
+                chat.answering.clear();
                 chat.updated = now_ms();
                 // agy stays up when it finds it isn't signed in.
                 signed_out = error && message.starts_with(&acp::signed_out(agent));
                 // Interrupted for the message that goes next.
                 let steered = std::mem::take(&mut chat.steered) && !chat.queued.is_empty();
-                let message = match message.as_str() {
-                    process::STOPPED if steered => nt!("Steered.").to_string(),
-                    _ => message,
-                };
-                if error {
+                chat.stopping = false;
+                if error && message == process::INTERRUPTED {
+                    let how = if steered { Cut::Steered } else { Cut::Interrupted };
+                    chat.items.push(how.note());
+                    ended = Some(how);
+                } else if error {
                     chat.items.push(Item::Note {
                         text: message,
                         error: true,
@@ -2102,6 +2222,7 @@ impl App {
                     });
                 }
                 chat.busy = false;
+                chat.stopping = false;
                 chat.thinking = false;
                 expire_asks(chat);
                 drop_empty(chat);
@@ -2118,6 +2239,12 @@ impl App {
         self.claude.dirty = true;
         if (done || exited) && !self.widget_shows(crate::shell::Widget::Claude) {
             self.claude.unseen = true;
+        }
+        // Noticed even when it was an accident, or scrolled up. (A steer's
+        // tag has been there since Ctrl+Enter.)
+        if ended == Some(Cut::Interrupted) {
+            self.claude.cut = Some(cut::Fresh::new(id, Cut::Interrupted));
+            self.claude.to_end |= self.claude.active == Some(id);
         }
         if done {
             // What came in meanwhile goes now, as Claude Code does.
@@ -2171,7 +2298,9 @@ impl App {
             self.claude_unqueue(id);
             if let Some(c) = self.claude.chat_mut(id) {
                 c.steered = false;
+                c.stopping = c.busy;
             }
+            self.claude.cut = None;
             if let Some(c) = self.claude.clients.get_mut(&id) {
                 c.interrupt();
             }
@@ -3309,6 +3438,19 @@ impl App {
                 }
             });
         }
+        // The latest turn cut short: how far its motion is, on its notice
+        // (the last of its kind) or, until the agent has stopped, over the
+        // queue.
+        let cut = self.claude.cut.as_mut().filter(|c| c.chat == chat.id);
+        let cut = cut.map(|c| (c.cut, c.age(ui.ctx())));
+        if let Some((_, None)) = cut {
+            self.claude.cut = None;
+        }
+        let steering = chat.busy && chat.steered && !chat.queued.is_empty();
+        let moving = cut.and_then(|(how, age)| {
+            let at = (!steering).then(|| chat.items.iter().rposition(|i| Cut::of(i) == Some(how)));
+            Some((at.flatten(), age?))
+        });
         let mut area = egui::ScrollArea::vertical()
             .id_salt(("claude-msgs", chat.id))
             .auto_shrink([false, false])
@@ -3454,17 +3596,19 @@ impl App {
                 }
                 match it {
                     Item::User(text) => {
-                        if !matches!(
-                            i.checked_sub(1).map(|k| &items[k]),
-                            None | Some(Item::Attached(_) | Item::Assistant(_))
-                        ) {
+                        let before = i.checked_sub(1).map(|k| &items[k]);
+                        if !matches!(before, None | Some(Item::Attached(_) | Item::Assistant(_)))
+                            && before.and_then(Cut::of) != Some(Cut::Steered)
+                        {
                             ui.add_space(10.0);
                         }
                         user_bubble(ui, t, text, width, slot.right());
                         ui.add_space(6.0);
                     }
                     Item::Attached(files) => {
-                        ui.add_space(10.0);
+                        if i.checked_sub(1).and_then(|k| Cut::of(&items[k])) != Some(Cut::Steered) {
+                            ui.add_space(10.0);
+                        }
                         if let Chip::Open(k) = file_chips(ui, t, files, width, Some(slot.right()), false) {
                             open_attachment = Some(files[k].clone());
                         }
@@ -3502,6 +3646,17 @@ impl App {
                         }
                     }
                     Item::Note { text, line: true, .. } => chat_line(ui, t, &trm(text)),
+                    it if let Some(how) = Cut::of(it) => {
+                        let age = moving.filter(|m| m.0 == Some(i)).map(|m| m.1);
+                        match how {
+                            Cut::Interrupted => cut::interrupted(ui, t, age),
+                            Cut::Steered => {
+                                ui.add_space(10.0);
+                                let over = items.get(i + 1).is_some_and(mine);
+                                cut::steered(ui, t, over.then_some(slot.right()), age);
+                            }
+                        }
+                    }
                     Item::Note { text, error, .. } => {
                         ui.horizontal_top(|ui| {
                             ui.spacing_mut().item_spacing.x = 8.0;
@@ -3533,6 +3688,10 @@ impl App {
                 working(ui, t, &chat, waiting);
             }
 
+            if steering {
+                ui.add_space(4.0);
+                cut::steered(ui, t, Some(slot.right()), moving.map(|m| m.1));
+            }
             // Sent while it works: they wait, dimmed, until the turn ends.
             for (k, q) in chat.queued.iter().enumerate() {
                 if queued_bubble(ui, t, q, width, slot.right(), (chat.id, k)) {
@@ -3983,15 +4142,31 @@ impl App {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         let can_send = !self.claude.input.trim().is_empty() || !self.claude.attached.is_empty();
-                        let send_resp = send_button(ui, t, busy, can_send);
+                        let stopping = self.claude.chat().is_some_and(|c| c.stopping);
+                        let send_resp = send_button(ui, t, busy, stopping, can_send);
                         self.claude.footer.push(send_resp.rect);
+                        let turn = self.claude.chat().filter(|c| c.busy && !can_send);
+                        let turn = turn.map(|c| (c.id, c.since));
+                        let pressed = ui.input(|i| i.pointer.primary_pressed());
+                        self.claude.stop_guard.frame(turn, now, pressed);
                         // Busy with text in the box: the button queues it
                         // (as Enter does); with the box empty it stops.
                         if send_resp.clicked() {
-                            if can_send {
+                            // (Only the mouse is held back, not Space or
+                            // Enter on the button.)
+                            if self.claude.stop_guard.early && send_resp.clicked_by(egui::PointerButton::Primary) {
+                                // An ignored click leaves the cursor in the box.
+                                if focused {
+                                    ui.memory_mut(|m| m.request_focus(input_id));
+                                }
+                            } else if can_send {
                                 send = true;
                             } else if busy {
                                 stop = true;
+                                // (With nothing to put back there's nothing
+                                // to send twice.)
+                                let queued = self.claude.chat().is_some_and(|c| !c.queued.is_empty());
+                                self.claude.stop_guard.stopped = queued;
                             }
                         }
                         // Model and effort.
@@ -5589,14 +5764,18 @@ fn working(ui: &mut Ui, t: &Theme, chat: &Chat, waiting: bool) {
             .max_rect(text)
             .layout(Layout::left_to_right(Align::Center)),
     );
-    if waiting {
+    if waiting && !chat.stopping {
         child.label(RichText::new(tr("Waiting for your answer")).color(t.text2).size(12.5));
         return;
     }
     shimmer(
         &mut child,
         t,
-        if chat.thinking { tr("Thinking") } else { tr("Working") },
+        match chat.thinking {
+            _ if chat.stopping => tr("Interrupting"),
+            true => tr("Thinking"),
+            false => tr("Working"),
+        },
     );
     // How long, once it's worth saying.
     if let Some(s) = chat.since.map(|s| s.elapsed().as_secs()).filter(|s| *s >= 5) {
@@ -6057,7 +6236,8 @@ fn model_pill(ui: &mut Ui, t: &Theme, icon: Option<&str>, name: &str, level: &st
 }
 
 /// Send, or Stop while the agent works.
-fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Response {
+/// (It eases from one to the other, and is dim while the agent stops.)
+fn send_button(ui: &mut Ui, t: &Theme, busy: bool, stopping: bool, can_send: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::click());
     let hover = crate::motion::toggle(ui.ctx(), resp.id, ui.rect_contains_pointer(r), crate::motion::MICRO);
     let p = ui.painter();
@@ -6065,16 +6245,19 @@ fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Resp
     let lift = if t.dark { Color32::WHITE } else { Color32::BLACK };
     let accent = crate::motion::lerp_color(t.accent, lift, 0.1 * hover);
     let stop = busy && !can_send;
-    let (fill, ink) = if stop || can_send {
-        (accent, t.on_accent)
-    } else {
-        (style::raised(t), t.text3)
-    };
+    let ease = |name: &str, on: bool| crate::motion::toggle(ui.ctx(), resp.id.with(name), on, crate::motion::MICRO);
+    let on = ease("on", stop || can_send) * (1.0 - 0.5 * ease("stopping", stop && stopping));
+    let square = ease("stop", stop);
+    let fill = crate::motion::lerp_color(style::raised(t), accent, on);
+    let ink = crate::motion::lerp_color(t.text3, t.on_accent, on);
     p.rect_filled(egui::Rect::from_center_size(c, vec2(32.0, 32.0)), 10, fill);
-    if stop {
-        p.rect_filled(egui::Rect::from_center_size(c, vec2(11.0, 11.0)), 3.5, ink);
+    // One gives way, then the other comes.
+    if square > 0.5 {
+        let k = 2.0 * square - 1.0;
+        let r = egui::Rect::from_center_size(c, egui::Vec2::splat(11.0 * (0.5 + 0.5 * k)));
+        p.rect_filled(r, 3.5, crate::motion::with_alpha(ink, k));
     } else {
-        style::arrow_up(p, c, ink);
+        style::arrow_up(p, c, crate::motion::with_alpha(ink, 1.0 - 2.0 * square));
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -7247,19 +7430,10 @@ mod tests {
         assert!(after.top() < at.top() - 100.0, "{at:?} {after:?}");
     }
 
-    /// While the agent works: Up takes queued messages back into the box,
-    /// and Ctrl+Enter stops the turn and sends what's queued at once. The
-    /// chat says "Steered." there, and "Stopped." after a plain Stop.
-    #[test]
+    /// A stand-in CLI whose first turn, and any on "Work", only ends when
+    /// interrupted; the others echo.
     #[cfg(unix)]
-    fn up_edits_the_queue_and_ctrl_enter_sends_now() {
-        use egui::{Key, Modifiers};
-        let mut d = crate::drive::Driver::new("claude-send-now");
-        // A turn that only ends when interrupted; the next one echoes.
-        let fake = d.dir.join("fake_busy.py");
-        crate::claude::write_exe(
-            &fake,
-            r#"#!/usr/bin/env python3
+    const FAKE_BUSY: &str = r#"#!/usr/bin/env python3
 import json, sys
 def out(o):
     sys.stdout.write(json.dumps(o) + "\n"); sys.stdout.flush()
@@ -7280,8 +7454,190 @@ for line in sys.stdin:
         out({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
         out({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "got " + text}}})
         out({"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": 0.0, "usage": {}})
-"#,
+"#;
+
+    /// Send turns into Stop under the pointer: for half a second a click
+    /// there does nothing, however the turn began, and then one stops it.
+    #[test]
+    #[cfg(unix)]
+    fn a_double_click_on_send_doesnt_stop() {
+        use crate::drive::Driver;
+        let mut d = Driver::new("claude-double-send");
+        let fake = d.dir.join("fake_busy.py");
+        crate::claude::write_exe(&fake, FAKE_BUSY);
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = vec![Agent::Claude];
+        d.app.claude.cli = Some(Some(fake));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        let box_id = egui::Id::new("claude-input");
+        let frames = |d: &mut Driver, n: usize| (0..n).for_each(|_| d.frame(vec![]));
+        let going = |d: &Driver| d.app.claude.chat().is_some_and(|c| c.busy && !c.stopping);
+        let said = |d: &Driver| d.app.claude.chat().map_or(0, |c| d.app.claude.said_in(c.id));
+        d.app.claude.input = "Start".into();
+        frames(&mut d, 60);
+        let at = d.app.claude.footer[2].center();
+
+        // A new chat's first message, by a double-click on Send.
+        d.click(at);
+        assert!(going(&d), "sent");
+        d.click(at);
+        assert!(d.app.claude.footer[2].contains(at), "the button stays put");
+        assert!(going(&d), "the second click doesn't stop it");
+        assert_eq!(said(&d), 1, "nor send again");
+        // Pressed inside the half second, let go after it.
+        d.frame(vec![Driver::button(at, true)]);
+        frames(&mut d, 36);
+        d.frame(vec![Driver::button(at, false)]);
+        frames(&mut d, 2);
+        assert!(going(&d), "the press came too early");
+
+        // Queued by a double-click while the agent works: Send turns into
+        // Stop there too.
+        d.app.claude.input = "Work".into();
+        frames(&mut d, 2);
+        d.click(at);
+        d.click(at);
+        assert!(going(&d) && d.app.claude.input.is_empty());
+        assert_eq!(d.app.claude.chat().unwrap().queued.len(), 1);
+        // The turn ends and the queued message goes by itself, as Stop is
+        // pressed: that press was for the turn before.
+        frames(&mut d, 40);
+        d.ctx.memory_mut(|m| m.request_focus(box_id));
+        d.frame(vec![Driver::button(at, true)]);
+        let id = d.app.claude.active.unwrap();
+        d.app.claude_event(
+            id,
+            Event::Done {
+                usage: Usage::default(),
+                cost: 0.0,
+                error: false,
+                message: String::new(),
+            },
         );
+        assert!(d.app.claude.chat().unwrap().queued.is_empty(), "it went");
+        d.frame(vec![Driver::button(at, false)]);
+        d.click(at);
+        assert!(going(&d), "the new turn goes on");
+        assert!(d.ctx.memory(|m| m.has_focus(box_id)), "still typing in the box");
+
+        // After the half second, the first click stops it.
+        frames(&mut d, 32);
+        d.click(at);
+        assert!(!going(&d), "stopped at once");
+        d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
+        let c = d.app.claude.chat().unwrap();
+        assert_eq!(c.items.last().and_then(Cut::of), Some(Cut::Interrupted));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Stop puts queued messages back in the box and turns into Send: the
+    /// second click of a double-click there doesn't send them again.
+    #[test]
+    #[cfg(unix)]
+    fn a_double_click_on_stop_doesnt_send() {
+        use crate::drive::Driver;
+        use egui::{Key, Modifiers};
+        let mut d = Driver::new("claude-double-stop");
+        let fake = d.dir.join("fake_busy.py");
+        crate::claude::write_exe(&fake, FAKE_BUSY);
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = vec![Agent::Claude];
+        d.app.claude.cli = Some(Some(fake));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        let box_id = egui::Id::new("claude-input");
+        let frames = |d: &mut Driver, n: usize| (0..n).for_each(|_| d.frame(vec![]));
+        let said = |d: &Driver| d.app.claude.chat().map_or(0, |c| d.app.claude.said_in(c.id));
+        // (The turn may have ended already: the agent can answer at once.)
+        let stopped = |d: &Driver| d.app.claude.chat().is_some_and(|c| c.stopping || !c.busy);
+        // Works on one message, with another queued.
+        let start = |d: &mut Driver| {
+            for text in ["Work", "Then this"] {
+                d.app.claude.input = text.into();
+                d.app.claude_send();
+            }
+            assert_eq!(d.app.claude.chat().unwrap().queued.len(), 1);
+            d.ctx.memory_mut(|m| m.request_focus(box_id));
+            frames(d, 60);
+        };
+        start(&mut d);
+        let at = d.app.claude.footer[2].center();
+        d.click(at);
+        assert!(stopped(&d), "stopped");
+        assert_eq!(d.app.claude.input, "Then this", "back in the box");
+        assert_eq!(said(&d), 1);
+        d.ctx.memory_mut(|m| m.request_focus(box_id));
+        d.click(at);
+        assert!(d.app.claude.footer[2].contains(at), "the button stays put");
+        assert_eq!((d.app.claude.input.as_str(), said(&d)), ("Then this", 1), "not sent");
+        assert!(d.ctx.memory(|m| m.has_focus(box_id)), "still typing in the box");
+        // Nor when the turn ends.
+        d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
+        frames(&mut d, 32);
+        assert_eq!((d.app.claude.input.as_str(), said(&d)), ("Then this", 1), "still there");
+        // After the half second, the first click sends it.
+        d.click(at);
+        assert_eq!((d.app.claude.input.as_str(), said(&d)), ("", 2), "sent");
+        d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
+
+        // Enter in the box doesn't wait.
+        start(&mut d);
+        d.click(at);
+        assert_eq!(d.app.claude.input, "Then this");
+        d.ctx.memory_mut(|m| m.request_focus(box_id));
+        d.key(Key::Enter, Modifiers::NONE);
+        assert!(d.app.claude.input.is_empty(), "sent at once");
+
+        // Nor does Send when Stop had nothing to put back: what's typed after
+        // it goes on the first click.
+        d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
+        d.app.claude.input = "Work".into();
+        d.app.claude_send();
+        frames(&mut d, 60);
+        d.click(at);
+        assert!(stopped(&d) && d.app.claude.input.is_empty());
+        d.app.claude.input = "Then this".into();
+        d.click(at);
+        assert!(d.app.claude.input.is_empty(), "sent");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The press's own time counts, as well as it's known.
+    #[test]
+    fn stop_waits_from_when_it_shows() {
+        let turn = Some((1, None));
+        let armed = |frames: &[(f64, bool)]| {
+            let mut g = StopGuard::default();
+            g.frame(None, 9.0, true);
+            for &(now, pressed) in frames {
+                g.frame(turn, now, pressed);
+            }
+            !g.early
+        };
+        assert!(!armed(&[(10.0, true)]), "came with Stop's first frame");
+        assert!(!armed(&[(10.0, false), (10.3, true), (10.7, false)]));
+        assert!(!armed(&[(10.0, false), (10.1, false), (10.7, true)]), "a slow frame");
+        assert!(armed(&[(10.0, false), (10.52, false), (10.55, true)]));
+        assert!(armed(&[(10.0, false), (10.1, false), (60.0, true)]), "nothing moved");
+    }
+
+    /// While the agent works: Up takes queued messages back into the box,
+    /// and Ctrl+Enter stops the turn and sends what's queued at once. The
+    /// chat says "Steered" there, and "Interrupted" after a plain Stop.
+    #[test]
+    #[cfg(unix)]
+    fn up_edits_the_queue_and_ctrl_enter_sends_now() {
+        use egui::{Key, Modifiers};
+        let mut d = crate::drive::Driver::new("claude-send-now");
+        let fake = d.dir.join("fake_busy.py");
+        crate::claude::write_exe(&fake, FAKE_BUSY);
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Claude);
@@ -7332,7 +7688,7 @@ for line in sys.stdin:
         assert!(c.queued.is_empty());
         let at = |c: &Chat, s: &str| c.items.iter().position(|i| matches!(i, Item::User(t) if t == s));
         let k = at(c, "Then this instead").expect("sent");
-        assert!(matches!(&c.items[k - 1], Item::Note { text, .. } if text == "Steered."));
+        assert_eq!(Cut::of(&c.items[k - 1]), Some(Cut::Steered));
 
         // Stop alone, and Stop after Ctrl+Enter, which takes it back.
         for steer in [false, true] {
@@ -7344,9 +7700,14 @@ for line in sys.stdin:
                 d.app.claude_send_now();
             }
             d.app.claude_stop();
+            // Said at once, before the agent has answered.
+            let c = d.app.claude.chat().unwrap();
+            assert!(c.stopping && !c.steered && c.queued.is_empty());
             d.wait(|a| a.claude.chat().is_some_and(|c| !c.busy));
             let c = d.app.claude.chat().unwrap();
-            assert!(matches!(c.items.last(), Some(Item::Note { text, .. }) if text == "Stopped."));
+            assert_eq!(c.items.last().and_then(Cut::of), Some(Cut::Interrupted));
+            assert!(!c.stopping);
+            assert!(d.app.claude.cut.as_ref().is_some_and(|f| f.cut == Cut::Interrupted));
             assert!(at(c, "Never mind").is_none());
         }
         assert_eq!(d.app.claude.input, "Never mind");
@@ -8057,6 +8418,38 @@ for line in sys.stdin:
             assert_eq!(title(&d), want);
             assert!(d.app.claude.renaming.is_none());
         }
+    }
+
+    /// The name tag follows what the CLI says: the session's model, the one
+    /// answering when that's another, and the one picked next.
+    #[test]
+    fn the_name_tag_is_the_model_at_work() {
+        use crate::drive::Driver;
+        let mut d = Driver::new("agent-tag");
+        let id = 5;
+        d.app.claude.loaded = true;
+        d.app.claude.set_chat(id, Agent::Claude, "");
+        d.app.claude.set_chat(6, Agent::OpenCode, "ollama/qwen3:4b");
+        let name = |d: &Driver, id| d.app.claude.tag(id).name;
+        assert_eq!(name(&d, id), "Claude", "nothing known yet");
+        let init = |m: &str| Event::Init {
+            session: "s".into(),
+            model: m.into(),
+        };
+        d.app.claude_event(id, init("claude-opus-5-6[1m]"));
+        assert_eq!(name(&d, id), "Opus");
+        d.app.claude_event(id, Event::Answering("claude-sonnet-5-6".into()));
+        assert_eq!(name(&d, id), "Sonnet", "the CLI fell back to it");
+        d.app.claude_event(id, init("claude-opus-5-6[1m]"));
+        assert_eq!(name(&d, id), "Opus", "a new turn");
+        d.app.claude_event(6, Event::Model("deepseek/deepseek-v4".into()));
+        assert_eq!((name(&d, id), name(&d, 6)), ("Opus".into(), "DeepSeek".into()));
+        // A name from the agent's own list counts before the id.
+        d.app.claude.opencode_models = vec![("x/m1".into(), "Mine / Muse Ember 1.1".into())];
+        d.app.claude_event(6, Event::Model("x/m1".into()));
+        assert_eq!(name(&d, 6), "Muse");
+        // No such chat: the panel's agent.
+        assert_eq!(name(&d, 99), d.app.claude.current().name());
     }
 
     /// While an agent works, its turning logo and the ring by its step ask

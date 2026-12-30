@@ -6,6 +6,7 @@
 use crate::i18n::nt;
 use crate::theme::Theme;
 use egui::Color32;
+use opentern_core::calendar::Extended;
 use opentern_series::Rgba;
 use opentern_series::study::{Display, Inputs, LineStyle, Meta, PlotSpec, PlotStyle};
 use serde::{Deserialize, Serialize};
@@ -205,6 +206,8 @@ pub struct ChartStyle {
     pub timezone: TimeZoneChoice,
     // Status line
     pub show_title: bool,
+    /// The extended hours' name (Overnight) beside their icon.
+    pub show_session: bool,
     pub show_ohlc: bool,
     pub show_bar_change: bool,
     pub show_volume: bool,
@@ -253,6 +256,11 @@ pub struct ChartStyle {
     pub crosshair: Option<Rgba>,
     pub crosshair_style: LineStyle,
     pub scale_text: Option<Rgba>,
+    /// US stocks' extended hours: their icon, name, price and stripes. None:
+    /// the usual amber, blue and purple (`extended_color`).
+    pub pre_market_color: Option<Rgba>,
+    pub after_hours_color: Option<Rgba>,
+    pub overnight_color: Option<Rgba>,
     pub scale_font: u8,
     pub watermark: bool,
     /// The app theme the colours above were set for; none until the chart
@@ -288,6 +296,9 @@ pub struct ThemeColors {
     pub grid_horz: Option<Rgba>,
     pub crosshair: Option<Rgba>,
     pub scale_text: Option<Rgba>,
+    pub pre_market_color: Option<Rgba>,
+    pub after_hours_color: Option<Rgba>,
+    pub overnight_color: Option<Rgba>,
 }
 
 impl Default for ThemeColors {
@@ -317,6 +328,9 @@ impl ThemeColors {
             grid_horz: None,
             crosshair: None,
             scale_text: None,
+            pre_market_color: None,
+            after_hours_color: None,
+            overnight_color: None,
             ..ChartStyle::default().colors()
         }
     }
@@ -354,6 +368,7 @@ impl Default for ChartStyle {
             precision: None,
             timezone: TimeZoneChoice::Exchange,
             show_title: true,
+            show_session: true,
             show_ohlc: true,
             show_bar_change: true,
             show_volume: false,
@@ -384,6 +399,9 @@ impl Default for ChartStyle {
             crosshair: None,
             crosshair_style: LineStyle::Dashed,
             scale_text: None,
+            pre_market_color: None,
+            after_hours_color: None,
+            overnight_color: None,
             scale_font: 12,
             watermark: true,
             top_margin: 10,
@@ -440,6 +458,9 @@ impl ChartStyle {
             grid_horz: self.grid_horz,
             crosshair: self.crosshair,
             scale_text: self.scale_text,
+            pre_market_color: self.pre_market_color,
+            after_hours_color: self.after_hours_color,
+            overnight_color: self.overnight_color,
         }
     }
 
@@ -462,6 +483,37 @@ impl ChartStyle {
         self.grid_horz = c.grid_horz;
         self.crosshair = c.crosshair;
         self.scale_text = c.scale_text;
+        self.pre_market_color = c.pre_market_color;
+        self.after_hours_color = c.after_hours_color;
+        self.overnight_color = c.overnight_color;
+    }
+
+    fn session_pick(&self, e: Extended) -> Option<Rgba> {
+        match e {
+            Extended::Pre => self.pre_market_color,
+            Extended::Post => self.after_hours_color,
+            Extended::Night => self.overnight_color,
+        }
+    }
+
+    /// The colour of these extended hours on this chart.
+    pub fn session_color(&self, t: &Theme, e: Extended) -> Color32 {
+        self.session_pick(e).map_or_else(|| super::extended_color(t, e), c32)
+    }
+
+    /// Their stripes behind the bars, faint: tints of their own until a
+    /// colour is picked, then that colour as faint.
+    pub fn session_stripe(&self, e: Extended) -> Color32 {
+        const FAINT: u8 = 0x14;
+        match (self.session_pick(e), e) {
+            (Some(c), _) => {
+                let faint = (u32::from(FAINT) * u32::from(c.a()) + 127) / 255;
+                Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), faint as u8)
+            }
+            (None, Extended::Pre) => Color32::from_rgba_premultiplied(0x14, 0x0C, 0x00, FAINT),
+            (None, Extended::Post) => Color32::from_rgba_premultiplied(0x03, 0x08, 0x14, FAINT),
+            (None, Extended::Night) => Color32::from_rgba_premultiplied(0x0C, 0x08, 0x14, FAINT),
+        }
     }
 
     /// Makes the colours the app theme `t`'s (and its way of up/down

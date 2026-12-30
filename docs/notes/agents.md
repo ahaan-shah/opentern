@@ -64,12 +64,36 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   takes them back into it to edit (`claude_unqueue`); Ctrl+Enter sends now
   (`claude_send_now`): while the agent works it queues the box and
   interrupts, and the `Done` that follows sends the queue (Dec 2026).
-- **"Steered." or "Stopped."** (the maintainer, 26 Dec 2026): every client reports an
-  interrupted turn as `process::STOPPED` (Claude Code's `error_during_execution`, Codex's
-  `interrupted`, ACP's `cancelled`, or `process::stopped` before the CLI has started). The
-  notice says "Steered." when Ctrl+Enter interrupted it (`Chat::steered`) and its message
-  is still queued; the Stop button, also after Ctrl+Enter, leaves "Stopped.". Chats saved
-  before keep their words.
+- **"Steered" and "Interrupted"** (`claude/cut.rs`; the maintainer, 26 and 28 Dec 2026):
+  every client reports a turn cut short as `process::INTERRUPTED` (Claude Code's
+  `error_during_execution`, Codex's `interrupted`, ACP's `cancelled`, or
+  `process::interrupted` before the CLI has started). It's "Steered" when Ctrl+Enter did it
+  (`Chat::steered`) and its message is still queued; the Stop button, also after
+  Ctrl+Enter, leaves "Interrupted". Neither is an error, so neither is orange.
+  - *Steered* is a quiet tag right over the message that did it (a bent arrow). It's there
+    from Ctrl+Enter on, over the queue, and stays put when the turn ends.
+  - *Interrupted* is a small stop square and the word, plain grey (`t.text2`), in line with
+    the agent's text, with no box (the maintainer, 29 Dec 2026; before, a chip that lit
+    up in the accent with a ring). The square and then each letter brighten a little, once,
+    one flowing into the next, in 1.1 s: lighter on dark, darker on light. It's there to be
+    noticed, not to draw the eye: a halo behind the word and a bloom round the letters were
+    both tried and taken out. `by_letter` colours the laid-out word's glyphs, so joined
+    letters stay joined. The square is drawn (`ph::STOP_CIRCLE` was too loud and crisp): a
+    shade fainter than the word, as a filled shape looks heavier, and centred on the
+    capital I, not on the line. The chat scrolls to it.
+  - From the click until the agent has stopped (`Chat::stopping`) the status says
+    "Interrupting" and Stop is dim. It can still be pressed.
+  - For the first half second Stop ignores the mouse (`StopGuard`, 29 Dec 2026): Send
+    turns into it in place, so a double-click on Send stopped the turn it had just
+    started. It counts from the first frame that draws Stop for that turn (a queued
+    message's turn counts anew) to the press, not the release. Nothing shows it.
+    The other way round too: a click on Stop that puts queued messages back in the box
+    turns it into Send, which waits as long, so they aren't sent again. Enter never waits.
+  - The motion (`Claude::cut`, `Fresh`) starts when it's first drawn, plays once and isn't
+    saved.
+  - Chats saved before have "Stopped." and "Steered.": `Cut::of` reads them as the same two,
+    with the new look and word. Match on `Cut::of`, never on the text.
+  - Still: `agent-cut:<steered|steering|interrupted|stopping>[:<seconds>|:play]`.
 - **Tables in replies** never get wider than the pane (`md_table`): a wider
   one widened the whole message column, so every message after it was cut
   off at the pane's edge. Columns shrink to their longest word; when even
@@ -625,7 +649,7 @@ descriptions) sent with every request, about 9k tokens.
   the scripts folder only when the chat started in another one.
 - **`settings`** (`prefs.rs`): get, and set for the chart (`prefs::CHART`: the
   ChartStyle fields Chart settings shows, minus colours, which stay
-  `appearance`; `scope` like appearance's), extended hours, and the app's
+  `appearance` (but the three of the extended hours are here); `scope` like appearance's), extended hours, and the app's
   symbol logos, large numbers per market, alert sound and "when closed".
   **Left out on purpose** (the maintainer): About and updates, shortcuts, data
   providers, agents, the folders, the Editor's settings, language, agent
@@ -768,6 +792,21 @@ General → "Agent animations" (`App::agent_anim`, store key
     edge, never on it (`cursor::tip`), and the name takes the first side
     that's clear of the place (`dot::beside`). The
     Editor's caret keeps its name tag, at the end of the line.
+  - **The name is the model's, without its version** (`claude/tag.rs`; the
+    maintainer, 28 Dec 2026): Opus, Terra, Gemini, Qwen. `Claude::tag(chat)`
+    gives it for the dot and the caret alike, with the agent apart from it:
+    the colours come from `Tag::agent`, never from the text. The model is what
+    the CLI says is answering (`Event::Answering`: Claude Code's
+    `message_start`, Codex's `model/rerouted`), else the session's
+    (`Chat::model_name`: `Init`, and `Event::Model` after an ACP agent
+    switched), else the one picked, else the agent's name. Each step and
+    drawing carries its own tag, so two chats at once keep theirs.
+    `short_name`: Claude and GPT go by the name after the family (a plain GPT
+    is "GPT", `gpt-5-codex` "Codex"), others by their family (`FAMILIES`, with
+    its makers' capitals), unknown ones by their first two words before any
+    version, size or date, 16 characters at most. Not translated. The panel,
+    the picker, Settings and the model menu keep the agent and the full name.
+    A helper Claude starts on another model shows the chat's own.
   - **Motion has to mean something** (the maintainer, 22 Dec 2026: not "just
     doing some motion randomly"). The cursor goes only to what changes, or to
     the button the user would press for it, and the change happens there as it
@@ -839,7 +878,7 @@ General → "Agent animations" (`App::agent_anim`, store key
   looked over at the call and at its answer (`look_over`: 400 files, text kept up to 64 KB;
   the user's own saves don't count, `State::mine`). Several files queue (4), and only
   the first 3,000 bytes of a change are typed.
-- Stills: `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
+- Stills (`agent:<agent>,agent-model:<model id>` before them names the model): `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
   `agent-type` (a made-up Write, then an Edit);
   `agent-use:<screener|columns|lab|walk|report|indices|overview|panel|side|paint|settings|hide|bars|alert|replay|remove>`
   for the rest.

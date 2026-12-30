@@ -466,6 +466,8 @@ pub struct Row {
     pub error: Option<String>,
     pub done: bool,
     market: Market,
+    /// How late its live prices come (ms).
+    late: i64,
     /// Its bars, kept live (`live.rs`), and how often they've changed.
     bars: Option<Arc<Vec<Bar>>>,
     stamp: u64,
@@ -492,6 +494,7 @@ impl Row {
     fn new(symbol: Symbol, whole: bool) -> Row {
         Row {
             market: Market::of(&symbol),
+            late: opentern_data::hub::late(&symbol),
             symbol,
             whole,
             values: HashMap::new(),
@@ -966,7 +969,7 @@ fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result
     });
     // A stock's daily bar is done when its session closes, not at midnight.
     let now = jiff::Timestamp::now().as_millisecond();
-    let forming = now < crate::strategy::bar_end(symbol, tf, last.time, false);
+    let forming = crate::strategy::forming_at(symbol, tf, last.time, false, now);
     let mut missing: Vec<Want> = Vec::new();
     for (k, job) in jobs.iter().enumerate().take(MAX_SCRIPTS) {
         let field = Field::Script(k as u8);

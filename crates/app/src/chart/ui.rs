@@ -61,6 +61,15 @@ pub enum Action {
         pos: Pos2,
         price: Option<f64>,
     },
+    /// A drawing was right-clicked: its menu at `pos`. `inside` its shape
+    /// (not on a line of it) the chart's own menu is offered too, with the
+    /// price there.
+    DrawingMenu {
+        id: u64,
+        pos: Pos2,
+        inside: bool,
+        price: Option<f64>,
+    },
     /// An alert line was right-clicked: its menu at the position.
     AlertMenu(i64, Pos2),
     /// An alert line was dragged to a new price.
@@ -108,6 +117,9 @@ pub struct ChartUi {
     pub(crate) input_markers: InputMarkers,
     /// Where the main pane was last frame (the drawing toolbar sits on it).
     pub main_rect: Rect,
+    /// The main pane's price scale as last drawn, and the chart (symbol and
+    /// interval) it was for: where drawings are on screen, between frames.
+    pub(crate) main_y: Option<(String, opentern_core::Timeframe, YMap)>,
     /// The bar under the crosshair (for the data window).
     pub hover_index: Option<usize>,
     /// Which pane a scale drag started on.
@@ -147,6 +159,7 @@ impl Default for ChartUi {
             click: None,
             input_markers: Default::default(),
             main_rect: Rect::NOTHING,
+            main_y: None,
             hover_index: None,
             scale_drag: None,
             time_drag: None,
@@ -613,6 +626,8 @@ fn show_as(
     let min_right = (5.0f64).min(chart.last_index().max(0.0));
     let max_right = |chart: &Chart| chart.max_right(plot_all.width());
     chart.view.right = chart.view.right.clamp(min_right, max_right(chart).max(min_right));
+    let autos = |chart: &Chart| chart.panes.iter().filter(|p| p.scale.auto).count();
+    let was = (chart.view.right, chart.view.bar_w, autos(chart));
     let n = chart.bars.len();
     let x = XMap {
         right: plot_all.right(),
@@ -849,6 +864,11 @@ fn show_as(
     for (k, scale) in settled {
         chart.panes[k].scale = scale;
     }
+    match &mut cui.main_y {
+        _ if n == 0 => cui.main_y = None,
+        Some((s, tf, y)) if *s == chart.symbol.id && *tf == chart.tf => *y = geos[0].y,
+        kept => *kept = Some((chart.symbol.id.clone(), chart.tf, geos[0].y)),
+    }
     // Keep the auto range in the pane state, so a drag starts from it.
     for (k, (pane, g)) in chart.panes.iter_mut().zip(&geos).enumerate() {
         if pane.scale.fitting() {
@@ -965,9 +985,20 @@ fn show_as(
     // Alert lines: drag one to move its alert; a right-click opens its
     // menu. Only with the cross, so drawing over one still works, and
     // only while the lines show (the tags on the scale are on their own).
+    // The handles of a selected drawing come before the lines, while no
+    // line is held.
     let mut alert_used = false;
+    let at = ui.input(|i| i.pointer.press_origin()).or(pointer);
+    let own_handle = chart.style.alert_lines
+        && !chart.alerts.is_empty()
+        && cui.alert_drag.is_none()
+        && at.zip(geos.first()).is_some_and(|(p, g)| {
+            let geo = super::drawing_ui::geo(chart, main_x, g.y, g.rect);
+            super::drawing_ui::on_own_handle(chart, &cui.draw, tools, &geo, p)
+        });
     if interactive
         && chart.style.alert_lines
+        && !own_handle
         && !paper_used
         && !tools.tool.is_drawing()
         && tools.tool != super::draw::Tool::Measure
@@ -1050,6 +1081,9 @@ fn show_as(
         plus_used = resp.hovered() || resp.is_pointer_button_down_on() || resp.clicked();
         plus = Some((r, motion::hover(&resp)));
     }
+    // Lit only while a click would take it: not under an alert's line or an
+    // order's tag, nor once the pointer has left.
+    cui.draw.hovered = None;
     let drawing_used = !markers_used
         && !paper_used
         && !alert_used
@@ -1141,7 +1175,19 @@ fn show_as(
             .first()
             .filter(|g| g.rect.contains(p))
             .map(|g| (g.y.value(p.y) / tick).round() * tick);
-        actions.push(Action::ChartMenu { pos: p, price });
+        let on = geos.first().filter(|g| g.rect.contains(p)).and_then(|g| {
+            let geo = super::drawing_ui::geo(chart, main_x, g.y, g.rect);
+            super::drawing_ui::right_clicked(chart, &cui.draw, tools, &geo, p)
+        });
+        actions.push(match on {
+            Some((id, inside)) => Action::DrawingMenu {
+                id,
+                pos: p,
+                inside,
+                price,
+            },
+            None => Action::ChartMenu { pos: p, price },
+        });
     }
     if plot_resp.hovered() && (interactive || placing) {
         let (scroll, zoom) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
@@ -1393,6 +1439,9 @@ fn show_as(
     }
     // Keep the view sensible: some bars always on screen.
     chart.view.right = chart.view.right.clamp(min_right, max_right(chart).max(min_right));
+    if (chart.view.right, chart.view.bar_w) != (was.0, was.1) || autos(chart) < was.2 {
+        chart.moved_by_hand();
+    }
     // Recompute the map after this frame's changes.
     let x = XMap {
         right: plot_all.right(),
@@ -1959,7 +2008,7 @@ fn show_as(
             }
             // The extended-hours price, unless those bars show.
             if let Some(e) = chart.extended_beside() {
-                let col = crate::chart::extended_color(t, e.session);
+                let col = chart.style.session_color(t, e.session);
                 let yy = g.y.y(e.price);
                 if chart.style.ext_price_line && yy >= g.rect.top() && yy <= g.rect.bottom() {
                     styled_hline(
@@ -1976,7 +2025,7 @@ fn show_as(
                         Some(base) if base > 0.0 => format::signed_pct((e.price / base - 1.0) * 100.0),
                         _ => format::price(e.price, prec),
                     };
-                    tags.push((yy, text, col, None, None));
+                    tags.push((yy, text, col.to_opaque(), None, None));
                 }
             }
         }
@@ -2523,6 +2572,7 @@ fn show_as(
             !matches!(
                 a,
                 Action::ChartMenu { .. }
+                    | Action::DrawingMenu { .. }
                     | Action::ScaleMenu(..)
                     | Action::AlertMenu(..)
                     | Action::CompareMenu(..)
@@ -4277,9 +4327,6 @@ fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
     if !chart.shows_ext() || chart.bars.is_empty() {
         return;
     }
-    const PRE: Color32 = Color32::from_rgba_premultiplied(0x14, 0x0C, 0x00, 0x14);
-    const POST: Color32 = Color32::from_rgba_premultiplied(0x03, 0x08, 0x14, 0x14);
-    const NIGHT: Color32 = Color32::from_rgba_premultiplied(0x0C, 0x08, 0x14, 0x14);
     use opentern_core::calendar::{Extended, us_hours};
     let half = x.bar_w / 2.0;
     // The stretch the last bar was in, and when it ends.
@@ -4301,11 +4348,7 @@ fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
         if bar.time >= hours.1 {
             hours = us_hours(bar.time).unwrap_or((None, bar.time));
         }
-        let c = hours.0.map(|e| match e {
-            Extended::Pre => PRE,
-            Extended::Post => POST,
-            Extended::Night => NIGHT,
-        });
+        let c = hours.0.map(|e| chart.style.session_stripe(e));
         match (c, run) {
             (Some(c), Some((a, _, rc))) if rc == c => run = Some((a, i, c)),
             (Some(c), r) => {
@@ -4903,6 +4946,8 @@ fn legend(
                 actions.push(Action::IntervalMenu(tf_rect));
             }
             let mut xx = r.right() + 10.0;
+            // The extended hours' name, where it would go, and its tooltip.
+            let mut session_name = None;
             // Market open or closed (not for crypto, which never closes,
             // nor a rate published once a day).
             let market = opentern_core::calendar::Market::of(&chart.symbol);
@@ -4925,16 +4970,22 @@ fn legend(
                 let c = pos2(xx + 3.0, pos.y + 9.0);
                 // Extended hours: TradingView's sun, moon, or moon and
                 // stars, with the price in the tooltip.
+                let mut name_at = None;
                 let (tip, w) = match chart.extended_session() {
                     Some(session) => {
+                        let col = st.session_color(t, session);
                         painter.text(
                             c + vec2(3.0, 0.0),
                             Align2::CENTER_CENTER,
                             crate::chart::extended_icon(session),
                             theme::regular(13.0),
-                            crate::chart::extended_color(t, session),
+                            col,
                         );
                         let name = tr(session.label());
+                        if st.show_session {
+                            let g = painter.layout_no_wrap(name.to_string(), font.clone(), col);
+                            name_at = Some((g, xx + 17.0));
+                        }
                         let tip = match chart.extended_now() {
                             Some(e) => {
                                 let ch = e.price - e.base;
@@ -4956,8 +5007,10 @@ fn legend(
                     }
                 };
                 let hit = Rect::from_center_size(c + vec2((w - 14.0) / 2.0, 0.0), vec2(w, 14.0));
-                ui.interact(hit, ui.id().with("market-state"), Sense::hover()).tip(tip);
+                ui.interact(hit, ui.id().with("market-state"), Sense::hover())
+                    .tip(tip.clone());
                 xx += w + 2.0;
+                session_name = name_at.map(|(g, x)| (g, x, xx, tip));
             }
             // Free prices that run behind the exchange (CME's rule; B3 on Yahoo).
             if let Some(min) = opentern_data::hub::delayed_minutes(&chart.symbol) {
@@ -5068,7 +5121,33 @@ fn legend(
                 .iter()
                 .map(|g| g.iter().map(LegendCell::width).collect())
                 .collect();
-            let places = title_block(&widths, first_value, xx, pos.x + inset, g.rect.right() - 6.0);
+            let edge = g.rect.right() - 6.0;
+            let mut places = title_block(&widths, first_value, xx, pos.x + inset, edge);
+            // The extended hours' name, only in room nothing else needs: with
+            // it, every value stays on its row. Once gone it's back when
+            // there's a little more, so it doesn't blink as the values under
+            // the pointer change width.
+            if let Some((name, x, from, tip)) = session_name
+                && from == xx
+            {
+                let shown = Id::new(("session-name", chart.id));
+                let was = ui.data(|d| d.get_temp(shown)).unwrap_or(true);
+                let spare = if was { 0.0 } else { 24.0 };
+                let end = x + name.size().x;
+                let beside = |spare: f32| title_block(&widths, first_value, end + 10.0 + spare, pos.x + inset, edge);
+                let rows = |p: &[Vec<(usize, f32)>]| p.iter().flatten().map(|c| c.0).collect::<Vec<_>>();
+                let fits = end + spare <= edge && rows(&beside(spare)) == rows(&places);
+                if fits != was {
+                    ui.data_mut(|d| d.insert_temp(shown, fits));
+                }
+                if fits {
+                    let r = Rect::from_min_size(pos2(x, pos.y + 1.0), name.size());
+                    ui.interact(r, ui.id().with("session-name"), Sense::hover()).tip(tip);
+                    painter.galley(r.min, name, Color32::PLACEHOLDER);
+                    places = beside(0.0);
+                    xx = end + 10.0;
+                }
+            }
             let row_y = |row: usize| {
                 if row == 0 {
                     pos.y

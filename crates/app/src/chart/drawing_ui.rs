@@ -28,6 +28,8 @@ pub struct Tools<'a> {
     pub hide_all: bool,
     /// The style a new drawing of this tool starts with.
     pub style: &'a dyn Fn(Tool) -> DrawStyle,
+    /// The intervals a new drawing shows on, from the one it's made on.
+    pub shows: draw::Shows,
     /// Symbol logos for the legend.
     pub logos: Option<&'a crate::logos::Logos>,
 }
@@ -218,7 +220,7 @@ impl DrawUi {
     }
 }
 
-pub(super) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a> {
+pub(crate) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a> {
     Geo {
         tm: draw::TimeMap {
             bars: &chart.bars,
@@ -230,6 +232,33 @@ pub(super) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a>
         decimals: chart.precision(),
         chart: Some(chart),
     }
+}
+
+/// The drawing under `p`, the part of it and whether it's locked
+/// (`draw::under`): what lights up is what a click or a drag takes.
+fn under(chart: &Chart, du: &DrawUi, tools: &Tools, g: &Geo, p: Pos2) -> Option<(u64, draw::Hit, bool)> {
+    if tools.hide_all {
+        return None;
+    }
+    draw::under(&chart.drawings, chart.tf, g, p, |id| du.is_selected(id)).map(|(d, h)| (d.id, h, d.locked))
+}
+
+/// The drawing a right-click at `p` is about: the one a click would take
+/// (with the cross, or the eraser), and whether `p` is only inside its
+/// shape, where the chart behind it is as likely meant.
+pub fn right_clicked(chart: &Chart, du: &DrawUi, tools: &Tools, g: &Geo, p: Pos2) -> Option<(u64, bool)> {
+    if !matches!(tools.tool, Tool::Cross | Tool::Eraser) {
+        return None;
+    }
+    under(chart, du, tools, g, p).map(|(id, h, _)| (id, h.grip == draw::Grip::Inside))
+}
+
+/// Whether `p` is on a handle of a selected drawing: they're on show, so
+/// they come before an alert's line too.
+pub fn on_own_handle(chart: &Chart, du: &DrawUi, tools: &Tools, g: &Geo, p: Pos2) -> bool {
+    !tools.lock_all
+        && under(chart, du, tools, g, p)
+            .is_some_and(|(id, h, locked)| h.grip == draw::Grip::Handle && !locked && du.is_selected(id))
 }
 
 /// Handles pointer input for drawings. Returns true when it used the drag
@@ -280,11 +309,7 @@ pub fn handle(
     // as on TradingView; anywhere else it measures.
     let on_drawing = |p: Pos2| {
         let g = geo(chart, x, y, rect);
-        !tools.hide_all
-            && chart
-                .drawings
-                .iter()
-                .any(|d| d.shows_on(chart.tf) && !d.locked && draw::hit(d, &g, p).is_some())
+        !tools.lock_all && under(chart, du, tools, &g, p).is_some_and(|(_, _, locked)| !locked)
     };
     let moving =
         du.drag.is_some() || (tools.straight && !active && resp.drag_started() && origin.is_some_and(on_drawing));
@@ -380,7 +405,7 @@ pub fn handle(
                 }
             }
             if stopped {
-                finish(chart, du);
+                finish(chart, du, tools);
             }
             return true;
         }
@@ -399,7 +424,7 @@ pub fn handle(
                 span,
             );
             du.placing = Some(d);
-            finish(chart, du);
+            finish(chart, du, tools);
             // Not picked: its bar shows once it's clicked. (A text is, to
             // be typed.)
             if du.write.is_none() {
@@ -439,7 +464,7 @@ pub fn handle(
                     du.clicks = 1;
                     if tools.tool.points() == 1 {
                         du.placing = Some(d);
-                        finish(chart, du);
+                        finish(chart, du, tools);
                     } else {
                         du.placing = Some(d);
                     }
@@ -460,7 +485,7 @@ pub fn handle(
                         }
                         du.clicks += 1;
                         if du.clicks >= tools.tool.points() {
-                            finish(chart, du);
+                            finish(chart, du, tools);
                         } else {
                             d.pts.push(a);
                         }
@@ -473,25 +498,22 @@ pub fn handle(
                 // The double-click placed two extra points.
                 d.pts.truncate(d.pts.len().saturating_sub(2).max(2));
             }
-            finish(chart, du);
+            finish(chart, du, tools);
         }
         return true;
     }
 
     // ---- the cross: hover, select, move
     let g = geo(chart, x, y, rect);
-    let hit_at = |p: Pos2| {
-        if tools.hide_all {
-            return None;
-        }
-        chart
-            .drawings
-            .iter()
-            .rev()
-            .filter(|d| d.shows_on(chart.tf))
-            .find_map(|d| draw::hit(d, &g, p).map(|part| (d.id, part, d.locked)))
+    // One being dragged stays the one lit, whatever it's taken over.
+    let hover = match du.drag {
+        Some((id, part, _)) => Some((id, part, false)),
+        // (Not through a bar or the legend, which would take the click.)
+        None => pointer
+            .filter(|_| resp.hovered())
+            .and_then(|p| under(chart, du, tools, &g, p))
+            .map(|(id, h, locked)| (id, h.part, locked)),
     };
-    let hover = pointer.and_then(hit_at);
     du.hovered = hover.map(|h| h.0);
     if let Some((id, part, locked)) = hover {
         let held = chart.drawings.iter().find(|d| d.id == id);
@@ -511,7 +533,7 @@ pub fn handle(
     }
     if tools.tool == Tool::Eraser {
         if resp.clicked()
-            && let Some((id, _, _)) = press.and_then(hit_at)
+            && let Some((id, _, _)) = press.and_then(|p| under(chart, du, tools, &g, p))
         {
             chart.push_undo();
             chart.drawings.retain(|d| d.id != id);
@@ -527,7 +549,8 @@ pub fn handle(
         du.select_with(id, super::groups::with_groups(&chart.drawings, &[id]));
     };
     if resp.clicked() {
-        match press.and_then(hit_at).map(|h| h.0) {
+        let at = press.and_then(|p| under(chart, du, tools, &g, p));
+        match at.map(|h| h.0) {
             Some(id) if ctrl => du.toggle(id),
             Some(id) if !ctrl => with_group(du, chart, id),
             None if !ctrl => du.select(None),
@@ -537,7 +560,7 @@ pub fn handle(
     if ctrl
         && resp.drag_started()
         && let Some(p) = origin
-        && hit_at(p).is_none()
+        && under(chart, du, tools, &g, p).is_none()
     {
         du.boxing = Some((p, p));
     }
@@ -564,7 +587,7 @@ pub fn handle(
     }
     if resp.drag_started()
         && let Some(p) = origin
-        && let Some((id, part, locked)) = hit_at(p)
+        && let Some((id, draw::Hit { part, .. }, locked)) = under(chart, du, tools, &g, p)
         && !locked
         && !tools.lock_all
     {
@@ -707,8 +730,9 @@ fn anchor_at_raw(chart: &Chart, x: XMap, y: YMap, rect: Rect, p: Pos2, magnet: b
     a
 }
 
-fn finish(chart: &mut Chart, du: &mut DrawUi) {
-    if let Some(d) = du.placing.take() {
+fn finish(chart: &mut Chart, du: &mut DrawUi, tools: &Tools) {
+    if let Some(mut d) = du.placing.take() {
+        d.visible_on = tools.shows.on(chart.tf);
         chart.push_undo();
         du.select(Some(d.id));
         // A text is typed straight away.
@@ -906,6 +930,7 @@ mod tests {
             lock_all: false,
             hide_all: false,
             style: &style,
+            shows: draw::Shows::All,
             logos: None,
         };
         let du = DrawUi::default();

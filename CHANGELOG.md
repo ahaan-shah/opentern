@@ -12,6 +12,14 @@
 - **Text on a rectangle has its own colour** (issue #167), apart from the outline, in its Text panel. The outline can be fully transparent with the text still there. A callout's text has one too.
 - **Paper trading's take profit and stop loss show what they'd bring** (issue #167), on their labels on the chart, and take profit is green.
 - **Auto and Log for each indicator pane** (issue #170): right-click the pane's price scale.
+- **Shortcuts for the intervals a drawing shows on** (issue #180): only this one, this one and below, this one and above, or all, for the drawings you've selected. Pick the keys in Settings → Keyboard shortcuts. Thanks to JakeHPark for this and the next one.
+- **Default visibility for new drawings** (issue #180), in Settings → Drawings: all intervals, or only the one you draw on, and those below or above it.
+- **Copy, cut and paste drawings** (issue #182): `Ctrl C`, `Ctrl X` and `Ctrl V`, on one, several or a group, to any chart. On the same symbol they keep their dates and prices; on another one they do too if that's in view, otherwise they land in the middle with their shape kept. Thanks to JakeHPark for this and the next one.
+- **Duplicate a drawing** with `Ctrl D`. You can change the keys in Settings → Keyboard shortcuts.
+- **A right-click menu for drawings** (issue #182), on the chart and in the Object tree: cut, copy, paste, duplicate, visibility, order, group, lock, an alert on a line, and delete. Inside a filled shape, **Chart menu** at the bottom opens the chart's own.
+- **The extended hours by name** (issue #175): Pre-market, After hours or Overnight beside the icon in the chart's top line, where there's room. **Session name** in Chart settings → Status line turns it off.
+- **Your own colours for pre-market, after hours and overnight** (issue #175), in Chart settings → Canvas: the icon, the name, the price's label and line, and the stripes behind the candles.
+- **NSE's and BSE's holidays for 2027**, in the Calendar and wherever trading hours count.
 - **The agent sees your charts wherever they are:** behind another tab, collapsed, or not on the desk at all. Its pictures are of the chart, and nothing on your desk moves for them.
 - **The agent can pop a chart out over a desk that has none**, for a script or when you ask, work on it like any other, and put it away again. The desk stays as it was.
 - **The agent can tidy the Editor's tabs:** it sees which files are open, switches between them and closes the ones it no longer needs. A file with unsaved changes stays open until you've said what to do with it.
@@ -19,18 +27,23 @@
 - **A button to collapse the bottom panel**, at the right end of its tabs. One click collapses it, at its usual height or filling the window, and one more opens it again.
 
 ### Changed
+- **The agent's cursor says which model is at work**, by its plain name: Opus, Terra, Gemini, Qwen. It used to say Claude, Codex, Antigravity or OpenCode.
 - **Measure stays picked while "Stay in drawing mode" is on** (issue #163), like the drawing tools: the next click or drag starts a new measure, and a right-click or Esc puts it away. With it off, Measure goes back to the crosshair after one.
 - **A new text or callout is typed straight away** (issue #167), without clicking its box first.
 - **Drawing tools remember how you last set them up** (issue #167): colours, line, text size and wrap. **Reset to default** in Settings → Drawings puts one back.
 - **Drag a callout by its bubble** (issue #167) and only the bubble moves. Its point moves the point, and the tail between them moves both.
 - **Auto-scale off stays off** (issue #170) when you open another symbol or turn Log or % on or off: the chart is fitted once, then left alone.
+- **A line under a filled drawing can be picked** (issue #180). Point right at it: lines, edges, levels and text come before the inside of a shape, whichever is in front. What lights up is what a click takes. Thanks to JakeHPark for this one too.
 - **The agent's chat stays with you** when you go to another workspace or desk, new ones too, with what's typed in its box. It used to change to the chat that workspace had open. A new chat starts when you ask for one.
-- **"Steered."** instead of "Stopped." in the agent's chat when you interrupt it with `Ctrl Enter` to send your message at once.
+- **You notice when the agent is interrupted.** The Stop button and the agent's status answer at once, and "Interrupted" shows under what it wrote, its letters lighting up softly one after another, once. It was a small grey "Stopped.".
+- **A message you steer the agent with is tagged "Steered"**, with an arrow of its own, as soon as you press `Ctrl Enter`.
+- **On TernDesk the chart toolbar and date ranges are in the chart's card**, as on your own desks. The panels beside the chart start level with it, wherever you've moved them, and have the full height.
 - **A new workspace opens on the layout you last used** (issue #168), on the symbols it was on, not on a blank chart. Its symbols and intervals are its own from there; the indicators and drawings are the layout's, as in every workspace it's open in. So does a symbol or an alert opened in a new workspace. For a blank one, pick **New layout** in the layout menu. Thanks to JakeHPark for this and the next one.
 - **The chart toolbar and date ranges need charts on their desk.** Adding one to a desk without charts now says to add a chart first, and taking the charts off takes both with them; one undo brings everything back. A desk saved with them and no charts opens without them.
 - **Paper orders keep market hours.** Placed while the market is shut, a market order, or closing a position, now waits for the open and fills at the first price then, gap included, instead of at once at the last price. It's with your other orders until then, so you can cancel it. Limits, stops, take profits and stop losses wait for the open too. US stocks fill in the regular session only, not on pre-market, after-hours or overnight prices. Crypto never shuts, so nothing changes there.
 
 ### Fixed
+- **With the drawing toolbar hidden, the chart lines up with the panels above and below it.** It started a few pixels further in.
 - **A new day on futures and currencies starts in the evening** on intraday charts (issue #171): 18:00 New York on ES, 17:00 on EURUSD, as on TradingView. Session VWAP and everything else that restarts daily did so at midnight.
 - **"Once per bar close" alerts fire at the close** (issue #171), about a minute after it so the closing price is in. On a daily candle, Friday's alert came on Monday morning, with the first price of the next candle. In the app and in the background, for price, indicator and script alerts.
 - **`barstate.isconfirmed` is true on the last candle of a closed market** (issue #171), and `is_forming` false in Luau, JavaScript and TypeScript. An indicator that waits for the close drew Friday's signal only when Monday's first candle came. A weekly value it asks for is the last finished week's there too, as on every finished candle.
@@ -50,6 +63,7 @@
 - **Earnings, dividend and split marks sit on the right candle** (issue #165): they could be a candle late on daily and longer charts of US stocks, missing on monthly ones, and the next earnings years too far ahead.
 - **Streaming prices and loading spinners take less of the processor.** A new price still shows within a thirtieth of a second, and paper orders and price alerts now see every price that comes in, also a short spike between two redraws.
 - **Price alerts watched while Opentern is closed see every price too**, so a short spike no longer passes them by.
+- **A double-click on Send no longer stops the agent.** Send turns into Stop in the same spot, so the second click could stop what the first had started. Stop now ignores clicks for its first half second. Likewise, a double-click on Stop no longer sends the messages it has just put back in the box.
 - **Opentern stays light while an agent works.** The small animations in its chat kept a whole processor core busy for as long as it took.
 - **Earnings that didn't load come by themselves.** When Yahoo turned the request down, they stayed away until you changed the interval.
 - **Saved things a version can't read are kept and come back** (issue #169, thanks to ajmz for this list and the reading behind it). Go back to an older Opentern after making desks, watchlists, paper accounts, flags or indices with a newer one, and what the older one couldn't open was lost at its next save. A copy is kept now, it says so, and they return once a version that reads them opens the workspace.
@@ -64,7 +78,20 @@
 - **Clear list while an import is running** (issue #169) ends the import, and `Ctrl Z` brings the list back.
 - **Sharpe and Sortino count a backtest's first month**, from the initial capital, in the Strategy Report and the Strategy Lab. It was left out, so a strategy that lost 30% in its first month could still show a high ratio and come out first in Optimize. Thanks to the author of pull request #173.
 - **Walk-forward's Efficiency counts trades still open on both sides** in the Strategy Lab, and so does In-sample P&L. Only the out-of-sample side had them, so a strategy that holds its trades could show 500% where 50% is right.
+- **`risk_free_rate` in a Pine strategy** is used for Sharpe and Sortino. It was ignored, and 2% used instead.
 - **Security update for notifications on Linux** (RUSTSEC-2026-0724): another program on the same computer could stop Opentern's desktop notifications until it was restarted.
+- **Futures show as trading on every interval** (issue #179). In the evening, ES on 5m and 1D had no countdown and a price that stood still, as if the market were shut, while 15m went on. The new day's candle also had the date of the day before, or a Sunday's.
+- **The first move after switching the interval stays** (issue #181). Dragged to the right, the chart was pulled back as the rest of the candles came in.
+- **A callout keeps the keyboard while you type** (issue #183), on any number of lines. It let go at the sixth line, and on the way back to the fifth.
+- **A drawing lights up only where a click would take it.** It stayed lit with the pointer on an alert's line or off the chart, and lit up through the drawing's own bar.
+- **Ellipses and extended Fibs are picked where they're drawn.** A click in the empty corner beside an ellipse took it, and a Fib's levels extended to the right couldn't be clicked there.
+- **Shift-drag measures over drawings while they're all locked.** It did nothing there.
+- **Price labels on bright greens and cyans can be read:** their text is dark there, not white.
+- **Scripts and strategies wait for a late candle's last prices.** Futures from free sources are 10 minutes behind, and on short intervals the newest candle counted as closed while it was still changing.
+- **A late price is on the candle it traded in**, in the live Screener, custom indices and symbol maths. Futures and Brazilian stocks could start their next candle 10 to 15 minutes early, on the last one's prices.
+- **Charts come back exactly where you left them** when you return to a workspace: the empty space on the right, and monthly charts you had scrolled back. Another chart type shows the same days too.
+- **Moving the chart while a date range loads** no longer jumps back to the range.
+- **Escape and Enter leave an empty Text panel**, and undo while typing no longer brings in another drawing's text.
 
 ## 0.4.1 (2026-12-26)
 

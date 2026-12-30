@@ -1078,7 +1078,7 @@ impl App {
     /// every tool's new drawings start with (the same defaults the drawing
     /// bar's star saves).
     fn drawings_page(&mut self, ui: &mut Ui, t: &Theme) {
-        use crate::chart::draw::{DrawStyle, Group, Tool};
+        use crate::chart::draw::{DrawStyle, Group, Shows, Tool};
         crate::dialogs::section(ui, t, tr("After drawing"));
         ui.add_space(4.0);
         let mut back = self.back_to_cursor;
@@ -1092,6 +1092,20 @@ impl App {
             self.save_value(AFTER_DRAWING, if back { "cursor" } else { "keep" });
         }
         ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Default visibility"));
+        ui.add_space(4.0);
+        let mut shows = self.draw_shows;
+        for s in Shows::ALL {
+            let r = crate::widgets::radio(ui, &mut shows, s, tr(s.name()));
+            if s != Shows::All {
+                r.tip(tr("The interval you draw on."));
+            }
+            ui.add_space(2.0);
+        }
+        if shows != self.draw_shows {
+            self.set_draw_shows(shows);
+        }
+        ui.add_space(20.0);
         crate::dialogs::section(ui, t, tr("Default look"));
         // "Reset all" at the heading's right, once any tool has its own look.
         // The rows' right edge (they take the whole width), not the widest
@@ -1382,6 +1396,17 @@ impl App {
                 crate::keys::Hold::Straight => Tool::TrendLine.icon(),
             };
             clicked |= self.shortcut_edit_row(ui, t, Some(icon), Action::Hold(h), recording);
+        }
+        for (icon, what, key) in [
+            (ph::SCISSORS, nt!("Cut the selected drawing"), crate::drawmenu::CUT),
+            (ph::COPY, nt!("Copy the selected drawing"), crate::drawmenu::COPY),
+            (ph::CLIPBOARD_TEXT, nt!("Paste drawings"), crate::drawmenu::PASTE),
+        ] {
+            shortcut_row(ui, t, Some(icon), tr(what), key);
+        }
+        clicked |= self.shortcut_edit_row(ui, t, Some(ph::COPY_SIMPLE), Action::Duplicate, recording);
+        for s in crate::chart::draw::Shows::ALL {
+            clicked |= self.shortcut_edit_row(ui, t, Some(ph::EYE), Action::Show(s), recording);
         }
         for tool in Tool::ALL.into_iter().filter(|t| *t != Tool::Cross) {
             clicked |= self.shortcut_edit_row(ui, t, Some(tool.icon()), Action::Tool(tool), recording);

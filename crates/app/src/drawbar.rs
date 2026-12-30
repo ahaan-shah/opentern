@@ -3,9 +3,7 @@
 //! the favourite drawings toolbar (`favbar.rs`) and keeps out of its way.
 
 use crate::app::App;
-use crate::chart::draw::{
-    Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool, Visibility,
-};
+use crate::chart::draw::{Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Shows, Side, TextAt, Tool};
 use crate::chart::groups::Order;
 use crate::dialogs::color::{color_button, color_button_tip};
 use crate::dialogs::{Modal, TemplateKind};
@@ -97,6 +95,8 @@ impl App {
         let mut order = None;
         let write = self.chart_ui.draw.write == Some(id);
         let mut wrote = self.chart_ui.draw.write.is_some() && !write;
+        // (Drawings count from 1 on every symbol.)
+        let whose = egui::Id::new((self.chart.id, &self.chart.symbol.id));
         let bar = egui::Area::new(egui::Id::new("drawing-bar"))
             .order(egui::Order::Foreground)
             .pivot(egui::Align2::CENTER_TOP)
@@ -153,7 +153,7 @@ impl App {
                                 width_and_line(ui, &t, &mut edit.style, BTN);
                             }
                             if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown | Tool::Callout) {
-                                let field = text_box(ui, &mut edit.text, 180.0);
+                                let field = text_box(ui, ("bar", whose, id), &mut edit.text, 180.0);
                                 // Just placed: typed straight away. Asked for
                                 // until it has it (the bar's first frame only
                                 // measures it).
@@ -375,9 +375,12 @@ impl App {
         if text_open {
             ctx.data_mut(|m| m.insert_temp(text_key, id));
             let at = Pos2::new(text_x, bar.response.rect.bottom() + 6.0);
-            text_panel(ctx, &t, at, d.tool, &mut edit);
+            text_panel(ctx, &t, at, d.tool, whose, &mut edit);
         } else {
-            ctx.data_mut(|m| m.remove_temp::<u64>(text_key));
+            ctx.data_mut(|m| {
+                m.remove_temp::<u64>(text_key);
+                m.remove_temp::<u64>(egui::Id::new(TEXT_ASKED));
+            });
         }
         if coords_open {
             ctx.data_mut(|m| m.insert_temp(coords_key, id));
@@ -527,11 +530,7 @@ impl App {
             let mut edit = first.clone();
             visibility_panel(ctx, &t, at, tf, &mut edit, &mut order);
             if edit.visible_on != first.visible_on {
-                self.chart.push_undo();
-                for d in self.chart.drawings.iter_mut().filter(|d| ids.contains(&d.id)) {
-                    d.visible_on = edit.visible_on.clone();
-                }
-                self.chart.drawings_changed += 1;
+                self.set_visible_on(&ids, edit.visible_on);
             }
         } else {
             ctx.data_mut(|m| m.remove_temp::<u64>(vis_key));
@@ -577,10 +576,13 @@ const PANELS: [&str; 4] = [
     "drawing-visibility-open",
 ];
 
+/// The drawing whose open Text panel has had the keyboard.
+const TEXT_ASKED: &str = "drawing-text-asked";
+
 /// Closes every drawing panel.
 fn close_panels(ctx: &egui::Context) {
     ctx.data_mut(|m| {
-        for key in PANELS {
+        for key in PANELS.into_iter().chain([TEXT_ASKED]) {
             m.remove_temp::<u64>(egui::Id::new(key));
         }
     });
@@ -711,9 +713,22 @@ pub(crate) fn text_size(ui: &mut egui::Ui, font: &mut u8) {
 const TEXT_BOX_MOST: f32 = 122.0;
 
 /// The box a drawing's text is typed in: Shift+Enter starts a new line
-/// (Enter is done), and it grows with its lines, up to six.
-fn text_box(ui: &mut egui::Ui, text: &mut String, width: f32) -> egui::Response {
+/// (Enter is done), and it grows with its lines, up to six. `of`: where it is,
+/// the chart and symbol, and the drawing's id. The field's own id comes from
+/// that alone: one counted from what's around it changed as it started to
+/// scroll, and the keyboard went with it (issue #183).
+fn text_box(ui: &mut egui::Ui, of: (&str, egui::Id, u64), text: &mut String, width: f32) -> egui::Response {
     use egui::{Key, KeyboardShortcut, Modifiers};
+    let id = egui::Id::new(("drawing-text-field", of));
+    // Undo is for what's typed while it has the keyboard, and starts afresh
+    // each time: a new drawing can have the id of one that was deleted, and
+    // undo brought that one's text back.
+    if !ui.memory(|m| m.has_focus(id))
+        && let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id)
+    {
+        state.clear_undoer();
+        state.store(ui.ctx(), id);
+    }
     // (Long lines wrap in the box too: about 24 letters in the narrow one.)
     let fits = (width / 7.5).max(1.0) as usize;
     let rows: usize = text.split('\n').map(|l| l.chars().count() / fits + 1).sum();
@@ -721,6 +736,7 @@ fn text_box(ui: &mut egui::Ui, text: &mut String, width: f32) -> egui::Response 
     let mut add = |ui: &mut egui::Ui| {
         ui.add(
             w::area(text)
+                .id(id)
                 .hint_text(tr("Text"))
                 .desired_rows(1)
                 .desired_width(width)
@@ -755,7 +771,14 @@ fn text_box(ui: &mut egui::Ui, text: &mut String, width: f32) -> egui::Response 
 
 /// The Text panel under the bar for lines and boxes: the text, its colour, size
 /// and weight, italics and where it sits.
-fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &mut crate::chart::draw::Drawing) {
+fn text_panel(
+    ctx: &egui::Context,
+    t: &theme::Theme,
+    at: Pos2,
+    tool: Tool,
+    whose: egui::Id,
+    d: &mut crate::chart::draw::Drawing,
+) {
     egui::Area::new(egui::Id::new("drawing-text"))
         .order(egui::Order::Foreground)
         .fixed_pos(at)
@@ -768,9 +791,16 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
                 .shadow(ui.visuals().popup_shadow)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(4.0, 8.0);
-                    let field = text_box(ui, &mut d.text, 236.0);
-                    if ui.memory(|m| m.focused().is_none()) && d.text.is_empty() {
-                        field.request_focus();
+                    let field = text_box(ui, ("panel", whose, d.id), &mut d.text, 236.0);
+                    // An empty one is typed in straight away. Once: asked for
+                    // on every frame, Escape and Enter couldn't leave it.
+                    let asked = egui::Id::new(TEXT_ASKED);
+                    if ui.data(|m| m.get_temp::<u64>(asked)) != Some(d.id) {
+                        if field.has_focus() || !d.text.is_empty() {
+                            ui.data_mut(|m| m.insert_temp(asked, d.id));
+                        } else if ui.memory(|m| m.focused().is_none()) {
+                            field.request_focus();
+                        }
                     }
                     let style = &mut d.style;
                     let mut place = style.text_at(tool);
@@ -831,26 +861,8 @@ fn visibility_panel(
     d: &mut Drawing,
     order: &mut Option<Order>,
 ) {
-    let v = d.visible_on.clone().unwrap_or_default();
-    #[derive(Clone, Copy, PartialEq)]
-    enum Shows {
-        Only,
-        Below,
-        Above,
-        All,
-        Other,
-    }
-    let mut shows = if v == Visibility::default() {
-        Shows::All
-    } else if v == Visibility::only(tf) {
-        Shows::Only
-    } else if v == Visibility::and_below(tf) {
-        Shows::Below
-    } else if v == Visibility::and_above(tf) {
-        Shows::Above
-    } else {
-        Shows::Other
-    };
+    // (None: one kept to other intervals.)
+    let mut shows = Shows::of(&d.visible_on, tf);
     let was = shows;
     egui::Area::new(egui::Id::new("drawing-visibility"))
         .order(egui::Order::Foreground)
@@ -889,10 +901,10 @@ fn visibility_panel(
                         t,
                         &mut shows,
                         &[
-                            (Shows::Only, only.as_str()),
-                            (Shows::Below, below.as_str()),
-                            (Shows::Above, above.as_str()),
-                            (Shows::All, tr("All")),
+                            (Some(Shows::Only), only.as_str()),
+                            (Some(Shows::Below), below.as_str()),
+                            (Some(Shows::Above), above.as_str()),
+                            (Some(Shows::All), tr("All")),
                         ],
                     );
                     let width = ui.min_rect().width();
@@ -904,13 +916,7 @@ fn visibility_panel(
                 });
         });
     if shows != was {
-        let v = match shows {
-            Shows::Only => Visibility::only(tf),
-            Shows::Below => Visibility::and_below(tf),
-            Shows::Above => Visibility::and_above(tf),
-            _ => Visibility::default(),
-        };
-        d.visible_on = v.or_all();
+        d.visible_on = shows.and_then(|s| s.on(tf));
     }
 }
 

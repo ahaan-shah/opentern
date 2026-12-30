@@ -1097,6 +1097,7 @@ impl App {
             && !on_top
             && self.modal.is_none()
             && self.chart_menu.is_none()
+            && self.drawing_menu.is_none()
             && !egui::Popup::is_any_open(ui.ctx())
         {
             self.activate(i);

@@ -123,6 +123,45 @@ fn coins_go_from_bar_to_bar_while_followed() {
     assert!(r.due && r.bars.as_ref().unwrap().len() == 2);
 }
 
+/// A future's prices come 10 minutes late: each is on the candle it traded
+/// in, which ends, and the next begins, that much after the clock's.
+#[test]
+fn a_late_price_stays_on_its_own_bar() {
+    let ten = ms("2026-12-17T15:00:00Z");
+    let hour = 3_600_000;
+    let bars = |t: i64| vec![bar(t - hour, 10.0, 5.0), bar(t, 11.0, 5.0)];
+    let late_row = |bars: Vec<Bar>, at: i64| {
+        let mut r = row("CME_MINI:ES1!", bars, at);
+        r.late = 600_000;
+        r
+    };
+    let mut r = late_row(bars(ten), ten + 40 * 60_000);
+    let min = |m: i64| ten + m * 60_000;
+    assert!(r.take_price(tf("1h"), 12.0, 10.0, min(61), min(61)));
+    assert_eq!((newest(&r).time, newest(&r).close), (ten, 12.0), "traded at 10:51");
+    assert!(r.take_price(tf("1h"), 12.5, 10.0, min(69), min(69)));
+    assert!(r.take_price(tf("1h"), 13.0, 10.0, min(70), min(70)));
+    let b = r.bars.clone().unwrap();
+    assert_eq!((b.len(), b[1].close, b[2].time, b[2].open), (3, 12.5, ten + hour, 13.0));
+
+    // Bars from a minute after the end lack its last ten.
+    let mut r = late_row(bars(ten), min(61));
+    assert!(!r.take_price(tf("1h"), 13.0, 10.0, min(71), min(71)));
+    assert!(r.due);
+
+    // Shut at 17:00 New York (22:00 UTC): prices come for ten minutes more,
+    // then its final bars are asked for, once. It's back at 18:10.
+    let last = ms("2026-12-17T21:00:00Z");
+    let min = |m: i64| last + m * 60_000;
+    let mut r = late_row(bars(last), min(55));
+    assert_eq!([65, 71, 125, 131].map(|m| r.trades(min(m))), [true, false, false, true]);
+    assert!(r.need(false, min(71)) > 0);
+    r.fetched_at = min(62);
+    assert!(r.need(false, min(75)) > 0, "eight minutes short");
+    r.fetched_at = min(71);
+    assert_eq!(r.need(false, min(75)), 0);
+}
+
 #[test]
 fn a_split_waits_for_new_bars() {
     let mut r = stock();
@@ -430,13 +469,24 @@ fn the_order_holds_under_the_pointer() {
 /// some minutes (over the end of a 15-minute bar, started late in one), and
 /// end where a fresh run does.
 /// `cargo test -p opentern -- --ignored a_real_screen_stays_right --nocapture`
+/// `SCREEN_LIST=NSE:TCS,NSE:INFY` runs it on those instead, while they trade.
 #[test]
 #[ignore = "real services, several minutes"]
 fn a_real_screen_stays_right() {
     use crate::universe::Hot;
     use opentern_data::feeds::{HotKind, HotMarket};
     let hot = Universe::Hotlist(Hot((HotMarket::Crypto, HotKind::Volume)));
+    let picked: Vec<Item> = std::env::var("SCREEN_LIST")
+        .map(|l| l.split(',').map(|t| Item::Symbol(Symbol::bare(t.trim()))).collect())
+        .unwrap_or_default();
     let set = |d: &mut Driver, u: &Universe| {
+        if !picked.is_empty() && d.app.watchlists.iter().all(|l| l.id != 77) {
+            d.app.watchlists.push(crate::watchlists::Watchlist {
+                id: 77,
+                name: "Picked".into(),
+                items: picked.clone(),
+            });
+        }
         d.app.layout.tab = Some(Tab::Screener);
         d.app.layout.widget = None;
         d.app.screener.live.tried = true;
@@ -447,10 +497,15 @@ fn a_real_screen_stays_right() {
         d.app.run_screener();
         d.wait(|a| !a.screener.busy());
     };
-    for (n, u) in [("hot", hot), ("list", Universe::First)] {
+    let runs = match picked.is_empty() {
+        true => vec![("hot", hot), ("list", Universe::First)],
+        false => vec![("picked", Universe::Watchlist(77))],
+    };
+    for (n, u) in runs {
         let mut d = Driver::live(&format!("screen-real-{n}"));
         set(&mut d, &u);
         let rows = d.app.screener.rows.len();
+        assert!(picked.is_empty() || rows == picked.len(), "{rows} rows");
         let start = Instant::now();
         let quarter = 15 * 60_000;
         // Past the next quarter by two minutes, and four at the least.

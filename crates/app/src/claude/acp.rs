@@ -70,6 +70,8 @@ struct State {
     model: Option<String>,
     /// How the model is picked: a config option's id, else `set_model`.
     model_option: Option<String>,
+    /// The one the session is on, as far as it has said.
+    model_on: String,
     /// The thinking-level option's id, the level picked (`None`: agy's
     /// own), and the one the session is on.
     effort_option: Option<String>,
@@ -337,7 +339,7 @@ impl Acp {
             // Still starting: the message was never sent, so agy has
             // nothing to say about it.
             if unsent {
-                let _ = self.tx.send(super::process::stopped());
+                let _ = self.tx.send(super::process::interrupted());
             }
             return;
         };
@@ -1003,6 +1005,7 @@ fn handle(v: &Value, stdin: &Mutex<Pipe>, st: &mut State) -> Vec<Event> {
                 if !models.is_empty() {
                     out.push(Event::Models(models));
                 }
+                st.model_on = current.clone();
                 // The model picked, if it isn't the one it's on.
                 let mut model = current;
                 if let Some(m) = st.model.clone().filter(|m| *m != model) {
@@ -1062,7 +1065,7 @@ fn handle(v: &Value, stdin: &Mutex<Pipe>, st: &mut State) -> Vec<Event> {
                 let name = st.agent.name();
                 let (error, message) = match (res, r["stopReason"].as_str()) {
                     (Some(e), _) => (true, st.error.take().unwrap_or(e)),
-                    (None, Some("cancelled")) => (true, super::process::STOPPED.to_string()),
+                    (None, Some("cancelled")) => (true, super::process::INTERRUPTED.to_string()),
                     (None, Some("refusal")) => (true, format!("{name} declined to answer.")),
                     (None, Some("max_tokens")) => (true, format!("{name} reached its output limit.")),
                     (None, Some("max_turn_requests")) => (true, format!("{name} reached its step limit for one turn.")),
@@ -1080,6 +1083,17 @@ fn handle(v: &Value, stdin: &Mutex<Pipe>, st: &mut State) -> Vec<Event> {
                     let next = st.queued.remove(0);
                     send_prompt(stdin, st, &s, next);
                 }
+            }
+            // Which model it's on after a switch: still the last one if it
+            // couldn't.
+            ("model", e) => {
+                let said = models_of(r).2;
+                if !said.is_empty() {
+                    st.model_on = said;
+                } else if let (None, Some(m)) = (e, &st.model) {
+                    st.model_on = m.clone();
+                }
+                out.push(Event::Model(st.model_on.clone()));
             }
             ("init", Some(e)) | ("new", Some(e)) => {
                 st.queued.clear();
@@ -1226,6 +1240,13 @@ fn handle(v: &Value, stdin: &Mutex<Pipe>, st: &mut State) -> Vec<Event> {
                 crate::diag::note(&format!("{} commands", st.agent.name()), &names.join(", "));
             }
             out.push(Event::Commands(super::slash::of_acp(&u["availableCommands"])));
+        }
+        "config_option_update" => {
+            let on = models_of(u).2;
+            if !on.is_empty() && on != st.model_on {
+                st.model_on = on.clone();
+                out.push(Event::Model(on));
+            }
         }
         "current_mode_update" => {
             st.current_mode = u["currentModeId"].as_str().unwrap_or("").to_string();
@@ -1788,13 +1809,16 @@ for line in sys.stdin:
         }
         assert_eq!(models, ["gem", "helium"]);
         assert!(agy.set_model("helium"));
+        let mut on = String::new();
         loop {
             match agy.events.recv_timeout(Duration::from_secs(10)).expect("an event") {
+                Event::Model(m) => on = m,
                 Event::Text(t) if t == "switched" => break,
                 Event::Exited(e) => panic!("{e}"),
                 _ => {}
             }
         }
+        assert_eq!(on, "helium", "it says so once it has switched");
         // agy's own default takes a new start.
         assert!(!agy.set_model(""));
         let _ = std::fs::remove_dir_all(&dir);

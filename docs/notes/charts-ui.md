@@ -180,6 +180,10 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   handle moves the anchor, the tail both. A text just placed takes the keyboard
   (`DrawUi::write`). `drawbar::text_box`
   is the field: Shift+Enter a new line, Enter done, it scrolls past `TEXT_BOX_MOST`.
+  Its id comes from the drawing's (issue #183): one egui counts changes when something
+  is put around the field or before it, and the keyboard and cursor go with the old id.
+  The chart and symbol are in it too (each counts its drawings from 1), and undo starts
+  afresh each time the field takes the keyboard.
   Stills: `text:wrap`, `text:wrap:text`.
 - **A scale set by hand outlives an interval change** (issue #158): `reset_series` marks
   it `PaneScale::kept`, and the first frame with bars settles it (`settle`): the price
@@ -229,6 +233,47 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   two buttons that draw their value (a line and "2px"; a solid, dashed or dotted
   line) and cycle on click, backwards on right-click. No dropdowns (the maintainer,
   Nov 2026).
+- **What's under the pointer** (`draw::under`, issue #180) is one rule for hover and its
+  cursor, clicks, Ctrl+click, drags, Shift+drag and the eraser, so what lights up is what's
+  taken. `draw::hit` says how finely (`Grip`): a selected drawing's handles (not a locked
+  one's) come first of all, then anything thin (other handles, lines, edges, levels, text
+  and its bubble), then a highlighter's stroke away from its middle, then the inside of a
+  shape. Between two alike the front one wins, so a small box behind a big one is taken by
+  its edge. A line beats the inside of a box even while the box is selected, and a locked
+  drawing is picked as any other (a drag from it pans). A new filled tool returns
+  `Grip::Inside` for its inside and `Grip::Line` for its outline (`shape` in `hit`), and
+  gets its points in `pick_tests.rs`' sweep. An alert's line comes before the drawings,
+  but not before a selected one's handles (`on_own_handle`). `DrawUi::hovered` is cleared
+  every frame before `handle`: nothing stays lit under an alert's line, a bar or the legend.
+- **Copy, cut, paste, duplicate** (issue #182; `chart/clip.rs` places, `drawmenu.rs` does).
+  `App::clip` holds copies of the drawings and where each point was on screen; one for the
+  whole app, so it reaches any symbol, workspace, desk or window, until the app closes.
+  Pastes go in front, selected, one undo, with new ids (past any an alert on this symbol
+  still follows) and groups of their own; one drawing out of a group comes alone.
+  - *Same symbol:* the same dates and prices. If the same drawing is there, all move 16 px
+    down and right (up or left at an edge, left for a tool that needs bars) until none lies
+    on another.
+  - *Another symbol:* the same dates and prices if any of them that has a price would be at
+    least half in view and big enough to see (`in_view`), else the middle of the bars in
+    view (`centre`). The shape is kept in pixels, prices counted toward the higher ones, so
+    log, percent and inverted scales and other intervals need nothing special; it shrinks to
+    80% of the pane, grows to 40 px, and points on bars of their own keep bars of their own.
+    A position keeps its risk/reward ratio, on ticks. VWAP, volume profiles and regressions
+    end at the newest bar at the latest.
+  - *Visibility:* one that wouldn't show on this interval gets it added (`Visibility::add`:
+    its unit's range reaches just that far). If the same drawing is at that very place but
+    off on this interval, the copy shows on this interval only, so the two never overlap. A
+    hidden one is pasted shown, and "Hide all drawings" goes off.
+  - *Keys:* the names (or texts) go on the system clipboard, and Ctrl+V pastes only when
+    the same text comes back: anything copied since wins. It's compared, never parsed. With
+    no text there egui sends nothing but the V's release (`PasteKeys`), which pastes too; a
+    held V pastes once. Not while a text field, a list that pastes, the Editor or the
+    agent's chat has the keys, nor with label text marked.
+- **A drawing's menu** (`App::drawing_menu`; `Action::DrawingMenu` from the chart,
+  `Act::Menu` from the Object tree): a right-click takes what a click would (`right_clicked`,
+  the same `under`) and keeps a selection it's part of. Inside a shape (`Grip::Inside`) its
+  last row, Chart menu, opens the chart's own at the same place and price. A locked drawing
+  can be cut and deleted, as with the Delete key.
 - **Several selected** (`DrawUi::also` besides `selected`; `select`, `all_selected`,
   `is_selected`): Ctrl/Cmd+click toggles, Ctrl+drag from an empty spot draws a box
   (`boxing`) that adds what it touches. Dragging a selected body moves all
@@ -264,6 +309,12 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   lightweight-charts (`PriceScale::startScroll`/`scrollTo` return early when
   auto): with it on, a drag only scrolls through time. A vertical twitch used
   to end autoscale, so zooming afterwards squashed the candles.
+- **New bars never move a chart someone moved** (issue #181): whatever replaces the bars
+  (the source's after the cached ones, older ones, ADJ, another chart type) ends in
+  `Chart::keep_place`, which keeps the distance from the newest bar, or the bar at the
+  right edge when scrolled back. `latest_right()` is for opening and the buttons that ask
+  for it. A range still being fitted (`fit_days`) stops at the first move by hand
+  (`Chart::moved_by_hand`).
 - The price pane's legend ends in a faint caret button (`legend_toggle`) that
   folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
   in `ChartState`); the symbol's row stays. Lower panes don't fold.
@@ -327,8 +378,8 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   snapshot, Settings) sat at the row's right until Dec 2026; they're back at
   the top bar's right (the maintainer's call, so the row is a title bar with
   only tabs and the window's buttons). `TOP_H` went 44 → 36. Charts keep their
-  scroll and zoom: `ChartState::view` (`SavedView { bar_w, right_time }`, none time
-  = following) goes into `Chart::pending_view` and is put back on the first bars
+  scroll and zoom: `ChartState::view` (`SavedView { bar_w, right_time, ahead }`, none time
+  = following, `ahead` bars past the newest one when not at the usual margin) goes into `Chart::pending_view` and is put back on the first bars
   (`replace_bars`); a symbol or interval change drops it. A blank chart shows only a "Pick a
   symbol" button (`Action::PickSymbol`; no legend, watermark, scale numbers or
   "Loading…"). Charts in other workspaces follow workspace 1's main chart's `ChartStyle`
@@ -914,6 +965,15 @@ the Object tree dims them; the agent sees `on_this_interval`. The drawing bar's 
 **Only {tf}**, **{tf} and above**, **All**. The bar lets go of a drawing that's off on the
 chart's interval, unless its panel was opened on this interval (it was just turned off
 there). Templates keep the look only, not visibility.
+The panel's choices are `draw::Shows` (Only, Below, Above, All), always about one interval
+(`Shows::on(tf)`), used in two more places (issue #180):
+- **Shortcuts** (`Action::Show`, under Drawing tools on the sheet, no default keys): the
+  selected drawings, on the chart's interval, one undo step; nothing when none is selected
+  or nothing changes (`App::set_visible_on`, the several-drawings bar's too).
+- **Default visibility** (Settings → Drawings): what a drawing placed by hand gets, on the
+  interval it's finished on (`drawing_ui::finish`). One for every tool, kept beside their
+  default looks (templates kind `drawing`, name `visible_on`; All keeps nothing), so Export
+  and import's Templates carry it. The agent's drawings show everywhere, as before.
 
 ## Keeping frames light (Dec 2026, after PR #42)
 - Renko, Kagi, Line break and Point & figure rebuild from every bar: a tick
@@ -1158,7 +1218,7 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   Every other desk has a tree (`tree.rs`, `Node`): splits, stacks of panels, and bars (the
   chart toolbar, drawing tools, date ranges). `Node::sound` puts right whatever a file
   could hold. `App::arrangement()` is the tree on screen for either kind.
-- **Hidden drawing tools** (`desk/pen.rs`, 23 Dec 2026) leave only the usual gap, and a
+- **Hidden drawing tools** (`desk/pen.rs`, 23 Dec 2026) take no room, and leave a
   button in the charts' bottom left corner on every kind of desk: resting on it opens all
   the tools over the chart, a click docks them again. (A 14 pt strip with a caret looked
   cheap; a 44 pt card with the tool in hand was too big.) It's 26 pt, looks like the
@@ -1166,7 +1226,10 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   the chart's whole height, and in the tiles' 0.24 s it flashed (0.42 was slow). The pencil
   turns into the fold button's picture (`dock.rs` `pencil_to_sidebar`): both are one outline
   and one line across it, so their corners move while the whole turns upright. Stills `tools-away` and
-  `tools-away:open`.
+  `tools-away:open`. What's left where they were is the gap or margin that belongs there
+  without them (`tree::gaps`), and it comes as they go. (They used to keep a gap of their
+  own, on top of the desk's margin when a card stood above or below them: the chart started
+  5 pt further in than that card.) The button that hides them is at their end on every desk.
 - **Every button that hides a side of something is `desk::fold_button`** (the panels', the
   drawing tools', the Editor's explorer), its picture showing the side and filled while open.
 - **What's in a gliding tile** (`dock.rs` `Drawn::body`) has its full size from the start
@@ -1197,14 +1260,21 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   desk (`App::row_side`). One click folds it at its own height or from the whole window; the
   row stays with the button in the same place (`fold_end`), which opens it on its last tab at
   its own height. Tabs at the sides, and the desk's main panel, don't have it.
-- **The chart toolbar has a row of its own under the title row** on TernDesk, 30 and 32
-  points high. Putting it in the title row was tried and disliked (Dec 2026).
-- **On a desk of one's own the toolbar and the date ranges are in the charts' tile** (the
-  maintainer, 23 Dec 2026: they can't fold anyway, and tabs under a toolbar that's only the
-  chart's made no sense): tabs, toolbar, chart, date ranges in one card, and with another
-  tab in front the bars go. `Node::gathered` puts them there however the tree came (every
-  change and load goes through it); `tree::chart_tile` lays them out as one
-  (`Tile::bars`, `Shown::Inside`). The toolbar's empty part moves the chart.
+- **The toolbar and the date ranges are in the charts' card on every desk** (the
+  maintainer, 23 Dec 2026 for a desk of one's own: they can't fold anyway, and tabs under a
+  toolbar that's only the chart's made no sense; 28 Dec for TernDesk): tabs, toolbar, chart,
+  date ranges in one card, a hairline between them, and with another tab in front the bars
+  go. `Node::gathered` puts them there however the tree came (every change and load goes
+  through it, a TernDesk plan saved with rows of their own too); `tree::chart_tile` lays
+  them out as one (`Tile::bars`, `Shown::Inside`). The toolbar's empty part moves the chart.
+  On TernDesk both always stay, and Settings and the overview have the toolbar over them.
+  (Until 28 Dec they were rows of the window there: with a dock moved beside the charts its
+  card started higher than theirs. Lowering that card was turned down for this. Putting the
+  toolbar in the title row was tried and disliked too.)
+- **Cards at a desk's edge share that edge**, whatever stands where and with the bars on or
+  off, and the top row starts level with the docks' icons. It's `lay_fit`'s job alone; the
+  tests `cards_share_the_desks_edges` and `the_toolbar_moves_no_card` (`tree.rs`) go
+  through every arrangement of the charts, the tools, a side panel and the tabs.
 - **The drawing tools stay a strip of their own** and go to any side, by the handle at
   their end or by the tools themselves (a click still picks one); the right-click menu
   takes them off the desk.

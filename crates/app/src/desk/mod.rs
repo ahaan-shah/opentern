@@ -28,8 +28,8 @@ pub(crate) use dock::fold_button;
 pub(crate) use kept::{kind, rows_kinds};
 pub(crate) use reach::ChartAt;
 pub(crate) use sight::{NOT_DONE, Place, acts_here, not_there, said_there};
-pub(crate) use tree::Side;
 pub use tree::{Node, Piece};
+pub(crate) use tree::{STACK_H, Side, TOP_GAP};
 pub(crate) use window::{charts, charts_mut};
 
 use crate::app::App;
@@ -47,7 +47,7 @@ use egui::{Align, Align2, CornerRadius, Id, Layout, Rect, Sense, Stroke, StrokeK
 use opentern_core::Store;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use tree::{STACK_H, Seam, Shown, TAB, TAB_GAP, TAB_PAD};
+use tree::{Seam, Shown, TAB, TAB_GAP, TAB_PAD};
 
 /// Settings key: the desks (each one's workspaces are under its own key,
 /// `Desks::rows_key`).
@@ -500,6 +500,7 @@ impl App {
         self.price_menu = None;
         self.alert_menu = None;
         self.chart_menu = None;
+        self.drawing_menu = None;
         self.scale_menu = None;
         self.interval_menu = None;
     }
@@ -753,6 +754,13 @@ impl App {
                     self.add_desk("Day trading", n);
                 }
             }
+            // The toolbar and the date ranges taken off.
+            "bare" => {
+                let n = made(&[Piece::Charts, Piece::DrawBar, WATCH, EDITOR]);
+                if let Some(n) = n.and_then(|n| n.without_all(&[Piece::ChartBar, Piece::RangeBar])) {
+                    self.add_desk("Trading", n);
+                }
+            }
             // The website's too, each around the one panel it shows.
             "write" | "lab" | "screen" | "markets" => {
                 let tab = |t| Node::one(Piece::Tab(t));
@@ -963,8 +971,8 @@ impl App {
         match self.desks.max {
             // (Under the toolbar, whose search leads back to a chart.)
             _ if page => {
-                let n = with(Node::one(Piece::Charts), WIDGETS, self.settings.is_some());
-                Node::split(false, vec![(0.0, Node::Bar(Piece::ChartBar)), (1.0, n)])
+                let card = vec![(0.0, Node::Bar(Piece::ChartBar)), (1.0, Node::one(Piece::Charts))];
+                with(Node::split(false, card), WIDGETS, self.settings.is_some())
             }
             Some(p @ Piece::Widget(_)) => with(dock(p), TABS, false),
             Some(p @ Piece::Tab(_)) => with(dock(p), WIDGETS, false),
@@ -978,9 +986,7 @@ impl App {
         for tile in tiles {
             self.desk_tile(ui, t, tile);
         }
-        // (The main desk's button for it is in the bar below.)
-        let folds = !self.desks.docked;
-        for tile in tiles.iter().filter(|_| folds) {
+        for tile in tiles {
             if let Shown::Bar(Piece::DrawBar, upright) = tile.what {
                 self.desk_tools_fold(ui, t, upright, tile.rect);
             }
@@ -1182,7 +1188,8 @@ impl App {
         if over > 0.0 {
             let bar = Rect::from_min_max(pos2(rect.left(), rect.top() + head), pos2(rect.right(), body.top()));
             // The chart moves by whatever of its toolbar isn't a button.
-            if !self.desks.building {
+            let page = docked && (self.settings.is_some() || self.overview_open());
+            if !self.desks.building && !page {
                 let resp = ui.interact(bar, ui.id().with("desk-chart-move"), Sense::click_and_drag());
                 let resp = resp.on_hover_cursor(egui::CursorIcon::Grab);
                 self.panel_menu(t, &resp, front);
@@ -1476,17 +1483,16 @@ impl App {
             // end for the button that folds it.
             let full = p.thickness(upright, &tree::Fit::default());
             let wide = if upright { rect.width() } else { rect.height() };
-            shown = ((wide - GAP) / (full - GAP)).clamp(0.0, 1.0);
+            shown = (wide / full).clamp(0.0, 1.0);
             if shown < 0.01 {
                 return;
             }
-            let end = if self.desks.docked { 0.0 } else { FOLD_ROOM };
             if upright {
                 inner = Rect::from_center_size(inner.center(), vec2(full, inner.height()));
-                inner.max.y -= (end - 6.0).max(0.0);
+                inner.max.y -= FOLD_ROOM - 6.0;
             } else {
                 inner = Rect::from_center_size(inner.center(), vec2(inner.width(), full));
-                inner.max.x -= (end - 8.0).max(0.0);
+                inner.max.x -= FOLD_ROOM - 8.0;
             }
         }
         let mut child = ui.new_child(egui::UiBuilder::new().id_salt(("desk", p)).max_rect(inner));

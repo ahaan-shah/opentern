@@ -1205,11 +1205,30 @@ pub fn delayed_minutes(sym: &Symbol) -> Option<u32> {
     if DEMO.load(std::sync::atomic::Ordering::Relaxed) || !yahoo_routed(sym) {
         return None;
     }
+    yahoo_delay(sym)
+}
+
+fn yahoo_delay(sym: &Symbol) -> Option<u32> {
     match sym.kind {
         opentern_core::AssetKind::Commodity | opentern_core::AssetKind::Futures => Some(10),
         _ if sym.exchange() == opentern_core::b3::EXCHANGE => Some(15),
+        // (One known by its id alone doesn't say it's a future.)
+        _ if matches!(
+            sym.exchange(),
+            "CME" | "CME_MINI" | "CBOT" | "CBOT_MINI" | "COMEX" | "NYMEX" | "ICEUS" | "ICEEUR"
+        ) =>
+        {
+            Some(10)
+        }
         _ => None,
     }
+}
+
+/// [`delayed_minutes`] in ms, 0 when they're on time. A price that comes at
+/// `now` traded at `now - late(sym)`: the candle it's on goes by that, not
+/// by the clock.
+pub fn late(sym: &Symbol) -> i64 {
+    i64::from(delayed_minutes(sym).unwrap_or(0)) * 60_000
 }
 
 /// A market's chosen source (Settings → Data providers → Sources), for
@@ -3415,6 +3434,16 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn futures_are_late_by_their_id_alone() {
+        let late = |id: &str| yahoo_delay(&Symbol::bare(id));
+        assert_eq!(late("CME_MINI:ES1!"), Some(10));
+        assert_eq!(late("COMEX:GC1!"), Some(10));
+        assert_eq!(late("BMFBOVESPA:PETR4"), Some(15));
+        assert_eq!(late("NASDAQ:AAPL"), None);
+        assert_eq!(late("BINANCE:BTCUSDT"), None);
+    }
 
     /// Yahoo's prices slow down for long lists: never more than 30
     /// requests a minute, whatever a screen runs on.

@@ -1514,6 +1514,11 @@ pub fn menu_danger(ui: &mut Ui, t: &Theme, icon: Option<&str>, label: &str) -> R
     menu_row_tinted(ui, t, icon, label, "", false, true, Some(t.neg), 0.0)
 }
 
+/// [`menu_danger`] with its shortcut.
+pub fn menu_danger_key(ui: &mut Ui, t: &Theme, icon: Option<&str>, label: &str, hint: &str) -> Response {
+    menu_row_tinted(ui, t, icon, label, hint, false, true, Some(t.neg), 0.0)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn menu_row_tinted(
     ui: &mut Ui,

@@ -1,7 +1,7 @@
 //! The app: owns the workspace, theme, updater, data hub, the chart and the
 //! window arrangement, and runs each frame behind a crash shield.
 
-use crate::chart::draw::{DrawStyle, Drawing, DrawingTemplate, Tool};
+use crate::chart::draw::{DrawStyle, Drawing, DrawingTemplate, Shows, Tool, Visibility};
 use crate::chart::style::ChartStyle;
 use crate::chart::ui::{Action, ChartUi};
 use crate::chart::{Chart, StudyDefault, StudyLook, StudyTemplate};
@@ -20,6 +20,8 @@ use std::time::{Duration, Instant};
 
 /// Settings key for the symbols picked in symbol search.
 const RECENTS_KEY: &str = "recent_symbols";
+/// The intervals new drawings show on, among the tools' default looks.
+const DRAW_SHOWS: &str = "visible_on";
 /// Symbol search's filter (kind, exchange, type), kept between runs.
 const SEARCH_FILTER_KEY: &str = "search_filter";
 /// How many recent symbols are kept.
@@ -126,6 +128,11 @@ pub struct App {
     pub desks: crate::desk::Desks,
     /// The chart's right-click menu: (chart, where, the price there).
     pub chart_menu: Option<(u64, egui::Pos2, Option<f64>)>,
+    /// A right-clicked drawing's menu (`drawmenu.rs`).
+    pub(crate) drawing_menu: Option<crate::drawmenu::DrawingMenu>,
+    /// The drawings copied last, for any chart.
+    pub(crate) clip: Option<crate::chart::clip::Clip>,
+    pub(crate) paste_keys: crate::drawmenu::PasteKeys,
     /// The price scale's right-click menu: on which chart, where.
     pub scale_menu: Option<(u64, u64, egui::Pos2)>,
     /// The intervals menu from the legend's interval: on which chart, and
@@ -236,6 +243,11 @@ pub struct App {
     /// `position`, `position:sizing` or `rect`: one selected drawing of that
     /// kind (with the sizing panel open).
     still_tool: Option<(Tool, bool)>,
+    /// `drawing-menu[:inside]`, `chart-menu:paste` and `paste:<symbol>`:
+    /// what's done with the still's drawing (`drawmenu.rs`).
+    pub(crate) still_clip: Option<String>,
+    /// `OPENTERN_STILL=rect:under`: a horizontal line behind that rectangle.
+    still_under: bool,
     /// For screenshots: lines on the chart, three of them a group,
     /// picked, with the Object tree open (`groups`).
     still_groups: bool,
@@ -278,6 +290,8 @@ pub struct App {
     /// Settings → Drawings: after each drawing, back to the cursor (else
     /// the tool stays picked until another is, or Esc).
     pub(crate) back_to_cursor: bool,
+    /// Settings → Drawings: the intervals new drawings show on.
+    pub(crate) draw_shows: Shows,
     /// Settings → General → "Agent animations": the agent's cursor draws
     /// on the chart, works the panels and types in the Script Editor.
     pub(crate) agent_anim: bool,
@@ -480,6 +494,9 @@ impl App {
             price_menu: None,
             alert_menu: None,
             chart_menu: None,
+            drawing_menu: None,
+            clip: None,
+            paste_keys: Default::default(),
             scale_menu: None,
             interval_menu: None,
             ws: Default::default(),
@@ -536,6 +553,8 @@ impl App {
             still_workspaces: None,
             still_fib: None,
             still_tool: None,
+            still_clip: None,
+            still_under: false,
             still_groups: false,
             still_drag: false,
             still_price_menu: false,
@@ -555,6 +574,7 @@ impl App {
             draw_styles: HashMap::new(),
             styles_unsaved: HashMap::new(),
             back_to_cursor: false,
+            draw_shows: Default::default(),
             agent_anim: true,
             cursor: Default::default(),
             typing: Default::default(),
@@ -577,6 +597,9 @@ impl App {
         app.read_editor_settings();
         app.layout_autosave = app.store.value(crate::layouts::AUTOSAVE).as_deref() != Some("off");
         for t in app.store.templates("drawing") {
+            if t.name == DRAW_SHOWS {
+                app.draw_shows = serde_json::from_str(&t.json).unwrap_or_default();
+            }
             if let (Some(tool), Ok(style)) = (
                 crate::chart::draw::Group::ALL
                     .iter()
@@ -669,7 +692,6 @@ impl App {
         app.restore_desk_windows();
         app.alerts_fired_away();
         app.import_outcome();
-        app.still();
         if let Ok(v) = std::env::var("OPENTERN_STILL") {
             // `light`, or `theme:<name>` (e.g. theme:Tokyo Night) for screenshots.
             let name = v.split(',').find_map(|p| match p {
@@ -680,6 +702,7 @@ impl App {
                 app.theme = crate::theme::ThemeState::new(ctx, name);
             }
         }
+        app.still();
         app
     }
 
@@ -855,6 +878,9 @@ impl App {
                 // New chats start in Ask first.
                 self.claude_load();
                 self.claude.mode = crate::claude::process::Mode::Manual;
+            } else if let Some(m) = part.strip_prefix("agent-model:") {
+                self.claude_load();
+                self.claude.still_model(m);
             } else if let Some(m) = part.strip_prefix("claude-model:") {
                 self.claude_load();
                 self.claude.model = crate::claude::model_id(m);
@@ -909,12 +935,20 @@ impl App {
                 self.still_text = Some(part.trim_start_matches("text").trim_start_matches(':').to_string());
             } else if let Some(mode) = part.strip_prefix("workspaces") {
                 self.still_workspaces = Some(mode.trim_start_matches(':').to_string());
+            } else if part == "drawing-menu" || part == "drawing-menu:inside" {
+                self.still_clip = Some(part.trim_start_matches("drawing-menu").trim_start_matches(':').into());
+            } else if part == "chart-menu:paste" {
+                self.still_clip = Some("chart".into());
+            } else if part.starts_with("paste:") {
+                self.still_clip = Some(part.into());
             } else if part == "chart-menu" {
                 self.still_chart_menu = true;
             } else if let Some(id) = part.strip_prefix("select:") {
                 self.still_select = Some(id.to_string());
             } else if matches!(part, "scale-menu" | "scale-menu:pane") {
                 self.still_scale_menu = Some(part.ends_with(":pane"));
+            } else if let Some(spec) = part.strip_prefix("ext-hours:") {
+                self.still_ext_hours(spec);
             } else if part == "paper-waits" {
                 self.open_symbol(Symbol::bare("NASDAQ:AAPL"));
                 self.paper.clock = Some(1_797_699_600_000);
@@ -1181,6 +1215,8 @@ impl App {
                 self.still_measure = true;
             } else if part == "agent-draw" {
                 self.still_agent = true;
+            } else if let Some(what) = part.strip_prefix("agent-cut:") {
+                self.claude_cut_still(what);
             } else if let Some(what) = part.strip_prefix("agent-use:") {
                 self.still_use = Some(what.to_string());
             } else if part == "agent-type" {
@@ -1226,6 +1262,7 @@ impl App {
                 "position:drag",
                 "rect",
                 "rect:visibility",
+                "rect:under",
                 "hline",
                 "trend",
                 "trend:coords",
@@ -1233,14 +1270,16 @@ impl App {
             .contains(&part)
             {
                 let tool = match part {
-                    "rect" | "rect:visibility" => Tool::Rectangle,
+                    "rect" | "rect:visibility" | "rect:under" => Tool::Rectangle,
                     "hline" => Tool::HorizontalLine,
                     "trend" | "trend:coords" => Tool::TrendLine,
                     _ => Tool::LongPosition,
                 };
                 // `position:drag` shows it mid-drag, not a panel.
                 self.still_drag = part == "position:drag";
-                self.still_tool = Some((tool, part.contains(':') && !self.still_drag));
+                self.still_under = part == "rect:under";
+                let panel = part.contains(':') && !self.still_drag && !self.still_under;
+                self.still_tool = Some((tool, panel));
             } else if part == "groups" {
                 self.still_groups = true;
                 self.layout.widget = Some(crate::shell::Widget::ObjectTree);
@@ -1336,6 +1375,10 @@ impl App {
                 Some(Modal::WhatsNew(Box::new(c)))
             }
             "chart-settings" => Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self))),
+            w if w.starts_with("chart-settings:") => {
+                let d = crate::dialogs::ChartSettings::new(self);
+                Some(Modal::ChartSettings(d.on_tab(&w["chart-settings:".len()..])))
+            }
             "providers" => {
                 self.open_settings(crate::settings::Cat::Providers);
                 return;
@@ -1615,6 +1658,19 @@ impl App {
         }
     }
 
+    /// The intervals new drawings show on, whatever the tool. Kept with
+    /// the tools' default looks, so it's exported and imported with them.
+    pub(crate) fn set_draw_shows(&mut self, shows: Shows) {
+        self.draw_shows = shows;
+        let saved = match serde_json::to_string(&shows) {
+            Ok(j) if shows != Shows::All => self.store.save_template("drawing", DRAW_SHOWS, &j),
+            _ => self.store.delete_template("drawing", DRAW_SHOWS),
+        };
+        if let Err(e) = saved {
+            self.couldnt_save(e);
+        }
+    }
+
     pub(crate) fn reload_drawings(&mut self) {
         self.load_drawings();
     }
@@ -1731,6 +1787,27 @@ impl App {
             f(d);
             self.chart.drawings_changed += 1;
         }
+    }
+
+    /// The selected drawings kept to these intervals, about the chart's (the
+    /// eye's panel, from the keyboard): one undo, and none when they were.
+    pub(crate) fn show_selected_on(&mut self, shows: Shows) {
+        let ids = self.chart_ui.draw.all_selected();
+        self.set_visible_on(&ids, shows.on(self.chart.tf));
+    }
+
+    pub(crate) fn set_visible_on(&mut self, ids: &[u64], v: Option<Visibility>) {
+        let changes = |d: &Drawing| ids.contains(&d.id) && d.visible_on != v;
+        if !self.chart.drawings.iter().any(changes) {
+            return;
+        }
+        self.chart.push_undo();
+        // (An edit in the bar right after is a step of its own.)
+        self.last_style_edit = None;
+        for d in self.chart.drawings.iter_mut().filter(|d| changes(d)) {
+            d.visible_on = v.clone();
+        }
+        self.chart.drawings_changed += 1;
     }
 
     /// Deletes every selected drawing (one undo brings them all back).
@@ -2097,6 +2174,9 @@ impl App {
                     self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
                 }
                 Action::ChartMenu { pos, price } => self.chart_menu = Some((self.chart.id, pos, price)),
+                Action::DrawingMenu { id, pos, inside, price } => {
+                    self.open_drawing_menu(&[id], pos, inside.then_some(price));
+                }
                 Action::ScaleMenu(pane, pos) => self.scale_menu = Some((self.chart.id, pane, pos)),
                 Action::MoveAlert(id, price) => self.move_alert(id, price),
                 Action::EditAlert(id) => {
@@ -2317,9 +2397,13 @@ impl App {
             self.keys.label(crate::keys::Action::ResetView),
             self.keys.label(crate::keys::Action::Alert),
         );
+        // Only once drawings were copied.
+        let paste = self.clip.is_some();
+        let can_paste = self.can_paste();
         enum Pick {
             Reset,
             Copy(String),
+            Paste,
             Alert(f64),
             Drawings,
             Studies,
@@ -2377,13 +2461,29 @@ impl App {
                     {
                         pick = Some(Pick::Reset);
                     }
-                    if let (Some(p), Some(text)) = (price, price_text.clone()) {
-                        if w::menu_item(ui, &t, Some(ph::COPY), &copy, "", false).clicked() {
-                            pick = Some(Pick::Copy(text));
-                        }
-                        if w::menu_item(ui, &t, Some(ph::ALARM), &alert, &alert_key, false).clicked() {
-                            pick = Some(Pick::Alert(p));
-                        }
+                    if let Some(text) = price_text.clone()
+                        && w::menu_item(ui, &t, Some(ph::COPY), &copy, "", false).clicked()
+                    {
+                        pick = Some(Pick::Copy(text));
+                    }
+                    if paste
+                        && w::menu_row(
+                            ui,
+                            &t,
+                            Some(ph::CLIPBOARD_TEXT),
+                            tr("Paste"),
+                            crate::drawmenu::PASTE,
+                            false,
+                            can_paste,
+                        )
+                        .clicked()
+                    {
+                        pick = Some(Pick::Paste);
+                    }
+                    if let Some(p) = price
+                        && w::menu_item(ui, &t, Some(ph::ALARM), &alert, &alert_key, false).clicked()
+                    {
+                        pick = Some(Pick::Alert(p));
                     }
                     w::menu_rule(ui, &t);
                     if w::menu_row(
@@ -2445,6 +2545,7 @@ impl App {
         match pick {
             Some(Pick::Reset) => self.chart.reset_view(),
             Some(Pick::Copy(text)) => ctx.copy_text(text),
+            Some(Pick::Paste) => self.paste_drawings(),
             Some(Pick::Alert(p)) => self.open_alert_at(p),
             Some(Pick::Drawings) => {
                 self.chart.push_undo();
@@ -2761,6 +2862,40 @@ impl App {
         self.still_feature = Some("complete:focus".into());
     }
 
+    /// `OPENTERN_STILL=ext-hours:<pre|after|night>`: every chart on a US stock
+    /// in those hours, whatever the time. `:off` without their name, `:colors`
+    /// with colours picked, `:ext` with their bars.
+    fn still_ext_hours(&mut self, spec: &str) {
+        use opentern_core::calendar::Extended;
+        use opentern_series::Rgba;
+        let has = |p: &str| spec.split(':').any(|x| x == p);
+        let session = if has("pre") {
+            Extended::Pre
+        } else if has("after") {
+            Extended::Post
+        } else {
+            Extended::Night
+        };
+        let ids = ["NASDAQ:AAPL", "NASDAQ:NVDA", "AMEX:SPY", "NASDAQ:QQQ"];
+        let mut k = 0;
+        let theme = self.theme.current;
+        self.each_chart(|a| {
+            a.open_symbol(Symbol::bare(ids[k % ids.len()]));
+            k += 1;
+            a.chart.still_session = Some(session);
+            let mut s = a.chart.style.clone();
+            s.follow_theme(&theme);
+            s.show_session = !has("off");
+            if has("colors") {
+                s.pre_market_color = Some(Rgba::hex(0x26C6DA));
+                s.after_hours_color = Some(Rgba::hex(0xE91E63));
+                s.overnight_color = Some(Rgba::hex(0x7CB342));
+            }
+            a.set_chart_style(s);
+            a.set_ext(has("ext"));
+        });
+    }
+
     fn still_samples(&mut self) {
         use crate::chart::draw::{Along, Anchor, Side, TextAt};
         if let Some(what) = self.still_feature.take() {
@@ -3049,7 +3184,7 @@ impl App {
             group: None,
         });
         self.chart.drawings_changed += 1;
-        self.chart_ui.draw.selected = Some(id);
+        self.chart_ui.draw.select(Some(id));
     }
 
     /// A compared symbol's options: where it goes, hide, remove.
@@ -3479,6 +3614,7 @@ impl App {
     /// TradingView's keys: start typing for symbol search, `/` for
     /// indicators, Alt+R to reset the chart.
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
+        let pasted = self.paste_keys.follow(ctx);
         // A mouse button clicked on the chart (last frame), a text field
         // with the keyboard or not.
         if let Some(c) = self.chart_ui.click.take()
@@ -3541,6 +3677,10 @@ impl App {
                 })
                 .collect()
         };
+        // (Not into a list that has the keyboard and pastes by itself.)
+        if pasted && !crate::listnav::claims(ctx, &egui::Event::Paste(String::new())) {
+            self.paste_key(ctx, None);
+        }
         // A shortcut on a letter with only Shift (Shift F) also sends that
         // letter as text right after the key: it belongs to the shortcut, not
         // to symbol search. Keys that type nothing (F1 to F12) don't count, or
@@ -3597,6 +3737,13 @@ impl App {
                         self.run_shortcut(ctx, a);
                     }
                 }
+                egui::Event::Copy => {
+                    self.copy_key(ctx, false);
+                }
+                egui::Event::Cut => {
+                    self.copy_key(ctx, true);
+                }
+                egui::Event::Paste(text) => self.paste_key(ctx, Some(&text)),
                 // Redo's second key, as in most apps, unless it's been
                 // given to something.
                 egui::Event::Key {
@@ -3613,9 +3760,15 @@ impl App {
                     ..
                 } => {
                     if self.chart_in_sight(ctx) {
+                        self.drawing_menu = None;
                         self.delete_selected_drawing();
                     }
                 }
+                egui::Event::Key {
+                    key: egui::Key::Escape,
+                    pressed: true,
+                    ..
+                } if self.drawing_menu.is_some() => self.drawing_menu = None,
                 egui::Event::Key {
                     key: egui::Key::Escape,
                     pressed: true,
@@ -3628,12 +3781,18 @@ impl App {
                     key: egui::Key::ArrowLeft,
                     pressed: true,
                     ..
-                } => self.chart.view.right -= 1.0,
+                } => {
+                    self.chart.view.right -= 1.0;
+                    self.chart.moved_by_hand();
+                }
                 egui::Event::Key {
                     key: egui::Key::ArrowRight,
                     pressed: true,
                     ..
-                } => self.chart.view.right += 1.0,
+                } => {
+                    self.chart.view.right += 1.0;
+                    self.chart.moved_by_hand();
+                }
                 _ => {}
             }
         }
@@ -3666,6 +3825,10 @@ impl App {
             Action::Redo => self.redo_step(),
             Action::HideDrawings => self.layout.hide_drawings = !self.layout.hide_drawings,
             Action::Magnet => self.layout.magnet = !self.layout.magnet,
+            Action::Show(shows) if self.chart_in_sight(ctx) => self.show_selected_on(shows),
+            Action::Show(_) => {}
+            Action::Duplicate if self.chart_in_sight(ctx) => self.duplicate_selected(),
+            Action::Duplicate => {}
             Action::Hold(_) | Action::Editor(_) => {}
             Action::LogScale => self.toggle_log_scale(),
             Action::PercentScale => self.toggle_percent_scale(),
@@ -3811,6 +3974,20 @@ impl App {
                     },
                 ]
             };
+            if std::mem::take(&mut self.still_under) {
+                let id = self.chart.next_drawing_id();
+                self.chart.drawings.push(Drawing {
+                    id,
+                    tool: Tool::HorizontalLine,
+                    pts: vec![Anchor { t: a.time, p: e }],
+                    style: DrawStyle::for_tool(Tool::HorizontalLine),
+                    text: String::new(),
+                    locked: false,
+                    hidden: false,
+                    visible_on: None,
+                    group: None,
+                });
+            }
             let id = self.chart.next_drawing_id();
             self.chart.drawings.push(Drawing {
                 id,
@@ -3875,6 +4052,7 @@ impl App {
             self.chart_ui.draw.select_with(ids[0], [ids[1], ids[2]]);
             self.group_selected();
         }
+        self.still_clip_step();
         if self.chart.bars.len() > 80 {
             self.still_samples();
         }
@@ -4001,6 +4179,7 @@ impl App {
         self.price_menu(ctx);
         self.alert_line_menu(ctx);
         self.chart_menu(ctx);
+        self.drawing_menu(ctx);
         self.scale_menu(ctx);
         self.legend_interval_menu(ctx);
     }
@@ -4196,6 +4375,7 @@ impl App {
         self.price_menu = None;
         self.alert_menu = None;
         self.chart_menu = None;
+        self.drawing_menu = None;
         self.scale_menu = None;
         self.interval_menu = None;
         if self.panics <= 3 {

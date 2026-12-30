@@ -82,6 +82,10 @@ pub struct Props {
     /// bars inside them ([`magnifier_tf`]) where there are some.
     #[serde(default)]
     pub magnifier: bool,
+    /// `risk_free_rate`, percent a year: what Sharpe and Sortino measure
+    /// returns against.
+    #[serde(default = "two")]
+    pub risk_free_rate: f64,
     /// How margin calls work (Opentern's own setting; not in Pine).
     #[serde(default)]
     pub margin_calls: MarginCalls,
@@ -89,6 +93,10 @@ pub struct Props {
 
 fn yes() -> bool {
     true
+}
+
+fn two() -> f64 {
+    2.0
 }
 
 /// How margin calls work.
@@ -167,6 +175,7 @@ impl Default for Props {
             limit_ticks: 0,
             standard_ohlc: false,
             magnifier: false,
+            risk_free_rate: two(),
             margin_calls: MarginCalls::Maintenance,
         }
     }
@@ -229,6 +238,7 @@ impl Props {
                 .and_then(|x| x.as_bool())
                 .unwrap_or(false),
             magnifier: v.get("use_bar_magnifier").and_then(|x| x.as_bool()).unwrap_or(false),
+            risk_free_rate: f("risk_free_rate", d.risk_free_rate),
             margin_calls: if s("margin_calls") == "strict" {
                 MarginCalls::Strict
             } else {
@@ -265,6 +275,7 @@ impl Props {
             "backtest_fill_limits_assumption": self.limit_ticks,
             "fill_orders_on_standard_ohlc": self.standard_ohlc,
             "use_bar_magnifier": self.magnifier,
+            "risk_free_rate": self.risk_free_rate,
             "margin_calls": match self.margin_calls {
                 MarginCalls::Maintenance => "maintenance",
                 MarginCalls::Strict => "strict",
@@ -1929,12 +1940,13 @@ mod tests {
             limit_ticks: 2,
             standard_ohlc: true,
             magnifier: true,
+            risk_free_rate: 4.5,
             margin_calls: MarginCalls::Strict,
         };
         assert_eq!(Props::from_json(&p.to_json(), 0.5, 0.0), p);
         let base = Props::default();
         let d = p.diff_json(&base);
-        assert_eq!(d.as_object().map(|o| o.len()), Some(17));
+        assert_eq!(d.as_object().map(|o| o.len()), Some(18));
         let mut q = base.clone();
         q.slippage = 2;
         assert_eq!(q.diff_json(&base), serde_json::json!({"slippage": 2}));
