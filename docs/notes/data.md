@@ -782,6 +782,16 @@ requests, no account here to try):
   `keep_forming` keeps its open, high and low across polls until Yahoo's
   own bar (with volume) replaces it. Before Dec 2026 the point was dropped,
   so a 1m chart's price moved only once a minute.
+- **A future's evening is the next day's** (issue #179, Dec 2026): from 18:00 New York
+  Yahoo stamps the running session's daily row with the latest price's time, so its date
+  is the day just over (or a Sunday). `yahoo::row_day` dates rows by the calendar for markets
+  that open in the evening (`evening_market`; not `=X` pairs, London's days), and
+  `quote_from` counts the change the same way. "Sundays" saved before are dropped once
+  (`Cache::drop_weekend_days`).
+- **Late prices** (`hub::delayed_minutes`): the newest bar is one that's over on the clock.
+  `strategy::countdown_at` then counts down the interval now trading, and a stream's first poll starts that much
+  earlier (`yahoo::stream_from`). `every_interval_agrees_on_whether_it_trades` sweeps
+  the intervals over each kind of market; add a new kind there.
 - **`overview::sparks` caches each reply for 15 s**, so the overview's
   30 s prices, its full board (`2y` answers `5d`) and the quote worker share
   fetches (`overview::spark_requests()` counts them). The quote worker also

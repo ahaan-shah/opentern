@@ -7,7 +7,7 @@
 
 use crate::provider::{self, Error, Live, Provider, Result};
 use crate::resample::to_utc_midnight;
-use opentern_core::calendar::Extended;
+use opentern_core::calendar::{Extended, Market};
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
 use std::time::Duration;
 
@@ -223,9 +223,40 @@ fn interval(tf: Timeframe) -> Option<(&'static str, &'static str)> {
     })
 }
 
+/// The market of a symbol whose trading day opens the evening before, by
+/// which Yahoo's daily rows are dated (`row_day`). Not its currency pairs:
+/// their days are London's.
+fn evening_market(sym: &Symbol) -> Option<Market> {
+    Some(Market::of(sym)).filter(|m| m.opens_evening() && !ticker(&sym.id).ends_with("=X"))
+}
+
+/// The day (00:00 UTC of its date) a price at `ms` belongs to: its date at
+/// the exchange, and from the evening's open (`evening`) the next one's.
+/// Yahoo stamps the running session with the latest price's time, so from
+/// 18:00 to midnight a future's new day had the date of the one just over,
+/// and Sunday evening's was a "Sunday" (issue #179).
+fn row_day(ms: i64, tz: &jiff::tz::TimeZone, evening: Option<Market>) -> i64 {
+    let day = to_utc_midnight(ms, tz);
+    let Some(m) = evening else { return day };
+    let next = opentern_core::bartime::date_of(day.div_euclid(DAY_MS) + 1);
+    let opens = opentern_core::calendar::windows_on(m, next).first().map(|w| w.0);
+    if opens.is_some_and(|open| ms >= open) {
+        day + DAY_MS
+    } else {
+        day
+    }
+}
+
 /// Parses a chart reply into bars (skipping gaps Yahoo fills with nulls)
 /// and the symbol details in its `meta`.
 pub(crate) fn parse_chart(v: &serde_json::Value, daily: bool) -> Result<(Vec<Bar>, serde_json::Value)> {
+    parse_rows(v, daily, None)
+}
+
+/// [`parse_chart`], daily rows dated for a market that opens in the
+/// `evening`. Those have no weekend days: a row still dated on one (stamped
+/// at Sunday's midnight) is Monday's when it's the newest, else no day.
+fn parse_rows(v: &serde_json::Value, daily: bool, evening: Option<Market>) -> Result<(Vec<Bar>, serde_json::Value)> {
     let r = &v["chart"]["result"][0];
     if r.is_null() {
         let msg = v["chart"]["error"]["description"]
@@ -252,7 +283,7 @@ pub(crate) fn parse_chart(v: &serde_json::Value, daily: bool) -> Result<(Vec<Bar
         };
         let Some(ms) = provider::secs_ms(t) else { continue };
         bars.push(Bar {
-            time: if daily { to_utc_midnight(ms, &tz) } else { ms },
+            time: if daily { row_day(ms, &tz, evening) } else { ms },
             open,
             high,
             low,
@@ -260,6 +291,14 @@ pub(crate) fn parse_chart(v: &serde_json::Value, daily: bool) -> Result<(Vec<Bar
             quote_volume: None,
             volume: col("volume", i).unwrap_or(0.0),
         });
+    }
+    if daily && evening.is_some() {
+        if let Some(last) = bars.last_mut()
+            && weekday(last.time) == 0
+        {
+            last.time += DAY_MS;
+        }
+        bars.retain(|b| !matches!(weekday(b.time), 0 | 6));
     }
     // Yahoo can repeat the last bar (once as a bar, once as "now").
     bars.dedup_by_key(|b| b.time);
@@ -270,7 +309,7 @@ pub(crate) fn parse_chart(v: &serde_json::Value, daily: bool) -> Result<(Vec<Bar
 /// does that to a few symbols' last session, for a day or more (NSE's
 /// INDIASHLTR and UNOMINDA, 23 Dec 2026), and today's change then reads
 /// from two sessions back. The last row isn't one: that's today's.
-fn empty_days(v: &serde_json::Value, tz: &jiff::tz::TimeZone, now: i64) -> Vec<i64> {
+fn empty_days(v: &serde_json::Value, tz: &jiff::tz::TimeZone, now: i64, evening: Option<Market>) -> Vec<i64> {
     let r = &v["chart"]["result"][0];
     let Some(times) = r["timestamp"].as_array() else {
         return Vec::new();
@@ -282,13 +321,15 @@ fn empty_days(v: &serde_json::Value, tz: &jiff::tz::TimeZone, now: i64) -> Vec<i
         .filter(|(i, _)| closes[*i].is_null())
         .filter_map(|(_, t)| provider::secs_ms(t.as_i64()?))
         .filter(|t| now - t < 10 * DAY_MS)
-        .map(|t| to_utc_midnight(t, tz))
+        .map(|t| row_day(t, tz, evening))
+        // (The dollar index has an empty row for each Sunday.)
+        .filter(|d| evening.is_none() || !matches!(weekday(*d), 0 | 6))
         .collect()
 }
 
 /// `day`'s bar, from the hours in it.
-fn day_of(hours: &[Bar], day: i64, tz: &jiff::tz::TimeZone) -> Option<Bar> {
-    let mut hours = hours.iter().filter(|b| to_utc_midnight(b.time, tz) == day);
+fn day_of(hours: &[Bar], day: i64, tz: &jiff::tz::TimeZone, evening: Option<Market>) -> Option<Bar> {
+    let mut hours = hours.iter().filter(|b| row_day(b.time, tz, evening) == day);
     let first = *hours.next()?;
     let whole = hours.fold(first, |a, b| Bar {
         high: a.high.max(b.high),
@@ -512,7 +553,7 @@ fn fold_now_point(bars: &mut Vec<Bar>, meta: &serde_json::Value, step: i64, prep
 /// Indian stocks take the previous close from Yahoo's own day change
 /// (`fulldayChange`): it matched NSE's figures for all NIFTY 50 stocks (10
 /// Nov 2026) and counts sessions Yahoo's bars skip, which the bars can't.
-fn quote_from(bars: &[Bar], meta: &serde_json::Value, indian: bool) -> Result<(f64, f64)> {
+fn quote_from(bars: &[Bar], meta: &serde_json::Value, indian: bool, evening: Option<Market>) -> Result<(f64, f64)> {
     let last = meta["regularMarketPrice"].as_f64().or(bars.last().map(|b| b.close));
     if indian
         && let Some(l) = last
@@ -528,7 +569,7 @@ fn quote_from(bars: &[Bar], meta: &serde_json::Value, indian: bool) -> Result<(f
     let today = meta["regularMarketTime"]
         .as_i64()
         .and_then(provider::secs_ms)
-        .map(|t| to_utc_midnight(t, &tz))
+        .map(|t| row_day(t, &tz, evening))
         // A currency pair's price on a Saturday is still Friday's.
         .map(|d| match meta["instrumentType"].as_str() {
             Some("CURRENCY") if weekday(d) == 6 => d - DAY_MS,
@@ -928,7 +969,7 @@ impl Yahoo {
             self.prepost
         );
         let v = provider::get_json(&self.agent, &url)?;
-        let (mut bars, meta) = parse_chart(&v, !tf.is_intraday())?;
+        let (mut bars, meta) = parse_rows(&v, !tf.is_intraday(), evening_market(sym))?;
         if !tf.is_intraday() && ticker(&sym.id).ends_with("=X") {
             fix_forex_days(&mut bars, &meta);
         } else if !tf.is_intraday() {
@@ -976,7 +1017,8 @@ impl Yahoo {
             .as_str()
             .and_then(|n| jiff::tz::TimeZone::get(n).ok())
             .unwrap_or(jiff::tz::TimeZone::UTC);
-        let days = empty_days(v, &tz, provider::now_ms());
+        let evening = evening_market(sym);
+        let days = empty_days(v, &tz, provider::now_ms(), evening);
         if days.is_empty() {
             return;
         }
@@ -992,7 +1034,10 @@ impl Yahoo {
             let hours = hours.map(|h| h.0).unwrap_or_default();
             let mut f = filled().lock().unwrap_or_else(|e| e.into_inner());
             for d in &days {
-                f.insert((tk.clone(), *d), (day_of(&hours, *d, &tz), std::time::Instant::now()));
+                f.insert(
+                    (tk.clone(), *d),
+                    (day_of(&hours, *d, &tz, evening), std::time::Instant::now()),
+                );
             }
         }
         for b in days.iter().filter_map(|d| known(*d).flatten()) {
@@ -1089,7 +1134,7 @@ impl Yahoo {
     pub(crate) fn quote_at(&self, sym: &Symbol) -> Result<(f64, f64, Option<i64>)> {
         let day = Timeframe::parse("1D").ok_or_else(|| Error::Bad("No daily interval".into()))?;
         let (bars, meta) = self.chart(sym, day, "5d")?;
-        let (last, prev) = quote_from(&bars, &meta, indian(sym))?;
+        let (last, prev) = quote_from(&bars, &meta, indian(sym), evening_market(sym))?;
         let traded = meta["regularMarketTime"].as_i64().and_then(provider::secs_ms);
         Ok((last, prev, traded))
     }
@@ -1161,7 +1206,8 @@ impl Provider for Yahoo {
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {
         let market = opentern_core::calendar::Market::of(sym);
         let mut last_poll = provider::now_ms();
-        let mut since = provider::now_ms() - tf.millis().unwrap_or(86_400_000) * 2;
+        let late = i64::from(crate::hub::delayed_minutes(sym).unwrap_or(0)) * 60_000;
+        let mut since = stream_from(late, tf, last_poll);
         let mut own = OwnBar::default();
         let mut forming: Option<Bar> = None;
         // Yahoo has no bars of the night (24 Dec 2026). Asked every 5
@@ -1200,6 +1246,14 @@ impl Provider for Yahoo {
             }
         }
     }
+}
+
+/// From when a chart's polls ask for bars until one has come: two bars back,
+/// counted from the time its prices, `late` (ms), are at. From now, a future's bars
+/// (10 minutes late) were all older on 5 minutes and less: the price stood
+/// still until a new bar opened, and on 1 minute some were never sent.
+fn stream_from(late: i64, tf: Timeframe, now: i64) -> i64 {
+    now - late - tf.millis().unwrap_or(86_400_000) * 2
 }
 
 /// NSE and BSE symbols.
@@ -2041,10 +2095,14 @@ mod tests {
         };
         let now = ms("2026-12-24T05:00:00Z");
         let day = ms("2026-12-23T00:00:00Z");
-        assert_eq!(empty_days(&v(json!(562.75)), &tz, now), [day]);
-        assert_eq!(empty_days(&v(json!(null)), &tz, now), [day], "today isn't missing");
+        assert_eq!(empty_days(&v(json!(562.75)), &tz, now, None), [day]);
+        assert_eq!(
+            empty_days(&v(json!(null)), &tz, now, None),
+            [day],
+            "today isn't missing"
+        );
         assert!(
-            empty_days(&v(json!(1.0)), &tz, now + 20 * DAY_MS).is_empty(),
+            empty_days(&v(json!(1.0)), &tz, now + 20 * DAY_MS, None).is_empty(),
             "long ago"
         );
         let bar = |t: i64, o: f64, h: f64, l: f64, c: f64| Bar {
@@ -2062,12 +2120,12 @@ mod tests {
             bar(at(23) + 3_600_000, 587.15, 589.55, 569.2, 570.0),
             bar(at(24), 570.0, 575.45, 567.2, 567.5),
         ];
-        let b = day_of(&hours, day, &tz).unwrap();
+        let b = day_of(&hours, day, &tz, None).unwrap();
         assert_eq!(
             (b.time, b.open, b.high, b.low, b.close, b.volume),
             (day, 580.95, 589.55, 569.2, 570.0, 20.0)
         );
-        assert!(day_of(&hours, day + 5 * DAY_MS, &tz).is_none());
+        assert!(day_of(&hours, day + 5 * DAY_MS, &tz, None).is_none());
     }
 
     #[test]
@@ -2086,18 +2144,116 @@ mod tests {
         assert_eq!(bars[1].close, 2.2);
         assert_eq!(meta["regularMarketPrice"].as_f64(), Some(3.0));
         // The previous close is the bar before the latest, not chartPreviousClose.
-        assert_eq!(quote_from(&bars, &meta, false).unwrap(), (3.0, 1.2));
+        assert_eq!(quote_from(&bars, &meta, false, None).unwrap(), (3.0, 1.2));
         // Trading on a day Yahoo has no bar for yet (a Muhurat session): the
         // latest bar is the previous close.
         let mut live = meta.clone();
         live["regularMarketTime"] = serde_json::json!(1_705_100_000); // 12 Jan, no bar yet
-        assert_eq!(quote_from(&bars, &live, false).unwrap(), (3.0, 2.2));
+        assert_eq!(quote_from(&bars, &live, false, None).unwrap(), (3.0, 2.2));
         // Indian stocks: Yahoo's day change, which counts a skipped session.
         live["fulldayChange"] = serde_json::json!(0.5);
-        assert_eq!(quote_from(&bars, &live, true).unwrap(), (3.0, 2.5));
+        assert_eq!(quote_from(&bars, &live, true, None).unwrap(), (3.0, 2.5));
         let none: serde_json::Value =
             serde_json::from_str(r#"{"chart":{"result":null,"error":{"description":"No data found"}}}"#).unwrap();
         assert!(parse_chart(&none, true).is_err());
+    }
+
+    /// Issue #179: from 18:00 New York Yahoo stamps a future's new day with
+    /// the latest price's time. It's the next date's, Sunday's is Monday's,
+    /// and the day before's close is what the change counts from.
+    #[test]
+    fn a_futures_evening_is_the_next_days() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let es = Symbol::bare("CME_MINI:ES1!");
+        let evening = evening_market(&es);
+        assert!(evening.is_some() && evening_market(&Symbol::bare("FX:EURUSD")).is_none());
+        // Thursday 24, Monday 28 (00:00 New York), and the running row.
+        let reply = |rows: &[(&str, f64)], now: &str| {
+            let c: Vec<f64> = rows.iter().map(|r| r.1).collect();
+            let v = serde_json::json!({"chart":{"result":[{
+                "meta":{"exchangeTimezoneName":"America/New_York","regularMarketPrice":c.last(),
+                        "regularMarketTime":ms(now) / 1000},
+                "timestamp":rows.iter().map(|r| ms(r.0) / 1000).collect::<Vec<_>>(),
+                "indicators":{"quote":[{"open":c,"high":c,"low":c,"close":c,"volume":c}]}}],"error":null}});
+            let (bars, meta) = parse_rows(&v, true, evening).unwrap();
+            let days: Vec<_> = bars
+                .iter()
+                .map(|b| opentern_core::bartime::date_of(b.time / DAY_MS).day())
+                .collect();
+            (days, quote_from(&bars, &meta, false, evening).unwrap())
+        };
+        let (thu, mon) = (("2026-12-24T05:00:00Z", 24.0), ("2026-12-28T05:00:00Z", 28.0));
+        let at = "2026-12-29T00:46:00Z";
+        assert_eq!(reply(&[thu, mon, (at, 29.0)], at), (vec![24, 28, 29], (29.0, 28.0)));
+        let sunday = "2026-12-27T23:46:00Z";
+        assert_eq!(reply(&[thu, (sunday, 28.0)], sunday), (vec![24, 28], (28.0, 24.0)));
+        // By day, and in the break, today's is today's.
+        let noon = "2026-12-28T17:00:00Z";
+        assert_eq!(reply(&[thu, mon], noon), (vec![24, 28], (28.0, 24.0)));
+        let shut = "2026-12-28T22:00:00Z";
+        assert_eq!(reply(&[thu, mon, (shut, 28.0)], shut), (vec![24, 28], (28.0, 24.0)));
+        // A "Sunday" between days is none, nor asked for by the hour.
+        let row = ("2026-12-27T05:00:00Z", 27.0);
+        assert_eq!(reply(&[thu, row, mon], noon).0, vec![24, 28]);
+        let v = serde_json::json!({"chart":{"result":[{
+            "timestamp":[ms(thu.0) / 1000, ms(row.0) / 1000, ms(mon.0) / 1000],
+            "indicators":{"quote":[{"close":[1.0, null, 1.0]}]}}]}});
+        let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        assert!(empty_days(&v, &ny, ms(noon), evening).is_empty());
+        assert_eq!(empty_days(&v, &ny, ms(noon), None).len(), 1);
+    }
+
+    /// Whenever a market that opens in the evening trades, a price is on the
+    /// daily bar the calendar has it on, never on a weekend.
+    #[test]
+    fn evening_markets_date_their_days_as_the_calendar_does() {
+        use opentern_core::calendar::{State, bar_day, state};
+        let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        let from = "2026-12-14T00:00:00Z"
+            .parse::<jiff::Timestamp>()
+            .unwrap()
+            .as_millisecond();
+        for id in [
+            "CME_MINI:ES1!",
+            "COMEX:GC1!",
+            "NYMEX:CL1!",
+            "CBOT:ZC1!",
+            "CME:LE1!",
+            "ICEUS:KC1!",
+            "ICEUS:SB1!",
+            "ICEUS:CC1!",
+            "ICEUS:CT1!",
+            "ICEUS:OJ1!",
+        ] {
+            let m = evening_market(&Symbol::bare(id)).expect(id);
+            for t in (0..28 * 48).map(|k| from + k * 1_800_000) {
+                if state(m, t) == State::Open {
+                    let day = row_day(t, &ny, Some(m));
+                    assert_eq!(day, bar_day(m, 0, t), "{id} at {t}");
+                    assert!(!matches!(weekday(day), 0 | 6), "{id} at {t}");
+                }
+            }
+        }
+    }
+
+    /// A live chart's first poll has the newest bar in it, on every interval,
+    /// also when its prices are late (issue #179: the price stood still).
+    #[test]
+    fn polls_reach_the_newest_bar() {
+        let now = 1_798_505_805_000;
+        for late in [0, 10 * 60_000, 15 * 60_000] {
+            for tf in ["1m", "2m", "5m", "15m", "30m", "1h"] {
+                let tf = Timeframe::parse(tf).unwrap();
+                let ms = tf.millis().unwrap();
+                let newest = (now - late) / ms * ms;
+                let from = stream_from(late, tf, now);
+                assert!(
+                    (newest - ms..=newest).contains(&(from.div_euclid(ms) * ms + ms)),
+                    "{late} {}",
+                    tf.label()
+                );
+            }
+        }
     }
 
     /// Yahoo's days for a pair close at about their open (issue #118): each
@@ -2123,7 +2279,7 @@ mod tests {
                 (1.0791, 1.0799, 1.0740, 1.0750),
             ]
         );
-        assert_eq!(quote_from(&bars, &meta, false).unwrap(), (1.0750, 1.0791));
+        assert_eq!(quote_from(&bars, &meta, false, None).unwrap(), (1.0750, 1.0791));
         // A latest price from another day leaves the last close alone.
         let (mut bars, mut meta) = parse_chart(&v, true).unwrap();
         meta["regularMarketTime"] = serde_json::json!(1_765_670_400); // 14 Dec 2025
@@ -2148,7 +2304,7 @@ mod tests {
             (
                 bars.iter().map(|b| b.time / DAY_MS - 20_805).collect::<Vec<_>>(),
                 bars[1].close,
-                quote_from(&bars, &meta, false).unwrap(),
+                quote_from(&bars, &meta, false, None).unwrap(),
             )
         };
         assert_eq!(reply(1), (vec![-1, 0], 1.0669, (1.0669, 1.0733)));

@@ -149,9 +149,8 @@ pub(crate) fn bar_end(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i64 
 /// asked for goes on until those end.)
 pub(crate) fn settles_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i64 {
     const PRINT: i64 = 60_000;
-    let late = opentern_data::hub::delayed_minutes(symbol).unwrap_or(0) as i64 * 60_000;
     let after = if ext && !tf.is_intraday() { 4 * 3_600_000 } else { 0 };
-    bar_end(symbol, tf, t, ext) + after + PRINT + late
+    bar_end(symbol, tf, t, ext) + after + PRINT + late(symbol)
 }
 
 /// What's left of the bar stamped `t` (ms), for the countdown. None once it's
@@ -159,11 +158,36 @@ pub(crate) fn settles_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool) -> i
 /// the countdown waits for it at 00:00 (negative here), for a bar's length
 /// at most (a pair that stopped trading long ago has none).
 pub(crate) fn countdown_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64) -> Option<i64> {
+    countdown_late(symbol, tf, t, ext, now, late(symbol))
+}
+
+/// How late the free prices of `symbol` are (ms).
+fn late(symbol: &Symbol) -> i64 {
+    i64::from(opentern_data::hub::delayed_minutes(symbol).unwrap_or(0)) * 60_000
+}
+
+/// [`countdown_at`], for prices that come `late` (ms).
+fn countdown_late(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64, late: i64) -> Option<i64> {
     use opentern_core::calendar::{self, Market, State};
+    /// How much later still a quiet symbol's next bar may come.
+    const QUIET: i64 = 5 * 60_000;
     let end = bar_end(symbol, tf, t, ext);
     let m = Market::of(symbol);
     let goes_on = || calendar::state(m, end) == State::Open || (ext && calendar::trading(m, end));
     let left = end - now;
+    // Late prices: the newest bar is one that's over on the clock, several
+    // on short intervals (issue #179: ES1! on 5m, 10 minutes behind, looked
+    // closed beside its own 15m). It's the trading interval's that counts
+    // down, while the market is open.
+    if late > 0
+        && left <= 0
+        && let Some(ms) = tf.millis().filter(|_| tf.is_intraday())
+    {
+        let behind = now - end <= late + ms.max(QUIET);
+        let current = t + (now - t).div_euclid(ms) * ms;
+        let left = bar_end(symbol, tf, current, ext) - now;
+        return (behind && left > 0 && goes_on() && calendar::state(m, now) == State::Open).then_some(left);
+    }
     (left > 0 || (now - end < end - t && goes_on())).then_some(left)
 }
 
@@ -1512,6 +1536,101 @@ mod tests {
                 "gone",
             ),
         ]);
+    }
+
+    /// The newest bar of `s` on `tf` that a source `late` (ms) has sent by
+    /// `now`.
+    fn newest_bar(s: &Symbol, tf: Timeframe, now: i64, late: i64) -> i64 {
+        use opentern_core::{Unit, bartime, calendar::Market};
+        const DAY: i64 = 86_400_000;
+        let m = Market::of(s);
+        let day = bartime::local_day_in(m, now);
+        let windows = (day - 7..=day + 1).flat_map(|d| {
+            match m {
+                Market::Crypto => vec![(d * DAY, (d + 1) * DAY)],
+                _ => opentern_core::calendar::windows_on(m, bartime::date_of(d)),
+            }
+            .into_iter()
+            .map(move |w| (d, w))
+        });
+        let seen = now - late;
+        let (d, (open, close)) = windows.filter(|(_, w)| w.0 <= seen).last().unwrap();
+        let date = bartime::date_of(d);
+        match tf.unit {
+            Unit::Day => d * DAY,
+            Unit::Week => (d - i64::from(date.weekday().to_monday_zero_offset())) * DAY,
+            Unit::Month => (d - i64::from(date.day()) + 1) * DAY,
+            _ => {
+                let ms = tf.millis().unwrap();
+                open + (seen.min(close - 1) - open) / ms * ms
+            }
+        }
+    }
+
+    /// Issue #179: ES1!, 10 minutes late, had no countdown on 5m (as if its
+    /// market were shut) beside a 15m that did. At one moment every interval
+    /// says the same, for every kind of market.
+    #[test]
+    fn every_interval_agrees_on_whether_it_trades() {
+        const INTRADAY: [&str; 9] = ["1m", "2m", "3m", "5m", "10m", "15m", "30m", "1h", "4h"];
+        let now = at("2026-12-29T00:56:45Z");
+        let es = Symbol::bare("CME_MINI:ES1!");
+        let of = |tf: &str| {
+            let tf = Timeframe::parse(tf).unwrap();
+            countdown_late(&es, tf, newest_bar(&es, tf, now, 600_000), false, now, 600_000)
+        };
+        assert_eq!((of("5m"), of("15m")), (Some(195_000), Some(195_000)), "the issue's own");
+        let mut wrong = Vec::new();
+        for (id, late, open, shut) in [
+            // (18:15 on Sunday, the evening, 16:59; the break, Saturday,
+            // Christmas.)
+            (
+                "CME_MINI:ES1!",
+                10,
+                &["2026-12-27T23:15:00Z", "2026-12-29T00:56:45Z", "2026-12-29T21:59:00Z"][..],
+                &["2026-12-29T22:05:00Z", "2026-12-26T17:00:00Z", "2026-12-25T17:00:00Z"][..],
+            ),
+            (
+                "COMEX:GC1!",
+                10,
+                &["2026-12-29T03:07:00Z"][..],
+                &["2026-12-29T22:30:00Z"][..],
+            ),
+            ("FX:EURUSD", 0, &["2026-12-29T17:01:30Z"], &["2026-12-26T17:00:00Z"]),
+            ("NASDAQ:AAPL", 0, &["2026-12-29T20:59:00Z"], &["2026-12-29T22:00:00Z"]),
+            (
+                "BMFBOVESPA:PETR4",
+                15,
+                &["2026-12-29T17:01:00Z"],
+                &["2026-12-29T23:30:00Z"],
+            ),
+            ("NSE:TCS", 0, &["2026-12-29T06:01:00Z"], &["2026-12-29T12:00:00Z"]),
+            ("TVC:NI225", 0, &["2026-12-29T01:01:00Z"], &["2026-12-29T08:00:00Z"]),
+            ("BINANCE:BTCUSDT", 0, &["2026-12-26T17:01:00Z"], &[]),
+        ] {
+            let s = Symbol::bare(id);
+            let late = late * 60_000;
+            for (now, open) in open.iter().map(|t| (t, true)).chain(shut.iter().map(|t| (t, false))) {
+                // (A week or month goes on over a night.)
+                let long: &[&str] = if open { &["1D", "1W", "1M"] } else { &["1D"] };
+                for name in INTRADAY.iter().chain(long) {
+                    let tf = Timeframe::parse(name).unwrap();
+                    let bar = newest_bar(&s, tf, at(now), late);
+                    let left = countdown_late(&s, tf, bar, false, at(now), late);
+                    if left.is_some_and(|l| l > 0) != open {
+                        wrong.push((id, *now, *name, open, left));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        // One that stopped coming has none.
+        let five = Timeframe::parse("5m").unwrap();
+        let old = now - 3_600_000;
+        assert_eq!(
+            countdown_late(&es, five, old - old % 300_000, false, now, 600_000),
+            None
+        );
     }
 
     /// "Once per bar close" has Friday's close on Friday (issue #171).
