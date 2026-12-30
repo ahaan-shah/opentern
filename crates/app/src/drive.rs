@@ -132,6 +132,103 @@ impl Driver {
         [drawn, start.elapsed()].map(|d| d.as_secs_f64() * 1e3)
     }
 
+    /// A picture of the window, `ppp` pixels a point, for looking at a
+    /// screen without opening one. (Pictures in it, as logos, are left out.)
+    pub fn picture(&mut self, path: &std::path::Path, ppp: f32) {
+        let raw = |d: &mut Driver| {
+            d.time += 1.0 / 60.0;
+            let mut raw = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, d.screen)),
+                time: Some(d.time),
+                ..Default::default()
+            };
+            if let Some(v) = raw.viewports.get_mut(&egui::ViewportId::ROOT) {
+                v.native_pixels_per_point = Some(ppp);
+            }
+            let app = &mut d.app;
+            let mut out = d.ctx.run_ui(raw, |ui| {
+                app.run_logic(ui.ctx());
+                app.frame(ui)
+            });
+            out.textures_delta.clear();
+            out
+        };
+        // (The first one is told the size, the second is laid out for it.)
+        raw(self);
+        raw(self);
+        let out = raw(self);
+        let meshes = self.ctx.tessellate(out.shapes, out.pixels_per_point);
+        let font = self.ctx.fonts(|f| f.image());
+        let [fw, fh] = font.size;
+        let (w, h) = ((self.screen.x * ppp) as usize, (self.screen.y * ppp) as usize);
+        let mut to = vec![[0.0f32; 4]; w * h];
+        let texel = |x: f32, y: f32| -> [f32; 4] {
+            let (x, y) = ((x * fw as f32 - 0.5).max(0.0), (y * fh as f32 - 0.5).max(0.0));
+            let (x0, y0) = (x as usize, y as usize);
+            let (fx, fy) = (x.fract(), y.fract());
+            let at = |x: usize, y: usize| font.pixels[y.min(fh - 1) * fw + x.min(fw - 1)].to_array();
+            let (a, b, c, d) = (at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1));
+            std::array::from_fn(|i| {
+                let mix = |p: u8, q: u8, t: f32| f32::from(p) * (1.0 - t) + f32::from(q) * t;
+                (mix(a[i], b[i], fx) * (1.0 - fy) + mix(c[i], d[i], fx) * fy) / 255.0
+            })
+        };
+        for m in &meshes {
+            let egui::epaint::Primitive::Mesh(mesh) = &m.primitive else {
+                continue;
+            };
+            if mesh.texture_id != egui::TextureId::default() {
+                continue;
+            }
+            let clip = m.clip_rect * ppp;
+            for tri in mesh.indices.as_chunks::<3>().0 {
+                let v = tri.map(|i| mesh.vertices[i as usize]);
+                let p = v.map(|v| v.pos * ppp);
+                let area = (p[1] - p[0]).rot90().dot(p[2] - p[0]);
+                if area == 0.0 {
+                    continue;
+                }
+                let (lo, hi) = (p[0].min(p[1]).min(p[2]), p[0].max(p[1]).max(p[2]));
+                let xs =
+                    lo.x.max(clip.left()).max(0.0) as usize..(hi.x.min(clip.right()).ceil().max(0.0) as usize).min(w);
+                let ys =
+                    lo.y.max(clip.top()).max(0.0) as usize..(hi.y.min(clip.bottom()).ceil().max(0.0) as usize).min(h);
+                for y in ys {
+                    for x in xs.clone() {
+                        let q = pos2(x as f32 + 0.5, y as f32 + 0.5);
+                        if !clip.contains(q) {
+                            continue;
+                        }
+                        let k0 = (p[2] - p[1]).rot90().dot(q - p[1]) / area;
+                        let k1 = (p[0] - p[2]).rot90().dot(q - p[2]) / area;
+                        let k = [k0, k1, 1.0 - k0 - k1];
+                        // (An edge two triangles share is drawn once.)
+                        if k.iter().any(|k| *k < 0.0) || k.contains(&0.0) && k0 == 0.0 {
+                            continue;
+                        }
+                        let uv: [f32; 2] = std::array::from_fn(|i| {
+                            (0..3).map(|j| k[j] * if i == 0 { v[j].uv.x } else { v[j].uv.y }).sum()
+                        });
+                        let tex = texel(uv[0], uv[1]);
+                        let ink: [f32; 4] = std::array::from_fn(|i| {
+                            let c: f32 = (0..3).map(|j| k[j] * f32::from(v[j].color.to_array()[i])).sum();
+                            c / 255.0 * tex[i]
+                        });
+                        let px = &mut to[y * w + x];
+                        for i in 0..4 {
+                            px[i] = ink[i] + px[i] * (1.0 - ink[3]);
+                        }
+                    }
+                }
+            }
+        }
+        let bytes: Vec<u8> = to
+            .iter()
+            .flat_map(|p| [p[0], p[1], p[2], 1.0].map(|x| (x * 255.0).round().clamp(0.0, 255.0) as u8))
+            .collect();
+        image::save_buffer(path, &bytes, w as u32, h as u32, image::ColorType::Rgba8).expect("write the picture");
+    }
+
     /// Runs a frame and returns every piece of text it painted.
     pub fn texts(&mut self) -> Vec<String> {
         fn walk(shape: &egui::Shape, out: &mut Vec<String>) {
