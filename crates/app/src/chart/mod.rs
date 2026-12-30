@@ -2838,6 +2838,13 @@ impl Chart {
             .unwrap_or_else(|| self.symbol.precision())
     }
 
+    /// Someone moved the chart: a range it was still being fitted to while
+    /// its bars load mustn't take it back.
+    pub fn moved_by_hand(&mut self) {
+        self.fit_days = None;
+        self.landing = None;
+    }
+
     /// Fits `fit_days` of history to `width` pixels, once there are bars.
     /// Applied on every frame while the bars are still loading (cached ones
     /// show first, the network's follow), so the view never shows the new

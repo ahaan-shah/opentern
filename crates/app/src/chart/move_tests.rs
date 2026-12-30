@@ -168,3 +168,33 @@ fn a_monthly_chart_keeps_its_place() {
     });
     assert!((c.view.right - right).abs() < 1e-3, "{} {right}", c.view.right);
 }
+
+/// A date range is fitted on every frame while its bars load: a move made
+/// meanwhile ends that, on the chart and on its price scale.
+#[test]
+fn a_move_while_a_range_loads_stays() {
+    let mut d = Driver::new("range-move");
+    d.wait(|a| a.chart.bars.len() > 100 && a.chart.status == Status::Live);
+    let loading = |d: &mut Driver| {
+        d.app.chart.status = Status::Loading;
+        d.app.chart.fit_days = Some(-1);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.fit_days, Some(-1), "fitted until its bars are in");
+    };
+    loading(&mut d);
+    d.drag(d.at(0.4, 0.4), d.at(0.7, 0.4));
+    let right = d.app.chart.view.right;
+    assert!(right < d.app.chart.latest_right() - 5.0, "moved back");
+    settle(&mut d);
+    assert_eq!((d.app.chart.view.right, d.app.chart.fit_days), (right, None));
+    loading(&mut d);
+    d.key(Key::ArrowLeft, Modifiers::NONE);
+    settle(&mut d);
+    assert_eq!(d.app.chart.view.right, d.app.chart.latest_right() - 1.0, "a key");
+    loading(&mut d);
+    let scale = d.at(1.0, 0.5) + egui::vec2(12.0, 0.0);
+    d.drag(scale, scale + egui::vec2(0.0, 60.0));
+    settle(&mut d);
+    assert!(!d.app.chart.panes[0].scale.auto, "the price scale");
+    assert_eq!(d.app.panics, 0);
+}

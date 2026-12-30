@@ -270,7 +270,8 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   (the source's after the cached ones, older ones, ADJ, another chart type) ends in
   `Chart::keep_place`, which keeps the distance from the newest bar, or the bar at the
   right edge when scrolled back. `latest_right()` is for opening and the buttons that ask
-  for it.
+  for it. A range still being fitted (`fit_days`) stops at the first move by hand
+  (`Chart::moved_by_hand`).
 - The price pane's legend ends in a faint caret button (`legend_toggle`) that
   folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
   in `ChartState`); the symbol's row stays. Lower panes don't fold.

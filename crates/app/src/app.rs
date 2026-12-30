@@ -3633,12 +3633,18 @@ impl App {
                     key: egui::Key::ArrowLeft,
                     pressed: true,
                     ..
-                } => self.chart.view.right -= 1.0,
+                } => {
+                    self.chart.view.right -= 1.0;
+                    self.chart.moved_by_hand();
+                }
                 egui::Event::Key {
                     key: egui::Key::ArrowRight,
                     pressed: true,
                     ..
-                } => self.chart.view.right += 1.0,
+                } => {
+                    self.chart.view.right += 1.0;
+                    self.chart.moved_by_hand();
+                }
                 _ => {}
             }
         }

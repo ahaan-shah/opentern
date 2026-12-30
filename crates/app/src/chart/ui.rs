@@ -613,6 +613,8 @@ fn show_as(
     let min_right = (5.0f64).min(chart.last_index().max(0.0));
     let max_right = |chart: &Chart| chart.max_right(plot_all.width());
     chart.view.right = chart.view.right.clamp(min_right, max_right(chart).max(min_right));
+    let autos = |chart: &Chart| chart.panes.iter().filter(|p| p.scale.auto).count();
+    let was = (chart.view.right, chart.view.bar_w, autos(chart));
     let n = chart.bars.len();
     let x = XMap {
         right: plot_all.right(),
@@ -1393,6 +1395,9 @@ fn show_as(
     }
     // Keep the view sensible: some bars always on screen.
     chart.view.right = chart.view.right.clamp(min_right, max_right(chart).max(min_right));
+    if (chart.view.right, chart.view.bar_w) != (was.0, was.1) || autos(chart) < was.2 {
+        chart.moved_by_hand();
+    }
     // Recompute the map after this frame's changes.
     let x = XMap {
         right: plot_all.right(),

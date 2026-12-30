@@ -75,6 +75,7 @@
 - **A callout keeps the keyboard while you type** (issue #183), on any number of lines. It let go at the sixth line, and on the way back to the fifth.
 - **Scripts and strategies wait for a late candle's last prices.** Futures from free sources are 10 minutes behind, and on short intervals the newest candle counted as closed while it was still changing.
 - **Charts come back exactly where you left them** when you return to a workspace: the empty space on the right, and monthly charts you had scrolled back. Another chart type shows the same days too.
+- **Moving the chart while a date range loads** no longer jumps back to the range.
 
 ## 0.4.1 (2026-12-26)
 
