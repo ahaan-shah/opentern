@@ -563,6 +563,9 @@ msgstr ""
 msgid "All history in 1 month intervals"
 msgstr ""
 
+msgid "All intervals"
+msgstr ""
+
 msgid "All sectors (Esc)"
 msgstr ""
 
@@ -5355,6 +5358,9 @@ msgstr ""
 msgid "Only once"
 msgstr ""
 
+msgid "Only this interval"
+msgstr ""
+
 msgid "Only {here}"
 msgstr ""
 
@@ -8145,6 +8151,12 @@ msgstr ""
 
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
+msgstr ""
+
+msgid "This interval and above"
+msgstr ""
+
+msgid "This interval and below"
 msgstr ""
 
 #, message

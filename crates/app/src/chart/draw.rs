@@ -1196,6 +1196,48 @@ impl Visibility {
     }
 }
 
+/// The choices of the eye's panel, each about one interval: the chart's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Shows {
+    Only,
+    Below,
+    Above,
+    All,
+}
+
+impl Shows {
+    /// In the panel's order.
+    pub const ALL: [Shows; 4] = [Shows::Only, Shows::Below, Shows::Above, Shows::All];
+
+    /// What a drawing keeps for this choice made on `tf`.
+    pub fn on(self, tf: Timeframe) -> Option<Visibility> {
+        match self {
+            Shows::Only => Visibility::only(tf).or_all(),
+            Shows::Below => Visibility::and_below(tf).or_all(),
+            Shows::Above => Visibility::and_above(tf).or_all(),
+            Shows::All => None,
+        }
+    }
+
+    /// The choice `v` is on `tf`, if it's one of them.
+    pub fn of(v: &Option<Visibility>, tf: Timeframe) -> Option<Shows> {
+        let v = v.clone().and_then(Visibility::or_all);
+        [Shows::All, Shows::Only, Shows::Below, Shows::Above]
+            .into_iter()
+            .find(|s| s.on(tf) == v)
+    }
+
+    /// Its name where no interval is at hand (an English key).
+    pub fn name(self) -> &'static str {
+        match self {
+            Shows::Only => nt!("Only this interval"),
+            Shows::Below => nt!("This interval and below"),
+            Shows::Above => nt!("This interval and above"),
+            Shows::All => nt!("All intervals"),
+        }
+    }
+}
+
 /// What a drawing template keeps: the look, and the text typed on the
 /// drawing when the user chose to keep it. Its JSON is the style's with a
 /// `text` beside it, so templates from before the text was kept still read.

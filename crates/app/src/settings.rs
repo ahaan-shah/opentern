@@ -1383,6 +1383,9 @@ impl App {
             };
             clicked |= self.shortcut_edit_row(ui, t, Some(icon), Action::Hold(h), recording);
         }
+        for s in crate::chart::draw::Shows::ALL {
+            clicked |= self.shortcut_edit_row(ui, t, Some(ph::EYE), Action::Show(s), recording);
+        }
         for tool in Tool::ALL.into_iter().filter(|t| *t != Tool::Cross) {
             clicked |= self.shortcut_edit_row(ui, t, Some(tool.icon()), Action::Tool(tool), recording);
         }

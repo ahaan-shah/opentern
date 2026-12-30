@@ -563,6 +563,9 @@ msgstr "सभी फ़ाइलें"
 msgid "All history in 1 month intervals"
 msgstr "1 महीने के अंतराल में पूरा इतिहास"
 
+msgid "All intervals"
+msgstr "सभी इंटरवल"
+
 msgid "All sectors (Esc)"
 msgstr "सभी सेक्टर (Esc)"
 
@@ -5355,6 +5358,9 @@ msgstr "एक लेआउट, कई वर्कस्पेस"
 msgid "Only once"
 msgstr "केवल एक बार"
 
+msgid "Only this interval"
+msgstr "केवल यह इंटरवल"
+
 msgid "Only {here}"
 msgstr "केवल {here}"
 
@@ -8146,6 +8152,12 @@ msgstr "इस फ़ाइल में {0} Python स्क्रिप्ट 
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "यह फ़ाइल Opentern के नए संस्करण से बनी है। आयात के लिए Opentern अपडेट करें।"
+
+msgid "This interval and above"
+msgstr "यह इंटरवल और ऊपर"
+
+msgid "This interval and below"
+msgstr "यह इंटरवल और नीचे"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."

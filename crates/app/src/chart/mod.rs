@@ -3066,6 +3066,8 @@ mod pick_tests;
 #[cfg(test)]
 mod scale_tests;
 #[cfg(test)]
+mod shows_tests;
+#[cfg(test)]
 mod text_tests;
 #[cfg(test)]
 mod undo_tests;

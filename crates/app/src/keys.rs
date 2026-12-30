@@ -17,7 +17,7 @@
 //! without a clash (Ctrl W closes a file there, a workspace elsewhere), and
 //! `Keymap::action` never gives them. The Editor takes them (`Keymap::pressed`).
 
-use crate::chart::draw::Tool;
+use crate::chart::draw::{Shows, Tool};
 use crate::i18n::nt;
 use egui::{Key, Modifiers, PointerButton};
 use opentern_core::Store;
@@ -73,6 +73,9 @@ pub enum Action {
     MaximizeChart,
     /// The magnet on or off (no keys by default, as on TradingView).
     Magnet,
+    /// The intervals the selected drawings show on, as in the eye's panel
+    /// (no keys by default).
+    Show(Shows),
     /// Picks a drawing tool.
     Tool(Tool),
     /// A key held while drawing (`Keymap::hold`); listed on the sheet,
@@ -325,6 +328,7 @@ impl Action {
             .chain(Action::WORKSPACES)
             .chain(Action::CHARTS)
             .chain([Action::Magnet])
+            .chain(Shows::ALL.map(Action::Show))
             .chain(Tool::ALL.into_iter().filter(|t| *t != Tool::Cross).map(Action::Tool))
     }
 
@@ -375,6 +379,7 @@ impl Action {
             Action::ChartDown => nt!("Chart below"),
             Action::MaximizeChart => nt!("Maximize chart, or show all"),
             Action::Magnet => nt!("Magnet mode"),
+            Action::Show(s) => s.name(),
             Action::Tool(t) => t.name(),
             Action::Hold(Hold::Magnet) => nt!("Hold for magnet"),
             Action::Hold(Hold::Straight) => nt!("Hold for straight lines"),
@@ -436,7 +441,7 @@ impl Action {
             Action::MaximizeChart => "Alt Enter",
             Action::Tool(t) => t.shortcut(),
             Action::Editor(e) => e.default_chord(),
-            Action::Magnet | Action::Hold(_) => return None,
+            Action::Magnet | Action::Show(_) | Action::Hold(_) => return None,
         };
         Chord::parse(s)
     }
@@ -859,8 +864,10 @@ mod tests {
         let mut seen = HashMap::new();
         for a in Action::all() {
             // The newer drawing tools have no default key (see
-            // `Tool::shortcut`), nor the magnet (TradingView has none).
-            if a == Action::Magnet || matches!(a, Action::Tool(t) if t.shortcut().is_empty()) {
+            // `Tool::shortcut`), nor the magnet (TradingView has none) and
+            // the intervals a drawing shows on.
+            let none = matches!(a, Action::Magnet | Action::Show(_));
+            if none || matches!(a, Action::Tool(t) if t.shortcut().is_empty()) {
                 assert_eq!(km.chord(a), None, "{a:?}");
                 continue;
             }

@@ -563,6 +563,9 @@ msgstr "所有文件"
 msgid "All history in 1 month intervals"
 msgstr "全部历史，1 个月周期"
 
+msgid "All intervals"
+msgstr "所有周期"
+
 msgid "All sectors (Esc)"
 msgstr "所有板块 (Esc)"
 
@@ -5355,6 +5358,9 @@ msgstr "一个布局，多个工作区"
 msgid "Only once"
 msgstr "仅一次"
 
+msgid "Only this interval"
+msgstr "仅此周期"
+
 msgid "Only {here}"
 msgstr "仅 {here}"
 
@@ -8146,6 +8152,12 @@ msgstr "此文件含有 {0} 个 Python 脚本"
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "此文件由更新版本的 Opentern 生成。请更新 Opentern 后导入。"
+
+msgid "This interval and above"
+msgstr "此周期及以上"
+
+msgid "This interval and below"
+msgstr "此周期及以下"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."

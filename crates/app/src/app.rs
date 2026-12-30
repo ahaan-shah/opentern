@@ -1,7 +1,7 @@
 //! The app: owns the workspace, theme, updater, data hub, the chart and the
 //! window arrangement, and runs each frame behind a crash shield.
 
-use crate::chart::draw::{DrawStyle, Drawing, DrawingTemplate, Tool};
+use crate::chart::draw::{DrawStyle, Drawing, DrawingTemplate, Shows, Tool, Visibility};
 use crate::chart::style::ChartStyle;
 use crate::chart::ui::{Action, ChartUi};
 use crate::chart::{Chart, StudyDefault, StudyLook, StudyTemplate};
@@ -1742,6 +1742,27 @@ impl App {
             f(d);
             self.chart.drawings_changed += 1;
         }
+    }
+
+    /// The selected drawings kept to these intervals, about the chart's (the
+    /// eye's panel, from the keyboard): one undo, and none when they were.
+    pub(crate) fn show_selected_on(&mut self, shows: Shows) {
+        let ids = self.chart_ui.draw.all_selected();
+        self.set_visible_on(&ids, shows.on(self.chart.tf));
+    }
+
+    pub(crate) fn set_visible_on(&mut self, ids: &[u64], v: Option<Visibility>) {
+        let changes = |d: &Drawing| ids.contains(&d.id) && d.visible_on != v;
+        if !self.chart.drawings.iter().any(changes) {
+            return;
+        }
+        self.chart.push_undo();
+        // (An edit in the bar right after is a step of its own.)
+        self.last_style_edit = None;
+        for d in self.chart.drawings.iter_mut().filter(|d| changes(d)) {
+            d.visible_on = v.clone();
+        }
+        self.chart.drawings_changed += 1;
     }
 
     /// Deletes every selected drawing (one undo brings them all back).
@@ -3683,6 +3704,8 @@ impl App {
             Action::Redo => self.redo_step(),
             Action::HideDrawings => self.layout.hide_drawings = !self.layout.hide_drawings,
             Action::Magnet => self.layout.magnet = !self.layout.magnet,
+            Action::Show(shows) if self.chart_in_sight(ctx) => self.show_selected_on(shows),
+            Action::Show(_) => {}
             Action::Hold(_) | Action::Editor(_) => {}
             Action::LogScale => self.toggle_log_scale(),
             Action::PercentScale => self.toggle_percent_scale(),

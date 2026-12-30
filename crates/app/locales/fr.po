@@ -563,6 +563,9 @@ msgstr "Tous les fichiers"
 msgid "All history in 1 month intervals"
 msgstr "Tout l’historique par intervalles de 1 mois"
 
+msgid "All intervals"
+msgstr "Tous les intervalles"
+
 msgid "All sectors (Esc)"
 msgstr "Tous les secteurs (Échap)"
 
@@ -5355,6 +5358,9 @@ msgstr "Une disposition, plusieurs espaces"
 msgid "Only once"
 msgstr "Une seule fois"
 
+msgid "Only this interval"
+msgstr "Uniquement cet intervalle"
+
 msgid "Only {here}"
 msgstr "Uniquement {here}"
 
@@ -8146,6 +8152,12 @@ msgstr "Ce fichier contient {0} scripts Python"
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "Ce fichier vient d'une version plus récente d'Opentern. Mettez Opentern à jour pour l'importer."
+
+msgid "This interval and above"
+msgstr "Cet intervalle et au-dessus"
+
+msgid "This interval and below"
+msgstr "Cet intervalle et en dessous"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."

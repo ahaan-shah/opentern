@@ -305,7 +305,7 @@ fn the_order_between_overlapping_drawings() {
     let other = opentern_core::Timeframe::parse("1M").unwrap();
     set(&mut d, line, |x| {
         x.hidden = false;
-        x.visible_on = Some(draw::Visibility::only(other));
+        x.visible_on = draw::Shows::Only.on(other);
     });
     assert_eq!(clicked(&mut d, on_line), Some(big));
     assert_eq!(d.app.panics, 0);

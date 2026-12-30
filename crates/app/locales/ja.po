@@ -563,6 +563,9 @@ msgstr "すべてのファイル"
 msgid "All history in 1 month intervals"
 msgstr "月足で全期間"
 
+msgid "All intervals"
+msgstr "すべての時間足"
+
 msgid "All sectors (Esc)"
 msgstr "全セクター (Esc)"
 
@@ -5355,6 +5358,9 @@ msgstr "1つのレイアウトを複数のワークスペースで"
 msgid "Only once"
 msgstr "1回のみ"
 
+msgid "Only this interval"
+msgstr "この時間足のみ"
+
 msgid "Only {here}"
 msgstr "{here} のみ"
 
@@ -8146,6 +8152,12 @@ msgstr "このファイルにはPythonスクリプトが{0}個あります"
 #, message
 msgid "This file was made by a newer version of Opentern. Update Opentern to import it."
 msgstr "このファイルは新しいバージョンのOpenternで作られています。Openternを更新するとインポートできます。"
+
+msgid "This interval and above"
+msgstr "この時間足以上"
+
+msgid "This interval and below"
+msgstr "この時間足以下"
 
 #, message
 msgid "This is a development copy: it doesn't update itself."

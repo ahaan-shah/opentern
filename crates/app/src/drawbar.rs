@@ -3,9 +3,7 @@
 //! the favourite drawings toolbar (`favbar.rs`) and keeps out of its way.
 
 use crate::app::App;
-use crate::chart::draw::{
-    Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool, Visibility,
-};
+use crate::chart::draw::{Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Shows, Side, TextAt, Tool};
 use crate::chart::groups::Order;
 use crate::dialogs::color::{color_button, color_button_tip};
 use crate::dialogs::{Modal, TemplateKind};
@@ -532,11 +530,7 @@ impl App {
             let mut edit = first.clone();
             visibility_panel(ctx, &t, at, tf, &mut edit, &mut order);
             if edit.visible_on != first.visible_on {
-                self.chart.push_undo();
-                for d in self.chart.drawings.iter_mut().filter(|d| ids.contains(&d.id)) {
-                    d.visible_on = edit.visible_on.clone();
-                }
-                self.chart.drawings_changed += 1;
+                self.set_visible_on(&ids, edit.visible_on);
             }
         } else {
             ctx.data_mut(|m| m.remove_temp::<u64>(vis_key));
@@ -867,26 +861,8 @@ fn visibility_panel(
     d: &mut Drawing,
     order: &mut Option<Order>,
 ) {
-    let v = d.visible_on.clone().unwrap_or_default();
-    #[derive(Clone, Copy, PartialEq)]
-    enum Shows {
-        Only,
-        Below,
-        Above,
-        All,
-        Other,
-    }
-    let mut shows = if v == Visibility::default() {
-        Shows::All
-    } else if v == Visibility::only(tf) {
-        Shows::Only
-    } else if v == Visibility::and_below(tf) {
-        Shows::Below
-    } else if v == Visibility::and_above(tf) {
-        Shows::Above
-    } else {
-        Shows::Other
-    };
+    // (None: one kept to other intervals.)
+    let mut shows = Shows::of(&d.visible_on, tf);
     let was = shows;
     egui::Area::new(egui::Id::new("drawing-visibility"))
         .order(egui::Order::Foreground)
@@ -925,10 +901,10 @@ fn visibility_panel(
                         t,
                         &mut shows,
                         &[
-                            (Shows::Only, only.as_str()),
-                            (Shows::Below, below.as_str()),
-                            (Shows::Above, above.as_str()),
-                            (Shows::All, tr("All")),
+                            (Some(Shows::Only), only.as_str()),
+                            (Some(Shows::Below), below.as_str()),
+                            (Some(Shows::Above), above.as_str()),
+                            (Some(Shows::All), tr("All")),
                         ],
                     );
                     let width = ui.min_rect().width();
@@ -940,13 +916,7 @@ fn visibility_panel(
                 });
         });
     if shows != was {
-        let v = match shows {
-            Shows::Only => Visibility::only(tf),
-            Shows::Below => Visibility::and_below(tf),
-            Shows::Above => Visibility::and_above(tf),
-            _ => Visibility::default(),
-        };
-        d.visible_on = v.or_all();
+        d.visible_on = shows.and_then(|s| s.on(tf));
     }
 }
 
