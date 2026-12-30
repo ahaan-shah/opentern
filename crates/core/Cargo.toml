@@ -16,8 +16,6 @@ getrandom = "0.3.4"
 hostname = "0.4.2"
 if-addrs = "0.15"
 spake2 = "0.4.0"
-# Secrets live in the OS keychain; pure-Rust D-Bus on Linux.
-keyring = { version = "3", features = ["apple-native", "windows-native", "async-secret-service", "crypto-rust", "async-io"] }
 directories = "6.0.0"
 jiff = "0.2.37"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
@@ -31,5 +29,30 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 snow = { version = "0.10.3", default-features = false, features = ["default-resolver", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom", "std"] }
 x25519-dalek = { version = "2", features = ["static_secrets"] }
 
+# The OS keychain (`secrets.rs`). macOS and Windows: keyring's own stores, the
+# same code as always, so saved keys stay found. No default or Linux features:
+# those bring an old zbus.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["apple-native"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
+
+# Linux: the Secret Service directly, over the zbus notifications already use.
+# `zruntime` (zbus's own runtime) only for its time limits.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+secret-service = { version = "6.0.0", default-features = false, features = ["crypto-rust", "rt-default"] }
+zbus = { version = "6.10", default-features = false, features = ["default-rt", "proxy"] }
+zruntime = { version = "0.3", default-features = false, features = ["helper"] }
+
 [dev-dependencies]
 tempfile = "3.27.0"
+
+# A stand-in Secret Service for the tests, with its own end of the encryption
+# (all in the tree already, through secret-service).
+[target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
+aes = "0.9"
+cbc = { version = "0.2", features = ["alloc", "block-padding"] }
+futures-util = { version = "0.3", default-features = false }
+hkdf = "0.13"
+num-bigint = "0.4"

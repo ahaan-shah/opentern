@@ -1,29 +1,55 @@
 //! Secrets (API keys and tokens) live in the operating system's keychain,
 //! never in the workspace database or in logs.
+//!
+//! Every call here can wait: for the keychain to answer, or for somebody to
+//! type an unlock password. Never call one on the UI thread (the app's
+//! `keychain.rs` does it in the background).
+//!
+//! There is no other place to keep a secret: without a keychain, `get` is
+//! `None` and `set` an error. Nothing falls back to a file or to memory.
+
+#[cfg(all(unix, not(target_os = "macos")))]
+#[path = "secrets/secret_service.rs"]
+mod store;
+
+#[cfg(any(target_os = "macos", windows))]
+#[path = "secrets/native.rs"]
+mod store;
 
 /// A stored secret, if there is one (and the keychain is reachable).
 pub fn get(key: &str) -> Option<String> {
-    keyring::Entry::new(service(), key)
-        .and_then(|e| e.get_password())
+    if off() {
+        return None;
+    }
+    store::get(crate::app_name(), key)
         .ok()
+        .flatten()
         .filter(|s| !s.is_empty())
 }
 
-/// Stores (or, with an empty value, removes) a secret.
+/// Whether a secret is stored; `None` when the keychain can't say. On Linux
+/// this never asks for an unlock password.
+pub fn has(key: &str) -> Option<bool> {
+    if off() {
+        return Some(false);
+    }
+    store::has(crate::app_name(), key).ok()
+}
+
+/// Stores (or, with an empty value, removes) a secret. The error never has
+/// the secret in it.
 pub fn set(key: &str, value: &str) -> Result<(), String> {
-    let e = keyring::Entry::new(service(), key).map_err(|e| e.to_string())?;
+    if off() {
+        return Err("There's no keychain to use.".into());
+    }
     if value.is_empty() {
-        match e.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(err.to_string()),
-        }
+        store::remove(crate::app_name(), key)
     } else {
-        e.set_password(value).map_err(|e| e.to_string())
+        store::set(crate::app_name(), key, value)
     }
 }
 
-/// The keychain's name for Opentern's keys: a development copy keeps its
-/// own ("opentern-dev"), so it never reads or changes the real app's.
-fn service() -> &'static str {
-    crate::app_name()
+/// Tests and drills never reach the keychain of whoever runs them.
+fn off() -> bool {
+    std::env::var_os("OPENTERN_HEADLESS").is_some()
 }
