@@ -89,8 +89,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   are the largest (CI caught a 2,000-member formula overflowing there). Aborts (out of memory, stack) can't be
   caught: bound every allocation and recursion a script or reply controls.
 - **cargo-deny** (`deny.toml`, CI job `deny`): crates.io only, an allow-list
-  of licences, yanked crates fail. Known and accepted: rustix's xattr and
-  tokio's `AsyncFd` "unsound" notices (no fix yet; neither is called). Ignored (both `deny.toml` and
+  of licences, yanked crates fail. Ignored (both `deny.toml` and
   `.cargo/audit.toml`, 30 Nov 2026): RUSTSEC-2026-0620, curve25519-dalek 4's
   AVX-512 backend (via spake2), compiled only on nightly; we build on stable.
   Drop it when spake2 moves to curve25519-dalek 5.1+.
