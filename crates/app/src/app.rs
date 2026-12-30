@@ -3184,7 +3184,7 @@ impl App {
             group: None,
         });
         self.chart.drawings_changed += 1;
-        self.chart_ui.draw.selected = Some(id);
+        self.chart_ui.draw.select(Some(id));
     }
 
     /// A compared symbol's options: where it goes, hide, remove.

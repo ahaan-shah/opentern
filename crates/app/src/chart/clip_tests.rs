@@ -630,3 +630,22 @@ fn the_object_trees_rows_have_the_same_menu() {
     assert_eq!(d.app.chart.drawings.len(), 1);
     assert_eq!(d.app.panics, 0);
 }
+
+/// The "+" menu's line is the only one selected: Delete right after used to
+/// take the drawings picked before it too.
+#[test]
+fn a_line_from_the_plus_menu_is_selected_alone() {
+    let mut d = Driver::new("clip-plus");
+    // The chart has the keys, not the watchlist.
+    d.click(d.at(0.5, 0.8));
+    let ids = [
+        put(&mut d, Tool::HorizontalLine, &[(0.5, 0.3)]),
+        put(&mut d, Tool::HorizontalLine, &[(0.5, 0.4)]),
+    ];
+    select(&mut d, &ids);
+    let price = geo(&d).anchor(d.at(0.5, 0.6)).p;
+    d.app.add_horizontal_line(price);
+    d.key(Key::Delete, Modifiers::NONE);
+    let left: Vec<u64> = d.app.chart.drawings.iter().map(|x| x.id).collect();
+    assert_eq!(left, ids);
+}
