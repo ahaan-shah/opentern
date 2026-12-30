@@ -120,8 +120,16 @@ pub(crate) fn last_bar_forming(symbol: &Symbol, tf: Timeframe, bars: &[Bar], ext
     bars.last().is_some_and(|b| forming_at(symbol, tf, b.time, ext, now))
 }
 
+/// Late prices go on changing a bar as long after its end as they're late:
+/// a future's newest bar on 5 minutes, always over on the clock, was closed
+/// to scripts with half its trades still to come.
 pub(crate) fn forming_at(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64) -> bool {
-    now < bar_end(symbol, tf, t, ext)
+    forming_late(symbol, tf, t, ext, now, late(symbol))
+}
+
+/// [`forming_at`], for prices that come `late` (ms).
+fn forming_late(symbol: &Symbol, tf: Timeframe, t: i64, ext: bool, now: i64, late: i64) -> bool {
+    now < bar_end(symbol, tf, t, ext) + late
 }
 
 /// When `symbol`'s `tf` bar stamped `t` stops changing for good
@@ -1631,6 +1639,25 @@ mod tests {
             countdown_late(&es, five, old - old % 300_000, false, now, 600_000),
             None
         );
+    }
+
+    /// A bar whose late prices are still coming isn't closed to scripts.
+    #[test]
+    fn a_late_bar_is_forming_until_its_prices_are_in() {
+        let five = Timeframe::parse("5m").unwrap();
+        let forming = |id: &str, bar: &str, now: &str, late: i64| {
+            forming_late(&Symbol::bare(id), five, at(bar), false, at(now), late * 60_000)
+        };
+        let bar = "2026-12-29T00:45:00Z";
+        assert!(forming("COMEX:GC1!", bar, "2026-12-29T00:56:00Z", 10));
+        assert!(!forming("COMEX:GC1!", bar, "2026-12-29T01:00:01Z", 10));
+        // Ones that aren't late close on time.
+        assert!(!forming(
+            "NASDAQ:AAPL",
+            "2026-12-29T15:45:00Z",
+            "2026-12-29T15:50:01Z",
+            0
+        ));
     }
 
     /// "Once per bar close" has Friday's close on Friday (issue #171).

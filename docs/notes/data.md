@@ -789,7 +789,8 @@ requests, no account here to try):
   `quote_from` counts the change the same way. "Sundays" saved before are dropped once
   (`Cache::drop_weekend_days`).
 - **Late prices** (`hub::delayed_minutes`): the newest bar is one that's over on the clock.
-  `strategy::countdown_at` then counts down the interval now trading, and a stream's first poll starts that much
+  `strategy::countdown_at` then counts down the interval now trading, `forming_at` keeps
+  the bar open until its last prices are in, and a stream's first poll starts that much
   earlier (`yahoo::stream_from`). `every_interval_agrees_on_whether_it_trades` sweeps
   the intervals over each kind of market; add a new kind there.
 - **`overview::sparks` caches each reply for 15 s**, so the overview's
