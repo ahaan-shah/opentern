@@ -19,6 +19,7 @@
 - **A right-click menu for drawings** (issue #182), on the chart and in the Object tree: cut, copy, paste, duplicate, visibility, order, group, lock, an alert on a line, and delete. Inside a filled shape, **Chart menu** at the bottom opens the chart's own.
 - **The extended hours by name** (issue #175): Pre-market, After hours or Overnight beside the icon in the chart's top line, where there's room. **Session name** in Chart settings → Status line turns it off.
 - **Your own colours for pre-market, after hours and overnight** (issue #175), in Chart settings → Canvas: the icon, the name, the price's label and line, and the stripes behind the candles.
+- **NSE's and BSE's holidays for 2027**, in the Calendar and wherever trading hours count.
 - **The agent sees your charts wherever they are:** behind another tab, collapsed, or not on the desk at all. Its pictures are of the chart, and nothing on your desk moves for them.
 - **The agent can pop a chart out over a desk that has none**, for a script or when you ask, work on it like any other, and put it away again. The desk stays as it was.
 - **The agent can tidy the Editor's tabs:** it sees which files are open, switches between them and closes the ones it no longer needs. A file with unsaved changes stays open until you've said what to do with it.

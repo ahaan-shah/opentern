@@ -472,6 +472,18 @@ const NSE_HOLIDAYS: &[(i16, i8, i8, &str)] = &[
     (2026, 11, 10, "Diwali Balipratipada"),
     (2026, 11, 24, "Prakash Gurpurb Sri Guru Nanak Dev"),
     (2026, 12, 25, "Christmas"),
+    // 2027, from NSE's circular of 22 December 2026 (NSE/CMTR/78111).
+    // Diwali has Muhurat trading: its times come in a later one.
+    (2027, 1, 26, "Republic Day"),
+    (2027, 3, 10, "Id-Ul-Fitr"),
+    (2027, 3, 22, "Holi"),
+    (2027, 3, 26, "Good Friday"),
+    (2027, 4, 14, "Dr. Baba Saheb Ambedkar Jayanti"),
+    (2027, 4, 15, "Shri Ram Navami"),
+    (2027, 4, 19, "Shri Mahavir Jayanti"),
+    (2027, 5, 17, "Bakri Id"),
+    (2027, 6, 16, "Muharram"),
+    (2027, 10, 29, "Diwali Laxmi Pujan"),
 ];
 
 /// Hours and minutes, local time.
@@ -1442,6 +1454,17 @@ mod tests {
             Special::Session(MUHURAT.into(), hm((14, 20)), hm((15, 30)))
         )));
         assert!(special(Market::Us, date(2026, 11, 8)).is_none());
+    }
+
+    #[test]
+    fn indias_holidays_are_on_weekdays() {
+        for &(y, m, d, name) in NSE_HOLIDAYS {
+            let on = date(y, m, d).weekday();
+            assert!(!matches!(on, Weekday::Saturday | Weekday::Sunday), "{name} {y}-{m}-{d}");
+        }
+        assert_eq!(holiday(Market::India, date(2027, 1, 26)), Some("Republic Day"));
+        assert_eq!(holiday(Market::India, date(2027, 4, 15)), Some("Shri Ram Navami"));
+        assert_eq!(holiday(Market::India, date(2027, 4, 16)), None);
     }
 
     /// New York time on a date as UTC ms.

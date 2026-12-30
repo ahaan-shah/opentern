@@ -298,8 +298,9 @@ a pair with fewer.
   providers (☰ menu) saves keys there and non-secret options (`alpaca_sip`,
   `oanda_account`, `oanda_live`, `ibkr_url`) in settings; keys load on a background
   thread at start.
-- `opentern_core::calendar`: NYSE holidays and early closes by rule, NSE 2025 holidays
-  as announced (**add 2026's when the NSE publishes them**), forex Sun 17:00–Fri 17:00 NY
+- `opentern_core::calendar`: NYSE holidays and early closes by rule, NSE holidays
+  as announced, up to 2027 (**add 2028's when the NSE publishes them**, late in December
+  2027; 2027's Muhurat times once announced), forex Sun 17:00–Fri 17:00 NY
   (Christmas and New Year's Day aren't kept: brokers differ),
   futures by contract, crypto always open. **When a bar ends** has one answer,
   `bartime::bar_closes` (the last its market trades inside it: hours, breaks, holidays,
