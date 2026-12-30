@@ -14,6 +14,8 @@
 - **Auto and Log for each indicator pane** (issue #170): right-click the pane's price scale.
 - **Shortcuts for the intervals a drawing shows on** (issue #180): only this one, this one and below, this one and above, or all, for the drawings you've selected. Pick the keys in Settings → Keyboard shortcuts. Thanks to JakeHPark for this and the next one.
 - **Default visibility for new drawings** (issue #180), in Settings → Drawings: all intervals, or only the one you draw on, and those below or above it.
+- **The extended hours by name** (issue #175): Pre-market, After hours or Overnight beside the icon in the chart's top line, where there's room. **Session name** in Chart settings → Status line turns it off.
+- **Your own colours for pre-market, after hours and overnight** (issue #175), in Chart settings → Canvas: the icon, the name, the price's label and line, and the stripes behind the candles.
 - **The agent sees your charts wherever they are:** behind another tab, collapsed, or not on the desk at all. Its pictures are of the chart, and nothing on your desk moves for them.
 - **The agent can pop a chart out over a desk that has none**, for a script or when you ask, work on it like any other, and put it away again. The desk stays as it was.
 - **The agent can tidy the Editor's tabs:** it sees which files are open, switches between them and closes the ones it no longer needs. A file with unsaved changes stays open until you've said what to do with it.

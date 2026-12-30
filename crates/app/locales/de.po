@@ -7118,6 +7118,9 @@ msgstr "Sitzung"
 msgid "Session Volume Profile"
 msgstr "Sitzungs-Volumenprofil"
 
+msgid "Session name"
+msgstr "Name der Sitzung"
+
 msgid "Sessions"
 msgstr "Sitzungen"
 

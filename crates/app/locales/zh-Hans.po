@@ -7118,6 +7118,9 @@ msgstr "时段"
 msgid "Session Volume Profile"
 msgstr "时段成交量分布"
 
+msgid "Session name"
+msgstr "时段名称"
+
 msgid "Sessions"
 msgstr "交易时段"
 

@@ -7118,6 +7118,9 @@ msgstr "सत्र"
 msgid "Session Volume Profile"
 msgstr "सत्र वॉल्यूम प्रोफ़ाइल"
 
+msgid "Session name"
+msgstr "सत्र का नाम"
+
 msgid "Sessions"
 msgstr "सत्र"
 

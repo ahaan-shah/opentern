@@ -1978,7 +1978,7 @@ fn show_as(
             }
             // The extended-hours price, unless those bars show.
             if let Some(e) = chart.extended_beside() {
-                let col = crate::chart::extended_color(t, e.session);
+                let col = chart.style.session_color(t, e.session);
                 let yy = g.y.y(e.price);
                 if chart.style.ext_price_line && yy >= g.rect.top() && yy <= g.rect.bottom() {
                     styled_hline(
@@ -1995,7 +1995,7 @@ fn show_as(
                         Some(base) if base > 0.0 => format::signed_pct((e.price / base - 1.0) * 100.0),
                         _ => format::price(e.price, prec),
                     };
-                    tags.push((yy, text, col, None, None));
+                    tags.push((yy, text, col.to_opaque(), None, None));
                 }
             }
         }
@@ -4296,9 +4296,6 @@ fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
     if !chart.shows_ext() || chart.bars.is_empty() {
         return;
     }
-    const PRE: Color32 = Color32::from_rgba_premultiplied(0x14, 0x0C, 0x00, 0x14);
-    const POST: Color32 = Color32::from_rgba_premultiplied(0x03, 0x08, 0x14, 0x14);
-    const NIGHT: Color32 = Color32::from_rgba_premultiplied(0x0C, 0x08, 0x14, 0x14);
     use opentern_core::calendar::{Extended, us_hours};
     let half = x.bar_w / 2.0;
     // The stretch the last bar was in, and when it ends.
@@ -4320,11 +4317,7 @@ fn draw_ext_hours(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
         if bar.time >= hours.1 {
             hours = us_hours(bar.time).unwrap_or((None, bar.time));
         }
-        let c = hours.0.map(|e| match e {
-            Extended::Pre => PRE,
-            Extended::Post => POST,
-            Extended::Night => NIGHT,
-        });
+        let c = hours.0.map(|e| chart.style.session_stripe(e));
         match (c, run) {
             (Some(c), Some((a, _, rc))) if rc == c => run = Some((a, i, c)),
             (Some(c), r) => {
@@ -4922,6 +4915,8 @@ fn legend(
                 actions.push(Action::IntervalMenu(tf_rect));
             }
             let mut xx = r.right() + 10.0;
+            // The extended hours' name, where it would go, and its tooltip.
+            let mut session_name = None;
             // Market open or closed (not for crypto, which never closes,
             // nor a rate published once a day).
             let market = opentern_core::calendar::Market::of(&chart.symbol);
@@ -4944,16 +4939,22 @@ fn legend(
                 let c = pos2(xx + 3.0, pos.y + 9.0);
                 // Extended hours: TradingView's sun, moon, or moon and
                 // stars, with the price in the tooltip.
+                let mut name_at = None;
                 let (tip, w) = match chart.extended_session() {
                     Some(session) => {
+                        let col = st.session_color(t, session);
                         painter.text(
                             c + vec2(3.0, 0.0),
                             Align2::CENTER_CENTER,
                             crate::chart::extended_icon(session),
                             theme::regular(13.0),
-                            crate::chart::extended_color(t, session),
+                            col,
                         );
                         let name = tr(session.label());
+                        if st.show_session {
+                            let g = painter.layout_no_wrap(name.to_string(), font.clone(), col);
+                            name_at = Some((g, xx + 17.0));
+                        }
                         let tip = match chart.extended_now() {
                             Some(e) => {
                                 let ch = e.price - e.base;
@@ -4975,8 +4976,10 @@ fn legend(
                     }
                 };
                 let hit = Rect::from_center_size(c + vec2((w - 14.0) / 2.0, 0.0), vec2(w, 14.0));
-                ui.interact(hit, ui.id().with("market-state"), Sense::hover()).tip(tip);
+                ui.interact(hit, ui.id().with("market-state"), Sense::hover())
+                    .tip(tip.clone());
                 xx += w + 2.0;
+                session_name = name_at.map(|(g, x)| (g, x, xx, tip));
             }
             // Free prices that run behind the exchange (CME's rule; B3 on Yahoo).
             if let Some(min) = opentern_data::hub::delayed_minutes(&chart.symbol) {
@@ -5087,7 +5090,33 @@ fn legend(
                 .iter()
                 .map(|g| g.iter().map(LegendCell::width).collect())
                 .collect();
-            let places = title_block(&widths, first_value, xx, pos.x + inset, g.rect.right() - 6.0);
+            let edge = g.rect.right() - 6.0;
+            let mut places = title_block(&widths, first_value, xx, pos.x + inset, edge);
+            // The extended hours' name, only in room nothing else needs: with
+            // it, every value stays on its row. Once gone it's back when
+            // there's a little more, so it doesn't blink as the values under
+            // the pointer change width.
+            if let Some((name, x, from, tip)) = session_name
+                && from == xx
+            {
+                let shown = Id::new(("session-name", chart.id));
+                let was = ui.data(|d| d.get_temp(shown)).unwrap_or(true);
+                let spare = if was { 0.0 } else { 24.0 };
+                let end = x + name.size().x;
+                let beside = |spare: f32| title_block(&widths, first_value, end + 10.0 + spare, pos.x + inset, edge);
+                let rows = |p: &[Vec<(usize, f32)>]| p.iter().flatten().map(|c| c.0).collect::<Vec<_>>();
+                let fits = end + spare <= edge && rows(&beside(spare)) == rows(&places);
+                if fits != was {
+                    ui.data_mut(|d| d.insert_temp(shown, fits));
+                }
+                if fits {
+                    let r = Rect::from_min_size(pos2(x, pos.y + 1.0), name.size());
+                    ui.interact(r, ui.id().with("session-name"), Sense::hover()).tip(tip);
+                    painter.galley(r.min, name, Color32::PLACEHOLDER);
+                    places = beside(0.0);
+                    xx = end + 10.0;
+                }
+            }
             let row_y = |row: usize| {
                 if row == 0 {
                     pos.y

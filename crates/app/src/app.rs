@@ -680,7 +680,6 @@ impl App {
         app.restore_desk_windows();
         app.alerts_fired_away();
         app.import_outcome();
-        app.still();
         if let Ok(v) = std::env::var("OPENTERN_STILL") {
             // `light`, or `theme:<name>` (e.g. theme:Tokyo Night) for screenshots.
             let name = v.split(',').find_map(|p| match p {
@@ -691,6 +690,7 @@ impl App {
                 app.theme = crate::theme::ThemeState::new(ctx, name);
             }
         }
+        app.still();
         app
     }
 
@@ -929,6 +929,8 @@ impl App {
                 self.still_select = Some(id.to_string());
             } else if matches!(part, "scale-menu" | "scale-menu:pane") {
                 self.still_scale_menu = Some(part.ends_with(":pane"));
+            } else if let Some(spec) = part.strip_prefix("ext-hours:") {
+                self.still_ext_hours(spec);
             } else if part == "paper-waits" {
                 self.open_symbol(Symbol::bare("NASDAQ:AAPL"));
                 self.paper.clock = Some(1_797_699_600_000);
@@ -1355,6 +1357,10 @@ impl App {
                 Some(Modal::WhatsNew(Box::new(c)))
             }
             "chart-settings" => Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self))),
+            w if w.starts_with("chart-settings:") => {
+                let d = crate::dialogs::ChartSettings::new(self);
+                Some(Modal::ChartSettings(d.on_tab(&w["chart-settings:".len()..])))
+            }
             "providers" => {
                 self.open_settings(crate::settings::Cat::Providers);
                 return;
@@ -2812,6 +2818,40 @@ impl App {
             }
         }
         self.still_feature = Some("complete:focus".into());
+    }
+
+    /// `OPENTERN_STILL=ext-hours:<pre|after|night>`: every chart on a US stock
+    /// in those hours, whatever the time. `:off` without their name, `:colors`
+    /// with colours picked, `:ext` with their bars.
+    fn still_ext_hours(&mut self, spec: &str) {
+        use opentern_core::calendar::Extended;
+        use opentern_series::Rgba;
+        let has = |p: &str| spec.split(':').any(|x| x == p);
+        let session = if has("pre") {
+            Extended::Pre
+        } else if has("after") {
+            Extended::Post
+        } else {
+            Extended::Night
+        };
+        let ids = ["NASDAQ:AAPL", "NASDAQ:NVDA", "AMEX:SPY", "NASDAQ:QQQ"];
+        let mut k = 0;
+        let theme = self.theme.current;
+        self.each_chart(|a| {
+            a.open_symbol(Symbol::bare(ids[k % ids.len()]));
+            k += 1;
+            a.chart.still_session = Some(session);
+            let mut s = a.chart.style.clone();
+            s.follow_theme(&theme);
+            s.show_session = !has("off");
+            if has("colors") {
+                s.pre_market_color = Some(Rgba::hex(0x26C6DA));
+                s.after_hours_color = Some(Rgba::hex(0xE91E63));
+                s.overnight_color = Some(Rgba::hex(0x7CB342));
+            }
+            a.set_chart_style(s);
+            a.set_ext(has("ext"));
+        });
     }
 
     fn still_samples(&mut self) {

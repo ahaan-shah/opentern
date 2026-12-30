@@ -649,7 +649,7 @@ descriptions) sent with every request, about 9k tokens.
   the scripts folder only when the chat started in another one.
 - **`settings`** (`prefs.rs`): get, and set for the chart (`prefs::CHART`: the
   ChartStyle fields Chart settings shows, minus colours, which stay
-  `appearance`; `scope` like appearance's), extended hours, and the app's
+  `appearance` (but the three of the extended hours are here); `scope` like appearance's), extended hours, and the app's
   symbol logos, large numbers per market, alert sound and "when closed".
   **Left out on purpose** (the maintainer): About and updates, shortcuts, data
   providers, agents, the folders, the Editor's settings, language, agent

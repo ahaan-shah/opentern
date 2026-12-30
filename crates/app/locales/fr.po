@@ -7118,6 +7118,9 @@ msgstr "Séance"
 msgid "Session Volume Profile"
 msgstr "Profil de volume par séance"
 
+msgid "Session name"
+msgstr "Nom de la séance"
+
 msgid "Sessions"
 msgstr "Sessions"
 

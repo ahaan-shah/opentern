@@ -66,6 +66,7 @@ pub fn fed_target(end: i64) -> Option<(f64, f64)> {
 }
 
 /// Pre-market amber, after-hours blue, overnight purple (as TradingView's).
+/// A chart's own are `ChartStyle::session_color`.
 pub fn extended_color(t: &crate::theme::Theme, e: opentern_core::calendar::Extended) -> egui::Color32 {
     use opentern_core::calendar::Extended;
     match e {
@@ -474,6 +475,9 @@ pub struct Chart {
     /// The symbol's pre-market or after-hours price (US stocks and funds),
     /// shown beside the regular one; it never moves the bars.
     pub extended: Option<opentern_data::yahoo::Ext>,
+    /// `OPENTERN_STILL=ext-hours:<pre|after|night>` and tests: these hours,
+    /// whatever the time.
+    pub still_session: Option<opentern_core::calendar::Extended>,
     /// A perpetual's funding rate (fraction per period) and next payment
     /// (ms), for the legend; asked once a minute (`App::poll_funding`).
     pub funding: Option<(String, f64, i64)>,
@@ -844,6 +848,7 @@ impl Chart {
             prints: None,
             print_note: None,
             extended: None,
+            still_session: None,
             funding: None,
             funding_asked: None,
             adj: false,
@@ -2782,6 +2787,16 @@ impl Chart {
     /// The extended-hours price while those hours are on (an old one from
     /// earlier hours is dropped).
     pub fn extended_now(&self) -> Option<opentern_data::yahoo::Ext> {
+        if let Some(session) = self.still_session {
+            let us = opentern_core::calendar::has_extended_hours(&self.symbol);
+            let base = self.bars.last()?.close;
+            return (us && !self.replaying()).then_some(opentern_data::yahoo::Ext {
+                session,
+                price: base * 1.004,
+                base,
+                at: jiff::Timestamp::now().as_millisecond(),
+            });
+        }
         let e = self.extended?;
         (e.fresh(jiff::Timestamp::now().as_millisecond()) && !self.replaying()).then_some(e)
     }
@@ -2792,7 +2807,11 @@ impl Chart {
     pub fn extended_beside(&self) -> Option<opentern_data::yahoo::Ext> {
         let e = self.extended_now()?;
         let now = jiff::Timestamp::now().as_millisecond();
-        let shown = self.shows_ext() && !leaves_out(&e, self.raw_time(), self.tf, now);
+        let left_out = match self.still_session {
+            Some(s) => s.is_night(),
+            None => leaves_out(&e, self.raw_time(), self.tf, now),
+        };
+        let shown = self.shows_ext() && !left_out;
         (!shown).then_some(e)
     }
 
@@ -2805,7 +2824,10 @@ impl Chart {
             (!self.replaying() && calendar::has_extended_hours(&self.symbol) && calendar::us_night(now))
                 .then_some(calendar::Extended::Night)
         };
-        self.extended_now().map(|e| e.session).or_else(night)
+        match self.still_session {
+            Some(_) => self.extended_now().map(|e| e.session),
+            None => self.extended_now().map(|e| e.session).or_else(night),
+        }
     }
 
     /// Turns dividend adjustment on or off.
@@ -3065,6 +3087,8 @@ mod move_tests;
 mod pick_tests;
 #[cfg(test)]
 mod scale_tests;
+#[cfg(test)]
+mod session_tests;
 #[cfg(test)]
 mod shows_tests;
 #[cfg(test)]

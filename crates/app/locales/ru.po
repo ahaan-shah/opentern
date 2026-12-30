@@ -7118,6 +7118,9 @@ msgstr "Сессия"
 msgid "Session Volume Profile"
 msgstr "Профиль объёма сессии"
 
+msgid "Session name"
+msgstr "Название сессии"
+
 msgid "Sessions"
 msgstr "Сессии"
 

@@ -7118,6 +7118,9 @@ msgstr "セッション"
 msgid "Session Volume Profile"
 msgstr "セッション出来高プロファイル"
 
+msgid "Session name"
+msgstr "セッション名"
+
 msgid "Sessions"
 msgstr "セッション"
 
