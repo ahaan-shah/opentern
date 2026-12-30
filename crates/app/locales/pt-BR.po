@@ -8066,6 +8066,22 @@ msgstr "O comando de instalação tenta de novo quando a conexão cai e baixa em
 msgid "The interval you draw on."
 msgstr "O intervalo em que você desenha."
 
+#, message
+msgid "The key is still in your keychain."
+msgstr "A chave ainda está no seu chaveiro."
+
+#, message
+msgid "The keychain didn't answer."
+msgstr "O chaveiro não respondeu."
+
+#, message
+msgid "The keychain returned an error."
+msgstr "O chaveiro retornou um erro."
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr "O chaveiro não foi desbloqueado."
+
 msgid "The last {0} bars"
 msgstr "As últimas {0} barras"
 
@@ -8144,6 +8160,10 @@ msgstr "Não há livro de ofertas gratuito para este mercado. As corretoras de c
 
 msgid "There's no image or file on the clipboard."
 msgstr "Não há imagem nem arquivo na área de transferência."
+
+#, message
+msgid "There's no keychain to use."
+msgstr "Não há nenhum chaveiro disponível."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Eles podem criar e mudar mesas para você, ou terminar uma tarefa em segundo plano enquanto você continua."

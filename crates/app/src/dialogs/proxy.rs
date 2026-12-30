@@ -4,10 +4,10 @@
 
 use crate::app::App;
 use crate::i18n::{msg, nt, tr, trf, trm};
+use crate::keychain::Saving;
 use crate::theme::Theme;
 use crate::tip::Tip;
 use egui::Ui;
-use opentern_core::secrets;
 use opentern_data::creds::keys;
 
 /// The proxy's address, without its password (`opentern_core::net`).
@@ -17,26 +17,58 @@ pub struct ProxyForm {
     /// The proxy typed (its password shows only as saved).
     proxy: String,
     password: bool,
+    /// `keychain.news` when that was last looked at.
+    news: u64,
     /// The address as saved (only that one is checked for answering).
     saved_proxy: String,
     error: String,
     /// Just saved (shows "Saved." until it's changed again).
     saved: bool,
+    saving: Option<Saving>,
 }
 
 impl ProxyForm {
-    pub fn new(app: &App) -> ProxyForm {
+    pub fn new(app: &mut App) -> ProxyForm {
         let address = app.store.value(PROXY).unwrap_or_default();
+        if address.contains('@') {
+            app.look_for_keys(&[keys::PROXY_PASSWORD]);
+        }
         ProxyForm {
-            password: address.contains('@') && secrets::get(keys::PROXY_PASSWORD).is_some(),
+            password: address.contains('@') && app.key_saved(keys::PROXY_PASSWORD) == Some(true),
+            news: app.keychain.news,
             proxy: address.clone(),
             saved_proxy: address,
             error: String::new(),
             saved: false,
+            saving: None,
+        }
+    }
+
+    /// Takes in what the keychain has said since.
+    fn catch_up(&mut self, app: &App) {
+        if self.news != app.keychain.news {
+            self.news = app.keychain.news;
+            self.password = self.saved_proxy.contains('@') && app.key_saved(keys::PROXY_PASSWORD) == Some(true);
+        }
+        match Saving::finished(&mut self.saving) {
+            Some(Ok(())) => {
+                let address = app.store.value(PROXY).unwrap_or_default();
+                self.password = address.contains('@') && app.key_saved(keys::PROXY_PASSWORD) == Some(true);
+                self.proxy = address.clone();
+                self.saved_proxy = address;
+                self.saved = true;
+                self.error.clear();
+            }
+            Some(Err(e)) => {
+                self.saved = false;
+                self.error = e;
+            }
+            None => {}
         }
     }
 
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
+        self.catch_up(app);
         let tip = tr(
             "For networks that block the data sources. Every connection goes through it; one that doesn't \
              answer stops loading rather than connecting directly. Leave it empty to use your computer's \
@@ -48,6 +80,7 @@ impl ProxyForm {
             "socks5://127.0.0.1:7890"
         };
         ui.horizontal(|ui| {
+            Saving::hold(&self.saving, ui);
             let field = ui
                 .add(
                     crate::widgets::field(&mut self.proxy)
@@ -60,16 +93,11 @@ impl ProxyForm {
             }
             let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if crate::widgets::secondary(ui, tr("Save")).clicked() || enter {
-                match self.save(app) {
-                    Ok(()) => {
-                        self.saved = true;
-                        self.error.clear();
-                    }
-                    Err(e) => {
-                        self.saved = false;
-                        self.error = e;
-                    }
+                if let Err(e) = self.save(app) {
+                    self.saved = false;
+                    self.error = e;
                 }
+                self.catch_up(app);
             }
         });
         // What connections go through now.
@@ -105,8 +133,8 @@ impl ProxyForm {
         }
     }
 
+    /// Starts saving; `catch_up` sees to what comes of it.
     fn save(&mut self, app: &mut App) -> Result<(), String> {
-        let put = |k: &str, v: &str| secrets::set(k, v.trim()).map_err(|e| msg!("Couldn't save to your keychain: {e}"));
         let proxy = self.proxy.trim().to_string();
         if !proxy.is_empty() && opentern_core::net::parse(&proxy).is_none() {
             return Err(nt!("Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890").into());
@@ -115,30 +143,82 @@ impl ProxyForm {
         // the address is typed again without it).
         let (address, password) = opentern_core::net::split_password(&proxy);
         let address = if proxy.is_empty() { String::new() } else { address };
-        let password = match password {
-            Some(p) => {
-                put(keys::PROXY_PASSWORD, &p)?;
-                Some(p)
-            }
-            None if address.contains('@') => secrets::get(keys::PROXY_PASSWORD),
-            None => {
-                put(keys::PROXY_PASSWORD, "")?;
-                None
-            }
+        let keep = password.is_none() && address.contains('@');
+        let keys = match &password {
+            Some(p) => vec![(keys::PROXY_PASSWORD, p.trim().to_string())],
+            // Only one with a name had a password to remove: without that,
+            // no keychain is needed.
+            None if !keep && self.saved_proxy.contains('@') => vec![(keys::PROXY_PASSWORD, String::new())],
+            None => Vec::new(),
         };
-        app.store
-            .set_value(PROXY, &address)
-            .map_err(|e| msg!("Couldn't save: {e}"))?;
-        let full = match &password {
-            Some(p) => opentern_core::net::join_password(&address, p),
-            None => address.clone(),
-        };
-        opentern_core::net::set_typed(Some(&full));
-        self.proxy = address.clone();
-        self.password = password.is_some();
-        self.saved_proxy = address;
-        // Reconnect the chart through the new route at once.
-        app.open_chart_data();
+        self.saving = Some(app.save_keys(
+            keys,
+            |e| msg!("Couldn't save to your keychain: {e}"),
+            move |app| {
+                app.store
+                    .set_value(PROXY, &address)
+                    .map_err(|e| msg!("Couldn't save: {e}"))?;
+                app.keychain.proxies += 1;
+                let full = match &password {
+                    Some(p) => opentern_core::net::join_password(&address, p),
+                    None => address,
+                };
+                opentern_core::net::set_typed(Some(&full));
+                if keep {
+                    app.send_credentials(true);
+                } else {
+                    // Reconnect the charts through the new route at once.
+                    app.each_desk(App::open_chart_data);
+                }
+                Ok(())
+            },
+        ));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::drive::Driver;
+    use crate::keychain::tests::stand_in;
+
+    fn save(d: &mut Driver, form: &mut ProxyForm, proxy: &str) {
+        form.proxy = proxy.into();
+        form.save(&mut d.app).unwrap();
+        for _ in 0..500 {
+            form.catch_up(&d.app);
+            if form.saving.is_none() {
+                return;
+            }
+            d.frame(vec![]);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("still saving");
+    }
+
+    /// Only a proxy with a password needs the keychain; its password goes
+    /// there and nowhere else, and leaves with it.
+    #[test]
+    fn a_proxys_password_is_in_the_keychain_only() {
+        let mut d = Driver::new("proxy-password");
+        let k = stand_in(&mut d);
+        let mut form = ProxyForm::new(&mut d.app);
+        *k.refuses.lock().unwrap() = Some("There's no keychain to use.");
+        save(&mut d, &mut form, "http://127.0.0.1:9");
+        assert!(form.saved, "{}", form.error);
+        save(&mut d, &mut form, "http://me:made-up@127.0.0.1:9");
+        assert!(!form.saved && !form.error.is_empty() && !form.error.contains("made-up"));
+        assert_eq!(d.app.store.value(PROXY).as_deref(), Some("http://127.0.0.1:9"));
+        *k.refuses.lock().unwrap() = None;
+        save(&mut d, &mut form, "http://me:made-up@127.0.0.1:9");
+        assert!(form.saved && form.password && form.error.is_empty());
+        assert_eq!(form.proxy, "http://me@127.0.0.1:9");
+        assert_eq!(d.app.store.value(PROXY).as_deref(), Some("http://me@127.0.0.1:9"));
+        assert_eq!(k.saved(keys::PROXY_PASSWORD).as_deref(), Some("made-up"));
+        save(&mut d, &mut form, "");
+        assert!(form.saved && !form.password);
+        assert_eq!(k.saved(keys::PROXY_PASSWORD), None);
+        opentern_core::net::set_typed(None);
     }
 }

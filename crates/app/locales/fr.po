@@ -8066,6 +8066,22 @@ msgstr "La commande d'installation réessaie quand la connexion se coupe et tél
 msgid "The interval you draw on."
 msgstr "L'intervalle sur lequel vous dessinez."
 
+#, message
+msgid "The key is still in your keychain."
+msgstr "La clé est toujours dans votre trousseau."
+
+#, message
+msgid "The keychain didn't answer."
+msgstr "Le trousseau n'a pas répondu."
+
+#, message
+msgid "The keychain returned an error."
+msgstr "Le trousseau a renvoyé une erreur."
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr "Le trousseau n'a pas été déverrouillé."
+
 msgid "The last {0} bars"
 msgstr "Les {0} dernières barres"
 
@@ -8144,6 +8160,10 @@ msgstr "Il n’y a pas de carnet d’ordres gratuit pour ce marché. Les platefo
 
 msgid "There's no image or file on the clipboard."
 msgstr "Aucune image ni fichier dans le presse-papiers."
+
+#, message
+msgid "There's no keychain to use."
+msgstr "Aucun trousseau n'est disponible."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Ils peuvent créer et modifier des bureaux pour vous, ou finir une tâche en arrière-plan pendant que vous continuez."

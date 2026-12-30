@@ -281,6 +281,8 @@ pub struct App {
     pub(crate) python_notice: Option<crate::pywatch::PyWatch>,
     /// Nearby devices: the receiving side and its popup (`nearby.rs`).
     pub(crate) nearby: crate::nearby::Nearby,
+    /// Work on the keychain, and which keys are in it (`keychain.rs`).
+    pub(crate) keychain: crate::keychain::Keychain,
     /// Which proxy isn't answering, as last shown (`proxywatch`).
     pub(crate) proxy_down: Option<crate::proxywatch::Down>,
     /// Per-tool default drawing styles ("Save as default" on the drawing bar).
@@ -569,6 +571,7 @@ impl App {
             folders,
             python_notice: None,
             nearby: Default::default(),
+            keychain: Default::default(),
             proxy_down: None,
             egui_ctx: ctx.clone(),
             draw_styles: HashMap::new(),
@@ -610,7 +613,7 @@ impl App {
                 app.draw_styles.insert(*tool, style);
             }
         }
-        app.send_credentials();
+        app.send_credentials(false);
         // The row of workspaces, each with its layout; from before, the
         // last layout's workspaces become layouts of their own.
         let rows = match app
@@ -4300,6 +4303,7 @@ impl App {
         // Before anything can return: an unsaved file must not be lost.
         self.hold_for_unsaved(ctx);
         self.autosave_files(ctx);
+        self.poll_keychain();
         self.poll_data();
         self.poll_debugger(ctx.cumulative_pass_nr());
         let now = ctx.input(|i| i.time);
@@ -4336,6 +4340,7 @@ impl App {
     /// Everything unsaved, in every window, on the way out.
     pub(crate) fn save_all_desks(&mut self) {
         self.back_from_asking();
+        self.finish_keychain(std::time::Duration::from_secs(3));
         self.save_drawing_styles(true);
         self.each_desk(|a| {
             a.autosave(true);

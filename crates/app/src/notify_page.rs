@@ -9,6 +9,7 @@ use crate::app::App;
 use crate::dialogs::{form_row, section};
 use crate::i18n::{msg, nt, tr, trm};
 use crate::icons::ph;
+use crate::keychain::Saving;
 use crate::sound::{self, Repeat, Spec, Tone};
 use crate::theme::{self, Theme};
 use crate::tip::Tip;
@@ -26,42 +27,112 @@ pub struct NotifyPage {
     email: [String; 4],
     email_password: String,
     has_password: bool,
+    /// `keychain.news` when those two were last looked at.
+    news: u64,
     telegram_status: Arc<Mutex<String>>,
     email_status: Arc<Mutex<String>>,
+    telegram_saving: Option<Saving>,
+    email_saving: Option<Saving>,
+    /// What each save under way is for.
+    telegram_then: Then,
+    email_then: Then,
+}
+
+/// What follows a save.
+#[derive(Clone, Copy, Default)]
+struct Then {
+    /// A new secret went to the keychain, not Opentern: say so.
+    secret: bool,
+    /// Send a test.
+    test: bool,
 }
 
 impl NotifyPage {
-    pub fn new(app: &App) -> NotifyPage {
+    pub fn new(app: &mut App) -> NotifyPage {
+        app.look_for_keys(&[TELEGRAM_TOKEN, EMAIL_PASSWORD]);
         let get = |k: &str| app.store.value(k).unwrap_or_default();
         NotifyPage {
             token: String::new(),
             chat: get(TELEGRAM_CHAT),
-            has_token: opentern_core::secrets::get(TELEGRAM_TOKEN).is_some(),
+            has_token: app.key_saved(TELEGRAM_TOKEN) == Some(true),
             email: [get(EMAIL_HOST), get(EMAIL_PORT), get(EMAIL_USER), get(EMAIL_TO)],
             email_password: String::new(),
-            has_password: opentern_core::secrets::get(EMAIL_PASSWORD).is_some(),
+            has_password: app.key_saved(EMAIL_PASSWORD) == Some(true),
+            news: app.keychain.news,
             telegram_status: Default::default(),
             email_status: Default::default(),
+            telegram_saving: None,
+            email_saving: None,
+            telegram_then: Then::default(),
+            email_then: Then::default(),
         }
     }
 
-    /// Keeps the bot token in the OS keychain and the chat id in settings.
+    /// Takes in what the keychain has said since.
+    fn catch_up(&mut self, app: &App) {
+        if self.news != app.keychain.news {
+            self.news = app.keychain.news;
+            self.has_token = app.key_saved(TELEGRAM_TOKEN) == Some(true);
+            self.has_password = app.key_saved(EMAIL_PASSWORD) == Some(true);
+        }
+        let done = |then: Then| {
+            if then.secret {
+                nt!("Saved in your keychain.")
+            } else {
+                nt!("Saved.")
+            }
+        };
+        match Saving::finished(&mut self.telegram_saving) {
+            Some(Ok(())) => {
+                self.token.clear();
+                set(&self.telegram_status, done(self.telegram_then));
+                if self.telegram_then.test {
+                    self.test_telegram(app);
+                }
+            }
+            Some(Err(e)) => set(&self.telegram_status, e),
+            None => {}
+        }
+        match Saving::finished(&mut self.email_saving) {
+            Some(Ok(())) => {
+                self.email_password.clear();
+                set(&self.email_status, done(self.email_then));
+                if self.email_then.test {
+                    self.test_email(app);
+                }
+            }
+            Some(Err(e)) => set(&self.email_status, e),
+            None => {}
+        }
+    }
+
+    /// Keeps the bot token in the OS keychain and the chat id in settings
+    /// (`catch_up` sees to what comes of it).
     fn save_telegram(&mut self, app: &mut App) -> Result<(), String> {
-        let token = self.token.trim();
-        if !token.is_empty() {
-            opentern_core::secrets::set(TELEGRAM_TOKEN, token)
-                .map_err(|e| msg!("Couldn't save the token in your keychain: {e}"))?;
-            self.has_token = true;
-            self.token.clear();
-        } else if !self.has_token {
+        let token = self.token.trim().to_string();
+        // Not known to be missing is enough: the keychain can be slow.
+        if token.is_empty() && !self.has_token && app.key_saved(TELEGRAM_TOKEN) == Some(false) {
             return Err(nt!("Paste your Telegram bot token.").into());
         }
-        if self.chat.trim().is_empty() {
+        let chat = self.chat.trim().to_string();
+        if chat.is_empty() {
             return Err(nt!("Enter the Telegram chat id to send alerts to.").into());
         }
-        app.store
-            .set_value(TELEGRAM_CHAT, self.chat.trim())
-            .map_err(|e| msg!("Couldn't save the chat id: {e}"))
+        let keys = if token.is_empty() {
+            vec![]
+        } else {
+            vec![(TELEGRAM_TOKEN, token)]
+        };
+        self.telegram_saving = Some(app.save_keys(
+            keys,
+            |e| msg!("Couldn't save the token in your keychain: {e}"),
+            move |app| {
+                app.store
+                    .set_value(TELEGRAM_CHAT, &chat)
+                    .map_err(|e| msg!("Couldn't save the chat id: {e}"))
+            },
+        ));
+        Ok(())
     }
 
     /// Keeps the SMTP password in the OS keychain, the rest in settings.
@@ -73,26 +144,73 @@ impl NotifyPage {
         if port.parse::<u16>().is_err() {
             return Err(nt!("The port should be a number, usually 587 or 465.").into());
         }
-        let pw = self.email_password.trim();
-        if !pw.is_empty() {
-            opentern_core::secrets::set(EMAIL_PASSWORD, pw)
-                .map_err(|e| msg!("Couldn't save the password in your keychain: {e}"))?;
-            self.has_password = true;
-            self.email_password.clear();
-        } else if !self.has_password {
+        let pw = self.email_password.trim().to_string();
+        if pw.is_empty() && !self.has_password && app.key_saved(EMAIL_PASSWORD) == Some(false) {
             return Err(nt!("Paste the email password (an app password).").into());
         }
-        for (k, v) in [
-            (EMAIL_HOST, host),
-            (EMAIL_PORT, port),
-            (EMAIL_USER, user),
-            (EMAIL_TO, to),
-        ] {
-            app.store
-                .set_value(k, &v)
-                .map_err(|e| msg!("Couldn't save the email settings: {e}"))?;
-        }
+        let keys = if pw.is_empty() {
+            vec![]
+        } else {
+            vec![(EMAIL_PASSWORD, pw)]
+        };
+        self.email_saving = Some(app.save_keys(
+            keys,
+            |e| msg!("Couldn't save the password in your keychain: {e}"),
+            move |app| {
+                for (k, v) in [
+                    (EMAIL_HOST, host),
+                    (EMAIL_PORT, port),
+                    (EMAIL_USER, user),
+                    (EMAIL_TO, to),
+                ] {
+                    app.store
+                        .set_value(k, &v)
+                        .map_err(|e| msg!("Couldn't save the email settings: {e}"))?;
+                }
+                Ok(())
+            },
+        ));
         Ok(())
+    }
+
+    fn test_telegram(&self, app: &App) {
+        set(&self.telegram_status, nt!("Sending"));
+        let (status, chat, ctx) = (
+            self.telegram_status.clone(),
+            self.chat.trim().to_string(),
+            app.egui_ctx.clone(),
+        );
+        let _ = std::thread::Builder::new().name("test-telegram".into()).spawn(move || {
+            let r = crate::alerts::telegram_send(Some(&chat), "🟢 <b>Opentern</b> Telegram alerts work.");
+            set(
+                &status,
+                match r {
+                    Ok(()) => nt!("Sent. Check Telegram.").into(),
+                    Err(e) => e,
+                },
+            );
+            ctx.request_repaint();
+        });
+    }
+
+    fn test_email(&self, app: &App) {
+        let Some(to) = app.email_to() else {
+            return set(&self.email_status, nt!("Fill in every field first."));
+        };
+        set(&self.email_status, nt!("Sending"));
+        let (status, ctx) = (self.email_status.clone(), app.egui_ctx.clone());
+        let keychain = app.keychain.store.clone();
+        let _ = std::thread::Builder::new().name("test-email".into()).spawn(move || {
+            let said = match keychain.get(EMAIL_PASSWORD) {
+                Some(pw) => match crate::alerts::send_email(&to, &pw, "Opentern test", "Email alerts work.") {
+                    Ok(()) => nt!("Sent. Check your inbox.").into(),
+                    Err(e) => e.replace(&pw, "…"),
+                },
+                None => nt!("Fill in every field first.").into(),
+            };
+            set(&status, said);
+            ctx.request_repaint();
+        });
     }
 }
 
@@ -111,6 +229,7 @@ fn set(status: &Arc<Mutex<String>>, s: impl Into<String>) {
 
 impl App {
     pub(crate) fn notifications_page(&mut self, ui: &mut Ui, t: &Theme, page: &mut NotifyPage) {
+        page.catch_up(self);
         section(ui, t, tr("Sound"));
         ui.add_space(4.0);
         self.sound_settings(ui, t);
@@ -175,6 +294,7 @@ impl App {
 
     fn telegram_settings(&mut self, ui: &mut Ui, t: &Theme, page: &mut NotifyPage) {
         form_row(ui, t, tr("Bot token"), |ui| {
+            Saving::hold(&page.telegram_saving, ui);
             let hint = if page.has_token {
                 widgets::saved_secret(ui)
             } else {
@@ -188,6 +308,7 @@ impl App {
             );
         });
         form_row(ui, t, tr("Chat id"), |ui| {
+            Saving::hold(&page.telegram_saving, ui);
             ui.add(
                 widgets::field(&mut page.chat)
                     .hint_text(tr("Your chat id (e.g. from @userinfobot)"))
@@ -197,39 +318,18 @@ impl App {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            if widgets::secondary(ui, tr("Save")).clicked() {
-                // A new token goes to the keychain, not Opentern: say so.
-                let token = !page.token.trim().is_empty();
-                match page.save_telegram(self) {
-                    Ok(()) if token => set(&page.telegram_status, nt!("Saved in your keychain.")),
-                    Ok(()) => set(&page.telegram_status, nt!("Saved.")),
-                    Err(e) => set(&page.telegram_status, e),
+            Saving::hold(&page.telegram_saving, ui);
+            let save = widgets::secondary(ui, tr("Save")).clicked();
+            let test = widgets::secondary(ui, tr("Send a test message")).clicked();
+            if save || test {
+                page.telegram_then = Then {
+                    secret: !page.token.trim().is_empty(),
+                    test,
+                };
+                if let Err(e) = page.save_telegram(self) {
+                    set(&page.telegram_status, e);
                 }
-            }
-            if widgets::secondary(ui, tr("Send a test message")).clicked() {
-                match page.save_telegram(self) {
-                    Ok(()) => {
-                        set(&page.telegram_status, nt!("Sending"));
-                        let (status, chat, ctx) = (
-                            page.telegram_status.clone(),
-                            page.chat.trim().to_string(),
-                            ui.ctx().clone(),
-                        );
-                        let _ = std::thread::Builder::new().name("test-telegram".into()).spawn(move || {
-                            let r =
-                                crate::alerts::telegram_send(Some(&chat), "🟢 <b>Opentern</b> Telegram alerts work.");
-                            set(
-                                &status,
-                                match r {
-                                    Ok(()) => nt!("Sent. Check Telegram.").into(),
-                                    Err(e) => e,
-                                },
-                            );
-                            ctx.request_repaint();
-                        });
-                    }
-                    Err(e) => set(&page.telegram_status, e),
-                }
+                page.catch_up(self);
             }
             status_line(ui, t, &page.telegram_status);
         });
@@ -244,6 +344,7 @@ impl App {
         ];
         for (k, (label, hint)) in rows.iter().enumerate() {
             form_row(ui, t, label, |ui| {
+                Saving::hold(&page.email_saving, ui);
                 ui.add(
                     widgets::field(&mut page.email[k])
                         .hint_text(*hint)
@@ -252,6 +353,7 @@ impl App {
             });
         }
         form_row(ui, t, tr("Password"), |ui| {
+            Saving::hold(&page.email_saving, ui);
             let hint = if page.has_password {
                 widgets::saved_secret(ui)
             } else {
@@ -270,36 +372,18 @@ impl App {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            if widgets::secondary(ui, tr("Save")).clicked() {
-                let password = !page.email_password.trim().is_empty();
-                match page.save_email(self) {
-                    Ok(()) if password => set(&page.email_status, nt!("Saved in your keychain.")),
-                    Ok(()) => set(&page.email_status, nt!("Saved.")),
-                    Err(e) => set(&page.email_status, e),
+            Saving::hold(&page.email_saving, ui);
+            let save = widgets::secondary(ui, tr("Save")).clicked();
+            let test = widgets::secondary(ui, tr("Send a test email")).clicked();
+            if save || test {
+                page.email_then = Then {
+                    secret: !page.email_password.trim().is_empty(),
+                    test,
+                };
+                if let Err(e) = page.save_email(self) {
+                    set(&page.email_status, e);
                 }
-            }
-            if widgets::secondary(ui, tr("Send a test email")).clicked() {
-                match page.save_email(self) {
-                    Ok(()) => match (self.email_to(), opentern_core::secrets::get(EMAIL_PASSWORD)) {
-                        (Some(to), Some(pw)) => {
-                            set(&page.email_status, nt!("Sending"));
-                            let (status, ctx) = (page.email_status.clone(), ui.ctx().clone());
-                            let _ = std::thread::Builder::new().name("test-email".into()).spawn(move || {
-                                let r = crate::alerts::send_email(&to, &pw, "Opentern test", "Email alerts work.");
-                                set(
-                                    &status,
-                                    match r {
-                                        Ok(()) => nt!("Sent. Check your inbox.").into(),
-                                        Err(e) => e.replace(&pw, "…"),
-                                    },
-                                );
-                                ctx.request_repaint();
-                            });
-                        }
-                        _ => set(&page.email_status, nt!("Fill in every field first.")),
-                    },
-                    Err(e) => set(&page.email_status, e),
-                }
+                page.catch_up(self);
             }
             status_line(ui, t, &page.email_status);
         });
@@ -357,6 +441,47 @@ mod tests {
         let spec = crate::sound::defaults(&d.app.store);
         assert_eq!(spec.tone, crate::sound::Tone::Chime);
         assert_eq!(spec.repeat, crate::sound::Repeat::Until);
+    }
+
+    /// Save writes the token in the background and says when it's in; what
+    /// was typed stays when it's refused.
+    #[test]
+    fn a_token_is_saved_in_the_background() {
+        let mut d = Driver::new("settings-save-token");
+        let k = crate::keychain::tests::stand_in(&mut d);
+        d.app.open_settings(Cat::Notifications);
+        d.wait(|a| a.key_saved(super::TELEGRAM_TOKEN) == Some(false));
+        let status = |d: &Driver| {
+            let n = d.app.settings.as_ref().unwrap().notify.as_ref().unwrap();
+            (n.token.clone(), n.telegram_status.lock().unwrap().clone())
+        };
+        let save = |d: &mut Driver| {
+            let mut n = d.app.settings.as_mut().unwrap().notify.take().unwrap();
+            n.chat = "7".into();
+            n.telegram_then.secret = true;
+            let r = n.save_telegram(&mut d.app);
+            d.app.settings.as_mut().unwrap().notify = Some(n);
+            r
+        };
+        assert_eq!(save(&mut d), Err("Paste your Telegram bot token.".into()));
+        d.app.settings.as_mut().unwrap().notify.as_mut().unwrap().token = " made-up ".into();
+        *k.refuses.lock().unwrap() = Some("The keychain wasn't unlocked.");
+        save(&mut d).unwrap();
+        let idle = |a: &crate::app::App| {
+            let n = a.settings.as_ref().unwrap().notify.as_ref().unwrap();
+            n.telegram_saving.is_none()
+        };
+        d.wait(idle);
+        let (token, said) = status(&d);
+        assert_eq!(token, " made-up ");
+        assert!(said.contains("The keychain wasn't unlocked."), "{said}");
+        assert_eq!(d.app.store.value(super::TELEGRAM_CHAT), None);
+        *k.refuses.lock().unwrap() = None;
+        save(&mut d).unwrap();
+        d.wait(idle);
+        assert_eq!(status(&d), (String::new(), "Saved in your keychain.".into()));
+        assert_eq!(k.saved(super::TELEGRAM_TOKEN).as_deref(), Some("made-up"));
+        assert_eq!(d.app.store.value(super::TELEGRAM_CHAT).as_deref(), Some("7"));
     }
 
     /// A saved token or password shows as a filled box's dots, never the

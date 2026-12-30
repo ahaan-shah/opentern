@@ -1130,15 +1130,30 @@ pub(crate) struct NotSetUp {
 }
 
 impl App {
-    /// Telegram's bot token and chat are set in Settings → Notifications.
+    /// Telegram's bot token and chat are set in Settings → Notifications
+    /// (a token the keychain hasn't answered for yet counts as set).
     pub(crate) fn telegram_ready(&self) -> bool {
-        opentern_core::secrets::get(TELEGRAM_TOKEN).is_some()
-            && self.store.value(TELEGRAM_CHAT).is_some_and(|c| !c.trim().is_empty())
+        self.telegram_chat_set() && self.key_saved(TELEGRAM_TOKEN) != Some(false)
+    }
+
+    fn telegram_chat_set(&self) -> bool {
+        self.store.value(TELEGRAM_CHAT).is_some_and(|c| !c.trim().is_empty())
+    }
+
+    /// Looks whether Telegram's token and the email password are saved,
+    /// where the rest of the setup is there.
+    pub(crate) fn look_for_alert_keys(&mut self) {
+        if self.telegram_chat_set() {
+            self.look_for_keys(&[TELEGRAM_TOKEN]);
+        }
+        if self.email_to().is_some() {
+            self.look_for_keys(&[EMAIL_PASSWORD]);
+        }
     }
 
     /// Email's server and password are set in Settings → Notifications.
     pub(crate) fn email_ready(&self) -> bool {
-        self.email_to().is_some() && opentern_core::secrets::get(EMAIL_PASSWORD).is_some()
+        self.email_to().is_some() && self.key_saved(EMAIL_PASSWORD) != Some(false)
     }
 
     /// Gives a new alert the last new alert's "Notify me" choices. A

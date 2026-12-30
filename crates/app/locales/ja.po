@@ -8066,6 +8066,22 @@ msgstr "インストールコマンドは接続が切れると再試行し、一
 msgid "The interval you draw on."
 msgstr "描画するときの時間足です。"
 
+#, message
+msgid "The key is still in your keychain."
+msgstr "キーはまだキーチェーンに残っています。"
+
+#, message
+msgid "The keychain didn't answer."
+msgstr "キーチェーンが応答しませんでした。"
+
+#, message
+msgid "The keychain returned an error."
+msgstr "キーチェーンがエラーを返しました。"
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr "キーチェーンのロックが解除されませんでした。"
+
 msgid "The last {0} bars"
 msgstr "直近{0}本"
 
@@ -8144,6 +8160,10 @@ msgstr "この市場には無料の板情報がありません。暗号資産の
 
 msgid "There's no image or file on the clipboard."
 msgstr "クリップボードに画像もファイルもありません。"
+
+#, message
+msgid "There's no keychain to use."
+msgstr "使えるキーチェーンがありません。"
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "デスクの作成や変更を任せたり、作業を続けている間にバックグラウンドで仕事を終わらせたりできます。"

@@ -5,11 +5,11 @@
 
 use crate::app::App;
 use crate::i18n::{msg, nt, tr, trf, trm};
+use crate::keychain::{self, Saving};
 use crate::theme::Theme;
 use crate::tip::Tip;
 use crate::widgets as w;
 use egui::Ui;
-use opentern_core::secrets;
 use opentern_data::Credentials;
 use opentern_data::check::{Keyed, Problem};
 use opentern_data::creds::{Market, Source, keys};
@@ -28,6 +28,14 @@ pub const SETTINGS: [&str; 7] = [
     OANDA_ACCOUNT,
     OANDA_LIVE,
     IBKR_URL,
+];
+
+/// The form's keys, each with its source's place in `KEYED`.
+const FIELDS: [(usize, &str); 4] = [
+    (0, keys::ALPACA_KEY),
+    (0, keys::ALPACA_SECRET),
+    (1, keys::OANDA_TOKEN),
+    (2, keys::UPSTOX_TOKEN),
 ];
 
 /// The sources whose keys can be removed, as indexes into `forget`.
@@ -77,16 +85,23 @@ pub struct Providers {
     upstox_token: String,
     ibkr_on: bool,
     ibkr_url: String,
-    /// Which secrets are already saved (their fields show dots; paste to replace).
+    /// Which secrets are already saved (`FIELDS`' order; their fields show
+    /// dots; paste to replace).
     have: [bool; 4],
+    /// The keychain has said (until then, no key is called missing).
+    known: bool,
+    /// `keychain.news` when it was last looked at.
+    news: u64,
     error: String,
     /// Saved from the Settings page (shows "Saved.").
     saved: bool,
+    saving: Option<Saving>,
     /// The settings to check the keys with, when a check is due: on
     /// opening and after Save (`opentern_data::check`).
     check_due: Option<Vec<(String, Option<String>)>>,
     /// What the last check found (filled by its thread).
     checks: Arc<Mutex<Checked>>,
+    keychain: Arc<dyn keychain::Store>,
 }
 
 fn market_index(m: Market) -> usize {
@@ -104,20 +119,20 @@ fn market_name(m: Market) -> &'static str {
 
 /// The credentials in the keychain and settings (call off the UI thread:
 /// a locked keychain may ask to be unlocked).
-pub fn load_credentials(settings: &[(String, Option<String>)]) -> Credentials {
+pub(crate) fn load_credentials(secrets: &dyn keychain::Store, settings: &[(String, Option<String>)]) -> Credentials {
     let get = |k: &str| settings.iter().find(|(n, _)| n == k).and_then(|(_, v)| v.clone());
-    let alpaca = match (secrets::get(keys::ALPACA_KEY), secrets::get(keys::ALPACA_SECRET)) {
+    let alpaca = match (secrets.get(keys::ALPACA_KEY), secrets.get(keys::ALPACA_SECRET)) {
         (Some(k), Some(s)) => Some((k, s, get(ALPACA_SIP).as_deref() == Some("1"))),
         _ => None,
     };
-    let oanda = match (secrets::get(keys::OANDA_TOKEN), get(OANDA_ACCOUNT)) {
+    let oanda = match (secrets.get(keys::OANDA_TOKEN), get(OANDA_ACCOUNT)) {
         (Some(t), Some(a)) if !a.is_empty() => Some((t, a, get(OANDA_LIVE).as_deref() == Some("1"))),
         _ => None,
     };
     let mut c = Credentials {
         alpaca,
         oanda,
-        upstox: secrets::get(keys::UPSTOX_TOKEN),
+        upstox: secrets.get(keys::UPSTOX_TOKEN),
         ibkr: get(IBKR_URL).filter(|u| !u.is_empty()),
         ..Default::default()
     };
@@ -133,35 +148,48 @@ impl App {
         SETTINGS.iter().map(|k| (k.to_string(), self.store.value(k))).collect()
     }
 
-    /// Reads the keys (on a background thread) and hands them to the hub.
-    pub(crate) fn send_credentials(&self) {
+    /// Reads the keys in the background and hands them to the hub, then
+    /// reopens the charts if asked.
+    pub(crate) fn send_credentials(&mut self, reopen: bool) {
+        if self.keychain.store.instant() {
+            return;
+        }
         let settings = self.provider_settings();
-        let tx = self.hub.sender();
         let proxy = self.store.value(super::proxy::PROXY).filter(|p| p.contains('@'));
-        let _ = std::thread::Builder::new().name("credentials".into()).spawn(move || {
-            if std::env::var_os("OPENTERN_HEADLESS").is_some() {
-                return;
-            }
-            if let Some(p) = proxy
-                && let Some(pass) = secrets::get(keys::PROXY_PASSWORD)
-            {
-                opentern_core::net::set_typed(Some(&opentern_core::net::join_password(&p, &pass)));
-            }
-            let c = load_credentials(&settings);
-            let _ = tx.send(opentern_data::Request::Credentials(c));
-        });
+        let has_name = proxy.is_some();
+        self.keychain.reads += 1;
+        let (read, proxies) = (self.keychain.reads, self.keychain.proxies);
+        self.with_keychain(
+            false,
+            move |store| {
+                let pass = has_name.then(|| store.get(keys::PROXY_PASSWORD)).flatten();
+                (pass, load_credentials(store, &settings))
+            },
+            move |app, got| {
+                let Some((pass, c)) = got else { return };
+                // What was saved meanwhile counts, not what was read before.
+                if let (Some(p), Some(pass)) = (&proxy, &pass)
+                    && app.keychain.proxies == proxies
+                {
+                    opentern_core::net::set_typed(Some(&opentern_core::net::join_password(p, pass)));
+                }
+                if app.keychain.reads == read {
+                    app.hub.send(opentern_data::Request::Credentials(c));
+                }
+                if reopen {
+                    app.each_desk(App::open_chart_data);
+                }
+            },
+        );
     }
 
-    /// The providers form, filled from the keychain and settings.
-    pub(crate) fn providers_form(&self) -> Providers {
+    /// The providers form, filled from the settings; which keys are saved
+    /// shows once the keychain has said.
+    pub(crate) fn providers_form(&mut self) -> Providers {
+        if self.key_checks() {
+            self.look_for_keys(&FIELDS.map(|(_, key)| key));
+        }
         let v = |k: &str| self.store.value(k).unwrap_or_default();
-        let have = [
-            keys::ALPACA_KEY,
-            keys::ALPACA_SECRET,
-            keys::OANDA_TOKEN,
-            keys::UPSTOX_TOKEN,
-        ]
-        .map(|key| self.key_checks() && secrets::get(key).is_some());
         Providers {
             can_check: self.key_checks(),
             sources: Market::ALL.map(|m| Source::parse(&v(m.setting()))),
@@ -181,11 +209,15 @@ impl App {
             } else {
                 v(IBKR_URL)
             },
-            have,
+            have: FIELDS.map(|(_, key)| self.key_saved(key) == Some(true)),
+            known: !self.key_checks() || FIELDS.iter().all(|(_, key)| self.key_looked(key)),
+            news: self.keychain.news,
             error: String::new(),
             saved: false,
+            saving: None,
             check_due: self.key_checks().then(|| self.provider_settings()),
             checks: Default::default(),
+            keychain: self.keychain.store.clone(),
         }
     }
 
@@ -260,9 +292,9 @@ impl Providers {
     fn start_check(&mut self, ctx: &egui::Context) {
         let Some(settings) = self.check_due.take() else { return };
         self.checks = Default::default();
-        let (out, ctx) = (self.checks.clone(), ctx.clone());
+        let (out, ctx, keychain) = (self.checks.clone(), ctx.clone(), self.keychain.clone());
         let _ = std::thread::Builder::new().name("key-check".into()).spawn(move || {
-            let found = opentern_data::check::check_all(&load_credentials(&settings));
+            let found = opentern_data::check::check_all(&load_credentials(&*keychain, &settings));
             *out.lock().unwrap_or_else(|e| e.into_inner()) = found;
             ctx.request_repaint();
         });
@@ -360,7 +392,8 @@ impl Providers {
 
     /// Whether a picked source has what it needs (`Auto` always does).
     fn usable(&self, src: Source) -> Result<(), String> {
-        if src != Source::Auto && !self.ready(src) {
+        let asking = !self.known && keyed_index(src).is_some();
+        if src != Source::Auto && !self.ready(src) && !asking {
             return Err(Self::needs(src).into());
         }
         if src == Source::Ibkr {
@@ -395,10 +428,11 @@ impl Providers {
         let (token, account, live) = (typed(&self.oanda_token), typed(&self.oanda_account), self.oanda_live);
         let upstox = typed(&self.upstox_token);
         let ibkr = self.ibkr_on.then(|| self.ibkr_url.trim().to_string());
+        let keychain = self.keychain.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         let started = std::thread::Builder::new().name("test-source".into()).spawn(move || {
             // Only the tested source's keys are read from the keychain.
-            let saved = |typed: Option<String>, name: &str| typed.or_else(|| secrets::get(name));
+            let saved = |typed: Option<String>, name: &str| typed.or_else(|| keychain.get(name));
             let mut c = Credentials::default();
             match src {
                 Source::Alpaca => {
@@ -446,7 +480,7 @@ impl Providers {
         let shown = match &self.probes[i] {
             Probe::Done(Ok(())) => Some((tr("Prices received.").to_string(), t.pos)),
             Probe::Done(Err(e)) => Some((trm(e).to_string(), t.neg)),
-            _ if self.sources[i] != Source::Auto && !self.ready(self.sources[i]) => {
+            _ if self.known && self.sources[i] != Source::Auto && !self.ready(self.sources[i]) => {
                 Some((tr(Self::needs(self.sources[i])).to_string(), t.text3))
             }
             _ => None,
@@ -685,17 +719,16 @@ impl Providers {
              that needs an account. Keys stay in your system keychain.",
             ),
         );
+        self.catch_up(app);
+        Saving::hold(&self.saving, ui);
         self.fields(ui, t);
         ui.add_space(12.0);
         ui.horizontal(|ui| {
             if crate::widgets::primary(ui, tr("Save")).clicked() {
-                match self.save(app) {
-                    Ok(()) => {
-                        self.saved = true;
-                        self.error.clear();
-                    }
-                    Err(e) => self.error = e,
+                if let Err(e) = self.save(app) {
+                    self.error = e;
                 }
+                self.catch_up(app);
             }
             if !self.error.is_empty() {
                 ui.label(egui::RichText::new(trm(&self.error)).color(t.neg));
@@ -705,27 +738,39 @@ impl Providers {
         });
     }
 
-    /// Writes the keychain: typed keys saved, removed ones deleted.
-    fn update_keys(&mut self, mut put: impl FnMut(&str, &str) -> Result<(), String>) -> Result<(), String> {
-        let fields = [
-            (0, keys::ALPACA_KEY, 0),
-            (0, keys::ALPACA_SECRET, 1),
-            (1, keys::OANDA_TOKEN, 2),
-            (2, keys::UPSTOX_TOKEN, 3),
+    /// What Save changes in the keychain: typed keys saved, removed ones
+    /// deleted (empty).
+    fn key_changes(&self) -> Vec<(&'static str, String)> {
+        let typed = [
+            &self.alpaca_key,
+            &self.alpaca_secret,
+            &self.oanda_token,
+            &self.upstox_token,
         ];
-        for (group, key, have) in fields {
-            let value = match have {
-                0 => &mut self.alpaca_key,
-                1 => &mut self.alpaca_secret,
-                2 => &mut self.oanda_token,
-                _ => &mut self.upstox_token,
-            };
-            let forget = self.forget[group];
-            if forget || !value.trim().is_empty() {
-                put(key, if forget { "" } else { value.trim() })?;
-                self.have[have] = !forget;
-                value.clear();
+        FIELDS
+            .iter()
+            .zip(typed)
+            .filter_map(|(&(group, key), typed)| match self.forget[group] {
+                true => Some((key, String::new())),
+                false => Some((key, typed.trim().to_string())).filter(|(_, v)| !v.is_empty()),
+            })
+            .collect()
+    }
+
+    /// The form once its keys are in: nothing typed, nothing left to remove.
+    fn keys_changed(&mut self) {
+        for (key, value) in self.key_changes() {
+            if let Some(k) = FIELDS.iter().position(|(_, f)| *f == key) {
+                self.have[k] = !value.is_empty();
             }
+        }
+        for v in [
+            &mut self.alpaca_key,
+            &mut self.alpaca_secret,
+            &mut self.oanda_token,
+            &mut self.upstox_token,
+        ] {
+            v.clear();
         }
         if self.forget[0] {
             self.alpaca_sip = false;
@@ -736,33 +781,66 @@ impl Providers {
         }
         self.forget = [false; 3];
         self.restore.clear();
-        Ok(())
     }
 
+    /// Takes in what the keychain has said since.
+    fn catch_up(&mut self, app: &App) {
+        if self.news != app.keychain.news {
+            self.news = app.keychain.news;
+            for (have, (_, key)) in self.have.iter_mut().zip(FIELDS) {
+                *have = app.key_saved(key).unwrap_or(false);
+            }
+            self.known |= FIELDS.iter().all(|(_, key)| app.key_looked(key));
+        }
+        match Saving::finished(&mut self.saving) {
+            Some(Ok(())) => {
+                self.keys_changed();
+                self.saved = true;
+                self.error.clear();
+                self.check_due = app.key_checks().then(|| app.provider_settings());
+            }
+            Some(Err(e)) => {
+                self.saved = false;
+                self.error = e;
+            }
+            None => {}
+        }
+    }
+
+    /// Starts saving; `catch_up` sees to what comes of it.
     fn save(&mut self, app: &mut App) -> Result<(), String> {
         self.validate()?;
-        let put = |k: &str, v: &str| secrets::set(k, v.trim()).map_err(|e| msg!("Couldn't save to your keychain: {e}"));
-        self.update_keys(put)?;
+        // A removed key takes its source's settings along.
+        let (alpaca, oanda) = (!self.forget[0], !self.forget[1]);
+        let account = if oanda { self.oanda_account.trim() } else { "" };
         let url = if self.ibkr_on { self.ibkr_url.trim() } else { "" };
         let flag = |b: bool| if b { "1" } else { "0" };
-        let sources = Market::ALL.map(|m| (m.setting(), self.sources[market_index(m)].value()));
-        for (k, v) in sources.into_iter().chain([
-            (ALPACA_SIP, flag(self.alpaca_sip)),
-            (OANDA_ACCOUNT, self.oanda_account.trim()),
-            (OANDA_LIVE, flag(self.oanda_live)),
-            (IBKR_URL, url),
-        ]) {
-            app.store.set_value(k, v).map_err(|e| msg!("Couldn't save: {e}"))?;
-        }
-        // New keys and sources take effect at once: hand them over and
-        // reopen the chart.
-        if app.key_checks() {
-            let settings = app.provider_settings();
-            let c = load_credentials(&settings);
-            app.hub.send(opentern_data::Request::Credentials(c));
-            app.open_chart_data();
-            self.check_due = Some(settings);
-        }
+        let settings: Vec<(&'static str, String)> = Market::ALL
+            .map(|m| (m.setting(), self.sources[market_index(m)].value()))
+            .into_iter()
+            .chain([
+                (ALPACA_SIP, flag(alpaca && self.alpaca_sip)),
+                (OANDA_ACCOUNT, account),
+                (OANDA_LIVE, flag(oanda && self.oanda_live)),
+                (IBKR_URL, url),
+            ])
+            .map(|(k, v)| (k, v.to_string()))
+            .collect();
+        self.saving = Some(app.save_keys(
+            self.key_changes(),
+            |e| msg!("Couldn't save to your keychain: {e}"),
+            move |app| {
+                for (k, v) in &settings {
+                    app.store.set_value(k, v).map_err(|e| msg!("Couldn't save: {e}"))?;
+                }
+                // New keys and sources take effect at once: hand them over
+                // and reopen the charts.
+                if app.key_checks() {
+                    app.send_credentials(true);
+                }
+                Ok(())
+            },
+        ));
         Ok(())
     }
 }
@@ -801,7 +879,7 @@ mod tests {
         form.save(&mut d.app).unwrap();
         let back = d.app.providers_form();
         assert_eq!(back.sources, [Source::Yahoo; 3]);
-        let c = load_credentials(&d.app.provider_settings());
+        let c = load_credentials(&*d.app.keychain.store, &d.app.provider_settings());
         for m in Market::ALL {
             assert_eq!(c.source(m), Source::Yahoo);
         }
@@ -810,7 +888,7 @@ mod tests {
     /// Auto follows the keys typed in the form, as the hub will.
     #[test]
     fn auto_follows_the_keys_in_the_form() {
-        let d = crate::drive::Driver::new("market-auto");
+        let mut d = crate::drive::Driver::new("market-auto");
         let mut form = d.app.providers_form();
         form.upstox_token = "token".into();
         assert_eq!(form.resolved(Market::India), Source::Upstox);
@@ -845,22 +923,29 @@ mod tests {
     /// that source's keys, and Undo puts the market's pick back.
     #[test]
     fn only_remove_deletes_saved_keys() {
-        let d = crate::drive::Driver::new("market-forget");
+        let mut d = crate::drive::Driver::new("market-forget");
+        let k = crate::keychain::tests::stand_in(&mut d);
         let mut form = d.app.providers_form();
         form.have.fill(true);
         form.alpaca_sip = true;
         pick(&mut form, Market::Us, Source::Yahoo);
-        form.update_keys(|_, _| panic!("switching must keep keys")).unwrap();
+        assert!(form.key_changes().is_empty(), "switching must keep keys");
         form.forget[0] = true;
         assert!(!form.ready(Source::Alpaca));
-        let mut removed = Vec::new();
-        form.update_keys(|name, value| {
-            assert!(value.is_empty());
-            removed.push(name.to_string());
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(removed, [keys::ALPACA_KEY, keys::ALPACA_SECRET]);
+        assert_eq!(
+            form.key_changes(),
+            [keys::ALPACA_KEY, keys::ALPACA_SECRET].map(|k| (k, String::new()))
+        );
+        *k.keys.lock().unwrap() = [keys::ALPACA_KEY, keys::ALPACA_SECRET, keys::UPSTOX_TOKEN]
+            .map(|k| (k.to_string(), "made-up".to_string()))
+            .into();
+        form.save(&mut d.app).unwrap();
+        d.wait(|a| a.key_saved(keys::ALPACA_SECRET) == Some(false));
+        form.news = d.app.keychain.news;
+        form.catch_up(&d.app);
+        assert_eq!(k.keys.lock().unwrap().len(), 1);
+        assert_eq!(k.saved(keys::UPSTOX_TOKEN).as_deref(), Some("made-up"));
+        assert!(form.saved && form.saving.is_none());
         assert_eq!(form.have, [false, false, true, true]);
         assert!(!form.alpaca_sip && form.forget == [false; 3]);
         assert_eq!(form.sources[market_index(Market::Us)], Source::Yahoo);

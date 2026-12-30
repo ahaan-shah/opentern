@@ -188,7 +188,7 @@ fn watch(dir: PathBuf, demo: bool) -> i32 {
             .map(|k| (k.to_string(), store.value(k)))
             .collect();
         hub.send(opentern_data::Request::Credentials(
-            crate::dialogs::providers::load_credentials(&settings),
+            crate::dialogs::providers::load_credentials(&crate::keychain::System, &settings),
         ));
     }
     crate::diag::crumb(format!(

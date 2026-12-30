@@ -8066,6 +8066,22 @@ msgstr "Installationskommandot försöker igen när en anslutning bryts och ladd
 msgid "The interval you draw on."
 msgstr "Intervallet du ritar på."
 
+#, message
+msgid "The key is still in your keychain."
+msgstr "Nyckeln finns kvar i din nyckelring."
+
+#, message
+msgid "The keychain didn't answer."
+msgstr "Nyckelringen svarade inte."
+
+#, message
+msgid "The keychain returned an error."
+msgstr "Nyckelringen gav ett fel."
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr "Nyckelringen låstes inte upp."
+
 msgid "The last {0} bars"
 msgstr "De senaste {0} staplarna"
 
@@ -8144,6 +8160,10 @@ msgstr "Det finns ingen gratis orderbok för den här marknaden. Kryptobörser h
 
 msgid "There's no image or file on the clipboard."
 msgstr "Ingen bild eller fil i urklipp."
+
+#, message
+msgid "There's no keychain to use."
+msgstr "Det finns ingen nyckelring att använda."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "De kan bygga och ändra skrivbord åt dig, eller göra klart ett jobb i bakgrunden medan du fortsätter."

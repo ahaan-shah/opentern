@@ -71,6 +71,8 @@ pub struct AlertForm {
     /// Telegram and email are set up (in Settings → Notifications).
     telegram_ready: bool,
     email_ready: bool,
+    /// `keychain.news` when those were last looked at.
+    news: u64,
     error: String,
     /// The value as typed (None until the form first shows it).
     value_text: Option<String>,
@@ -86,6 +88,14 @@ impl AlertForm {
     /// What it watches, as picked.
     pub(crate) fn picked(&self) -> &Condition {
         &self.sources[self.sel].cond
+    }
+}
+
+/// A new alert's Telegram or email, once the keychain has said whether it's
+/// set up: on becomes "off, not set up", and the other way round.
+fn settle(ready: bool, on: &mut bool, off: &mut bool) {
+    if !ready && *on || ready && *off {
+        (*on, *off) = (ready, !ready);
     }
 }
 
@@ -203,6 +213,7 @@ impl App {
                 groups.push(format!("{} #{}", tr(d.tool.name()), d.id));
             }
         }
+        self.look_for_alert_keys();
         let (telegram_ready, email_ready) = (self.telegram_ready(), self.email_ready());
         let lists = self
             .watchlists
@@ -234,6 +245,7 @@ impl App {
             kept_expiry: None,
             telegram_ready,
             email_ready,
+            news: self.keychain.news,
             error: String::new(),
             value_text: None,
             webhook_on: None,
@@ -480,6 +492,15 @@ impl AlertForm {
 
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let editing = self.alert.id != 0;
+        if self.news != app.keychain.news {
+            self.news = app.keychain.news;
+            (self.telegram_ready, self.email_ready) = (app.telegram_ready(), app.email_ready());
+            if !editing {
+                let off = &mut self.not_set_up;
+                settle(self.telegram_ready, &mut self.alert.telegram, &mut off.telegram);
+                settle(self.email_ready, &mut self.alert.email, &mut off.email);
+            }
+        }
         let mut done = Done::Keep;
         let title = if editing { tr("Edit alert") } else { tr("Create alert") };
         // Room for the buttons; the form scrolls on short windows.
@@ -1148,6 +1169,38 @@ mod tests {
             texts.contains("Set up Telegram in Settings → Notifications first."),
             "{texts}"
         );
+    }
+
+    /// The keychain answers once the dialog is open: a Telegram that isn't
+    /// set up any more goes off then, and comes back if it is after all.
+    #[test]
+    fn a_late_answer_settles_telegram() {
+        let mut d = Driver::new("alert-late-answer");
+        let k = crate::keychain::tests::stand_in(&mut d);
+        d.app.store.set_value(crate::alerts::TELEGRAM_CHAT, "1").unwrap();
+        d.app.remember_notify(&Alert {
+            telegram: true,
+            ..Alert::default()
+        });
+        let form = |d: &Driver| match &d.app.modal {
+            Some(Modal::Alert(f)) => (f.telegram_ready, f.alert.telegram, f.not_set_up.telegram),
+            _ => panic!("the alert dialog"),
+        };
+        {
+            let _stuck = k.stuck.lock().unwrap();
+            d.app.open_alert_dialog(None);
+            d.frame(vec![]);
+            assert_eq!(form(&d), (true, true, false));
+        }
+        d.wait(|a| a.keychain.news == 1);
+        assert_eq!(form(&d), (false, false, true));
+        k.keys
+            .lock()
+            .unwrap()
+            .insert(crate::alerts::TELEGRAM_TOKEN.into(), "made-up".into());
+        d.app.look_for_alert_keys();
+        d.wait(|a| a.keychain.news == 2);
+        assert_eq!(form(&d), (true, true, false));
     }
 
     /// A new alert starts with the last new one's "Notify me" choices; a

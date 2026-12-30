@@ -707,6 +707,18 @@ fn a_broken_service_gives_an_error_in_time_and_the_next_call_works() {
     }
 }
 
+/// Only an absurdly long secret is refused.
+#[test]
+fn a_secret_too_long_to_be_one_is_refused() {
+    let Some((bus, s)) = both() else { return };
+    let k = bus.keychain();
+    s.old("opentern", "alpaca_key", &"x".repeat(super::LONGEST));
+    assert_eq!(k.get("alpaca_key").unwrap().unwrap().len(), super::LONGEST);
+    s.with(|s| s.items.clear());
+    s.old("opentern", "alpaca_key", &"x".repeat(super::LONGEST + 1));
+    assert_eq!(k.get("alpaca_key"), Err(Fail::Broken));
+}
+
 /// Nobody answers the unlock dialog, or the service goes while it's open.
 #[test]
 fn an_unlock_that_never_ends_does() {

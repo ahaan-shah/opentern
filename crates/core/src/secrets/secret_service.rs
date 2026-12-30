@@ -60,10 +60,10 @@ enum Fail {
 impl From<Fail> for String {
     fn from(f: Fail) -> String {
         match f {
-            Fail::Missing => "There's no keychain to use.",
-            Fail::Locked => "The keychain wasn't unlocked.",
-            Fail::Silent => "The keychain didn't answer.",
-            Fail::Broken => "The keychain returned an error.",
+            Fail::Missing => super::MISSING,
+            Fail::Locked => super::LOCKED,
+            Fail::Silent => super::SILENT,
+            Fail::Broken => super::BROKEN,
         }
         .into()
     }

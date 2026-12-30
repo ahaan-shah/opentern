@@ -8066,6 +8066,22 @@ msgstr ""
 msgid "The interval you draw on."
 msgstr ""
 
+#, message
+msgid "The key is still in your keychain."
+msgstr ""
+
+#, message
+msgid "The keychain didn't answer."
+msgstr ""
+
+#, message
+msgid "The keychain returned an error."
+msgstr ""
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr ""
+
 msgid "The last {0} bars"
 msgstr ""
 
@@ -8143,6 +8159,10 @@ msgid "There's no free order book for this market. Crypto exchanges have one."
 msgstr ""
 
 msgid "There's no image or file on the clipboard."
+msgstr ""
+
+#, message
+msgid "There's no keychain to use."
 msgstr ""
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."

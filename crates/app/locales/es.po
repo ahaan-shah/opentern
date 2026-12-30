@@ -8066,6 +8066,22 @@ msgstr "El comando de instalación vuelve a intentarlo cuando se corta la conexi
 msgid "The interval you draw on."
 msgstr "El intervalo en el que dibujas."
 
+#, message
+msgid "The key is still in your keychain."
+msgstr "La clave sigue en tu llavero."
+
+#, message
+msgid "The keychain didn't answer."
+msgstr "El llavero no respondió."
+
+#, message
+msgid "The keychain returned an error."
+msgstr "El llavero devolvió un error."
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr "El llavero no se desbloqueó."
+
 msgid "The last {0} bars"
 msgstr "Las últimas {0} barras"
 
@@ -8144,6 +8160,10 @@ msgstr "No hay un libro de órdenes gratuito para este mercado. Los exchanges de
 
 msgid "There's no image or file on the clipboard."
 msgstr "No hay imagen ni archivo en el portapapeles."
+
+#, message
+msgid "There's no keychain to use."
+msgstr "No hay ningún llavero disponible."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Pueden crear y cambiar escritorios por ti, o terminar una tarea en segundo plano mientras sigues con lo tuyo."

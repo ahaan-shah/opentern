@@ -72,6 +72,7 @@
 - **Upstox** (issue #169): when it turned everything down for a moment, prices stayed away until a restart, and looking for the cause used up its limit. It's asked again after a minute now, and charts carry on with their candles meanwhile.
 - **IBKR** (issue #169): a long list waiting for its turn no longer holds up a chart, and history counts toward the gateway's limit of 10 requests a second.
 - **The live Screener counts open interest and the Fed funds rate against the right service's limits** (issue #169), and works out one round of prices at a time.
+- **A locked or slow system keychain no longer freezes the window** when you open or save your data providers, notifications or proxy in Settings, or make an alert. A proxy without a password now saves on a computer that has no keychain.
 - **Snooze all and Quiet can be turned off with no alerts left** (issue #169). They used to disappear with the last alert, and the next one you made stayed silent.
 - **Go to date leaves the chart alone when it can't get there** (issue #169): too far back for the interval, or no connection. It used to jump to the oldest candle loaded, or start the replay there.
 - **Today in the calendars is your chart's timezone's** (issue #169), not the computer's.

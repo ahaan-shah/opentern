@@ -8066,6 +8066,22 @@ msgstr "Der Installationsbefehl versucht es erneut, wenn eine Verbindung abbrich
 msgid "The interval you draw on."
 msgstr "Das Intervall, auf dem du zeichnest."
 
+#, message
+msgid "The key is still in your keychain."
+msgstr "Der Schlüssel ist noch im Schlüsselbund."
+
+#, message
+msgid "The keychain didn't answer."
+msgstr "Der Schlüsselbund hat nicht geantwortet."
+
+#, message
+msgid "The keychain returned an error."
+msgstr "Der Schlüsselbund hat einen Fehler gemeldet."
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr "Der Schlüsselbund wurde nicht entsperrt."
+
 msgid "The last {0} bars"
 msgstr "Die letzten {0} Bars"
 
@@ -8144,6 +8160,10 @@ msgstr "Für diesen Markt gibt es kein freies Orderbuch. Kryptobörsen haben ein
 
 msgid "There's no image or file on the clipboard."
 msgstr "Kein Bild und keine Datei in der Zwischenablage."
+
+#, message
+msgid "There's no keychain to use."
+msgstr "Es gibt keinen Schlüsselbund."
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "Sie bauen und ändern Desks für dich oder erledigen etwas im Hintergrund, während du weitermachst."

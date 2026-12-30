@@ -49,6 +49,7 @@ mod icons;
 mod indices;
 mod instance;
 mod kept;
+mod keychain;
 mod keys;
 mod lab;
 mod layouts;

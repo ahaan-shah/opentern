@@ -8066,6 +8066,22 @@ msgstr "连接中断时，安装命令会自动重试；临时文件夹已满时
 msgid "The interval you draw on."
 msgstr "绘图时所在的周期。"
 
+#, message
+msgid "The key is still in your keychain."
+msgstr "密钥仍在钥匙串中。"
+
+#, message
+msgid "The keychain didn't answer."
+msgstr "钥匙串没有响应。"
+
+#, message
+msgid "The keychain returned an error."
+msgstr "钥匙串返回了错误。"
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr "钥匙串未解锁。"
+
 msgid "The last {0} bars"
 msgstr "最近 {0} 根 K 线"
 
@@ -8144,6 +8160,10 @@ msgstr "此市场没有免费的订单簿。加密货币交易所有。"
 
 msgid "There's no image or file on the clipboard."
 msgstr "剪贴板中没有图片或文件。"
+
+#, message
+msgid "There's no keychain to use."
+msgstr "没有可用的钥匙串。"
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "它们可以为你新建和更改工作台，或在你继续操作时在后台完成任务。"

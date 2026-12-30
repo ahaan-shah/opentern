@@ -8066,6 +8066,22 @@ msgstr "कनेक्शन टूटने पर इंस्टॉल क�
 msgid "The interval you draw on."
 msgstr "वह इंटरवल जिस पर आप ड्रॉ करते हैं।"
 
+#, message
+msgid "The key is still in your keychain."
+msgstr "की अभी भी आपकी कीचेन में है।"
+
+#, message
+msgid "The keychain didn't answer."
+msgstr "कीचेन ने जवाब नहीं दिया।"
+
+#, message
+msgid "The keychain returned an error."
+msgstr "कीचेन में गड़बड़ी हुई।"
+
+#, message
+msgid "The keychain wasn't unlocked."
+msgstr "कीचेन अनलॉक नहीं की गई।"
+
 msgid "The last {0} bars"
 msgstr "पिछले {0} बार"
 
@@ -8144,6 +8160,10 @@ msgstr "इस मार्केट की कोई मुफ़्त ऑर�
 
 msgid "There's no image or file on the clipboard."
 msgstr "क्लिपबोर्ड पर चित्र या फ़ाइल नहीं है।"
+
+#, message
+msgid "There's no keychain to use."
+msgstr "कोई कीचेन उपलब्ध नहीं है।"
 
 msgid "They can build and change desks for you, or finish a job in the background while you carry on."
 msgstr "वे आपके लिए डेस्क बना और बदल सकते हैं, या आपके काम करते रहने पर पीछे से कोई काम पूरा कर सकते हैं।"
