@@ -366,10 +366,17 @@ pub fn styled_vline(painter: &Painter, x: f32, y0: f32, y1: f32, stroke: Stroke,
     }
 }
 
-/// Text that reads on `bg`: white on dark colours, near-black on light.
+/// How light a colour is to the eye, 0 to 1 (WCAG's relative luminance).
+fn light(c: Color32) -> f32 {
+    let y = egui::Rgba::from(c.to_opaque());
+    0.2126 * y.r() + 0.7152 * y.g() + 0.0722 * y.b()
+}
+
+/// Text that reads on `bg`: white on dark colours, near-black on light, and
+/// on the bright greens and cyans white is lost on (under 2.5 to 1).
 pub fn text_on(bg: Color32) -> Color32 {
     let l = 0.299 * bg.r() as f32 + 0.587 * bg.g() as f32 + 0.114 * bg.b() as f32;
-    if l > 160.0 {
+    if l > 160.0 || light(bg) > 1.05 / 2.5 - 0.05 {
         Color32::from_rgb(0x13, 0x17, 0x22)
     } else {
         Color32::WHITE
@@ -573,5 +580,31 @@ mod tests {
         }
         let plain = YMap { lo: 1.0, ..m };
         assert!((plain.y(10.0) - 100.0).abs() < 1e-3, "half way from 1 to 100");
+    }
+
+    /// A label's text reads on any colour, and on the extended hours' own
+    /// it's white or dark as it was.
+    #[test]
+    fn a_labels_text_reads_on_any_colour() {
+        let light = |c: Color32| {
+            let y = egui::Rgba::from(c);
+            0.2126 * y.r() + 0.7152 * y.g() + 0.0722 * y.b() + 0.05
+        };
+        for r in (0..=255).step_by(15) {
+            for g in (0..=255).step_by(15) {
+                for b in (0..=255).step_by(15) {
+                    let bg = Color32::from_rgb(r as u8, g as u8, b as u8);
+                    let (a, b) = (light(text_on(bg)), light(bg));
+                    assert!((a / b).max(b / a) >= 2.49, "{bg:?}");
+                }
+            }
+        }
+        use opentern_core::calendar::Extended;
+        for t in crate::theme::THEMES {
+            for c in [Extended::Pre, Extended::Post, Extended::Night].map(|e| crate::chart::extended_color(t, e)) {
+                let l = 0.299 * c.r() as f32 + 0.587 * c.g() as f32 + 0.114 * c.b() as f32;
+                assert_eq!(text_on(c) == Color32::WHITE, l <= 160.0, "{}", t.name);
+            }
+        }
     }
 }

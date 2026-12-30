@@ -79,6 +79,7 @@
 - **A drawing lights up only where a click would take it.** It stayed lit with the pointer on an alert's line or off the chart, and lit up through the drawing's own bar.
 - **Ellipses and extended Fibs are picked where they're drawn.** A click in the empty corner beside an ellipse took it, and a Fib's levels extended to the right couldn't be clicked there.
 - **Shift-drag measures over drawings while they're all locked.** It did nothing there.
+- **Price labels on bright greens and cyans can be read:** their text is dark there, not white.
 - **Scripts and strategies wait for a late candle's last prices.** Futures from free sources are 10 minutes behind, and on short intervals the newest candle counted as closed while it was still changing.
 - **A late price is on the candle it traded in**, in the live Screener, custom indices and symbol maths. Futures and Brazilian stocks could start their next candle 10 to 15 minutes early, on the last one's prices.
 - **Charts come back exactly where you left them** when you return to a workspace: the empty space on the right, and monthly charts you had scrolled back. Another chart type shows the same days too.
