@@ -273,7 +273,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   timeouts, 500,000 candles, its messages), the view left alone, plus 500 candles before the
   first day to warm up (more with `max_bars_back`). The strategy doesn't run until they're in (`waits`); the
   report from before stays. Stopped, failed or too little: it runs on what's there, and the button
-  shows the dates used.
+  shows the dates used (a notification only when they were just picked). A source that failed is asked
+  again after 1, 2, 4 and 8 minutes: prices coming in don't mean its history does.
 - 3 months, 1 year and 5 years have no end, only a start that moves once a day, so live candles
   cause no reruns. Days are in the chart's date zone (`date_zone`).
 - **Alerts:** a range up to today goes on as before. Once picked dates are over, the strategy's own

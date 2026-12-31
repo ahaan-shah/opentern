@@ -1055,7 +1055,6 @@ impl App {
         self.lab.autorun = mode != "map";
     }
 
-    /// Picks up finished runs.
     /// Whether the strategy's dates still wait for their history.
     fn lab_waits(&self) -> bool {
         self.strategies.current().is_some_and(|r| {
@@ -1064,6 +1063,7 @@ impl App {
         })
     }
 
+    /// Picks up finished runs.
     pub(crate) fn poll_lab(&mut self) {
         self.lab_load();
         if self.lab.status == STILL_LOADING && !self.lab_waits() {

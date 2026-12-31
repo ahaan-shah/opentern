@@ -18,6 +18,10 @@ use std::time::{Duration, Instant};
 /// Candles loaded from before the first day, for the indicators to be ready
 /// on it; more when the script's `max_bars_back` says so.
 pub const WARM: usize = 500;
+/// A source that failed is asked again after this, then after twice as long,
+/// this many times: prices coming in don't mean its history does.
+const RETRY: Duration = Duration::from_secs(60);
+const RETRIES: u32 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TestRange {
@@ -113,8 +117,9 @@ pub(crate) struct Loading {
     asked: Option<(usize, Instant)>,
     /// No more pages: the source failed, or the user stopped it.
     given_up: bool,
-    /// It failed while offline: once back, it tries again.
-    offline: bool,
+    /// The source failed: when to try again, and how often it has been.
+    retry: Option<Instant>,
+    retries: u32,
     /// Say it when there's less than asked for: the user just picked it.
     tell: bool,
     /// Why there's less, in a sentence (English or translated).
@@ -198,12 +203,10 @@ impl Chart {
         self.touch();
     }
 
-    /// Another symbol or interval: its history has to be loaded too.
+    /// Another symbol or interval: its history has to be loaded too. (The
+    /// button says it when there's less, not a notification each time.)
     pub(super) fn ranges_start_over(&mut self) {
-        self.testing = Loading {
-            tell: true,
-            ..Default::default()
-        };
+        self.testing = Loading::default();
     }
 
     /// Whether a strategy waits for older history.
@@ -219,6 +222,7 @@ impl Chart {
     /// Enough of it: the strategies run on what's there.
     pub fn stop_loading_range(&mut self) {
         self.testing.given_up = true;
+        self.testing.retry = None;
         self.follow_ranges();
     }
 
@@ -338,9 +342,9 @@ impl crate::app::App {
             if c.asleep || c.studies.iter().all(|s| s.range.is_none() && s.trade.is_none()) {
                 continue;
             }
-            if c.testing.offline && c.status == Status::Live {
+            if c.testing.retry.is_some_and(|t| Instant::now() >= t) && c.status == Status::Live {
                 c.testing.given_up = false;
-                c.testing.offline = false;
+                c.testing.retry = None;
                 c.testing.asked = None;
             }
             c.follow_ranges();
@@ -357,7 +361,10 @@ impl crate::app::App {
                 Step::More => more.push(c.id),
                 Step::Stay(why) | Step::Short(why) => {
                     c.testing.given_up = true;
-                    c.testing.offline = c.status != Status::Live;
+                    if c.status != Status::Live && c.testing.retries < RETRIES {
+                        c.testing.retry = Some(Instant::now() + RETRY * 2u32.pow(c.testing.retries));
+                        c.testing.retries += 1;
+                    }
                     c.testing.short = Some(why.clone());
                     if std::mem::take(&mut c.testing.tell) {
                         notes.push(why);
@@ -723,9 +730,25 @@ mod tests {
         let c = &mut d.app.chart;
         assert!(!c.loading_range() && !broker(c, uid).trades.is_empty());
         assert_eq!(c.testing.short.as_deref(), Some("No connection"));
-        // Back online: it goes on.
-        c.status = Status::Live;
-        d.app.poll_ranges();
+        // Back online: it goes on, but not on every price that comes in.
+        for n in 1..=RETRIES {
+            let c = &mut d.app.chart;
+            c.status = Status::Live;
+            let wait = c.testing.retry.unwrap().duration_since(Instant::now());
+            assert!(wait > RETRY * 2u32.pow(n - 1) - Duration::from_secs(5), "{wait:?}");
+            d.app.poll_ranges();
+            assert!(!d.app.chart.loading_range());
+            d.app.chart.testing.retry = Some(Instant::now());
+            d.app.poll_ranges();
+            assert!(d.app.chart.loading_range());
+            d.app.chart.status = Status::Offline("No connection".into());
+            d.app.poll_ranges();
+            assert!(!d.app.chart.loading_range());
+        }
+        // Enough of it, until something is picked.
+        assert!(d.app.chart.testing.retry.is_none());
+        d.app.chart.status = Status::Live;
+        d.app.chart.set_range(uid, Some(TestRange::Years5));
         assert!(d.app.chart.loading_range());
         // Stopped by hand, or another choice while it loads.
         d.app.chart.stop_loading_range();

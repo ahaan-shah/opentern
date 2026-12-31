@@ -221,9 +221,9 @@ pub struct App {
     /// newer drawing tools on the bars (the last one selected).
     still_drawings: Option<String>,
     still_alert_lines: bool,
-    /// `alerts`: two price alerts, as tags on the price scale.
-    /// `OPENTERN_STILL=dates:<range>[:menu|:pick]`: the strategy's dates.
+    /// `dates:<range>[:menu|:pick]`: the strategy's dates.
     pub(crate) still_dates: Option<String>,
+    /// `alerts`: two price alerts, as tags on the price scale.
     still_alerts: bool,
     /// `select:<id>`: that study selected once it's on the chart (its
     /// time and price inputs show as markers).
