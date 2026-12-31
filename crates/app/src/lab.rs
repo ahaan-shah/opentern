@@ -1165,10 +1165,19 @@ impl App {
         let ext = if json { "json" } else { "csv" };
         let path = dir.join(format!("{} {}.{ext}", safe_name(&name), mode.file()));
         let r = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, text));
-        self.lab.status = match r {
-            Ok(()) => msg!("Saved to {}", path.display()),
-            Err(e) => msg!("Couldn't save: {e}"),
-        };
+        self.tell_export(nt!("Results saved"), path, r);
+    }
+
+    /// A file written to the exports folder: a click on the notification
+    /// opens it.
+    pub(crate) fn tell_export(&mut self, saved: &str, path: std::path::PathBuf, r: std::io::Result<()>) {
+        match r {
+            Ok(()) => {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                self.notify(ph::DOWNLOAD_SIMPLE, saved, &name, Some(path));
+            }
+            Err(e) => self.notify(ph::WARNING, nt!("Couldn't export."), &e.to_string(), None),
+        }
     }
 
     // ------------------------------------------------------- the agent
@@ -1533,18 +1542,18 @@ impl App {
                         Mode::Portfolio => self.lab.port.is_some(),
                     };
                     if has {
-                        if small_button(ui, t, tr("JSON"), false)
-                            .tip(tr("Save the results as JSON"))
-                            .clicked()
-                        {
-                            self.lab_export(true);
-                        }
-                        if small_button(ui, t, tr("CSV"), false)
-                            .tip(tr("Save the results as CSV"))
-                            .clicked()
-                        {
-                            self.lab_export(false);
-                        }
+                        let resp = small_button(ui, t, tr("Export"), false);
+                        self.still_open(ui, &resp, "lab-export");
+                        egui::Popup::menu(&resp).align(egui::RectAlign::BOTTOM_END).show(|ui| {
+                            ui.set_width(110.0);
+                            ui.spacing_mut().item_spacing.y = 1.0;
+                            for (name, json) in [(tr("CSV"), false), (tr("JSON"), true)] {
+                                if crate::widgets::menu_item(ui, t, None, name, "", false).clicked() {
+                                    self.lab_export(json);
+                                    ui.close();
+                                }
+                            }
+                        });
                     }
                 }
                 let status = match self.lab.status.strip_prefix("Stopped. ") {
@@ -3146,7 +3155,9 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
         assert!((port.initial_capital - 5000.0).abs() < 1e-6);
         // Exports land in the workspace.
         d.app.lab_export(false);
-        assert!(d.app.lab.status.starts_with("Saved to"), "{}", d.app.lab.status);
+        let n = &d.app.notes.list[0];
+        assert_eq!(n.title, "Results saved");
+        assert!(n.path.as_ref().is_some_and(|p| p.is_file()), "{}", n.body);
         assert_eq!(d.app.panics, 0);
     }
 

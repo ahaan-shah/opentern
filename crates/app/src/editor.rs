@@ -3416,15 +3416,7 @@ impl App {
         let hov = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
         ui.painter()
             .rect_filled(r, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hov));
-        // A play triangle with soft, rounded corners.
-        let c = r.center() + vec2(0.8, 0.0);
-        let tri = [
-            (pos2(c.x - 4.2, c.y - 5.6), 1.8),
-            (pos2(c.x + 5.0, c.y), 1.8),
-            (pos2(c.x - 4.2, c.y + 5.6), 1.8),
-        ];
-        ui.painter()
-            .add(egui::Shape::closed_line(rounded(&tri), Stroke::new(1.5, t.pos)));
+        ui.painter().add(w::play_shape(r.center(), 15.7, t.pos));
         let to = resp.hovered().then(|| self.run_target(&file)).flatten();
         let tip = match to {
             Some(crate::desk::ChartAt { name, place, .. }) => trf!("Save and run on {name} in {place}"),
@@ -4674,28 +4666,6 @@ fn chevron(p: &egui::Painter, c: egui::Pos2, open: f32, color: Color32) {
         vec![rot(-1.8, -3.6), rot(1.8, 0.0), rot(-1.8, 3.6)],
         Stroke::new(1.4, color),
     );
-}
-
-/// A closed outline through `corners` (point, radius), each corner
-/// rounded with a short curve.
-fn rounded(corners: &[(egui::Pos2, f32)]) -> Vec<egui::Pos2> {
-    let n = corners.len();
-    let mut out = Vec::new();
-    for i in 0..n {
-        let (a, (p, r), b) = (corners[(i + n - 1) % n].0, corners[i], corners[(i + 1) % n].0);
-        let cut = |q: egui::Pos2| {
-            let v = q - p;
-            p + v.normalized() * r.min(v.length() / 2.0)
-        };
-        let (from, to) = (cut(a), cut(b));
-        for k in 0..=4 {
-            let s = k as f32 / 4.0;
-            // A quadratic curve with the corner as its control point.
-            let q = from.to_vec2() * (1.0 - s) * (1.0 - s) + p.to_vec2() * 2.0 * s * (1.0 - s) + to.to_vec2() * s * s;
-            out.push(q.to_pos2());
-        }
-    }
-    out
 }
 
 /// A section heading (Scripts, Built-in indicators, Outline): chevron,

@@ -6715,6 +6715,9 @@ msgstr "Restaurer"
 msgid "Restore|window"
 msgstr "Restaurer"
 
+msgid "Results saved"
+msgstr "Résultats enregistrés"
+
 msgid "Resume"
 msgstr "Reprendre"
 
@@ -6998,12 +7001,6 @@ msgstr "Enregistrer le modèle sous"
 msgid "Save the layout"
 msgstr "Enregistrer la disposition"
 
-msgid "Save the results as CSV"
-msgstr "Enregistrer les résultats en CSV"
-
-msgid "Save the results as JSON"
-msgstr "Enregistrer les résultats en JSON"
-
 #, message
 msgid "Save the template {0}"
 msgstr "Enregistrer le modèle {0}"
@@ -7018,7 +7015,6 @@ msgstr "Disposition enregistrée"
 msgid "Saved the template {0}"
 msgstr "Modèle {0} enregistré"
 
-#, message
 msgid "Saved to {0}"
 msgstr "Enregistré dans {0}"
 
@@ -8501,6 +8497,9 @@ msgstr "Analyse des transactions"
 
 msgid "Trades on chart"
 msgstr "Transactions sur le graphique"
+
+msgid "Trades saved"
+msgstr "Transactions enregistrées"
 
 msgid "Trading"
 msgstr "Trading"

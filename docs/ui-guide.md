@@ -104,6 +104,7 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 | Meaning | Icon |
 |---|---|
 | Alerts (anything about a price alert) | `ph::ALARM` |
+| Run, Play, Resume | `ph::PLAY` through our widgets or `w::paint_icon`, which draw it with soft corners (`w::play_shape`); never the font's sharp triangle |
 | Notifications | `ph::BELL_SIMPLE` |
 | Can't reach the internet or a source (proxy down, market data failed) | `ph::CLOUD_SLASH` |
 | A tooltip / more info next to a control | `ph::INFO` in `t.text3` |

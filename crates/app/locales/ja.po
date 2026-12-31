@@ -6715,6 +6715,9 @@ msgstr "復元"
 msgid "Restore|window"
 msgstr "元のサイズに戻す"
 
+msgid "Results saved"
+msgstr "結果を保存しました"
+
 msgid "Resume"
 msgstr "再開"
 
@@ -6998,12 +7001,6 @@ msgstr "テンプレートとして保存"
 msgid "Save the layout"
 msgstr "レイアウトを保存"
 
-msgid "Save the results as CSV"
-msgstr "結果をCSVで保存"
-
-msgid "Save the results as JSON"
-msgstr "結果をJSONで保存"
-
 #, message
 msgid "Save the template {0}"
 msgstr "テンプレート{0}を保存"
@@ -7018,7 +7015,6 @@ msgstr "レイアウトを保存しました"
 msgid "Saved the template {0}"
 msgstr "テンプレート{0}を保存しました"
 
-#, message
 msgid "Saved to {0}"
 msgstr "{0}に保存しました"
 
@@ -8501,6 +8497,9 @@ msgstr "トレード分析"
 
 msgid "Trades on chart"
 msgstr "チャート上の取引"
+
+msgid "Trades saved"
+msgstr "トレードを保存しました"
 
 msgid "Trading"
 msgstr "トレード"

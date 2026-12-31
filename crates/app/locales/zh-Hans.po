@@ -6715,6 +6715,9 @@ msgstr "恢复"
 msgid "Restore|window"
 msgstr "还原"
 
+msgid "Results saved"
+msgstr "结果已保存"
+
 msgid "Resume"
 msgstr "恢复"
 
@@ -6998,12 +7001,6 @@ msgstr "将模板另存为"
 msgid "Save the layout"
 msgstr "保存布局"
 
-msgid "Save the results as CSV"
-msgstr "将结果保存为 CSV"
-
-msgid "Save the results as JSON"
-msgstr "将结果保存为 JSON"
-
 #, message
 msgid "Save the template {0}"
 msgstr "保存模板 {0}"
@@ -7018,7 +7015,6 @@ msgstr "已保存布局"
 msgid "Saved the template {0}"
 msgstr "已保存模板 {0}"
 
-#, message
 msgid "Saved to {0}"
 msgstr "已保存到 {0}"
 
@@ -8501,6 +8497,9 @@ msgstr "交易分析"
 
 msgid "Trades on chart"
 msgstr "图表上的交易"
+
+msgid "Trades saved"
+msgstr "交易已保存"
 
 msgid "Trading"
 msgstr "交易"

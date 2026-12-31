@@ -6715,6 +6715,9 @@ msgstr "वापस लाएँ"
 msgid "Restore|window"
 msgstr "पहले के आकार में लाएँ"
 
+msgid "Results saved"
+msgstr "नतीजे सहेजे गए"
+
 msgid "Resume"
 msgstr "फिर शुरू करें"
 
@@ -6998,12 +7001,6 @@ msgstr "टेम्पलेट इस नाम से सहेजें"
 msgid "Save the layout"
 msgstr "लेआउट सहेजें"
 
-msgid "Save the results as CSV"
-msgstr "परिणाम CSV में सहेजें"
-
-msgid "Save the results as JSON"
-msgstr "परिणाम JSON में सहेजें"
-
 #, message
 msgid "Save the template {0}"
 msgstr "टेम्पलेट {0} सहेजें"
@@ -7018,7 +7015,6 @@ msgstr "लेआउट सहेजा"
 msgid "Saved the template {0}"
 msgstr "टेम्पलेट {0} सहेजा"
 
-#, message
 msgid "Saved to {0}"
 msgstr "{0} में सहेजा गया"
 
@@ -8501,6 +8497,9 @@ msgstr "ट्रेड विश्लेषण"
 
 msgid "Trades on chart"
 msgstr "चार्ट पर ट्रेड"
+
+msgid "Trades saved"
+msgstr "ट्रेड सहेजे गए"
 
 msgid "Trading"
 msgstr "ट्रेडिंग"

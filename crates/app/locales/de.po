@@ -6715,6 +6715,9 @@ msgstr "Wiederherstellen"
 msgid "Restore|window"
 msgstr "Wiederherstellen"
 
+msgid "Results saved"
+msgstr "Ergebnisse gespeichert"
+
 msgid "Resume"
 msgstr "Fortsetzen"
 
@@ -6998,12 +7001,6 @@ msgstr "Vorlage speichern als"
 msgid "Save the layout"
 msgstr "Layout speichern"
 
-msgid "Save the results as CSV"
-msgstr "Ergebnisse als CSV speichern"
-
-msgid "Save the results as JSON"
-msgstr "Ergebnisse als JSON speichern"
-
 #, message
 msgid "Save the template {0}"
 msgstr "Vorlage {0} speichern"
@@ -7018,7 +7015,6 @@ msgstr "Layout gespeichert"
 msgid "Saved the template {0}"
 msgstr "Vorlage {0} gespeichert"
 
-#, message
 msgid "Saved to {0}"
 msgstr "Gespeichert unter {0}"
 
@@ -8501,6 +8497,9 @@ msgstr "Trade-Analyse"
 
 msgid "Trades on chart"
 msgstr "Trades im Chart"
+
+msgid "Trades saved"
+msgstr "Trades gespeichert"
 
 msgid "Trading"
 msgstr "Handel"

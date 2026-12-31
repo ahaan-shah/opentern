@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::chart::range::TestRange;
 use crate::chart::{MarkFill, TradeMarkStyle, TradeMarks};
 use crate::claude::cursor;
-use crate::i18n::{msg, nt, tr, trf, trm};
+use crate::i18n::{nt, tr, trf, trm};
 use crate::shell::small_button;
 use crate::theme::{self, Theme};
 use crate::tip::Tip;
@@ -85,7 +85,6 @@ pub struct Strategies {
     place: Option<(u64, String, Timeframe)>,
     pub selected: Option<u64>,
     pub tab: ReportTab,
-    pub status: String,
     /// How the Overview's equity chart is looked at.
     pub equity: crate::equity::View,
     /// Its lines' colours (none for the theme's), from settings key
@@ -629,16 +628,6 @@ impl App {
                     {
                         self.export_trades();
                     }
-                    if !self.strategies.status.is_empty() {
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(trm(&self.strategies.status))
-                                    .color(t.text3)
-                                    .size(11.5),
-                            )
-                            .truncate(),
-                        );
-                    }
                 }
             });
         });
@@ -743,10 +732,7 @@ impl App {
         let path = dir.join(format!("{name} trades.csv"));
         let csv = trades_csv(&run.broker, &self.chart.tz);
         let result = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, csv));
-        self.strategies.status = match result {
-            Ok(()) => msg!("Saved to {}", path.display()),
-            Err(e) => msg!("Couldn't save: {e}"),
-        };
+        self.tell_export(nt!("Trades saved"), path, result);
     }
 }
 

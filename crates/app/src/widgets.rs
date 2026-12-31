@@ -29,13 +29,7 @@ pub fn tool_button_look(ui: &Ui, t: &Theme, resp: Response, glyph: &str, tip: &s
         p.rect_filled(rect, r, motion::with_alpha(t.hover_wash(), hover));
         p.rect_filled(rect, r, motion::with_alpha(t.accent_soft(), on));
         let color = motion::lerp_color(motion::lerp_color(t.text2, t.text, hover), t.accent, on);
-        p.text(
-            rect.center(),
-            Align2::CENTER_CENTER,
-            glyph,
-            theme::regular(rect.height() * 0.56),
-            color,
-        );
+        paint_icon(p, rect.center(), glyph, rect.height() * 0.56, color);
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     // On a rail the next button is right under it.
@@ -78,8 +72,13 @@ pub fn live_button(ui: &Ui, t: &Theme, resp: Response, glyph: &str, tip: &str, o
         let color = motion::lerp_color(motion::lerp_color(t.text2, t.text, hover), t.accent, lit);
         let draw = |glyph: &str, size: f32, shown: f32| {
             let color = motion::with_alpha(color, alpha * shown.clamp(0.0, 1.0));
-            let galley = p.layout_no_wrap(glyph.to_string(), theme::regular(rect.height() * 0.56), color);
-            let mut s = egui::Shape::galley((-galley.size() / 2.0).to_pos2(), galley, color);
+            let tall = rect.height() * 0.56;
+            let mut s = if glyph == ph::PLAY {
+                play_shape(Pos2::ZERO, tall, color)
+            } else {
+                let galley = p.layout_no_wrap(glyph.to_string(), theme::regular(tall), color);
+                egui::Shape::galley((-galley.size() / 2.0).to_pos2(), galley, color)
+            };
             let at = egui::emath::TSTransform::from_translation(rect.center().to_vec2());
             s.transform(at * egui::emath::TSTransform::from_scaling(size * (1.0 - 0.18 * press)));
             p.add(s);
@@ -749,7 +748,16 @@ pub fn button(ui: &mut Ui, kind: Kind, enabled: bool, icon: Option<&str>, label:
         Some(i) => i.to_string(),
         None => label.to_string(),
     };
-    let galley = ui.painter().layout_no_wrap(text, font, v.text_color());
+    let galley = if icon == Some(ph::PLAY) {
+        // Its room only: the triangle is ours (`play_shape`).
+        let mut job = egui::text::LayoutJob::default();
+        let (glyph, label) = text.split_at(ph::PLAY.len());
+        job.append(glyph, 0.0, egui::TextFormat::simple(font.clone(), Color32::TRANSPARENT));
+        job.append(label, 0.0, egui::TextFormat::simple(font, Color32::PLACEHOLDER));
+        ui.painter().layout_job(job)
+    } else {
+        ui.painter().layout_no_wrap(text, font, Color32::PLACEHOLDER)
+    };
     // An icon alone is a square (the screener's +, settings and ×).
     let size = if label.is_empty() {
         vec2(32.0, 32.0)
@@ -796,11 +804,13 @@ pub fn button(ui: &mut Ui, kind: Kind, enabled: bool, icon: Option<&str>, label:
             stroke,
             egui::StrokeKind::Inside,
         );
-        p.galley_with_override_text_color(
-            rect.center() - galley.size() / 2.0,
-            galley,
-            motion::with_alpha(fg, fade),
-        );
+        let (at, fg) = (rect.center() - galley.size() / 2.0, motion::with_alpha(fg, fade));
+        let glyph = galley.rows.first().and_then(|r| r.glyphs.first());
+        if let Some(g) = glyph.filter(|_| icon == Some(ph::PLAY)) {
+            let c = pos2(at.x + g.pos.x + g.advance_width / 2.0, rect.center().y);
+            p.add(play_shape(c, 14.0, fg));
+        }
+        p.galley(at, galley, fg);
     }
     if enabled {
         resp.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1398,9 +1408,31 @@ pub const FLAG_ICON: &str = "\u{E000}flag";
 pub fn paint_icon(p: &egui::Painter, at: egui::Pos2, icon: &str, size: f32, color: Color32) {
     if icon == FLAG_ICON {
         crate::watchlists::paint_flag_outline(p, at, size * 0.85, color);
+    } else if icon == ph::PLAY {
+        p.add(play_shape(at, size, color));
     } else {
         p.text(at, Align2::CENTER_CENTER, icon, theme::regular(size), color);
     }
+}
+
+/// Run and Play: a triangle with soft, rounded corners, where the font's
+/// (`ph::PLAY`) has sharp ones. The widgets here draw it for that glyph.
+pub fn play_shape(at: Pos2, size: f32, color: Color32) -> egui::Shape {
+    let k = size / 15.7;
+    let c = at + vec2(0.8, 0.0) * k;
+    let corners = [vec2(-4.2, -5.6), vec2(5.0, 0.0), vec2(-4.2, 5.6)].map(|v| c + v * k);
+    let mut line = Vec::with_capacity(15);
+    for i in 0..3 {
+        let (a, p, b) = (corners[(i + 2) % 3], corners[i], corners[(i + 1) % 3]);
+        let cut = |q: Pos2| p + (q - p).normalized() * 1.8 * k;
+        let (from, to) = (cut(a).to_vec2(), cut(b).to_vec2());
+        // A curve with the corner as its control point.
+        line.extend((0..=4).map(|n| {
+            let s = n as f32 / 4.0;
+            (from * (1.0 - s) * (1.0 - s) + p.to_vec2() * 2.0 * s * (1.0 - s) + to * s * s).to_pos2()
+        }));
+    }
+    egui::Shape::closed_line(line, Stroke::new(1.5 * k, color))
 }
 
 /// A menu row: icon, label, and an optional muted hint on the right (a

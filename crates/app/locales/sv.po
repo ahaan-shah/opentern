@@ -6715,6 +6715,9 @@ msgstr "Återställ"
 msgid "Restore|window"
 msgstr "Återställ"
 
+msgid "Results saved"
+msgstr "Resultat sparade"
+
 msgid "Resume"
 msgstr "Återuppta"
 
@@ -6998,12 +7001,6 @@ msgstr "Spara mall som"
 msgid "Save the layout"
 msgstr "Spara layouten"
 
-msgid "Save the results as CSV"
-msgstr "Spara resultaten som CSV"
-
-msgid "Save the results as JSON"
-msgstr "Spara resultaten som JSON"
-
 #, message
 msgid "Save the template {0}"
 msgstr "Spara mallen {0}"
@@ -7018,7 +7015,6 @@ msgstr "Sparade layouten"
 msgid "Saved the template {0}"
 msgstr "Sparade mallen {0}"
 
-#, message
 msgid "Saved to {0}"
 msgstr "Sparat i {0}"
 
@@ -8501,6 +8497,9 @@ msgstr "Affärsanalys"
 
 msgid "Trades on chart"
 msgstr "Affärer i diagrammet"
+
+msgid "Trades saved"
+msgstr "Affärer sparade"
 
 msgid "Trading"
 msgstr "Handel"

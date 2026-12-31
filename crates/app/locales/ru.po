@@ -6715,6 +6715,9 @@ msgstr "Восстановить"
 msgid "Restore|window"
 msgstr "Восстановить"
 
+msgid "Results saved"
+msgstr "Результаты сохранены"
+
 msgid "Resume"
 msgstr "Возобновить"
 
@@ -6998,12 +7001,6 @@ msgstr "Сохранить шаблон как"
 msgid "Save the layout"
 msgstr "Сохранить макет"
 
-msgid "Save the results as CSV"
-msgstr "Сохранить результаты в CSV"
-
-msgid "Save the results as JSON"
-msgstr "Сохранить результаты в JSON"
-
 #, message
 msgid "Save the template {0}"
 msgstr "Сохранить шаблон {0}"
@@ -7018,7 +7015,6 @@ msgstr "Макет сохранён"
 msgid "Saved the template {0}"
 msgstr "Шаблон {0} сохранён"
 
-#, message
 msgid "Saved to {0}"
 msgstr "Сохранено в {0}"
 
@@ -8501,6 +8497,9 @@ msgstr "Анализ сделок"
 
 msgid "Trades on chart"
 msgstr "Сделки на графике"
+
+msgid "Trades saved"
+msgstr "Сделки сохранены"
 
 msgid "Trading"
 msgstr "Торговля"
