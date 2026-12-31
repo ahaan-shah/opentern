@@ -987,6 +987,11 @@ pub(crate) fn provider_for(sym: &Symbol, demo: bool) -> Arc<dyn Provider> {
     if let Some(p) = crate::oi::OpenInterest::for_symbol(sym) {
         return Arc::new(p);
     }
+    Arc::new(crate::sane::Checked(source_provider(sym)))
+}
+
+/// `provider_for` a symbol of a market's, before its candles are checked.
+fn source_provider(sym: &Symbol) -> Arc<dyn Provider> {
     let c = creds().read().unwrap_or_else(|e| e.into_inner()).clone();
     match sym.exchange() {
         "BINANCE" if crate::binance::is_perp(sym) => Arc::new(Binance::perp()),
@@ -1272,6 +1277,11 @@ pub fn check_source(c: &Credentials, m: Market) -> crate::provider::Result<()> {
 /// The source for a US stock's pre-market and after-hours bars (EXT): the
 /// one that serves it, asked for those hours. `None` where it has none.
 fn extended_provider(sym: &Symbol, tf: Timeframe) -> Option<Arc<dyn Provider>> {
+    let p = extended_source(sym, tf)?;
+    Some(Arc::new(crate::sane::Checked(p)))
+}
+
+fn extended_source(sym: &Symbol, tf: Timeframe) -> Option<Arc<dyn Provider>> {
     if yahoo_routed(sym) {
         let hour = Timeframe::new(1, opentern_core::Unit::Hour);
         let plain = Yahoo::extended();
@@ -1453,6 +1463,7 @@ fn peek(seq: u64, symbols: Vec<Symbol>, demo: bool, out: &Out) {
             let quotes: Vec<_> = pairs
                 .iter()
                 .filter_map(|s| days.get(s.ticker()).map(|(open, last)| (s.id.clone(), *last, *open)))
+                .filter(|(_, last, _)| *last > 0.0)
                 .collect();
             out.send(Event::Peek { seq, quotes });
         });
@@ -2071,6 +2082,25 @@ impl Session {
     fn tick(&mut self, b: Bar) {
         let mut st = self.state();
         let prev = st.bars.last().copied();
+        // A day that's over came again with other numbers: it takes the
+        // place of the one shown (a tick only moves the newest bar). Not in
+        // an index of the user's: each member's would redraw it.
+        if let Some(p) = prev
+            && b.time < p.time
+            && st.bars.first().is_some_and(|f| b.time >= f.time)
+            && !self.base.is_intraday()
+            && !self.provider.recorded()
+            && !crate::expr::is_custom(&self.symbol.id)
+        {
+            let i = st.bars.binary_search_by_key(&b.time, |x| x.time);
+            if i.map_or(true, |i| st.bars[i] != b) {
+                st.upsert(b);
+                self.shared.publish(&mut st);
+                drop(st);
+                self.save(&[b]);
+            }
+            return;
+        }
         let b = match prev {
             Some(p) if self.provider.recorded() => crate::oi::observe(&p, &b),
             _ => b,
@@ -2098,6 +2128,22 @@ struct Quoter {
     stopped: Arc<AtomicBool>,
 }
 
+/// A quote as it can be (`sane`): None when its price can't, and an
+/// impossible previous close is the one `had` before, else 0 (unknown: no
+/// change is shown).
+fn possible(id: &str, (last, prev, traded): Priced, had: Option<Priced>) -> Option<Priced> {
+    let prices = crate::sane::Prices::of(id);
+    let near = had.map(|h| h.0).or(Some(prev).filter(|p| p.is_finite() && *p != 0.0));
+    if !prices.can_be(last, near) {
+        return None;
+    }
+    let prev = match prices.can_be(prev, Some(last)) {
+        true => prev,
+        false => had.map_or(0.0, |h| h.1),
+    };
+    Some((last, prev, traded))
+}
+
 impl Quoter {
     fn emit(&self, e: Event) {
         if !self.stopped.load(Ordering::Relaxed) {
@@ -2116,6 +2162,9 @@ impl Quoter {
         if self.wanted.as_ref().is_some_and(|w| !w.contains(&id)) {
             return;
         }
+        let Some(q) = possible(&id, q, self.last.get(&id).copied()) else {
+            return;
+        };
         self.last.insert(id.clone(), q);
         let (last, prev, traded) = q;
         self.emit(Event::Quote { id, last, prev, traded });
@@ -4978,6 +5027,82 @@ mod tests {
             _ => None,
         });
         assert_eq!(last.last().map(|b| (b.open, b.volume)), Some((60.0, 1.0)));
+    }
+
+    /// Issue #186: what a source sends with a part missing is neither shown
+    /// nor saved so, and the right day takes its place while the chart is
+    /// open, on a week too.
+    #[test]
+    fn a_day_sent_in_part_is_put_right_when_it_comes_whole() {
+        const DAY: i64 = 86_400_000;
+        let (day, week) = (
+            Timeframe::new(1, opentern_core::Unit::Day),
+            Timeframe::new(1, opentern_core::Unit::Week),
+        );
+        let row = |d: i64, o: f64, h: f64, l: f64, c: f64| Bar {
+            open: o,
+            high: h,
+            low: l,
+            ..priced(d * DAY, c)
+        };
+        let sym = Symbol::bare("CME_MINI:ES1!");
+        // Monday 5 January 1970 on.
+        let sent = vec![row(4, 7450.0, 7472.0, 7359.0, 7391.5), row(5, 0.0, 0.0, 0.0, 7377.5)];
+        let whole = row(5, 7387.75, 7401.0, 7370.0, 7380.0);
+        for tf in [day, week] {
+            let dir = tempfile::tempdir().unwrap();
+            let cache = Cache::open(dir.path()).unwrap();
+            let p: Arc<dyn Provider> = Arc::new(crate::sane::Checked(Arc::new(Has(sent.clone()))));
+            let (etx, erx) = unbounded();
+            let (_ctx, crx) = unbounded();
+            let mut s = session(&sym, (tf, day), p, Some(cache), Vec::new(), crx, etx);
+            s.load().unwrap();
+            let shown = |erx: &Receiver<Event>| {
+                let all = erx.try_iter().filter_map(|e| match e {
+                    Event::Bars { bars, .. } => Some(bars),
+                    _ => None,
+                });
+                all.last()
+            };
+            let saved = |s: &Session| s.cache.as_ref().unwrap().last(&s.cache_id, day, 9).unwrap();
+            assert!(shown(&erx).unwrap().iter().all(|b| b.low >= 7359.0));
+            let flat = saved(&s)[1];
+            assert_eq!(
+                (flat.open, flat.high, flat.low, flat.close),
+                (7377.5, 7377.5, 7377.5, 7377.5)
+            );
+            // The next day is on when the real one comes.
+            s.tick(row(6, 7380.0, 7390.0, 7379.0, 7385.0));
+            erx.try_iter().for_each(drop);
+            s.tick(whole);
+            let bars = shown(&erx).expect("sent again");
+            if tf == day {
+                assert_eq!(bars[1], whole);
+            } else {
+                assert_eq!((bars[0].high, bars[0].low, bars[0].close), (7472.0, 7359.0, 7385.0));
+            }
+            assert_eq!(saved(&s)[1], whole);
+            // The same again changes nothing, and nothing is sent.
+            s.tick(whole);
+            assert_eq!(erx.try_iter().count(), 0);
+        }
+    }
+
+    #[test]
+    fn a_quote_that_cant_be_isnt_one() {
+        let had = Some((7391.5, 7455.0, None));
+        let ok = |id: &str, last: f64, prev: f64, had| possible(id, (last, prev, None), had).map(|q| (q.0, q.1));
+        for id in ["CME_MINI:ES1!", "NASDAQ:AAPL", "BINANCE:BTCUSDT"] {
+            assert_eq!(ok(id, 0.0, 7391.5, None), None, "{id}");
+            assert_eq!(ok(id, 0.0, 0.0, had), None, "{id}");
+            assert_eq!(ok(id, f64::NAN, 7391.5, had), None, "{id}");
+            assert_eq!(ok(id, 7377.5, 0.0, had), Some((7377.5, 7455.0)), "{id}");
+            assert_eq!(ok(id, 7377.5, f64::NAN, None), Some((7377.5, 0.0)), "{id}");
+            assert_eq!(ok(id, 7377.5, 7391.5, had), Some((7377.5, 7391.5)), "{id}");
+        }
+        assert_eq!(ok("NYMEX:CL1!", -37.63, 18.27, None), Some((-37.63, 18.27)));
+        assert_eq!(ok("TVC:US03MY", 0.0, 0.003, None), Some((0.0, 0.003)));
+        assert_eq!(ok("BINANCE:BTCUSDT.P_OI", 0.0, 90.0, None), Some((0.0, 90.0)));
     }
 
     /// ADJ's weeks are made of adjusted days: a dividend on a Wednesday

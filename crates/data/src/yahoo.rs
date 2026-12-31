@@ -7,6 +7,7 @@
 
 use crate::provider::{self, Error, Live, Provider, Result};
 use crate::resample::to_utc_midnight;
+use crate::sane::Prices;
 use opentern_core::calendar::{Extended, Market};
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
 use std::time::Duration;
@@ -20,13 +21,16 @@ pub(crate) const POLL: i64 = 10_000;
 /// know, a late print).
 const POLL_SHUT: i64 = 300_000;
 
-/// A bar started from Yahoo's live point, polled again: it keeps the
-/// open, high and low it had, until Yahoo's own bar (with volume) comes.
+/// A bar made from one price alone (Yahoo's live point, or a day it sent
+/// without an open, high and low), polled again: it keeps what was seen of
+/// it before, until Yahoo's own bar comes.
 fn keep_forming(b: &mut Bar, before: Bar) {
-    if b.time == before.time && b.volume == 0.0 && before.volume == 0.0 {
+    let one_price = b.open == b.high && b.high == b.low && b.low == b.close;
+    if b.time == before.time && one_price && b.volume == 0.0 {
         b.open = before.open;
         b.high = b.high.max(before.high);
         b.low = b.low.min(before.low);
+        b.volume = before.volume;
     }
 }
 
@@ -341,9 +345,46 @@ fn day_of(hours: &[Bar], day: i64, tz: &jiff::tz::TimeZone, evening: Option<Mark
     Some(Bar { time: day, ..whole })
 }
 
+/// The recent days Yahoo sent without an open, high or low but with a good
+/// close, today's included: written as 0 (issue #186, 31 Dec 2026: from
+/// midnight New York, for over an hour, the rows of ES, NQ, CL and GC were
+/// 0, 0, 0 and the latest price).
+fn broken_days(bars: &[Bar], prices: Prices, now: i64) -> Vec<i64> {
+    let from = bars.len().saturating_sub(7);
+    let mut near = crate::sane::first_close(&bars[from..]);
+    let mut out = Vec::new();
+    for b in &bars[from..] {
+        let [open, high, low, close] = prices.missing(b, near);
+        if close {
+            continue;
+        }
+        near = Some(b.close);
+        if (open || high || low) && now - b.time < 10 * DAY_MS {
+            out.push(b.time);
+        }
+    }
+    out
+}
+
+/// A day's own row, with what it lacks from its `hours`.
+fn rebuilt(row: Bar, prices: Prices, hours: &Bar) -> Bar {
+    let [open, high, low, _] = prices.missing(&row, Some(hours.close));
+    let or = |gone: bool, hour: f64, own: f64| if gone { hour } else { own };
+    Bar {
+        open: or(open, hours.open, row.open),
+        high: or(high, hours.high, row.high).max(row.close),
+        low: or(low, hours.low, row.low).min(row.close),
+        volume: if row.volume > 0.0 { row.volume } else { hours.volume },
+        ..row
+    }
+}
+
 /// Days put together from hours, and when: (ticker, day) → its bar, or
 /// None when there were no hours either (asked again after an hour).
 type Filled = std::collections::HashMap<(String, i64), (Option<Bar>, std::time::Instant)>;
+
+/// How long a day still trading goes by the hours last asked for.
+const RUNNING: Duration = Duration::from_secs(300);
 
 fn filled() -> &'static std::sync::Mutex<Filled> {
     static F: std::sync::OnceLock<std::sync::Mutex<Filled>> = std::sync::OnceLock::new();
@@ -554,7 +595,12 @@ fn fold_now_point(bars: &mut Vec<Bar>, meta: &serde_json::Value, step: i64, prep
 /// (`fulldayChange`): it matched NSE's figures for all NIFTY 50 stocks (10
 /// Nov 2026) and counts sessions Yahoo's bars skip, which the bars can't.
 fn quote_from(bars: &[Bar], meta: &serde_json::Value, indian: bool, evening: Option<Market>) -> Result<(f64, f64)> {
-    let last = meta["regularMarketPrice"].as_f64().or(bars.last().map(|b| b.close));
+    // (A price of exactly 0 is a missing one, but for a rate at 0.)
+    let near = bars.last().map(|b| b.close);
+    let last = meta["regularMarketPrice"]
+        .as_f64()
+        .filter(|p| Prices::Any.can_be(*p, near))
+        .or(near);
     if indian
         && let Some(l) = last
         && let Some(change) = meta["fulldayChange"].as_f64()
@@ -970,11 +1016,15 @@ impl Yahoo {
         );
         let v = provider::get_json(&self.agent, &url)?;
         let (mut bars, meta) = parse_rows(&v, !tf.is_intraday(), evening_market(sym))?;
-        if !tf.is_intraday() && ticker(&sym.id).ends_with("=X") {
-            fix_forex_days(&mut bars, &meta);
-        } else if !tf.is_intraday() {
-            self.fill_empty_days(sym, &v, &meta, &mut bars);
+        if !tf.is_intraday() {
+            self.fill_days(sym, &v, &meta, &mut bars);
+            if ticker(&sym.id).ends_with("=X") {
+                fix_forex_days(&mut bars, &meta);
+            }
         }
+        // Before anything goes by its prices (and again in `sane::Checked`,
+        // which quotes and the hours above don't pass).
+        Prices::of(&sym.id).mend_all(&mut bars);
         if let Some(step) = tf.millis().filter(|_| tf.is_intraday()) {
             fold_now_point(&mut bars, &meta, step, self.prepost);
             if self.prepost {
@@ -1010,28 +1060,44 @@ impl Yahoo {
         Ok((bars, meta))
     }
 
-    /// Puts together the recent days Yahoo sent empty (`empty_days`) from
-    /// their hours, which it does have. Best effort.
-    fn fill_empty_days(&self, sym: &Symbol, v: &serde_json::Value, meta: &serde_json::Value, bars: &mut Vec<Bar>) {
+    /// Puts together the recent days Yahoo sent empty (`empty_days`) or in
+    /// part (`broken_days`) from their hours, which it does have. One
+    /// request, kept: for the run once the day is over, for `RUNNING` while
+    /// it isn't. Best effort: a day in part is then flat at its close
+    /// (`sane`), an empty one is left out.
+    fn fill_days(&self, sym: &Symbol, v: &serde_json::Value, meta: &serde_json::Value, bars: &mut Vec<Bar>) {
         let tz = meta["exchangeTimezoneName"]
             .as_str()
             .and_then(|n| jiff::tz::TimeZone::get(n).ok())
             .unwrap_or(jiff::tz::TimeZone::UTC);
         let evening = evening_market(sym);
-        let days = empty_days(v, &tz, provider::now_ms(), evening);
+        let (now, prices) = (provider::now_ms(), Prices::of(&sym.id));
+        let tk = ticker(&sym.id);
+        // (A pair's weekend rows are empty as they should be.)
+        let mut days = match tk.ends_with("=X") {
+            true => Vec::new(),
+            false => empty_days(v, &tz, now, evening),
+        };
+        days.extend(broken_days(bars, prices, now));
         if days.is_empty() {
             return;
         }
-        let tk = ticker(&sym.id);
+        let running = row_day(now, &tz, evening);
         let known = |day: i64| {
             let f = filled().lock().unwrap_or_else(|e| e.into_inner());
             let (bar, at) = f.get(&(tk.clone(), day)).copied()?;
-            (bar.is_some() || at.elapsed() < Duration::from_secs(3600)).then_some(bar)
+            let kept = match bar {
+                _ if day >= running => at.elapsed() < RUNNING,
+                Some(_) => true,
+                None => at.elapsed() < Duration::from_secs(3600),
+            };
+            kept.then_some(bar)
         };
         if days.iter().any(|d| known(*d).is_none()) {
             let url = format!("{CHART}/{}?interval=60m&range=1mo&includePrePost=false", urlencode(&tk));
             let hours = provider::get_json(&self.agent, &url).and_then(|v| parse_chart(&v, false));
-            let hours = hours.map(|h| h.0).unwrap_or_default();
+            let mut hours = hours.map(|h| h.0).unwrap_or_default();
+            prices.mend_all(&mut hours);
             let mut f = filled().lock().unwrap_or_else(|e| e.into_inner());
             for d in &days {
                 f.insert(
@@ -1041,8 +1107,17 @@ impl Yahoo {
             }
         }
         for b in days.iter().filter_map(|d| known(*d).flatten()) {
-            if let Err(i) = bars.binary_search_by_key(&b.time, |x| x.time) {
-                bars.insert(i, b);
+            match bars.binary_search_by_key(&b.time, |x| x.time) {
+                Err(i) => bars.insert(i, b),
+                Ok(i) => {
+                    bars[i] = rebuilt(bars[i], prices, &b);
+                    // The prices since its hours were asked for count too.
+                    let mut f = filled().lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some((Some(h), _)) = f.get_mut(&(tk.clone(), b.time)) {
+                        h.high = h.high.max(bars[i].close);
+                        h.low = h.low.min(bars[i].close);
+                    }
+                }
             }
         }
     }
@@ -1133,7 +1208,13 @@ impl Yahoo {
     /// The same, and when that price traded (ms).
     pub(crate) fn quote_at(&self, sym: &Symbol) -> Result<(f64, f64, Option<i64>)> {
         let day = Timeframe::parse("1D").ok_or_else(|| Error::Bad("No daily interval".into()))?;
-        let (bars, meta) = self.chart(sym, day, "5d")?;
+        let (mut bars, mut meta) = self.chart(sym, day, "5d")?;
+        // Early in a future's day Yahoo answers five days with none at all,
+        // and `chartPreviousClose` is then two sessions old (31 Dec 2026: ES
+        // at -1.4% for -0.2%). A month has them.
+        if bars.is_empty() && evening_market(sym).is_some() {
+            (bars, meta) = self.chart(sym, day, "1mo")?;
+        }
         let (last, prev) = quote_from(&bars, &meta, indian(sym), evening_market(sym))?;
         let traded = meta["regularMarketTime"].as_i64().and_then(provider::secs_ms);
         Ok((last, prev, traded))
@@ -1224,11 +1305,14 @@ impl Provider for Yahoo {
                 if let (Some(b), Some(f)) = (bars.last_mut(), forming) {
                     keep_forming(b, f);
                 }
-                forming = bars.last().copied().filter(|b| b.volume == 0.0);
+                forming = bars.last().copied();
                 let newest = bars.last().copied();
                 nights = newest.is_some_and(|b| opentern_core::calendar::us_night(b.time));
+                // A day is asked for once more after it's over: Yahoo may have
+                // had it only in part, and settles it after the close.
+                let from = bars.len().saturating_sub(if tf.is_intraday() { 1 } else { 2 });
+                since = bars.get(from).map_or(since, |b| b.time);
                 for b in bars {
-                    since = b.time;
                     if !sink(Live::Bar(b)) {
                         return Ok(());
                     }
@@ -1564,6 +1648,14 @@ mod tests {
         let mut real = bar(60_000, 9.9, 10.2, 9.4, 9.6, 500.0);
         keep_forming(&mut real, next);
         assert_eq!(real, bar(60_000, 9.9, 10.2, 9.4, 9.6, 500.0));
+        // One it takes back to its price alone keeps what it had.
+        let mut point = bar(60_000, 9.3, 9.3, 9.3, 9.3, 0.0);
+        keep_forming(&mut point, real);
+        assert_eq!(point, bar(60_000, 9.9, 10.2, 9.3, 9.3, 500.0));
+        // Its own without volume (an index) replaces it too.
+        let mut index = bar(60_000, 9.9, 10.0, 9.4, 9.6, 0.0);
+        keep_forming(&mut index, next);
+        assert_eq!(index, bar(60_000, 9.9, 10.0, 9.4, 9.6, 0.0));
         // A new minute starts fresh.
         let mut later = bar(120_000, 9.7, 9.7, 9.7, 9.7, 0.0);
         keep_forming(&mut later, next);
@@ -2126,6 +2218,131 @@ mod tests {
             (day, 580.95, 589.55, 569.2, 570.0, 20.0)
         );
         assert!(day_of(&hours, day + 5 * DAY_MS, &tz, None).is_none());
+    }
+
+    /// Issue #186: ES as Yahoo sent it on 31 Dec 2026 from midnight New
+    /// York: no open, high or low for the new day, and its hours had them.
+    #[test]
+    fn a_day_without_an_open_high_or_low_gets_its_hours() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let es = Symbol::bare("CME_MINI:ES1!");
+        let (evening, prices) = (evening_market(&es), Prices::of(&es.id));
+        let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        let secs = |all: &[&str]| all.iter().map(|t| ms(t) / 1000).collect::<Vec<_>>();
+        let reply = |times: Vec<i64>, rows: &[[f64; 5]]| {
+            let col = |k: usize| rows.iter().map(|r| r[k]).collect::<Vec<_>>();
+            serde_json::json!({"chart":{"result":[{
+                "meta":{"exchangeTimezoneName":"America/New_York","regularMarketPrice":7377.5,
+                        "regularMarketTime":ms("2026-12-31T05:04:29Z") / 1000},
+                "timestamp":times,
+                "indicators":{"quote":[{"open":col(0),"high":col(1),"low":col(2),"close":col(3),"volume":col(4)}]}}],
+                "error":null}})
+        };
+        let days = reply(
+            secs(&["2026-12-29T05:00:00Z", "2026-12-30T05:00:00Z", "2026-12-31T05:00:00Z"]),
+            &[
+                [7483.0, 7488.0, 7438.0, 7455.0, 878963.0],
+                [7450.0, 7472.0, 7359.0, 7391.5, 878963.0],
+                [0.0, 0.0, 0.0, 7377.5, 0.0],
+            ],
+        );
+        let (bars, meta) = parse_rows(&days, true, evening).unwrap();
+        let today = ms("2026-12-31T00:00:00Z");
+        let now = ms("2026-12-31T06:00:00Z");
+        assert_eq!(broken_days(&bars, prices, now), [today]);
+        assert!(broken_days(&bars, prices, now + 20 * DAY_MS).is_empty(), "long ago");
+
+        let hours = reply(
+            secs(&[
+                "2026-12-30T21:00:00Z",
+                "2026-12-30T23:00:00Z",
+                "2026-12-31T00:00:00Z",
+                "2026-12-31T02:00:00Z",
+                "2026-12-31T04:00:00Z",
+                "2026-12-31T05:04:29Z",
+            ]),
+            &[
+                [7386.0, 7390.5, 7383.25, 7386.0, 36591.0],
+                [7387.75, 7391.0, 7381.25, 7385.25, 0.0],
+                [7384.75, 7387.0, 7382.5, 7384.0, 2997.0],
+                [7382.5, 7393.5, 7380.5, 7391.25, 6849.0],
+                [7380.0, 7382.0, 7374.5, 7377.0, 7118.0],
+                [7377.5, 7377.5, 7377.5, 7377.5, 0.0],
+            ],
+        );
+        let hours = parse_chart(&hours, false).unwrap().0;
+        let day = day_of(&hours, today, &ny, evening).unwrap();
+        // From the evening's open (18:00 New York), not the afternoon before.
+        let b = rebuilt(bars[2], prices, &day);
+        assert_eq!(
+            (b.time, b.open, b.high, b.low, b.close, b.volume),
+            (today, 7387.75, 7393.5, 7374.5, 7377.5, 16964.0)
+        );
+        // The price has moved on since the hours came.
+        let moved = Bar {
+            close: 7370.0,
+            ..bars[2]
+        };
+        let b = rebuilt(moved, prices, &day);
+        assert_eq!((b.high, b.low, b.close), (7393.5, 7370.0, 7370.0));
+        // The change is against the 30th either way.
+        assert_eq!(quote_from(&bars, &meta, false, evening).unwrap(), (7377.5, 7391.5));
+        // Yahoo's own, once it comes, is left as it is.
+        let own = Bar {
+            open: 7387.0,
+            high: 7401.0,
+            low: 7370.0,
+            volume: 1000.0,
+            ..bars[2]
+        };
+        assert!(broken_days(&[bars[1], own], prices, now).is_empty());
+    }
+
+    /// The same through `fill_days`, with the hours in already, and with none
+    /// to be had: then it's flat at the close, not a made-up range.
+    #[test]
+    fn a_day_in_part_is_filled_or_flat() {
+        let sym = Symbol::bare("YAHOO:TEST186");
+        let today = provider::now_ms().div_euclid(DAY_MS) * DAY_MS;
+        let bar = |time: i64, o: f64, h: f64, l: f64, c: f64| Bar {
+            time,
+            open: o,
+            high: h,
+            low: l,
+            close: c,
+            quote_volume: None,
+            volume: 0.0,
+        };
+        let sent = [
+            bar(today - DAY_MS, 100.0, 104.0, 99.0, 103.0),
+            bar(today, 0.0, 0.0, 0.0, 102.0),
+        ];
+        let v = serde_json::json!({"chart":{"result":[{}]}});
+        let meta = serde_json::json!({"exchangeTimezoneName":"UTC"});
+        let fill = |hours: Option<Bar>, close: f64| {
+            if let Some(h) = hours {
+                let had = (Some(h), std::time::Instant::now());
+                filled().lock().unwrap().insert(("TEST186".into(), today), had);
+            }
+            let mut bars = sent.to_vec();
+            bars[1].close = close;
+            Yahoo::default().fill_days(&sym, &v, &meta, &mut bars);
+            Prices::of(&sym.id).mend_all(&mut bars);
+            assert_eq!(bars[0], sent[0]);
+            (bars[1].open, bars[1].high, bars[1].low, bars[1].close)
+        };
+        assert_eq!(
+            fill(Some(bar(today, 103.5, 105.0, 101.0, 102.0)), 102.0),
+            (103.5, 105.0, 101.0, 102.0)
+        );
+        // Between two looks at the hours, the prices polled count.
+        assert_eq!(fill(None, 100.5), (103.5, 105.0, 100.5, 100.5));
+        assert_eq!(fill(None, 102.0), (103.5, 105.0, 100.5, 102.0));
+        filled()
+            .lock()
+            .unwrap()
+            .insert(("TEST186".into(), today), (None, std::time::Instant::now()));
+        assert_eq!(fill(None, 102.0), (102.0, 102.0, 102.0, 102.0));
     }
 
     #[test]

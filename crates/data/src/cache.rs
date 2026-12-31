@@ -348,6 +348,12 @@ impl Cache {
             )?;
             c.set_meta("forex_weekends", "1")?;
         }
+        // Candles with a part missing, written as 0, were kept as they came
+        // (issue #186, 31 Dec 2026; `sane`): put right once.
+        if c.meta("impossible_bars")?.is_none() {
+            c.mend_impossible_bars()?;
+            c.set_meta("impossible_bars", "1")?;
+        }
         Ok(c)
     }
 
@@ -435,6 +441,70 @@ impl Cache {
             )?;
         }
         Ok(())
+    }
+
+    /// Puts right the saved candles that can't be. Of days, weeks and months
+    /// everything from the first recent one on goes, so the next look
+    /// downloads the real ones; what a source may not have any more
+    /// (intraday bars, and Kraken's and Hyperliquid's days) is mended where
+    /// it is.
+    fn mend_impossible_bars(&self) -> Result<()> {
+        use crate::sane::Prices;
+        // Older ones aren't of a day we watched: the source's history has
+        // them so (an open of 0 in the sixties) and would send them again.
+        const SEEN_FROM: i64 = 1_790_812_800_000; // 1 Oct 2026
+        let tx = self.conn.unchecked_transaction()?;
+        let series: Vec<(String, String, i64)> = tx
+            .prepare("SELECT sym, tf, MIN(t) FROM bars WHERE o <= 0 OR h <= 0 OR l <= 0 OR c <= 0 GROUP BY sym, tf")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_>>()?;
+        for (sym, tf, first) in series {
+            let prices = Prices::of(&sym);
+            // A formula's may be made from them (a future's are the ones
+            // seen), and any number can be right there: made again.
+            let days = tf.ends_with(['D', 'W', 'M']);
+            if prices == Prices::Made {
+                if days && crate::expr::is_expr(&sym) && sym.contains("1!") {
+                    tx.execute("DELETE FROM bars WHERE sym = ?1 AND tf = ?2", params![sym, tf])?;
+                }
+                continue;
+            }
+            let again = days && !sym.starts_with("KRAKEN:") && !sym.starts_with("HYPERLIQUID:");
+            // With the one before it, whose close says where the prices are.
+            let odd: Vec<Bar> = tx
+                .prepare(
+                    "SELECT t, o, h, l, c, v, qv FROM bars WHERE sym = ?1 AND tf = ?2 AND t >= coalesce(
+                       (SELECT MAX(t) FROM bars WHERE sym = ?1 AND tf = ?2 AND t < ?3), ?3) ORDER BY t",
+                )?
+                .query_map(params![sym, tf, first], row_bar)?
+                .collect::<Result<_>>()?;
+            let mut near = crate::sane::first_close(&odd);
+            for b in odd {
+                let mended = prices.mend(b, None, near);
+                near = mended.map(|b| b.close).or(near);
+                if !prices.missing(&b, near).contains(&true) {
+                    continue;
+                }
+                if again && b.time >= SEEN_FROM {
+                    tx.execute(
+                        "DELETE FROM bars WHERE sym = ?1 AND tf = ?2 AND t >= ?3",
+                        params![sym, tf, b.time],
+                    )?;
+                    break;
+                }
+                match mended {
+                    Some(m) => tx.execute(
+                        "UPDATE bars SET o = ?4, h = ?5, l = ?6, c = ?7 WHERE sym = ?1 AND tf = ?2 AND t = ?3",
+                        params![sym, tf, b.time, m.open, m.high, m.low, m.close],
+                    )?,
+                    None => tx.execute(
+                        "DELETE FROM bars WHERE sym = ?1 AND tf = ?2 AND t = ?3",
+                        params![sym, tf, b.time],
+                    )?,
+                };
+            }
+        }
+        tx.commit()
     }
 
     fn drop_yahoo_now_points(&self) -> Result<()> {
@@ -727,6 +797,61 @@ mod tests {
         assert_eq!(left, [4, 4, 6, 6]);
         let es: Vec<i64> = c.last(ids[0], tf, 10).unwrap().iter().map(|b| b.time).collect();
         assert_eq!(es, [0, 1, 4, 5].map(|k| days[k].time));
+    }
+
+    /// Once: candles saved with a part missing (issue #186). Days are
+    /// downloaded again from there; intraday bars, which may not be there any
+    /// more, and old days are mended; negative and zero ones that can be stay.
+    #[test]
+    fn impossible_bars_are_put_right_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let tf = |s: &str| Timeframe::parse(s).unwrap();
+        // 28 to 31 December 2026.
+        let day = |k: i64| 1_798_416_000_000 + k * 86_400_000;
+        let bar = |time: i64, o: f64, h: f64, l: f64, c: f64| Bar {
+            time,
+            open: o,
+            high: h,
+            low: l,
+            close: c,
+            volume: 0.0,
+            quote_volume: None,
+        };
+        let days = [
+            bar(-86_400_000 * 1000, 0.0, 50.0, 48.0, 49.0),
+            bar(day(0), 7488.5, 7498.0, 7441.0, 7480.25),
+            bar(day(1), 0.0, 0.0, 0.0, 7377.5),
+            bar(day(2), 7400.0, 7410.0, 7390.0, 7405.0),
+        ];
+        let oil = [
+            bar(1_587_340_800_000, 17.73, 17.85, -40.32, -37.63),
+            bar(1_587_427_200_000, -14.0, 13.86, -16.74, 10.01),
+        ];
+        let rate = [bar(day(0), 0.003, 0.003, 0.0, 0.003), bar(day(1), 0.0, 0.0, 0.0, 0.0)];
+        {
+            let c = Cache::open(dir.path()).unwrap();
+            c.conn
+                .execute("DELETE FROM meta WHERE key = 'impossible_bars'", [])
+                .unwrap();
+            for id in ["CME_MINI:ES1!", "KRAKEN:BTCUSD", "BINANCE:BTCUSDT.P_OI"] {
+                c.save(id, tf("1D"), &days).unwrap();
+            }
+            c.save("NASDAQ:AAPL#ext", tf("5m"), &days[1..]).unwrap();
+            c.save("CME_MINI:ES1!/COMEX:GC1!", tf("1D"), &days).unwrap();
+            c.save("NYMEX:CL1!", tf("1D"), &oil).unwrap();
+            c.save("TVC:US03MY", tf("1D"), &rate).unwrap();
+        }
+        let c = Cache::open(dir.path()).unwrap();
+        let last = |id: &str, t: &str| c.last(id, tf(t), 10).unwrap();
+        let old = bar(days[0].time, 49.0, 50.0, 48.0, 49.0);
+        let flat = bar(day(1), 7377.5, 7377.5, 7377.5, 7377.5);
+        assert_eq!(last("CME_MINI:ES1!", "1D"), [old, days[1]]);
+        assert_eq!(last("KRAKEN:BTCUSD", "1D"), [old, days[1], flat, days[3]]);
+        assert_eq!(last("NASDAQ:AAPL#ext", "5m"), [days[1], flat, days[3]]);
+        assert_eq!(last("BINANCE:BTCUSDT.P_OI", "1D"), days);
+        assert!(last("CME_MINI:ES1!/COMEX:GC1!", "1D").is_empty());
+        assert_eq!(last("NYMEX:CL1!", "1D"), oil);
+        assert_eq!(last("TVC:US03MY", "1D"), rate);
     }
 
     /// Once: Coinbase's history (with holes) and Kraken's and Hyperliquid's

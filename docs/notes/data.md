@@ -596,10 +596,37 @@ a pair with fewer.
 - Yahoo lists some symbols' last session without numbers for a day or more
   (INDIASHLTR and UNOMINDA, 23 Dec 2026; 2 of 38 NSE stocks), so the day's
   change read from two sessions back (-3.7% for -1.2%).
-  `Yahoo::fill_empty_days` puts such a day together from its hourly bars:
+  `Yahoo::fill_days` puts such a day together from its hourly bars:
   the last week only, one request, kept for the run. Its close is the last
   trade's, not NSE's official one, until Yahoo sends the day itself. Live
   test: `no_day_is_missing_on_the_daily_chart`.
+
+## Candles that can't be true (issue #186, Dec 2026)
+- **The cause was Yahoo's reply** (seen live, 31 Dec 2026, 06:00 UTC): from midnight New York the new
+  day's row of ES, NQ, CL and GC was 0, 0, 0 and the latest price, with volume 0, and
+  still an hour and a half later, though trades came. DXY, stocks, indices and yields were fine. Our `keep_forming` then
+  held on to the 0 as the day's low until a row with volume came.
+- **One check for every source** (`sane.rs`): `sane::Checked` goes around the provider in
+  `hub::provider_for` and `extended_provider`, so history, live bars, formulas' legs and one-off
+  fetches are covered, before the cache. A new source gets it by being listed in `source_provider`.
+  Quotes pass `hub::possible`.
+- What counts as wrong: not a number; 0 or less for shares, funds, coins and currencies
+  (`Prices::Above`, by the exchange in the id: a symbol often comes as `Symbol::bare`, whose kind
+  says Stock for a future); anywhere else only a 0 the candle's other prices rule out. So oil on
+  20 April 2020, yields at 0 and spreads stay. Formulas, custom indices and open interest are only
+  checked for not being numbers.
+- **What's missing is never made up.** Yahoo's recent days get their open, high and low from their
+  hours (`fill_days`, one request, asked again every 5 minutes for the day still trading). With no
+  hours, and for every other source, the candle is flat at its close: a price that did trade, with
+  the day there for scripts and the change. (Leaving it out would put today's price on yesterday's
+  candle.) No close: no candle. A live candle keeps what was seen of it.
+- High and low take in the open and close (GC settles outside the day's range on 441 of its days).
+- **The right day replaces ours:** opening asks from three bars back as ever; a Yahoo daily stream asks for
+  the day before the newest too, and `Session::tick` sends the series again when an older day changed.
+- Saved ones were put right once (`Cache::mend_impossible_bars`): days since Oct 2026 are downloaded
+  again from the first bad one, the rest mended in place.
+- Early in a future's day `range=5d` has no rows at all, and spark none either: `quote_at` then asks for a month
+  (`chartPreviousClose` was two sessions old, -1.4% for -0.2%).
 
 ## Robustness pass (0.2.12, Nov 2026)
 - **Websockets go silent when a network dies without a close** (sleep,

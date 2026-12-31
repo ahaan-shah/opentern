@@ -745,10 +745,11 @@ pub(crate) fn parse_spark(v: &serde_json::Value) -> HashMap<String, Spark> {
             let closes: Vec<f64> = q["close"]
                 .as_array()?
                 .iter()
-                .map(|c| c.as_f64().unwrap_or(f64::NAN))
+                // (0 is Yahoo's missing price, as in issue #186.)
+                .map(|c| c.as_f64().filter(|c| *c != 0.0).unwrap_or(f64::NAN))
                 .collect();
             let last = closes.iter().rev().copied().find(|c| c.is_finite());
-            let price = q["fulldayPrice"].as_f64().or(last)?;
+            let price = q["fulldayPrice"].as_f64().filter(|p| *p != 0.0).or(last)?;
             let day = q["fulldayChangePercent"].as_f64().filter(|d| d.is_finite());
             Some((
                 k.clone(),

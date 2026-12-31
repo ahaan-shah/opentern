@@ -2503,3 +2503,22 @@ fn no_day_is_missing_on_the_daily_chart() {
         }
     }
 }
+
+/// Issue #186: no future's day has a price of 0, whatever Yahoo sends (it
+/// did from midnight New York on 31 Dec 2026), and the change is a day's.
+#[test]
+#[ignore = "needs network"]
+fn no_futures_day_falls_to_zero() {
+    use opentern_data::provider::Provider;
+    let y = opentern_data::yahoo::Yahoo::default();
+    let day = Timeframe::parse("1D").unwrap();
+    for id in ["CME_MINI:ES1!", "CME_MINI:NQ1!", "NYMEX:CL1!", "COMEX:GC1!"] {
+        let s = Symbol::bare(id);
+        let bars = y.latest(&s, day, 10).unwrap();
+        let tail = &bars[bars.len() - 3..];
+        let (last, prev) = y.quote(&s).unwrap();
+        println!("{id}: {last} from {prev}\n  {tail:?}");
+        assert!(tail.iter().all(|b| b.low > 0.0 && b.high < b.low * 1.5), "{id}");
+        assert!(tail.iter().any(|b| b.close == prev), "{id}: {prev}");
+    }
+}

@@ -95,6 +95,7 @@
 - **Moving the chart while a date range loads** no longer jumps back to the range.
 - **Escape and Enter leave an empty Text panel**, and undo while typing no longer brings in another drawing's text.
 - **Alerts use your proxy while Opentern is closed.** The background alerts connected directly when the proxy was typed in Settings, and so did alert emails, even with Opentern open. When that proxy is down or refuses, they fail instead of going around it.
+- **No more candles that fall to zero** (issue #186). Yahoo sometimes sends a futures day with a good close but 0 for the open, high and low, and it was drawn like that, down to the bottom of the chart. The day is now put together from its hours, or shown flat at its close until the real one comes. Candles already saved that way are put right by themselves, and every data source is checked, so scripts, alerts and the Screener never see one. The day's change on futures is right in the early hours too. Thanks to JakeHPark.
 
 ## 0.4.1 (2026-12-26)
 

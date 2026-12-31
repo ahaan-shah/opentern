@@ -221,8 +221,15 @@ mod tests {
                 "timestamp":[1699970000,1699970060],"indicators":{"quote":[{"open":[1.0,null],"high":[2.0,2.1],"low":[0.5,0.4],"close":[1.5,null],"volume":[10,0]}],"adjclose":[{"adjclose":[1.5,1.6]}]},
                 "events":{"dividends":{"1":{"amount":0.2,"date":1699970000}},"splits":{"2":{"numerator":2,"denominator":1,"date":1699970000}}}}],"error":null}}),
             |v| {
-                let _ = crate::yahoo::parse_chart(v, true);
-                let _ = crate::yahoo::parse_chart(v, false);
+                for daily in [true, false] {
+                    let Ok((mut bars, _)) = crate::yahoo::parse_chart(v, daily) else {
+                        continue;
+                    };
+                    crate::sane::Prices::Above.mend_all(&mut bars);
+                    for b in bars {
+                        assert!(0.0 < b.low && b.low <= b.open.min(b.close) && b.high >= b.open.max(b.close));
+                    }
+                }
                 let _ = crate::yahoo::parse_events(v);
             },
         );
