@@ -162,6 +162,70 @@ fn a_late_price_stays_on_its_own_bar() {
     assert_eq!(r.need(false, min(75)), 0);
 }
 
+/// Looked at again after the hour is over, a price is still from before.
+#[test]
+fn a_price_from_before_the_end_begins_no_bar() {
+    let ten = ms("2026-12-17T15:00:00Z");
+    let min = |m: i64| ten + m * 60_000;
+    for (id, late) in [
+        ("CME_MINI:ES1!", 10),
+        ("BMFBOVESPA:PETR4", 15),
+        ("OANDA:EURUSD", 0),
+        ("BINANCE:BTCUSDT", 0),
+    ] {
+        let bars = vec![bar(min(-60), 10.0, 5.0), bar(ten, 11.0, 5.0)];
+        let mut r = row(id, bars, min(50 + late));
+        r.late = late * 60_000;
+        let (at, seen) = (min(60 + late) - 1_000, min(60 + late) + 1_000);
+        assert!(r.take_price(tf("1h"), 12.0, 10.0, at, seen), "{id}");
+        let b = r.bars.clone().unwrap();
+        assert_eq!((b.len(), b[1].time, b[1].close), (2, ten, 12.0), "{id}");
+        // The next one is the new hour's.
+        assert!(r.take_price(tf("1h"), 13.0, 10.0, seen, seen), "{id}");
+        assert_eq!((newest(&r).time, newest(&r).open), (min(60), 13.0), "{id}");
+    }
+}
+
+/// Yahoo's futures stood still for an hour on 31 Dec 2026, their last price
+/// sent again and again: no flat candles, and its bars are taken once
+/// they're back. Nor any while the connection is gone.
+#[test]
+fn a_feed_that_stands_still_makes_up_no_bars() {
+    let five = ms("2026-12-31T06:00:00Z");
+    let min = |m: i64| five + m * 60_000;
+    for (id, late, polled) in [
+        ("CME_MINI:ES1!", 10, true),
+        ("NASDAQ:AAPL", 0, true),
+        ("BINANCE:BTCUSDT", 0, false),
+    ] {
+        // (AAPL's session.)
+        let from = if id.starts_with("NASDAQ") { 9 * 60 } else { 0 };
+        let min = |m: i64| min(from + m);
+        // (As Yahoo's bars have it, and its quotes.)
+        let bars = vec![bar(min(-1), 79.5, 5.0), bar(min(0), f64::from(79.72_f32), 5.0)];
+        let mut r = row(id, bars.clone(), min(late) + 10_000);
+        r.late = late * 60_000;
+        let last = min(late) + 40_000;
+        for s in 1..1_800 {
+            let now = last + s * 2_000;
+            let at = if polled { now - now % 30_000 } else { last };
+            assert!(
+                !r.take_price(tf("1m"), 79.72, 79.5, at, now) || now < min(late + 1),
+                "{id}"
+            );
+        }
+        assert_eq!(r.bars.as_ref().unwrap().len(), 2, "{id}");
+        // It moves again: the bars in between are missing.
+        let back = min(late + 62);
+        assert!(!r.take_price(tf("1m"), 80.0, 79.5, back, back), "{id}");
+        assert!(r.due, "{id}");
+        let mut whole = bars;
+        whole.extend((1..=62).map(|m| bar(min(m), 80.0, 5.0)));
+        assert!(r.take_bars(whole, true, back + 4_000), "{id}");
+        assert_eq!((newest(&r).time, newest(&r).close), (min(62), 80.0), "{id}");
+    }
+}
+
 #[test]
 fn a_split_waits_for_new_bars() {
     let mut r = stock();
@@ -511,7 +575,7 @@ fn a_real_screen_stays_right() {
         // Past the next quarter by two minutes, and four at the least.
         let left = (quarter - now_ms() % quarter) as u64 + 120_000;
         let long = Duration::from_millis(left.max(240_000));
-        let (mut asks, mut moves, mut worst) = (0, 0, 0);
+        let (mut asks, mut moves, mut worst) = (0, 0, (0, String::new()));
         let mut seen: HashMap<String, (i64, u64)> = HashMap::new();
         while start.elapsed() < long {
             d.frame(vec![]);
@@ -521,17 +585,18 @@ fn a_real_screen_stays_right() {
                 moves += usize::from(was.1 != r.worked);
                 *was = (r.asked_at, r.worked);
                 if calendar::state(r.market, now_ms()) == State::Open && r.error.is_none() {
-                    worst = worst.max(now_ms() - r.fetched_at);
+                    worst = worst.max((now_ms() - r.fetched_at, r.symbol.id.clone()));
                 }
             }
             std::thread::sleep(Duration::from_millis(30));
         }
         let min = start.elapsed().as_secs_f64() / 60.0;
         println!(
-            "{n}: {rows} rows, {min:.1} min: {:.1} refreshes a minute, {:.0} updates a minute, oldest bars {} s",
+            "{n}: {rows} rows, {min:.1} min: {:.1} refreshes a minute, {:.0} updates a minute, oldest bars {} s ({})",
             asks as f64 / min,
             moves as f64 / min,
-            worst / 1000
+            worst.0 / 1000,
+            worst.1
         );
         let mut fresh = Driver::live(&format!("screen-real-{n}-again"));
         // Rows that are off every time: a price that moved between the two

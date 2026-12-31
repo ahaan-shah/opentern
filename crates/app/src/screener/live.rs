@@ -171,13 +171,15 @@ impl Row {
     /// A live price from `at`, while its market trades: the newest bar
     /// moves, or the next one begins. Whether the bars changed. What it
     /// can't tell (bars missing in between, a split) makes the row due.
-    /// A late price is on the bar it traded in (`on`), not the clock's.
+    /// It's on the bar it came in, less how late it is (`on`), not on the
+    /// one the clock is in by now; and only another price begins a bar: a
+    /// feed that stands still, or is gone, makes none up.
     pub(super) fn take_price(&mut self, tf: Timeframe, last: f64, prev: f64, at: i64, now: i64) -> bool {
         // (The bars came after that price.)
         if !(last.is_finite() && last > 0.0) || at <= self.fetched_at {
             return false;
         }
-        let on = now - self.late;
+        let on = at - self.late;
         // How far its bars' prices go.
         let known = self.fetched_at - self.late;
         let tz = self.tz();
@@ -188,7 +190,7 @@ impl Row {
         // A session's bars are of its own prices, not of the hours before.
         let sessions = matches!(self.market, Market::Us | Market::India | Market::Exchange(_));
         let day = bartime::local_day_in(self.market, on);
-        if sessions && bartime::session_on(self.market, day).is_some_and(|(open, _)| at - self.late < open) {
+        if sessions && bartime::session_on(self.market, day).is_some_and(|(open, _)| on < open) {
             return false;
         }
         let end = crate::strategy::bar_end(&self.symbol, tf, newest.time, false);
@@ -218,6 +220,11 @@ impl Row {
                 b.high = b.high.max(last);
                 b.low = b.low.min(last);
             }
+        } else if last as f32 == newest.close as f32 {
+            // Yahoo's bars are f32s: 79.72 is 79.72000122 there.
+            // (A session's very first price may still be the last one's
+            // close too. The bars come round soon enough.)
+            return false;
         } else {
             let start = next_bar(tf, self.market, &tz, newest.time, on);
             // The bar before has its final close: a session's comes with
@@ -230,9 +237,7 @@ impl Row {
             };
             // Its volume, and what traded before this price, are due.
             self.due = true;
-            // (A session's very first price may still be the last one's
-            // close, from a service that's behind.)
-            let Some(start) = start.filter(|_| done && (inside || !sessions || last != newest.close)) else {
+            let Some(start) = start.filter(|_| done) else {
                 return false;
             };
             let bars = Arc::make_mut(bars);

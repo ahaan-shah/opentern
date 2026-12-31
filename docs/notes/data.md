@@ -838,6 +838,11 @@ requests, no account here to try):
   Whatever builds a candle from a quote and the clock goes by when the price traded,
   `now - hub::late(sym)`: the Screener (`Row::late`), `basket::with_price`, an index's
   members (`MemberData::late`). Streams and `OwnBar` use the source's own times.
+  A quote only says when it *came*: the feed itself can stand still (all of Yahoo's
+  futures did for an hour at a time on 31 Dec 2026, answering with the same old price).
+  So the Screener (`Row::take_price`) puts a price on the bar it came in, never the one
+  the clock has reached since, and begins a bar only with another price; flat made-up
+  bars also made it refuse the real ones (`take_bars`).
 - **`overview::sparks` caches each reply for 15 s**, so the overview's
   30 s prices, its full board (`2y` answers `5d`) and the quote worker share
   fetches (`overview::spark_requests()` counts them). The quote worker also

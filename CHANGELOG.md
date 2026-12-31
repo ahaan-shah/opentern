@@ -76,6 +76,7 @@
 - **The live Screener counts open interest and the Fed funds rate against the right service's limits** (issue #169), and works out one round of prices at a time.
 - **A locked or slow system keychain no longer freezes the window** when you open or save your data providers, notifications or proxy in Settings, or make an alert. A proxy without a password now saves on a computer that has no keychain.
 - **Unlock your keychain later and your keys work, without a restart.** If it was locked, slow or not there yet as Opentern started, your data providers, proxy password, Telegram and email stayed off until the next start, and it could ask for its password once for each key. It asks once now, and reads them by itself as soon as it's unlocked.
+- **The live Screener no longer makes up candles** when a feed stands still or the connection drops. It could add flat ones until prices moved again, and start a new candle with the last one's price, so a row's RSI, change or cross differed from the chart's.
 - **Snooze all and Quiet can be turned off with no alerts left** (issue #169). They used to disappear with the last alert, and the next one you made stayed silent.
 - **Go to date leaves the chart alone when it can't get there** (issue #169): too far back for the interval, or no connection. It used to jump to the oldest candle loaded, or start the replay there.
 - **Today in the calendars is your chart's timezone's** (issue #169), not the computer's.
