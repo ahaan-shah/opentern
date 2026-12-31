@@ -90,8 +90,9 @@ pub struct Providers {
     have: [bool; 4],
     /// The keychain has said (until then, no key is called missing).
     known: bool,
-    /// `keychain.news` when it was last looked at.
+    /// `keychain.news` when it was last looked at, and `keychain.unlocked`.
     news: u64,
+    unlocked: u64,
     error: String,
     /// Saved from the Settings page (shows "Saved.").
     saved: bool,
@@ -120,26 +121,42 @@ fn market_name(m: Market) -> &'static str {
 /// The credentials in the keychain and settings (call off the UI thread:
 /// a locked keychain may ask to be unlocked).
 pub(crate) fn load_credentials(secrets: &dyn keychain::Store, settings: &[(String, Option<String>)]) -> Credentials {
+    read_credentials(secrets, settings).0
+}
+
+/// [`load_credentials`], and the keys the keychain couldn't say anything
+/// about (one that isn't saved isn't among them).
+pub(crate) fn read_credentials(
+    secrets: &dyn keychain::Store,
+    settings: &[(String, Option<String>)],
+) -> (Credentials, Vec<&'static str>) {
+    let mut unread = Vec::new();
+    let mut secret = |k: &'static str| {
+        secrets.read(k).unwrap_or_else(|_| {
+            unread.push(k);
+            None
+        })
+    };
     let get = |k: &str| settings.iter().find(|(n, _)| n == k).and_then(|(_, v)| v.clone());
-    let alpaca = match (secrets.get(keys::ALPACA_KEY), secrets.get(keys::ALPACA_SECRET)) {
+    let alpaca = match (secret(keys::ALPACA_KEY), secret(keys::ALPACA_SECRET)) {
         (Some(k), Some(s)) => Some((k, s, get(ALPACA_SIP).as_deref() == Some("1"))),
         _ => None,
     };
-    let oanda = match (secrets.get(keys::OANDA_TOKEN), get(OANDA_ACCOUNT)) {
+    let oanda = match (secret(keys::OANDA_TOKEN), get(OANDA_ACCOUNT)) {
         (Some(t), Some(a)) if !a.is_empty() => Some((t, a, get(OANDA_LIVE).as_deref() == Some("1"))),
         _ => None,
     };
     let mut c = Credentials {
         alpaca,
         oanda,
-        upstox: secrets.get(keys::UPSTOX_TOKEN),
+        upstox: secret(keys::UPSTOX_TOKEN),
         ibkr: get(IBKR_URL).filter(|u| !u.is_empty()),
         ..Default::default()
     };
     for m in Market::ALL {
         c.set_source(m, Source::parse(&get(m.setting()).unwrap_or_default()));
     }
-    c
+    (c, unread)
 }
 
 impl App {
@@ -151,6 +168,15 @@ impl App {
     /// Reads the keys in the background and hands them to the hub, then
     /// reopens the charts if asked.
     pub(crate) fn send_credentials(&mut self, reopen: bool) {
+        self.pass_credentials(reopen, true);
+    }
+
+    /// [`App::send_credentials`], without asking for an unlock.
+    pub(crate) fn send_credentials_quietly(&mut self, reopen: bool) {
+        self.pass_credentials(reopen, false);
+    }
+
+    fn pass_credentials(&mut self, reopen: bool, ask: bool) {
         if self.keychain.store.instant() {
             return;
         }
@@ -162,11 +188,21 @@ impl App {
         self.with_keychain(
             false,
             move |store| {
-                let pass = has_name.then(|| store.get(keys::PROXY_PASSWORD)).flatten();
-                (pass, load_credentials(store, &settings))
+                let quiet = keychain::Quiet(store);
+                let store = if ask { store } else { &quiet };
+                let pass = match has_name {
+                    true => store.read(keys::PROXY_PASSWORD),
+                    false => Ok(None),
+                };
+                let (c, mut unread) = read_credentials(store, &settings);
+                if pass.is_err() {
+                    unread.push(keys::PROXY_PASSWORD);
+                }
+                (pass.ok().flatten(), c, unread)
             },
             move |app, got| {
-                let Some((pass, c)) = got else { return };
+                let Some((pass, c, unread)) = got else { return };
+                app.wait_for_keys(unread);
                 // What was saved meanwhile counts, not what was read before.
                 if let (Some(p), Some(pass)) = (&proxy, &pass)
                     && app.keychain.proxies == proxies
@@ -174,6 +210,10 @@ impl App {
                     super::proxy::with_password(p, pass);
                 }
                 if app.keychain.reads == read {
+                    #[cfg(test)]
+                    {
+                        app.keychain.given = Some(c.clone());
+                    }
                     app.hub.send(opentern_data::Request::Credentials(c));
                 }
                 if reopen {
@@ -212,6 +252,7 @@ impl App {
             have: FIELDS.map(|(_, key)| self.key_saved(key) == Some(true)),
             known: !self.key_checks() || FIELDS.iter().all(|(_, key)| self.key_looked(key)),
             news: self.keychain.news,
+            unlocked: self.keychain.unlocked,
             error: String::new(),
             saved: false,
             saving: None,
@@ -791,6 +832,11 @@ impl Providers {
                 *have = app.key_saved(key).unwrap_or(false);
             }
             self.known |= FIELDS.iter().all(|(_, key)| app.key_looked(key));
+        }
+        if self.unlocked != app.keychain.unlocked {
+            // The keys the last check couldn't read.
+            self.unlocked = app.keychain.unlocked;
+            self.check_due = app.key_checks().then(|| app.provider_settings());
         }
         match Saving::finished(&mut self.saving) {
             Some(Ok(())) => {

@@ -13,8 +13,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use zbus::{Message, OwnedObjectPath, OwnedVariant, Variant};
 
-const NAME: &str = "org.freedesktop.secrets";
-const ROOT: &str = "/org/freedesktop/secrets";
 const CANARY: &str = "canary-3f9a-made-up";
 
 /// A D-Bus daemon of the test's own, with no services to start.
@@ -211,6 +209,23 @@ impl Service {
                 .map(|i| String::from_utf8_lossy(&i.secret).into_owned())
                 .collect()
         })
+    }
+
+    /// Unlocks it from outside and says so, as gnome-keyring does.
+    fn unlocked(&self) {
+        self.with(|s| s.locked = false);
+        let (interface, member) = ("org.freedesktop.Secret.Service", "CollectionChanged");
+        let conn = self.conn.clone();
+        std::thread::spawn(move || {
+            zbus::block_on(async {
+                let of = path(format!("{ROOT}/collection/test"));
+                conn.emit_signal(None::<&str>, ROOT, interface, member, &of)
+                    .await
+                    .unwrap();
+            })
+        })
+        .join()
+        .unwrap();
     }
 
     fn called(&self, member: &str) -> usize {
@@ -842,6 +857,44 @@ fn many_threads_at_once_and_nothing_stays_open() {
         // The service's and the one asking.
         names.iter().filter(|n| n.as_str().starts_with(':')).count() == 2
     });
+}
+
+/// The keychain's own word that it was unlocked, or that its service came,
+/// arrives without asking it anything; dropped, nothing is left listening.
+#[test]
+fn an_unlock_is_heard_without_asking() {
+    let Some(bus) = Bus::start() else { return };
+    let heard = Arc::new(Mutex::new(0));
+    let count = || *heard.lock().unwrap();
+    let news = heard.clone();
+    let watch = bus.keychain().watch(move || *news.lock().unwrap() += 1).unwrap();
+    // The bus greets every connection: that's no news.
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(count(), 0);
+    let s = Service::start(&bus, Default::default());
+    eventually("the service came", || count() == 1);
+    s.old("opentern", "alpaca_key", "made-up");
+    s.with(|s| s.locked = true);
+    // A look that asks nothing isn't news either, or one would lead to the next.
+    assert_eq!(bus.keychain().peek("alpaca_key"), Err(Fail::Locked));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!((count(), s.called("Unlock")), (1, 0));
+    // Unlocked by another program, as gnome-keyring says it.
+    s.unlocked();
+    eventually("the unlock", || count() == 2);
+    assert_eq!(bus.keychain().peek("alpaca_key"), Ok(Some("made-up".into())));
+    drop(watch);
+    s.unlocked();
+    drop(s);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(count(), 2);
+    // Its thread is gone, and with it the last hold on what it called.
+    eventually("still listening", || Arc::strong_count(&heard) == 1);
+    let nowhere = Keychain {
+        bus: Some("unix:path=/nonexistent/bus".into()),
+        ..bus.keychain()
+    };
+    assert!(nowhere.watch(|| ()).is_err());
 }
 
 /// A call from inside zbus's own runtime (which can't be entered twice).

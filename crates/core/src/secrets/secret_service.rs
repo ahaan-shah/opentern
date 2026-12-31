@@ -24,6 +24,11 @@ use std::pin::pin;
 use std::sync::mpsc;
 use std::task::Poll;
 use std::time::Duration;
+use zbus::export::futures_core::Stream;
+
+/// The Secret Service's name on the bus, and where all its objects are.
+const NAME: &str = "org.freedesktop.secrets";
+const ROOT: &str = "/org/freedesktop/secrets";
 
 /// The longest secret taken from the keychain.
 const LONGEST: usize = 64 * 1024;
@@ -46,6 +51,25 @@ pub fn set(service: &str, key: &str, value: &str) -> Result<(), String> {
 
 pub fn remove(service: &str, key: &str) -> Result<(), String> {
     Ok(Keychain::new(service).remove(key)?)
+}
+
+/// Calls `news` whenever something in the keychain changes (it was unlocked,
+/// a key came or went) and when its service comes or goes, until what it
+/// gives back is dropped. Nothing is asked of anyone and nothing is polled:
+/// D-Bus wakes the thread. `None` when there's no D-Bus to listen on.
+pub fn watch(news: impl Fn() + Send + 'static) -> Option<Watch> {
+    Keychain::new("").watch(news).ok()
+}
+
+/// Listening, until it's dropped. (Dropping it can wait a moment for D-Bus.)
+pub struct Watch(zbus::Connection);
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let conn = self.0.clone();
+        // Its thread ends with the connection.
+        let _ = zbus::block_on(within(Duration::from_secs(1), async { Ok(conn.close().await?) }));
+    }
 }
 
 /// What went wrong, without anything the service said.
@@ -212,16 +236,63 @@ impl Keychain {
         }
     }
 
-    async fn connect_and_do(&self, key: &str, job: Job) -> Result<Done> {
+    async fn connect(&self) -> Result<zbus::Connection> {
         let bus = match &self.bus {
             Some(a) => zbus::connection::Builder::address(a.as_str()),
             None => zbus::connection::Builder::session(),
         };
         // The connection's own limit covers calls, not connecting.
-        let conn = within(self.answer, async {
+        within(self.answer, async {
             Ok(bus.method_timeout(self.answer).build().await?)
         })
-        .await?;
+        .await
+    }
+
+    /// See the function of this name.
+    fn watch(&self, news: impl Fn() + Send + 'static) -> Result<Watch> {
+        let me = self.clone();
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("keychain-watch".into())
+            .spawn(move || {
+                zbus::block_on(async {
+                    let (conn, signals) = match me.listen().await {
+                        Ok(l) => l,
+                        Err(e) => return drop(tx.send(Err(e))),
+                    };
+                    // (Nobody waiting any more: the unsent one closes it.)
+                    if tx.send(Ok(Watch(conn))).is_err() {
+                        return;
+                    }
+                    let mut signals = pin!(signals);
+                    while let Some(Ok(m)) = poll_fn(|cx| signals.as_mut().poll_next(cx)).await {
+                        if tells(&m) {
+                            news();
+                        }
+                    }
+                })
+            })
+            .map_err(|_| Fail::Broken)?;
+        rx.recv_timeout(self.answer * 2).unwrap_or(Err(Fail::Silent))
+    }
+
+    async fn listen(&self) -> Result<(zbus::Connection, zbus::MessageStream)> {
+        let conn = self.connect().await?;
+        let signals = zbus::MessageStream::from(&conn);
+        let rule = || zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal);
+        let bus = zbus::fdo::DBusProxy::new(&conn).await?;
+        // By path, which the specification fixes: every service has it.
+        bus.add_match_rule(rule().path_namespace(ROOT).build()?).await?;
+        let comes = rule()
+            .sender("org.freedesktop.DBus")
+            .member("NameOwnerChanged")
+            .arg(0, NAME);
+        bus.add_match_rule(comes.build()?).await?;
+        Ok((conn, signals))
+    }
+
+    async fn connect_and_do(&self, key: &str, job: Job) -> Result<Done> {
+        let conn = self.connect().await?;
         let r = async {
             let ss = SecretService::connect_with_existing(EncryptionType::Dh, conn.clone()).await?;
             // A prompt is waited for without a word from the service: stop
@@ -346,6 +417,15 @@ impl Keychain {
     }
 }
 
+/// Whether a message is news of the keychain: a signal of its own, or its
+/// service coming or going (not the bus's hello, nor an answer to a call).
+fn tells(m: &zbus::Message) -> bool {
+    let header = m.header();
+    let of_it = header.path().is_some_and(|p| p.as_str().starts_with(ROOT));
+    let comes = header.member().is_some_and(|n| n.as_str() == "NameOwnerChanged");
+    m.message_type() == zbus::message::Type::Signal && (of_it || comes)
+}
+
 /// Whether the default collection is locked (not when there's none).
 async fn default_locked(ss: &SecretService<'_>) -> Result<bool> {
     match ss.get_default_collection().await {
@@ -397,7 +477,7 @@ async fn within<T>(limit: Duration, work: impl Future<Output = Result<T>>) -> Re
 async fn until_gone<T>(conn: &zbus::Connection, every: Duration, work: impl Future<Output = Result<T>>) -> Result<T> {
     let gone = async {
         let bus = zbus::fdo::DBusProxy::new(conn).await?;
-        let owner = || bus.get_name_owner("org.freedesktop.secrets".try_into().expect("a bus name"));
+        let owner = || bus.get_name_owner(NAME.try_into().expect("a bus name"));
         let first = owner().await?;
         let runtime = zruntime::SharedRuntime::current().map_err(|_| Fail::Broken)?;
         loop {

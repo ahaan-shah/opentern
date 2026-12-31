@@ -181,6 +181,7 @@ impl NotifyPage {
             app.egui_ctx.clone(),
         );
         let _ = std::thread::Builder::new().name("test-telegram".into()).spawn(move || {
+            opentern_core::secrets::ask_again();
             let r = crate::alerts::telegram_send(Some(&chat), "🟢 <b>Opentern</b> Telegram alerts work.");
             set(
                 &status,
@@ -201,6 +202,7 @@ impl NotifyPage {
         let (status, ctx) = (self.email_status.clone(), app.egui_ctx.clone());
         let keychain = app.keychain.store.clone();
         let _ = std::thread::Builder::new().name("test-email".into()).spawn(move || {
+            opentern_core::secrets::ask_again();
             let said = match keychain.get(EMAIL_PASSWORD) {
                 Some(pw) => match crate::alerts::send_email(&to, &pw, "Opentern test", "Email alerts work.") {
                     Ok(()) => nt!("Sent. Check your inbox.").into(),

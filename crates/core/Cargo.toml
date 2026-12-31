@@ -34,6 +34,8 @@ x25519-dalek = { version = "2", features = ["static_secrets"] }
 # those bring an old zbus.
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3.6.3", default-features = false, features = ["apple-native"] }
+# Looking without its dialogs (keyring's own version of it).
+security-framework = "3"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }

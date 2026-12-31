@@ -1,6 +1,11 @@
 //! The keychain, never waited for on the UI thread: it can be slow, stuck,
 //! or asking for its password. Work runs on a thread of its own, and what
 //! comes of it is handled in `run_logic` (`App::poll_keychain`).
+//!
+//! **Keys it couldn't give** (locked, slow or not there yet) are waited for
+//! by [`wait_for`], on a thread that sleeps until the keychain says it
+//! changed (Linux) or the window is returned to. It only ever looks without
+//! asking, so a dismissed unlock dialog doesn't come back.
 
 use crate::app::App;
 use opentern_core::secrets;
@@ -24,6 +29,29 @@ pub(crate) trait Store: Send + Sync {
     fn instant(&self) -> bool {
         false
     }
+    /// Calls `news` when it may have changed, until what this gives back is
+    /// dropped. `None` where nothing tells.
+    fn watch(&self, _news: Box<dyn Fn() + Send>) -> Option<Box<dyn Send>> {
+        None
+    }
+}
+
+/// Never asks to unlock.
+pub(crate) struct Quiet<'a>(pub(crate) &'a dyn Store);
+
+impl Store for Quiet<'_> {
+    fn read(&self, key: &str) -> Result<Option<String>, String> {
+        self.0.peek(key)
+    }
+    fn peek(&self, key: &str) -> Result<Option<String>, String> {
+        self.0.peek(key)
+    }
+    fn has(&self, key: &str) -> Option<bool> {
+        self.0.peek(key).ok().map(|s| s.is_some())
+    }
+    fn set(&self, key: &str, value: &str) -> Result<(), String> {
+        self.0.set(key, value)
+    }
 }
 
 pub(crate) struct System;
@@ -43,6 +71,125 @@ impl Store for System {
     }
     fn instant(&self) -> bool {
         crate::app::headless()
+    }
+    fn watch(&self, news: Box<dyn Fn() + Send>) -> Option<Box<dyn Send>> {
+        secrets::watch(news).map(|w| Box::new(w) as Box<dyn Send>)
+    }
+}
+
+/// What [`wait_for`] is told.
+pub(crate) enum Word {
+    /// Keys that couldn't be read.
+    Keys(Vec<&'static str>),
+    /// The keychain says something changed.
+    Changed,
+    /// Somebody is back at the window: a good moment to look.
+    Back,
+    Stop,
+}
+
+/// How long after a look in vain the next one is at the earliest, doubling up
+/// to `LONGEST`: a keychain that has news all the time is no reason to look
+/// all the time.
+const REST: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 1_000 });
+const LONGEST: Duration = Duration::from_secs(60);
+
+/// Looks for the keys it's told of until each can be read, and says which
+/// can (`heard`; false ends it). It never asks for an unlock and does nothing
+/// at all between words, but with `every` it also looks now and then, less
+/// often each time (the background alerts: nobody comes back to a window).
+/// Runs on a thread of its own, for good.
+pub(crate) fn wait_for(
+    store: &dyn Store,
+    tell: &mpsc::Sender<Word>,
+    words: &mpsc::Receiver<Word>,
+    every: Option<Duration>,
+    mut heard: impl FnMut(Vec<&'static str>) -> bool,
+) {
+    let mut missing: Vec<&'static str> = Vec::new();
+    let mut watch = None;
+    let (mut rest, mut pause) = (REST, every);
+    // A look is due, but not before this.
+    let (mut due, mut not_before) = (false, Instant::now());
+    loop {
+        let wait = match (due, pause) {
+            (true, _) => Some(not_before.saturating_duration_since(Instant::now())),
+            (false, Some(p)) if !missing.is_empty() => Some(p),
+            _ => None,
+        };
+        let word = match wait {
+            Some(w) => words.recv_timeout(w),
+            None => words.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected),
+        };
+        match word {
+            Ok(Word::Keys(keys)) => {
+                for k in keys {
+                    if !missing.contains(&k) {
+                        missing.push(k);
+                    }
+                }
+                (rest, pause, due, not_before) = (REST, every, true, Instant::now());
+            }
+            Ok(Word::Back) => (rest, due, not_before) = (REST, true, Instant::now()),
+            Ok(Word::Changed) => due = true,
+            Ok(Word::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => return,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                // (Not due: `every` came round.)
+                pause = pause.map(|p| if due { p } else { (p * 2).min(every.unwrap_or(p) * 10) });
+                due = true;
+                not_before = not_before.min(Instant::now());
+            }
+        }
+        if missing.is_empty() {
+            due = false;
+            continue;
+        }
+        if !due || Instant::now() < not_before {
+            continue;
+        }
+        due = false;
+        // Listening first: an unlock from here on isn't missed.
+        if watch.is_none() {
+            let tell = tell.clone();
+            watch = store.watch(Box::new(move || {
+                let _ = tell.send(Word::Changed);
+            }));
+        }
+        let mut found = Vec::new();
+        for k in &missing {
+            match store.peek(k) {
+                Ok(_) => found.push(*k),
+                // Others may be in another, unlocked one.
+                Err(e) if e == secrets::LOCKED => {}
+                // No keychain, or no answer: the same for each.
+                Err(_) => break,
+            }
+        }
+        if found.is_empty() {
+            not_before = Instant::now() + rest;
+            rest = (rest * 2).min(LONGEST);
+            continue;
+        }
+        missing.retain(|k| !found.contains(k));
+        if missing.is_empty() {
+            watch = None;
+        }
+        (rest, pause) = (REST, every);
+        if !heard(found) {
+            return;
+        }
+    }
+}
+
+/// The app's end of a [`wait_for`].
+struct Waiter {
+    tell: mpsc::Sender<Word>,
+    heard: mpsc::Receiver<Vec<&'static str>>,
+}
+
+impl Drop for Waiter {
+    fn drop(&mut self) {
+        let _ = self.tell.send(Word::Stop);
     }
 }
 
@@ -68,6 +215,15 @@ pub(crate) struct Keychain {
     pub(crate) reads: u64,
     /// Proxies saved: a password read before the last one is dropped.
     pub(crate) proxies: u64,
+    /// Waits for the keys it couldn't give, once there were any.
+    waiter: Option<Waiter>,
+    /// How often some of those came after all.
+    pub(crate) unlocked: u64,
+    /// The window had the keyboard, last time round.
+    focused: bool,
+    /// What the hub was last given.
+    #[cfg(test)]
+    pub(crate) given: Option<opentern_data::Credentials>,
 }
 
 impl Default for Keychain {
@@ -81,6 +237,11 @@ impl Default for Keychain {
             news: 0,
             reads: 0,
             proxies: 0,
+            waiter: None,
+            unlocked: 0,
+            focused: false,
+            #[cfg(test)]
+            given: None,
         }
     }
 }
@@ -164,6 +325,79 @@ impl App {
         // (Handling one can start another.)
         waiting.append(&mut self.keychain.waiting);
         self.keychain.waiting = waiting;
+        while let Some(keys) = self.keychain.waiter.as_ref().and_then(|w| w.heard.try_recv().ok()) {
+            self.keys_readable(&keys);
+        }
+    }
+
+    /// Keys the keychain couldn't give: looked for again by itself, without
+    /// asking, once it may have them.
+    pub(crate) fn wait_for_keys(&mut self, keys: Vec<&'static str>) {
+        if keys.is_empty() || self.keychain.store.instant() {
+            return;
+        }
+        if self.keychain.waiter.is_none() {
+            let (tell, words) = mpsc::channel();
+            let (tx, heard) = mpsc::channel();
+            let (store, ctx, own) = (self.keychain.store.clone(), self.egui_ctx.clone(), tell.clone());
+            let _ = std::thread::Builder::new().name("keychain-wait".into()).spawn(move || {
+                wait_for(&*store, &own, &words, None, |keys| {
+                    let there = tx.send(keys).is_ok();
+                    ctx.request_repaint();
+                    there
+                });
+            });
+            self.keychain.waiter = Some(Waiter { tell, heard });
+        }
+        if let Some(w) = &self.keychain.waiter {
+            let _ = w.tell.send(Word::Keys(keys));
+        }
+    }
+
+    /// The window was returned to, perhaps from unlocking the keychain:
+    /// where nothing says so (macOS, Windows, some wallets), that's when to
+    /// look.
+    pub(crate) fn mind_keychain(&mut self, focused: bool) {
+        if focused && !self.keychain.focused {
+            self.look_again();
+        }
+        self.keychain.focused = focused;
+    }
+
+    fn look_again(&self) {
+        if let Some(w) = &self.keychain.waiter {
+            let _ = w.tell.send(Word::Back);
+        }
+    }
+
+    /// Keys that couldn't be read now can be: what they're for starts
+    /// working, as if they'd been there at the start.
+    fn keys_readable(&mut self, keys: &[&'static str]) {
+        use opentern_data::creds::keys as of;
+        crate::diag::crumb("the keychain can be read now");
+        self.keychain.unlocked += 1;
+        self.keychain.news += 1;
+        let mine = [
+            of::ALPACA_KEY,
+            of::ALPACA_SECRET,
+            of::OANDA_TOKEN,
+            of::UPSTOX_TOKEN,
+            of::PROXY_PASSWORD,
+        ];
+        if keys.iter().any(|k| mine.contains(k)) {
+            // The charts connect again once the proxy lets them in. (New
+            // keys restart what they serve by themselves.)
+            self.send_credentials_quietly(keys.contains(&of::PROXY_PASSWORD));
+        }
+        // (Alerts read Telegram's and email's themselves: forms ask.)
+        let unknown: Vec<_> = self
+            .keychain
+            .saved
+            .iter()
+            .filter(|s| s.1.is_none())
+            .map(|s| *s.0)
+            .collect();
+        self.look_for_keys(&unknown);
     }
 
     /// Closing the app: a save just begun gets a moment to finish.
@@ -216,6 +450,13 @@ impl App {
                     return app.look_for_keys(&keys);
                 }
                 let found = found.unwrap_or_else(|| vec![None; keys.len()]);
+                let unread = keys
+                    .iter()
+                    .zip(&found)
+                    .filter(|f| f.1.is_none())
+                    .map(|f| *f.0)
+                    .collect();
+                app.wait_for_keys(unread);
                 app.keychain.saved.extend(keys.into_iter().zip(found));
                 app.keychain.news += 1;
             },
@@ -254,6 +495,10 @@ impl App {
             move |app, r| {
                 let (written, r) = r.unwrap_or_else(|| (Vec::new(), Err(secrets::BROKEN.into())));
                 app.keychain.writes += 1;
+                if !written.is_empty() {
+                    // It's unlocked, then.
+                    app.look_again();
+                }
                 app.keychain.saved.extend(written);
                 app.keychain.news += 1;
                 let _ = tx.send(r.map_err(failed).and_then(|()| then(app)));
@@ -270,7 +515,7 @@ pub(crate) mod tests {
     use crate::drive::Driver;
     use crate::settings::Cat;
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     /// A keychain that can be stuck, and refuse.
     #[derive(Default)]
@@ -282,6 +527,23 @@ pub(crate) mod tests {
         slow: Mutex<()>,
         looked: AtomicUsize,
         pub(crate) refuses: Mutex<Option<&'static str>>,
+        /// It gives nothing, for this reason.
+        shut: Mutex<Option<&'static str>>,
+        /// Reads that would have shown an unlock dialog, and looks that
+        /// wouldn't.
+        dialogs: AtomicUsize,
+        peeks: AtomicUsize,
+        /// Called when it changes, if it tells (`mute`: it doesn't).
+        bell: Arc<Mutex<Option<Box<dyn Fn() + Send>>>>,
+        mute: AtomicBool,
+    }
+
+    /// Takes the bell down.
+    struct Bell(Arc<Mutex<Option<Box<dyn Fn() + Send>>>>);
+    impl Drop for Bell {
+        fn drop(&mut self) {
+            *self.0.lock().unwrap() = None;
+        }
     }
 
     impl StandIn {
@@ -291,15 +553,44 @@ pub(crate) mod tests {
         pub(crate) fn saved(&self, key: &str) -> Option<String> {
             self.keys.lock().unwrap().get(key).cloned()
         }
+        fn shut(&self, why: Option<&'static str>) {
+            *self.shut.lock().unwrap() = why;
+        }
+        /// Says something changed, if anybody listens.
+        fn ring(&self) -> bool {
+            let bell = self.bell.lock().unwrap();
+            bell.iter().for_each(|b| b());
+            bell.is_some()
+        }
+        fn counts(&self) -> (usize, usize) {
+            (self.dialogs.load(Ordering::SeqCst), self.peeks.load(Ordering::SeqCst))
+        }
+        fn answer(&self, key: &str) -> Result<Option<String>, String> {
+            match *self.shut.lock().unwrap() {
+                Some(why) => Err(why.into()),
+                None => Ok(self.saved(key)),
+            }
+        }
     }
 
     impl Store for StandIn {
         fn read(&self, key: &str) -> Result<Option<String>, String> {
             self.wait();
-            Ok(self.saved(key))
+            let r = self.answer(key);
+            self.dialogs.fetch_add(usize::from(r.is_err()), Ordering::SeqCst);
+            r
         }
         fn peek(&self, key: &str) -> Result<Option<String>, String> {
-            self.read(key)
+            self.wait();
+            self.peeks.fetch_add(1, Ordering::SeqCst);
+            self.answer(key)
+        }
+        fn watch(&self, news: Box<dyn Fn() + Send>) -> Option<Box<dyn Send>> {
+            if self.mute.load(Ordering::SeqCst) {
+                return None;
+            }
+            *self.bell.lock().unwrap() = Some(news);
+            Some(Box::new(Bell(self.bell.clone())))
         }
         fn has(&self, key: &str) -> Option<bool> {
             self.wait();
@@ -307,7 +598,7 @@ pub(crate) mod tests {
                 drop(self.slow.lock().unwrap_or_else(|e| e.into_inner()));
             }
             self.looked.fetch_add(1, Ordering::SeqCst);
-            Some(self.saved(key).is_some())
+            self.answer(key).ok().map(|s| s.is_some())
         }
         fn set(&self, key: &str, value: &str) -> Result<(), String> {
             self.wait();
@@ -440,5 +731,101 @@ pub(crate) mod tests {
         let _s = d.app.save_keys(keys(), |e| e, |_| Ok(()));
         d.app.finish_keychain(Duration::from_millis(50));
         assert!(!d.app.keychain.waiting.is_empty());
+    }
+
+    /// Longer than looks in vain rest at first in tests.
+    fn a_while() {
+        std::thread::sleep(Duration::from_millis(250));
+    }
+
+    /// Locked as the app starts, the dialog dismissed: nothing asks again
+    /// and nothing looks while it's quiet. Unlocked, the keys reach the
+    /// providers, the forms know what's saved, and it's quiet again.
+    #[test]
+    fn a_keychain_unlocked_later_is_read_by_itself() {
+        use opentern_data::creds::keys;
+        for (n, tells) in [("tells", true), ("mute", false)] {
+            let mut d = Driver::new(&format!("keychain-later-{n}"));
+            let k = stand_in(&mut d);
+            k.mute.store(!tells, Ordering::SeqCst);
+            k.shut(Some(secrets::LOCKED));
+            for key in [keys::ALPACA_KEY, keys::ALPACA_SECRET, TELEGRAM_TOKEN] {
+                k.keys.lock().unwrap().insert(key.into(), "made-up".into());
+            }
+            d.app.send_credentials(false);
+            d.app.look_for_keys(&[TELEGRAM_TOKEN, EMAIL_PASSWORD]);
+            d.wait(|a| a.keychain.waiting.is_empty());
+            let given = d.app.keychain.given.clone().expect("the rest of the settings");
+            assert!(given.alpaca.is_none());
+            // (Unknown isn't "none saved".)
+            assert!(d.app.key_looked(TELEGRAM_TOKEN) && d.app.key_saved(TELEGRAM_TOKEN).is_none());
+            let dialogs = k.counts().0;
+            a_while();
+            let (_, looks) = k.counts();
+            assert!((4..=20).contains(&looks), "{looks}");
+            a_while();
+            assert_eq!(k.counts(), (dialogs, looks), "idle is idle");
+            // Returned to, still locked: a look, no dialog.
+            d.app.mind_keychain(false);
+            d.app.mind_keychain(true);
+            a_while();
+            assert!(k.counts().1 > looks);
+            assert_eq!((k.counts().0, d.app.keychain.unlocked), (dialogs, 0));
+
+            k.shut(None);
+            assert_eq!(k.ring(), tells);
+            if !tells {
+                a_while();
+                assert_eq!(d.app.keychain.unlocked, 0);
+                d.app.mind_keychain(true);
+                a_while();
+                d.frame(vec![]);
+                assert_eq!(d.app.keychain.unlocked, 0, "it never left");
+                d.app.mind_keychain(false);
+                d.app.mind_keychain(true);
+            }
+            d.wait(|a| a.key_saved(TELEGRAM_TOKEN) == Some(true));
+            d.wait(|a| a.key_saved(EMAIL_PASSWORD) == Some(false));
+            d.wait(|a| a.keychain.given.as_ref().is_some_and(|c| c.alpaca.is_some()));
+            d.wait(|a| a.keychain.waiting.is_empty());
+            a_while();
+            d.frame(vec![]);
+            let (after, looks) = k.counts();
+            assert_eq!(after, dialogs, "nobody was asked again");
+            // Nothing to wait for: it listens no longer.
+            assert!(!k.ring());
+            d.app.mind_keychain(false);
+            d.app.mind_keychain(true);
+            a_while();
+            assert_eq!(k.counts(), (after, looks));
+        }
+    }
+
+    /// News all the time, none of it an unlock, isn't a look each time; a
+    /// keychain that isn't there yet is looked at once, not for every key.
+    #[test]
+    fn a_chatty_keychain_is_looked_at_now_and_then() {
+        let k = Arc::new(StandIn::default());
+        k.shut(Some("There's no keychain to use."));
+        let (tell, words) = mpsc::channel();
+        let (tx, heard) = mpsc::channel();
+        let (store, own) = (k.clone(), tell.clone());
+        let waiting = std::thread::spawn(move || wait_for(&*store, &own, &words, None, |f| tx.send(f).is_ok()));
+        tell.send(Word::Keys(vec![TELEGRAM_TOKEN, EMAIL_PASSWORD])).unwrap();
+        for _ in 0..300 {
+            k.ring();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // 20 ms, then 40, 80, 160...
+        let looks = k.counts().1;
+        assert!((2..=6).contains(&looks), "{looks}");
+        // Somebody is back: it doesn't wait out its rest.
+        k.shut(None);
+        tell.send(Word::Back).unwrap();
+        let found = heard.recv_timeout(Duration::from_secs(20)).unwrap();
+        assert_eq!(found, [TELEGRAM_TOKEN, EMAIL_PASSWORD]);
+        tell.send(Word::Stop).unwrap();
+        waiting.join().unwrap();
+        assert_eq!(k.counts().0, 0);
     }
 }

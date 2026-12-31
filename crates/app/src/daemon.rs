@@ -12,7 +12,7 @@
 //! no alert is active.
 
 use crate::alerts::Alerts;
-use crate::keychain;
+use crate::keychain::{self, Store as _};
 use crate::watcher::Priced;
 use opentern_core::Store;
 use opentern_data::creds::keys::PROXY_PASSWORD;
@@ -144,69 +144,62 @@ struct Keys {
     credentials: Option<Credentials>,
 }
 
-/// Never asks to unlock.
-struct Quiet<'a>(&'a dyn keychain::Store);
-
-impl keychain::Store for Quiet<'_> {
-    fn read(&self, key: &str) -> Result<Option<String>, String> {
-        self.0.peek(key)
-    }
-    fn peek(&self, key: &str) -> Result<Option<String>, String> {
-        self.0.peek(key)
-    }
-    fn has(&self, key: &str) -> Option<bool> {
-        self.0.has(key)
-    }
-    fn set(&self, key: &str, value: &str) -> Result<(), String> {
-        self.0.set(key, value)
-    }
-}
-
-/// How often a proxy password that couldn't be read is tried again.
+/// How soon keys that couldn't be read are looked for again where the
+/// keychain doesn't say when it's unlocked; longer each time (`wait_for`).
 const AGAIN: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 30_000 });
 
 /// Reads the proxy's password (when it has a login) and the providers' keys
 /// (with their `settings`) on a thread of its own: the keychain can be slow,
 /// or wait for somebody to unlock it. At login it often is locked still, so
-/// a password it couldn't give is tried again, without asking twice.
+/// what it couldn't give is waited for, without asking twice.
 fn read_keys(
     keychain: Arc<dyn keychain::Store>,
     login: bool,
     settings: Option<Vec<(String, Option<String>)>>,
 ) -> crossbeam_channel::Receiver<Keys> {
+    use crate::dialogs::providers::read_credentials;
     let (tx, rx) = crossbeam_channel::unbounded();
     let _ = std::thread::Builder::new().name("alert-keys".into()).spawn(move || {
-        let load = |k: &dyn keychain::Store| {
-            settings
-                .as_ref()
-                .map(|s| crate::dialogs::providers::load_credentials(k, s))
+        let load = |k: &dyn keychain::Store| match &settings {
+            Some(s) => {
+                let (c, unread) = read_credentials(k, s);
+                (Some(c), unread)
+            }
+            None => (None, Vec::new()),
         };
-        let mut read = if login { keychain.read(PROXY_PASSWORD) } else { Ok(None) };
-        let failed = read.is_err();
-        if failed {
+        let read = if login { keychain.read(PROXY_PASSWORD) } else { Ok(None) };
+        if read.is_err() {
             crate::diag::note(
                 "ALERTS",
                 "Couldn't read the proxy's password from the keychain. The proxy may refuse connections until \
                  it can be read; none go around it.",
             );
         }
-        let credentials = if failed {
-            load(&Quiet(&*keychain))
-        } else {
-            load(&*keychain)
+        let quiet = keychain::Quiet(&*keychain);
+        let (credentials, mut unread) = match &read {
+            Ok(_) => load(&*keychain),
+            Err(_) => load(&quiet),
         };
-        let password = read.as_ref().ok().cloned().flatten();
-        if tx.send(Keys { password, credentials }).is_err() || !failed {
+        if !unread.is_empty() {
+            crate::diag::note("ALERTS", "Couldn't read the data providers' keys from the keychain.");
+        }
+        unread.extend(read.is_err().then_some(PROXY_PASSWORD));
+        let password = read.ok().flatten();
+        if tx.send(Keys { password, credentials }).is_err() || unread.is_empty() {
             return;
         }
-        while read.is_err() {
-            std::thread::sleep(AGAIN);
-            read = keychain.peek(PROXY_PASSWORD);
-        }
-        crate::diag::note("ALERTS", "The keychain answers now.");
-        let _ = tx.send(Keys {
-            password: read.ok().flatten(),
-            credentials: load(&Quiet(&*keychain)),
+        let (tell, words) = std::sync::mpsc::channel();
+        let _ = tell.send(keychain::Word::Keys(unread));
+        keychain::wait_for(&*keychain, &tell, &words, Some(AGAIN), |found| {
+            crate::diag::note("ALERTS", "The keychain answers now.");
+            let password = found
+                .contains(&PROXY_PASSWORD)
+                .then(|| quiet.get(PROXY_PASSWORD))
+                .flatten();
+            let (credentials, unread) = load(&quiet);
+            // (Those still missing are waited for already.)
+            let _ = tell.send(keychain::Word::Keys(unread));
+            tx.send(Keys { password, credentials }).is_ok()
         });
     });
     rx

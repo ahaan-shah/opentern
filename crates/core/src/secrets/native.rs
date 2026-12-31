@@ -8,6 +8,8 @@
 use keyring::Error;
 use keyring::credential::CredentialApi;
 
+use std::sync::{RwLock, RwLockReadGuard};
+
 #[cfg(target_os = "macos")]
 use keyring::macos::MacCredential as Credential;
 #[cfg(windows)]
@@ -17,7 +19,16 @@ fn entry(service: &str, key: &str) -> Result<Credential, String> {
     Credential::new_with_target(None, service, key).map_err(|e| e.to_string())
 }
 
-pub fn get(service: &str, key: &str) -> Result<Option<String>, String> {
+/// Whether macOS may show its dialogs is one switch for the whole program:
+/// calls that may ask share this, and [`peek`], which turns it off, takes it
+/// alone.
+static DIALOGS: RwLock<()> = RwLock::new(());
+
+fn may_ask() -> RwLockReadGuard<'static, ()> {
+    DIALOGS.read().unwrap_or_else(|e| e.into_inner())
+}
+
+fn value(service: &str, key: &str) -> Result<Option<String>, String> {
     match entry(service, key)?.get_password() {
         Ok(s) => Ok(Some(s)),
         Err(Error::NoEntry) => Ok(None),
@@ -25,22 +36,47 @@ pub fn get(service: &str, key: &str) -> Result<Option<String>, String> {
     }
 }
 
-pub fn peek(service: &str, key: &str) -> Result<Option<String>, String> {
-    if cfg!(target_os = "macos") {
-        return Err(super::LOCKED.into());
-    }
-    get(service, key)
+pub fn get(service: &str, key: &str) -> Result<Option<String>, String> {
+    let _ask = may_ask();
+    value(service, key)
 }
 
-pub fn has(service: &str, key: &str) -> Result<bool, String> {
-    get(service, key).map(|s| s.is_some_and(|s| !s.is_empty()))
+/// Windows never asks. On macOS a call that would is refused instead.
+#[cfg(windows)]
+pub fn peek(service: &str, key: &str) -> Result<Option<String>, String> {
+    value(service, key)
+}
+
+#[cfg(target_os = "macos")]
+pub fn peek(service: &str, key: &str) -> Result<Option<String>, String> {
+    use security_framework::os::macos::keychain::SecKeychain;
+    use std::sync::TryLockError;
+    // (A dialog is up, perhaps: this one can wait.)
+    let _alone = match DIALOGS.try_write() {
+        Ok(g) => g,
+        Err(TryLockError::Poisoned(e)) => e.into_inner(),
+        Err(TryLockError::WouldBlock) => return Err(super::LOCKED.into()),
+    };
+    // Back on when this goes, before the lock does.
+    let _quiet = SecKeychain::disable_user_interaction().map_err(|_| super::BROKEN.to_string())?;
+    value(service, key).map_err(|_| super::LOCKED.into())
+}
+
+/// Neither says when it was unlocked: the app looks again when it's returned
+/// to.
+pub struct Watch;
+
+pub fn watch(_news: impl Fn() + Send + 'static) -> Option<Watch> {
+    None
 }
 
 pub fn set(service: &str, key: &str, value: &str) -> Result<(), String> {
+    let _ask = may_ask();
     entry(service, key)?.set_password(value).map_err(|e| e.to_string())
 }
 
 pub fn remove(service: &str, key: &str) -> Result<(), String> {
+    let _ask = may_ask();
     let e = entry(service, key)?;
     match e.delete_credential() {
         // macOS doesn't say whether it was deleted.
@@ -79,14 +115,27 @@ mod tests {
         old("example_key").set_password("made-up-old").unwrap();
         old("another_key").set_password("made-up-other").unwrap();
         assert_eq!(get(&service, "example_key"), Ok(Some("made-up-old".into())));
-        assert_eq!(has(&service, "example_key"), Ok(true));
+        // (It gives way to the other test's calls.)
+        let look = |key: &str| {
+            for _ in 0..200 {
+                match peek(&service, key) {
+                    Err(e) if e == super::super::LOCKED => std::thread::sleep(std::time::Duration::from_millis(50)),
+                    r => return r,
+                }
+            }
+            Err("locked all along".into())
+        };
+        assert_eq!(look("example_key"), Ok(Some("made-up-old".into())));
+        assert_eq!(look("a_third_key"), Ok(None));
         set(&service, "example_key", "made-up-new ✓").unwrap();
         assert_eq!(get(&service, "example_key"), Ok(Some("made-up-new ✓".into())));
         // And back in the older version.
         assert_eq!(old("example_key").get_password().unwrap(), "made-up-new ✓");
         remove(&service, "example_key").unwrap();
         assert_eq!(get(&service, "example_key"), Ok(None));
-        assert_eq!(has(&service, "example_key"), Ok(false));
+        // Asking is allowed again after a look that didn't.
+        #[cfg(target_os = "macos")]
+        assert!(security_framework::os::macos::keychain::SecKeychain::user_interaction_allowed().unwrap());
         assert!(matches!(old("example_key").get_password(), Err(Error::NoEntry)));
         // Removing what isn't there is fine; the other key stayed.
         remove(&service, "example_key").unwrap();

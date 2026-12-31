@@ -4321,6 +4321,7 @@ impl App {
         // Before anything can return: an unsaved file must not be lost.
         self.hold_for_unsaved(ctx);
         self.autosave_files(ctx);
+        self.mind_keychain(ctx.input(|i| i.focused));
         self.poll_keychain();
         self.poll_data();
         self.poll_debugger(ctx.cumulative_pass_nr());

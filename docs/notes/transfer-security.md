@@ -108,6 +108,23 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   - The session is always encrypted (DH); never `EncryptionType::Plain`. No fallback store.
   - **Never on the UI thread:** the app goes through `app/src/keychain.rs` (`with_keychain`,
     `look_for_keys`, `save_keys`), which finishes in `run_logic`.
+  - **Keys it couldn't give are waited for** (31 Dec 2026: locked, slow or not there yet as the
+    app started, they were gone until a restart). `keychain::wait_for` sleeps on a thread of its
+    own until there's a reason to look: on Linux the keychain's own signals (`secrets::watch`:
+    anything from `/org/freedesktop/secrets`, or its service coming; gnome-keyring sends
+    `CollectionChanged` and `Locked` on an unlock), and everywhere the window being returned to
+    (macOS and Windows say nothing). The looks rest 1 s, doubling to 60, so a chatty keychain
+    isn't polled. No timer in the app. What it finds goes the way it does at the start:
+    `keys_readable` sends the providers' keys and the proxy's password (with it, the charts
+    connect again; the agents' relay reads the same proxy), and `keychain.unlocked` tells the
+    providers form to check again. Telegram's and email's are read when an alert is sent.
+    `--daemon` runs the same `wait_for`, with a timer too (30 s, doubling to 5 min).
+  - **One dialog, not one per key or per alert:** once a key couldn't be read, `secrets::read`
+    only peeks (`secrets::UNREAD`) until those can be; a save or a Test button asks again.
+    `peek` never asks: on macOS it turns the keychain's dialogs off for the moment it takes
+    (`SecKeychainSetUserInteractionAllowed`, one switch for the whole program, hence the lock).
+  - Not saved (`Ok(None)`) and unreadable (`Err`) stay apart all the way: `read_credentials`
+    lists only the second kind.
   - Tests use a stand-in service on a D-Bus of their own; with `OPENTERN_HEADLESS` set there is
     no keychain. macOS' and Windows' tests run only on CI (`CI` set), under a made-up name.
 - **macOS notifications** go through `mac-notification-sys` directly: `notify-rust` 4.18 and later
