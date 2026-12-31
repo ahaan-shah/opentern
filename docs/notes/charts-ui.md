@@ -962,11 +962,9 @@ demo's intervals are separate walks, so in other demo replays half candles don't
   in exports and handoffs, and older versions keep them unseen. One this version can't read isn't
   listed, and stays saved. A script renamed or moved takes along its presets and its saved default
   (`follow_script_move`; the default used to stay behind).
-- **A file** is the same JSON (`format`, `version`, `study`, `title`, `name`, `inputs`, `properties`),
-  named after the file it's saved as; a script's folder isn't written. It's for this study when the id
-  matches; for a script, the file's name or the script's title. Untrusted: `Preset::read` takes 256 KB at
-  most and keeps only what the study takes, within its limits (`InputSpec::accepts`, `property`). A different
-  preset with its name isn't replaced: the new one gets a number.
+- **No Import or Export per indicator** (the maintainer, 31 Dec 2026: too much for each one's menu); the
+  workspace export carries them. Its values are untrusted: applying keeps only what the study takes, within
+  its limits (`InputSpec::accepts`, `property`).
 
 ## The Screener stays live (issue #156, Dec 2026)
 

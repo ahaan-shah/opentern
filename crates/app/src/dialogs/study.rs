@@ -34,8 +34,6 @@ pub struct StudySettings {
     pub(crate) picking: InputPicker,
     /// Save as preset: its name so far, asked for in place of the settings.
     pub(crate) naming: Option<String>,
-    /// Import: the file picker's answer, read already.
-    importing: Option<crossbeam_channel::Receiver<Option<presets::Read>>>,
     /// The strategy's own settings from before a preset changed them.
     props: Option<(String, serde_json::Value)>,
 }
@@ -159,7 +157,6 @@ impl StudySettings {
             look: s.look.clone(),
             picking: None,
             naming: None,
-            importing: None,
             props: None,
         })
     }
@@ -194,19 +191,6 @@ impl StudySettings {
         Preset::of(meta, &self.inputs, app.preset_strategy(self.uid).as_ref(), name)
     }
 
-    /// A picked file: applied and added to the list, or one sentence why not.
-    pub(crate) fn import_preset(&mut self, app: &mut App, meta: &'static opentern_series::Meta, read: presets::Read) {
-        let strategy = app.preset_strategy(self.uid).is_some();
-        match read.and_then(|(stem, bytes)| Preset::read(&bytes, &stem, meta, strategy)) {
-            Ok(mut p) => {
-                self.apply_preset(app, &p);
-                p.name = app.free_preset_name(meta, &p);
-                app.save_preset(meta, &p);
-            }
-            Err(e) => app.notify(ph::WARNING, nt!("Couldn't import"), &e, None),
-        }
-    }
-
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let Some(meta) = app.chart.studies.iter().find(|s| s.uid == self.uid).map(|s| s.meta()) else {
             return Done::Close;
@@ -221,16 +205,6 @@ impl StudySettings {
                 }
             }
             return Done::Keep;
-        }
-        let answer = self.importing.as_ref().map(|rx| rx.try_recv());
-        if answer
-            .as_ref()
-            .is_some_and(|a| *a != Err(crossbeam_channel::TryRecvError::Empty))
-        {
-            self.importing = None;
-        }
-        if let Some(Ok(Some(read))) = answer {
-            self.import_preset(app, meta, read);
         }
         if let Some(mut name) = self.naming.take() {
             let taken = app.has_preset(meta, &presets::clean(&name));
@@ -335,7 +309,7 @@ impl StudySettings {
     }
 
     /// The Defaults menu's presets: the saved ones (a click applies it, the
-    /// × deletes it), Save as preset, Import and Export.
+    /// × deletes it) and Save as preset.
     fn preset_rows(&mut self, ui: &mut Ui, app: &mut App, t: &Theme, meta: &'static opentern_series::Meta, room: f32) {
         use crate::widgets as w;
         if !Preset::possible(meta, app.preset_strategy(self.uid).is_some()) {
@@ -344,7 +318,7 @@ impl StudySettings {
         let names = app.presets(meta);
         if !names.is_empty() {
             // (What the rest of the menu takes; always a few rows.)
-            let tall = (room - 250.0).clamp(4.5 * 33.0, 8.5 * 33.0);
+            let tall = (room - 192.0).clamp(4.5 * 33.0, 8.5 * 33.0);
             let list = egui::ScrollArea::vertical().id_salt("presets").max_height(tall);
             list.auto_shrink([false, true]).show(ui, |ui| {
                 for name in names {
@@ -373,16 +347,6 @@ impl StudySettings {
         }
         if w::menu_item(ui, t, Some(ph::BOOKMARK_SIMPLE), tr("Save as preset"), "", false).clicked() {
             self.naming = Some(String::new());
-            ui.close();
-        }
-        if w::menu_item(ui, t, Some(ph::FILE_ARROW_UP), tr("Import"), "", false).clicked() {
-            if self.importing.is_none() {
-                self.importing = presets::pick_file(ui.ctx());
-            }
-            ui.close();
-        }
-        if w::menu_item(ui, t, Some(ph::FILE_ARROW_DOWN), tr("Export"), "", false).clicked() {
-            app.export_preset(meta, self.preset(app, meta, ""));
             ui.close();
         }
         w::menu_rule(ui, t);

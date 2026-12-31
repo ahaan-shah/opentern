@@ -3710,9 +3710,6 @@ msgstr "Startkapital"
 msgid "Input"
 msgstr "Indata"
 
-msgid "Input presets"
-msgstr "Förinställningar för indata"
-
 msgid "Inputs"
 msgstr "Indata"
 
@@ -8041,15 +8038,9 @@ msgstr "Filen är för stor för en lista."
 msgid "That file is too big to import."
 msgstr "Filen är för stor för att importeras."
 
-msgid "That file isn't an input preset."
-msgstr "Filen är ingen förinställning för indata."
-
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "Det är ingen exportfil från Opentern."
-
-msgid "That preset is for another indicator or script."
-msgstr "Förinställningen är för en annan indikator eller ett annat skript."
 
 #, message
 msgid "That price isn't valid."

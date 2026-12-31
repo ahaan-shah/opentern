@@ -3710,9 +3710,6 @@ msgstr "初期資金"
 msgid "Input"
 msgstr "入力"
 
-msgid "Input presets"
-msgstr "入力プリセット"
-
 msgid "Inputs"
 msgstr "入力"
 
@@ -8041,15 +8038,9 @@ msgstr "このファイルはリストには大きすぎます。"
 msgid "That file is too big to import."
 msgstr "ファイルが大きすぎてインポートできません。"
 
-msgid "That file isn't an input preset."
-msgstr "このファイルは入力プリセットではありません。"
-
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "Openternのエクスポートファイルではありません。"
-
-msgid "That preset is for another indicator or script."
-msgstr "別のインジケーターまたはスクリプトのプリセットです。"
 
 #, message
 msgid "That price isn't valid."

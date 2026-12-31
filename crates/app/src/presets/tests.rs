@@ -1,6 +1,7 @@
 use super::*;
 use crate::dialogs::{Modal, StudySettings};
 use crate::drive::Driver;
+use crate::icons::ph;
 use egui::{Key, Modifiers};
 use opentern_series::builtins::by_id;
 use serde_json::json;
@@ -167,13 +168,7 @@ fn a_long_list_leaves_room_for_the_rest() {
     open(&mut d, u);
     menu(&mut d);
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, d.screen);
-    for text in [
-        "Setup 00",
-        "Save as preset",
-        "Import",
-        "Export",
-        "Restore factory defaults",
-    ] {
+    for text in ["Setup 00", "Save as preset", "Restore factory defaults"] {
         let r = d.text_rect(text).unwrap_or_else(|| panic!("{text}"));
         assert!(screen.contains_rect(r), "{text} at {r:?}");
     }
@@ -242,100 +237,14 @@ fn a_strategys_preset_has_its_properties() {
     assert_eq!(d.app.strategy_overrides("cross.pine"), json!({}));
 }
 
-/// Written to a file and read back, it's the same inputs, under the file's
-/// name; a different preset with that name stays.
-#[test]
-fn a_file_brings_the_same_inputs() {
-    let mut d = Driver::new("presets-file");
-    let u = script(&mut d, "ideas/cross.pine", CROSS);
-    let m = meta(&d, u);
-    set(&mut d, u, "fast", In::Int(8));
-    set(&mut d, u, "mode", In::Text("Long".into()));
-    d.app
-        .set_strategy_overrides("ideas/cross.pine", json!({"initial_capital": 7000.0}));
-    let was = now(&d, u, "");
-    let dir = d.app.store.dir().to_path_buf();
-    was.clone().write(&dir.join("Morning")).unwrap();
-    let path = dir.join("Morning.json");
-    let text = std::fs::read_to_string(&path).unwrap();
-    assert!(!text.contains("ideas"), "folders stay at home: {text}");
-
-    set(&mut d, u, "fast", In::Int(30));
-    set(&mut d, u, "mode", In::Text("Both".into()));
-    save(&mut d, u, "Morning");
-    d.app.set_strategy_overrides("ideas/cross.pine", json!({}));
-    open(&mut d, u);
-    let Some(Modal::Study(mut s)) = d.app.modal.take() else {
-        panic!("the settings")
-    };
-    s.import_preset(&mut d.app, m, read_file(&path));
-    s.import_preset(&mut d.app, m, read_file(&path));
-    assert!(now(&d, u, "").same_values(&was));
-    assert_eq!(d.app.presets(m), ["Morning", "Morning (2)"], "once, beside the old one");
-    assert!(d.app.saved_preset(m, "Morning (2)").unwrap().same_values(&was));
-    s.cancel(&mut d.app);
-    assert_eq!(input(&d, u, "fast"), In::Int(30));
-    assert_eq!(d.app.strategy_overrides("ideas/cross.pine"), json!({}));
-
-    // A file that's no good says why and changes nothing.
-    s.import_preset(&mut d.app, m, Ok(("x".into(), b"{}".to_vec())));
-    let why = "That file isn't an input preset.";
-    assert!(d.app.notes.list.iter().any(|n| n.body == why));
-    assert_eq!(d.app.presets(m).len(), 2);
-    assert_eq!(input(&d, u, "fast"), In::Int(30));
-}
-
-fn file(study: &str, inputs: Value) -> Vec<u8> {
-    let v = json!({"format": FORMAT, "version": 1, "study": study, "name": "A", "inputs": inputs});
-    v.to_string().into_bytes()
-}
-
-#[test]
-fn bad_files_are_refused() {
-    let m = by_id("rsi").unwrap();
-    let e = |b: &[u8]| Preset::read(b, "f", m, false).unwrap_err();
-    let deep = "[".repeat(100_000);
-    for b in [
-        &b""[..],
-        b"\xff\xfe\x00",
-        b"[]",
-        b"null",
-        b"{\"format\": 1}",
-        deep.as_bytes(),
-    ] {
-        assert_eq!(e(b), "That file isn't an input preset.");
-    }
-    let odd = json!({"format": FORMAT, "version": 1, "study": "rsi", "inputs": [1]});
-    assert_eq!(e(odd.to_string().as_bytes()), "That file isn't an input preset.");
-    let newer = json!({"format": FORMAT, "version": 2, "study": "rsi", "inputs": {}});
-    assert!(e(newer.to_string().as_bytes()).contains("newer version"));
-    let other = "That preset is for another indicator or script.";
-    for b in [
-        file("macd", json!({"length": 7})),
-        file("pine:rsi", json!({"length": 7})),
-        file("rsi", json!({"nothing": 7})),
-        file("rsi", json!({})),
-    ] {
-        assert_eq!(e(&b), other);
-    }
-    let dir = std::env::temp_dir().join(format!("opentern-presets-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let big = dir.join("big.json");
-    std::fs::write(&big, vec![b' '; MAX_BYTES as usize + 1]).unwrap();
-    assert!(read_file(&big).is_err());
-    assert!(read_file(&dir.join("none.json")).is_err());
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// Values are held to what the input takes; the rest is skipped.
 #[test]
-fn a_files_values_keep_to_the_inputs() {
+fn odd_values_keep_to_the_inputs() {
     let m = by_id("rsi").unwrap();
+    let kept = |inputs: Value| -> Preset { serde_json::from_value(json!({"inputs": inputs})).unwrap() };
     let got = |v: Value| {
         let mut inputs = m.default_inputs();
-        if let Ok(p) = Preset::read(&file("rsi", json!({"length": v})), "f", m, false) {
-            p.fill(m, &mut inputs);
-        }
+        kept(json!({"length": v})).fill(m, &mut inputs);
         inputs.int("length")
     };
     let InputKind::Int { min, max, .. } = m.input("length").unwrap().kind else {
@@ -351,13 +260,12 @@ fn a_files_values_keep_to_the_inputs() {
         assert_eq!(got(v), usual);
     }
     // A link to another indicator's plot names nothing here.
-    let p = Preset::read(&file("rsi", json!({"length": 9, "source": "study:1:0"})), "f", m, false);
-    assert!(!p.unwrap().inputs.contains_key("source"));
+    let mut inputs = m.default_inputs();
+    kept(json!({"length": 9, "source": "study:1:0"})).fill(m, &mut inputs);
+    assert_eq!(inputs.values["source"], m.default_inputs().values["source"]);
     // A name is one short line.
-    let v = json!({"format": FORMAT, "version": 1, "study": "rsi", "name": format!("a\nb{}", "x".repeat(500)),
-        "inputs": {"length": 9}});
-    let p = Preset::read(v.to_string().as_bytes(), "f", m, false).unwrap();
-    assert!(p.name.starts_with("abx") && p.name.chars().count() == MAX_NAME);
+    let name = clean(&format!("a\nb{}", "x".repeat(500)));
+    assert!(name.starts_with("abx") && name.chars().count() == MAX_NAME);
 
     for (k, v, want) in [
         ("initial_capital", json!(-1), Some(json!(0.01))),
@@ -376,20 +284,19 @@ fn a_files_values_keep_to_the_inputs() {
     }
 }
 
-/// Mangled files never panic.
+/// One that can't be read (an imported workspace's, a later version's)
+/// isn't listed, and stays saved.
 #[test]
-fn fuzz_preset_files() {
-    let m = by_id("rsi").unwrap();
-    let good = Preset::of(m, &m.default_inputs(), None, "Good");
-    let good = serde_json::to_vec(&good).unwrap();
-    for i in 0..good.len() {
-        for b in [0u8, b'"', b'9', b'{', 0xff] {
-            let mut x = good.clone();
-            x[i] = b;
-            let _ = Preset::read(&x, "f", m, true);
-        }
-        let _ = Preset::read(&good[..i], "f", m, true);
+fn an_unreadable_preset_stays_out_of_the_list() {
+    let (mut d, u) = rsi("presets-odd");
+    let m = meta(&d, u);
+    save(&mut d, u, "Good");
+    for (name, json) in [("Text", "not json"), ("List", "{\"inputs\": [1]}"), ("None", "{}")] {
+        d.app.store.save_template(&kind(m.id), name, json).unwrap();
     }
+    assert_eq!(d.app.presets(m), ["Good"]);
+    assert!(d.app.saved_preset(m, "Text").is_none());
+    assert_eq!(d.app.store.templates(&kind(m.id)).len(), 4);
 }
 
 /// An edited script takes what it still has; what it gained stays as set.

@@ -3710,9 +3710,6 @@ msgstr "Startkapital"
 msgid "Input"
 msgstr "Eingabe"
 
-msgid "Input presets"
-msgstr "Voreinstellungen für Eingaben"
-
 msgid "Inputs"
 msgstr "Eingaben"
 
@@ -8041,15 +8038,9 @@ msgstr "Diese Datei ist zu groß für eine Liste."
 msgid "That file is too big to import."
 msgstr "Diese Datei ist zu groß zum Importieren."
 
-msgid "That file isn't an input preset."
-msgstr "Diese Datei ist keine Voreinstellung für Eingaben."
-
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "Das ist keine Opentern-Exportdatei."
-
-msgid "That preset is for another indicator or script."
-msgstr "Diese Voreinstellung gehört zu einem anderen Indikator oder Skript."
 
 #, message
 msgid "That price isn't valid."

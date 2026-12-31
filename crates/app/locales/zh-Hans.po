@@ -3710,9 +3710,6 @@ msgstr "初始资金"
 msgid "Input"
 msgstr "输入"
 
-msgid "Input presets"
-msgstr "参数预设"
-
 msgid "Inputs"
 msgstr "参数"
 
@@ -8041,15 +8038,9 @@ msgstr "该文件太大，无法作为列表。"
 msgid "That file is too big to import."
 msgstr "文件太大，无法导入。"
 
-msgid "That file isn't an input preset."
-msgstr "该文件不是参数预设。"
-
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "这不是 Opentern 导出文件。"
-
-msgid "That preset is for another indicator or script."
-msgstr "该预设属于其他指标或脚本。"
 
 #, message
 msgid "That price isn't valid."

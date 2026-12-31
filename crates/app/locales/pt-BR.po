@@ -3710,9 +3710,6 @@ msgstr "Capital inicial"
 msgid "Input"
 msgstr "Entrada"
 
-msgid "Input presets"
-msgstr "Predefinições de parâmetros"
-
 msgid "Inputs"
 msgstr "Parâmetros"
 
@@ -8041,15 +8038,9 @@ msgstr "Esse arquivo é grande demais para uma lista."
 msgid "That file is too big to import."
 msgstr "O arquivo é grande demais para importar."
 
-msgid "That file isn't an input preset."
-msgstr "Este arquivo não é uma predefinição de parâmetros."
-
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "Não é um arquivo de exportação do Opentern."
-
-msgid "That preset is for another indicator or script."
-msgstr "Esta predefinição é de outro indicador ou script."
 
 #, message
 msgid "That price isn't valid."
