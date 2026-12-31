@@ -4219,9 +4219,10 @@ fn draw_corporate(p: &Painter, chart: &Chart, x: &XMap, first: usize, last: usiz
     };
     let none = opentern_data::yahoo::Corporate::default();
     let c = chart.corporate.as_ref().unwrap_or(&none);
-    // Those past, and the next one.
-    const QUARTER: i64 = 100 * 86_400_000;
-    let mut rolls = opentern_core::rollover::rollovers(&chart.symbol.id, oldest.time, newest.time + QUARTER);
+    // Those past, and the next one
+    // (sugar's are up to five months apart).
+    const AHEAD: i64 = 160 * 86_400_000;
+    let mut rolls = opentern_core::rollover::rollovers(&chart.symbol.id, oldest.time, newest.time + AHEAD);
     let ahead = rolls.partition_point(|r| r.time <= newest.time);
     rolls.truncate(ahead + 1);
     let mut tip: Option<String> = None;

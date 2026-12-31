@@ -232,12 +232,38 @@ no Snooze of their own.
 - **An answer with something missing** (`hub::shared_corporate`) serves for
   50 s, not an hour, and the session asks again after 1, 2, 5, 15 and 30
   minutes (`retry_corporate`, its own thread).
-- **Rollovers** (`opentern_core::rollover`, R marks): ES, NQ, YM and RTY only,
-  the Monday after the third Friday of March, June, September and December. Yahoo's
-  `ES=F`, `NQ=F`, `YM=F` and `RTY=F` closes equal the March contracts' from 21 Dec
-  2026 on. Commodities each have their own schedule; seen the same way in 2026: gold
-  30 Nov, corn 15 Dec, WTI 22 Dec. Yahoo drops expired contracts, so older
-  switches can't be checked.
+- **Rollovers** (`opentern_core::rollover`, R marks). Yahoo's front month (our
+  bars) is the next contract from the first business day after the old one's last
+  trading day. ES, NQ, YM, RTY: the Monday after the third Friday of March, June,
+  September and December. Checked 31 Dec 2026 two ways: Yahoo's `=F` closes
+  against the contracts it still has (exact, last few months only), and 1 to 5
+  years of its daily changes against a far contract's (a switch shows as a jump on
+  one day; "x of y" is how often the biggest jump within five days was the rule's day).
+
+  | Future | Last trading day | Exact switches seen | Jumps |
+  |---|---|---|---|
+  | CL | [3rd business day before the 25th](https://www.cmegroup.com/rulebook/NYMEX/2/200.pdf) of the month before (before the last business day ahead of it when the 25th isn't one) | 21 Oct, 23 Nov, 22 Dec 2026 | 13 of 59 (oil's own moves hide most; no other day has more than 9) |
+  | NG | [3rd last business day](https://www.cmegroup.com/markets/energy/natural-gas/natural-gas/specs) of the month before | 27 Nov, 30 Dec 2026 | 25 of 59 |
+  | ZC | [business day before the 15th](https://www.cmegroup.com/content/dam/cmegroup/rulebook/CBOT/I/10.pdf) | 15 Dec 2026 | 12 of 15 |
+  | ZW | [the same](https://www.cmegroup.com/market-regulation/rule-filings/2021/1/21-068.pdf) | 15 Dec 2026 | 4 of 7 |
+  | KC | [business day before the 7th before the month's last](https://www.ice.com/publicdocs/rulebooks/futures_us/8_Coffee.pdf) | 21 Dec 2026 | 6 of 10 |
+  | SB | [last trading day](https://www.ice.com/publicdocs/rulebooks/futures_us/11_Sugar_11.pdf) of the month before | 1 Oct 2026 | 5 of 8 |
+  | CC | [11 business days before the month's last](https://www.ice.com/products/7/Cocoa-Futures) | 16 Dec 2026 | 3 of 5 |
+  | CT | [17 business days from the month's end](https://www.ice.com/products/254/Cotton-No-2-Futures) | 9 Dec 2026 | 6 of 10 |
+  | LE | [last business day](https://www.cmegroup.com/markets/agriculture/livestock/live-cattle/specs) of the month | 2 Nov 2026 | 5 of 5 |
+
+  **Left out**, because a wrong mark is worse than none:
+  - Gold skips October and moved on the first business day of the delivery month
+    until Aug 2025, then on the last one of the month before (its first notice day;
+    28 Nov 2025, 30 Jan, 29 May, 31 Jul, 30 Nov 2026), but a day later on 1 Apr 2026.
+  - RBOB and heating oil fit "the last business day of the month before" (RBOB 21 of
+    36), and soybeans "the business day before the 15th" (11 of 21), but on 31 Dec
+    2026 Yahoo dropped all of the January contracts at once: a day early for the
+    first two, two weeks for soybeans.
+  - Silver, copper, platinum and palladium passed through January for a single day
+    (30 Dec 2026), then went to March or April; their older switches don't show.
+  - Brent (`BZ=F`, NYMEX's Last Day Financial) goes by London's business days, with
+    exceptions for February and the New Year; 1 Sep 2026 didn't fit.
 - **EXT**: `Request::Open { ext }`; the source that serves the symbol
   gives the extended bars (`hub::extended_provider`, issue #15, Nov 2026):
   Yahoo `includePrePost=true`, IBKR `outsideRth=true`
