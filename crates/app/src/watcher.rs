@@ -632,6 +632,10 @@ impl Watcher {
                 }
             }
             Condition::Script { .. } => {
+                let until = a.spec(k).and_then(|s| s.until);
+                if until.is_some_and(|t| last.time >= t) {
+                    return Probe::Nothing;
+                }
                 let Some(inst) = self.run(a, k, symbol) else {
                     return Probe::Nothing;
                 };
@@ -867,6 +871,7 @@ mod tests {
             study_spec: Some(StudySpec {
                 id: "sma".into(),
                 inputs: serde_json::Value::Null,
+                until: None,
             }),
             ..Alert::default()
         };
@@ -907,6 +912,50 @@ mod tests {
         // Dropping the alert closes the session.
         w.sync(std::iter::empty(), &|r| sent.borrow_mut().push(r));
         assert!(matches!(sent.borrow().last(), Some(Request::Close { .. })));
+    }
+
+    /// A strategy's `alert()` calls go on with dates that end today, and are
+    /// quiet once picked ones are over.
+    #[test]
+    fn a_strategys_alerts_end_with_its_dates() {
+        let dir = std::env::temp_dir().join(format!("opentern-alert-dates-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("calls.pine"),
+            "//@version=6\nstrategy(\"Calls\")\nalert(\"now\", alert.freq_all)\n",
+        )
+        .unwrap();
+        const H: i64 = 3_600_000;
+        for (until, heard) in [(None, true), (Some(40 * H), true), (Some(39 * H), false)] {
+            let mut w = Watcher::new(dir.clone());
+            let a = Alert {
+                condition: Condition::Script {
+                    uid: 1,
+                    study: "Calls".into(),
+                    title: None,
+                },
+                study_spec: Some(StudySpec {
+                    id: "pine:calls.pine".into(),
+                    inputs: serde_json::Value::Null,
+                    until,
+                }),
+                ..sma_alert()
+            };
+            let session = opened(&mut w, &a);
+            w.apply(Event::Bars {
+                chart: session,
+                bars: (0..40).map(|i| bar(i * H, 100.0)).collect(),
+                complete: true,
+            });
+            live(&mut w, session);
+            let probe = w.probe(&a, 0);
+            assert_eq!(
+                matches!(probe, Probe::Script(ref l, _) if !l.is_empty()),
+                heard,
+                "{until:?}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Only a second price of the same thing calls for a look in between.
@@ -950,6 +999,7 @@ mod tests {
             study_spec: Some(StudySpec {
                 id: "sma".into(),
                 inputs: serde_json::Value::Null,
+                until: None,
             }),
             ..Alert::default()
         }
@@ -1055,6 +1105,7 @@ mod tests {
         a.study_spec = Some(StudySpec {
             id: "pine:eth.pine".into(),
             inputs: serde_json::Value::Null,
+            until: None,
         });
         let session = opened(&mut w, &a);
         w.apply(Event::Bars {

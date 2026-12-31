@@ -369,17 +369,20 @@ impl App {
         if let (Some(uid), true) = (was, stays) {
             if let (Some(r), Some(s)) = (restore, self.chart.study_mut(uid)) {
                 s.look = r.look;
+                s.range = r.range;
             }
             self.chart.replace_instance(uid, inst);
             return;
         }
         // Overlay ↔ pane needs a new place (same id: links stay).
+        let held = now.and_then(|s| s.range);
         if let Some(uid) = was {
             self.chart.lift_study(uid);
         }
         // A restored script takes back its saved id (links name it).
         let want = was.unwrap_or(restore.as_ref().map_or(0, |r| r.uid));
         let main = restore.as_ref().is_some_and(|r| r.main);
+        let dates = restore.as_ref().map_or(held, |r| r.range);
         let (look, pane, visible) = match restore {
             Some(r) => (r.look, Some(r.pane), r.visible),
             None => (StudyLook::defaults(meta), None, true),
@@ -387,6 +390,9 @@ impl App {
         let uid = self.chart.add_instance_as(inst, look, pane, visible, want);
         if main {
             self.chart.set_pane(uid, 0);
+        }
+        if dates.is_some() {
+            self.chart.restore_range(uid, dates);
         }
         self.scripts[i].uid = Some(uid);
     }
@@ -424,6 +430,13 @@ impl App {
             .chart
             .add_instance_as(inst, StudyLook::defaults(meta), pane, visible, want);
         self.scripts[i].uid = Some(uid);
+        // (Python's kind isn't known yet.)
+        if let Some(r) = &self.scripts[i].restore {
+            let range = r.range;
+            if let Some(s) = self.chart.study_mut(uid) {
+                s.range = range;
+            }
+        }
     }
 
     /// Every frame: recompile on outside edits (checked once a second) or a

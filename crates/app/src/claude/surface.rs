@@ -121,7 +121,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "strategy",
-        short: "A strategy on the chart. Actions: report (the default), settings (capital, sizing, …).",
+        short: "A strategy on the chart. Actions: report (the default), settings (capital, sizing, dates, …).",
         from: &["strategy_report", "strategy_settings"],
     },
     Public {
@@ -399,7 +399,7 @@ const INTRO: &[(&str, &str)] = &[
     ),
     (
         "strategy",
-        "strategy {action?, file?}: report (the default) or settings {set?, reset?}. file picks the strategy when there's more than one on the chart.",
+        "strategy {action?, file?}: report (the default) or settings {set?, reset?, range? (dates): chart|3m|1y|5y|all|A..B}. file picks the strategy when there's more than one on the chart.",
     ),
 ];
 
@@ -413,7 +413,7 @@ mod tests {
     fn the_tools_sent_stay_small() {
         let s = serde_json::to_string(&surface()).unwrap();
         eprintln!("tools sent: {} bytes", s.len());
-        assert!(s.len() < 12_500, "{} bytes", s.len());
+        assert!(s.len() < 13_000, "{} bytes", s.len());
     }
 
     /// Every public tool is answered, its parts are real tools, and every

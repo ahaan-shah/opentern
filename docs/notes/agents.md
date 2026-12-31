@@ -851,6 +851,9 @@ General → "Agent animations" (`App::agent_anim`, store key
     shows them, and a move names its `condition`. `news` (`claude/news.rs`), `open_panel side`, `watchlist flag`.
   - `indicator` defaults also does `presets`, `save_preset`, `apply_preset` and `delete_preset`;
     `undo` takes them back, a strategy's properties too (`Kept::Presets`).
+  - `strategy_settings` with `range` (`chart`, `3m`, `1y`, `5y`, `all` or `FROM..TO`) sets the report's
+    dates, undone like a study's settings; `strategy_report` says them (`dates`: the days used,
+    whether they're loading, and why there are fewer).
   - Left out on purpose: API keys, data sources, notification accounts and
     export/import.
 - **`open_panel` sizes the bottom panel** (`size`: small, half, large, max or a

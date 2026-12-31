@@ -27,6 +27,9 @@ use opentern_series::Rgba;
 #[derive(Clone, Debug, Default)]
 pub struct Curves {
     pub cap: f64,
+    /// Where its first bar is among the chart's: a strategy with dates of
+    /// its own starts on theirs.
+    pub at: usize,
     pub time: Vec<i64>,
     /// Equity less the initial capital.
     pub pnl: Vec<f64>,
@@ -60,10 +63,12 @@ pub struct Worst {
 
 impl Curves {
     pub fn new(b: &Broker, bars: &[Bar]) -> Curves {
-        let n = b.equity.len().min(bars.len());
+        let w = b.window(bars);
+        let (at, n) = (w.start, w.len());
         let cap = b.props.initial_capital;
-        let equity = &b.equity[..n];
-        let first_fill = b.fills.iter().map(|f| f.bar).min().filter(|&i| i < n);
+        let equity = &b.equity[w.clone()];
+        let bars = &bars[w];
+        let first_fill = b.fills.iter().map(|f| f.bar - at).min().filter(|&i| i < n);
         let from = |base: f64| -> Vec<f64> {
             bars[..n]
                 .iter()
@@ -113,12 +118,13 @@ impl Curves {
             .trades
             .iter()
             .enumerate()
-            .filter(|(_, t)| t.exit_bar < n)
-            .map(|(k, t)| (t.exit_bar, k))
+            .filter(|(_, t)| t.exit_bar < at + n)
+            .map(|(k, t)| (t.exit_bar - at, k))
             .collect();
         exits.sort_unstable();
         Curves {
             cap,
+            at,
             time: bars[..n].iter().map(|x| x.time).collect(),
             pnl: equity.iter().map(|e| e - cap).collect(),
             hold,

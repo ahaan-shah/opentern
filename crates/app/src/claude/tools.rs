@@ -355,11 +355,12 @@ pub fn specs() -> Value {
         ),
         tool(
             "strategy_settings",
-            "The Strategy settings of a strategy on the chart (what strategy(...) declares, overridden as the user would in the dialog). Without set, shows them. set {initial_capital, default_qty_type: fixed|cash|percent_of_equity, default_qty_value, pyramiding, commission_type: percent|cash_per_contract|cash_per_order, commission_value, slippage, process_orders_on_close, margin_long, margin_short}; reset: true goes back to the script's.",
+            "The Strategy settings of a strategy on the chart (what strategy(...) declares, overridden as the user would in the dialog). Without set, shows them. set {initial_capital, default_qty_type: fixed|cash|percent_of_equity, default_qty_value, pyramiding, commission_type: percent|cash_per_contract|cash_per_order, commission_value, slippage, process_orders_on_close, margin_long, margin_short}; reset: true goes back to the script's. range sets the dates it trades in, loading their history: chart (the candles the chart has), 3m, 1y, 5y, all, or two dates like 2025-01-01..2025-12-31; strategy_report has loading: true until it's in.",
             json!({
                 "file": s("Optional: the strategy's script file."),
                 "set": {"type": "object"},
                 "reset": {"type": "boolean"},
+                "range": t("string"),
             }),
             &[]
         ),
@@ -771,7 +772,8 @@ impl App {
                             "strategy": run.name,
                             "symbol": self.chart.symbol.id,
                             "timeframe": self.chart.tf.label(),
-                            "bars": self.chart.bars.len(),
+                            "bars": run.curves.len(),
+                            "dates": self.range_json(run.uid),
                             "units": "Money is in the account currency. Fields ending in _pct are already percentages (12.5 means 12.5%); drawdown and run-up _pct are relative to the initial capital, as in TradingView.",
                             "report": run.report,
                             "latest_trades_csv": trades,

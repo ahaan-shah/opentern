@@ -222,6 +222,8 @@ pub struct App {
     still_drawings: Option<String>,
     still_alert_lines: bool,
     /// `alerts`: two price alerts, as tags on the price scale.
+    /// `OPENTERN_STILL=dates:<range>[:menu|:pick]`: the strategy's dates.
+    pub(crate) still_dates: Option<String>,
     still_alerts: bool,
     /// `select:<id>`: that study selected once it's on the chart (its
     /// time and price inputs show as markers).
@@ -552,6 +554,7 @@ impl App {
             still_text: None,
             still_drawings: None,
             still_alert_lines: false,
+            still_dates: None,
             still_alerts: false,
             still_select: None,
             still_alert_menu: false,
@@ -979,6 +982,9 @@ impl App {
                 self.chart.invert = true;
             } else if matches!(part, "go-to" | "go-to:range") {
                 self.go_to_open = true;
+            } else if let Some(rest) = part.strip_prefix("dates:") {
+                // `dates:1y`, `dates:5y:menu`, `dates:2026-01-01..2026-06-30:pick`.
+                self.still_dates = Some(rest.to_string());
             } else if part == "calendar" {
                 // The first date picker opens itself (`widgets::date_picker`).
             } else if part == "alerts" {
@@ -4433,6 +4439,7 @@ impl App {
         if self.onboarding.as_ref().is_some_and(|o| o.covers(now)) {
             return;
         }
+        self.poll_ranges();
         self.poll_scripts();
         self.python_notice();
         self.refresh_strategies();

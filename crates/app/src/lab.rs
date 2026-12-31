@@ -267,18 +267,27 @@ impl PortSeries {
 
 /// A portfolio leg's run on its own: its broker, and what its script reads
 /// that isn't there (`Err`: it can't do without some of it).
-fn run_leg(leg: &mut PortLeg, inputs: &Inputs, tf: Timeframe) -> Result<Broker, String> {
+fn run_leg(leg: &mut PortLeg, inputs: &Inputs, tf: Timeframe, trade: Option<(i64, i64)>) -> Result<Broker, String> {
     let sym = &leg.symbol;
     let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
     let ins = inputs.normalized(leg.meta);
     let forming_at = crate::strategy::last_bar_forming(sym, tf, &leg.bars, false)
         .then(|| leg.bars.last().map(|b| b.time))
         .flatten();
-    let lent = Lent::default();
+    let lent = Lent {
+        about: opentern_series::study::About {
+            trade,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
     let (inst, b) = run_instance(leg.meta, &ins, &leg.factory, &lent, &leg.bars, tf, &tz, forming_at)
         .ok_or(nt!("The script failed on this symbol."))?;
     let missed = missed_bars(inst.latest_state(), &sym.id, tf);
     leg.reads = reads(inst.latest_state(), &sym.id, tf);
+    if trade.is_some() && b.window(&leg.bars).is_empty() {
+        return Err(nt!("No candles in these dates.").into());
+    }
     if missed {
         return Err(nt!("The bars its script reads couldn't be loaded.").into());
     }
@@ -314,7 +323,7 @@ fn run_portfolio(f: PortFetch, mut series: PortSeries, p: &Progress) -> Done {
                     factory,
                     reads: Vec::new(),
                 };
-                let r = run_leg(&mut leg, inputs, f.tf);
+                let r = run_leg(&mut leg, inputs, f.tf, f.target.lent.about.trade);
                 Ok((leg, r))
             });
             (sym, r)
@@ -349,7 +358,7 @@ fn run_portfolio(f: PortFetch, mut series: PortSeries, p: &Progress) -> Done {
             let ran: Vec<LegFirst> = std::mem::take(&mut batch)
                 .into_par_iter()
                 .map(|mut leg| {
-                    let r = run_leg(&mut leg, inputs, f.tf);
+                    let r = run_leg(&mut leg, inputs, f.tf, f.target.lent.about.trade);
                     (leg, r)
                 })
                 .collect();
@@ -487,6 +496,8 @@ struct Target {
     /// The chart's forming bar's time, so a run ending there uses the
     /// Strategy Report's forming-bar projection.
     forming_at: Option<i64>,
+    /// The bars before its dates it warms up on (0: it has none).
+    lead: usize,
 }
 
 fn to_value(spec: Option<&InputKind>, v: &PValue) -> Value {
@@ -506,6 +517,31 @@ fn inputs_with(meta: &Meta, base: &Inputs, params: &[Param], values: &[PValue]) 
         ins.set(&p.id, to_value(meta.input(&p.id).map(|s| &s.kind), v));
     }
     ins
+}
+
+/// How many of `symbol`'s `tf` bars go back to `from`, and the ones before
+/// it to warm up on: by its market's own hours, so a source isn't asked for
+/// more than that.
+fn bars_since(symbol: &Symbol, tf: Timeframe, from: i64, warm: usize) -> usize {
+    use jiff::ToSpan;
+    use opentern_core::calendar::{self, Market};
+    const DAY: i64 = 86_400_000;
+    let m = Market::of(symbol);
+    let now = jiff::Timestamp::now();
+    let days = ((now.as_millisecond() - from) / DAY).clamp(1, 366 * 200) + 1;
+    // Its open hours over the last four weeks.
+    let today = now.to_zoned(jiff::tz::TimeZone::UTC).date();
+    let open: Vec<i64> = (0..28)
+        .flat_map(|d| calendar::windows_on(m, today.saturating_sub(d.days())))
+        .map(|(a, b)| b - a)
+        .collect();
+    let n = match tf.millis().filter(|_| tf.is_intraday()) {
+        Some(ms) if open.is_empty() => days * DAY / ms.max(1),
+        // (A bar cut short by the close is one too.)
+        Some(ms) => open.iter().map(|o| (o + ms - 1) / ms.max(1)).sum::<i64>() * days / 28,
+        None => days * DAY / tf.millis().unwrap_or(28 * DAY).max(DAY),
+    };
+    n as usize + n as usize / 20 + warm
 }
 
 /// Runs the study on `bars` and returns its broker.
@@ -645,6 +681,8 @@ fn safe_name(s: &str) -> String {
         .collect()
 }
 
+const STILL_LOADING: &str = nt!("The strategy's history is still loading.");
+
 impl App {
     fn lab_load(&mut self) {
         if self.lab.loaded {
@@ -701,7 +739,10 @@ impl App {
                     on: Arc::new(self.chart.bars.clone()),
                     links,
                     real,
-                    about: self.chart.about(),
+                    about: opentern_series::study::About {
+                        trade: study.trade,
+                        ..self.chart.about()
+                    },
                     market: opentern_core::calendar::Market::of(&self.chart.symbol),
                 }
             },
@@ -712,6 +753,7 @@ impl App {
                 .last_forming()
                 .then(|| self.chart.bars.last().map(|b| b.time))
                 .flatten(),
+            lead: study.range.map_or(0, |_| crate::chart::range::lead(study)),
         })
     }
 
@@ -841,6 +883,11 @@ impl App {
                 return;
             }
         };
+        // On its way: a run now would be on other candles than the report's.
+        if self.lab_waits() {
+            self.lab.status = STILL_LOADING.into();
+            return;
+        }
         let bars = Arc::new(self.chart.bars.clone());
         match self.lab.setup.mode {
             Mode::Optimize => {
@@ -860,8 +907,23 @@ impl App {
                     anchored: self.lab.setup.anchored,
                 };
                 self.lab_start(move |p| {
-                    let run = runner(&target, &w.optimize.params);
-                    Done::Walk(walkforward::walk_forward(&w, &bars, &run, &p).map(|r| (w.optimize, r)))
+                    let r = if target.lead == 0 {
+                        let run = runner(&target, &w.optimize.params);
+                        walkforward::walk_forward(&w, &bars, &run, &p)
+                    } else {
+                        // The windows are the strategy's dates', each with
+                        // the candles before it to warm up on.
+                        let dates = in_dates(&bars, target.lent.about.trade);
+                        let run = |v: &[PValue], b: &[Bar], from: Option<i64>| {
+                            let mut t = target.clone();
+                            if let (Some(from), Some(trade)) = (from, &mut t.lent.about.trade) {
+                                trade.0 = from;
+                            }
+                            runner(&t, &w.optimize.params)(v, b)
+                        };
+                        walkforward::walk_forward_in(&w, &bars, dates, target.lead, &run, &p)
+                    };
+                    Done::Walk(r.map(|r| (w.optimize, r)))
                 });
             }
             Mode::MonteCarlo => {
@@ -899,12 +961,23 @@ impl App {
         let seq_base = (1 << 41) + self.lab.runs * PORT_FETCHES;
         let tf = target.tf;
         let symbols: Vec<Symbol> = symbols.into_iter().take(PORT_SERIES as usize).collect();
+        // The strategy's dates are every symbol's (with no first day: from the
+        // chart's own first candle).
+        let trade = target.lent.about.trade;
+        let from = trade.map(|(from, _)| match from {
+            i64::MIN => target.lent.on.first().map_or(0, |b| b.time),
+            t => t,
+        });
         for (k, s) in symbols.iter().enumerate() {
+            let count = match from {
+                Some(from) => bars_since(s, tf, from, target.lead),
+                None => self.lab.setup.port_bars.clamp(100, 20_000),
+            };
             self.hub.send(opentern_data::Request::Fetch {
                 seq: seq_base + k as u64,
                 symbol: s.clone(),
                 tf,
-                count: self.lab.setup.port_bars.clamp(100, 20_000),
+                count,
                 like: Default::default(),
             });
         }
@@ -983,9 +1056,21 @@ impl App {
     }
 
     /// Picks up finished runs.
+    /// Whether the strategy's dates still wait for their history.
+    fn lab_waits(&self) -> bool {
+        self.strategies.current().is_some_and(|r| {
+            let on_chart = |s: &crate::chart::StudyView| s.uid == r.uid && s.waits;
+            r.loading || self.chart.studies.iter().any(on_chart)
+        })
+    }
+
     pub(crate) fn poll_lab(&mut self) {
         self.lab_load();
+        if self.lab.status == STILL_LOADING && !self.lab_waits() {
+            self.lab.status.clear();
+        }
         if self.lab.autorun
+            && !self.lab_waits()
             && self.chart.bars.len() > 300
             && let Some(meta) = self.lab_target().ok().map(|t| t.meta)
         {
@@ -1219,6 +1304,7 @@ impl App {
             Ok(t) => json!(self.lab_params(t.meta).clone()),
             Err(e) => json!(e),
         };
+        let range = self.strategies.current().map(|r| self.range_json(r.uid));
         let s = &self.lab.setup;
         let out = json!({
             "strategy": self.strategies.current().map(|r| r.name.clone()),
@@ -1233,6 +1319,7 @@ impl App {
             "monte_carlo": s.mc,
             "portfolio_universe": self.universe(&s.universe).map(|u| u.1),
             "portfolio_bars": s.port_bars,
+            "range": range,
             "params": params,
             "status": self.lab.status,
         });
@@ -1406,6 +1493,9 @@ impl App {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 ui.add_space(self.desks.corner);
+                if let Some(uid) = self.strategies.current().map(|r| r.uid) {
+                    ui.add_enabled_ui(!running, |ui| self.dates_button(ui, t, uid));
+                }
                 if running {
                     let stop = small_button(ui, t, tr("Stop"), false);
                     // The agent pressed Run, which is this by now.
@@ -1639,7 +1729,8 @@ impl App {
                 let setup = self.lab_opt_setup(meta);
                 let combos = optimize::combinations(&setup.params);
                 let per = optimize::planned(&setup);
-                let n = self.chart.bars.len();
+                let trade = target.as_ref().ok().and_then(|t| t.lent.about.trade);
+                let n = in_dates(&self.chart.bars, trade).len();
                 let text = match (setup.params.len(), per) {
                     (0, _) => tr("Tick the inputs to vary.").to_string(),
                     (_, None) => {
@@ -1708,17 +1799,21 @@ impl App {
                     }
                 });
                 let s = &mut self.lab.setup;
-                row(ui, t, tr("Bars per symbol"), |ui| {
-                    crate::widgets::whole(
-                        ui,
-                        egui::Id::new("lab-port-bars"),
-                        &mut s.port_bars,
-                        100.0,
-                        100.0,
-                        20_000.0,
-                        "",
-                    );
-                });
+                // (With dates of its own, those say how many.)
+                let dated = target.as_ref().is_ok_and(|t| t.lead > 0);
+                if !dated {
+                    row(ui, t, tr("Bars per symbol"), |ui| {
+                        crate::widgets::whole(
+                            ui,
+                            egui::Id::new("lab-port-bars"),
+                            &mut s.port_bars,
+                            100.0,
+                            100.0,
+                            20_000.0,
+                            "",
+                        );
+                    });
+                }
                 ui.add_space(6.0);
             }
         }
@@ -2341,6 +2436,13 @@ fn date(ms: i64, tz: &jiff::tz::TimeZone) -> String {
         .unwrap_or_default()
 }
 
+/// Which of `bars` a strategy with these dates trades on.
+fn in_dates(bars: &[Bar], trade: Option<(i64, i64)>) -> std::ops::Range<usize> {
+    let Some((from, to)) = trade else { return 0..bars.len() };
+    let a = bars.partition_point(|b| b.time < from);
+    a..bars.partition_point(|b| b.time < to).max(a)
+}
+
 /// The headless runner for the optimizer: the chart's strategy with some
 /// inputs replaced.
 fn runner(target: &Target, params: &[Param]) -> impl Fn(&[PValue], &[Bar]) -> Option<Broker> + Sync + use<> {
@@ -2727,6 +2829,7 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
             tf: Timeframe::parse("1h").expect("tf"),
             tz: jiff::tz::TimeZone::UTC,
             forming_at: None,
+            lead: 0,
         };
         let setup = Setup {
             params: vec![
@@ -2860,6 +2963,104 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
         );
     }
 
+    /// The same with dates of its own: the optimizer's and the walk-forward's
+    /// runs, and the portfolio's, are the report's.
+    #[test]
+    fn the_lab_runs_on_the_strategys_dates() {
+        use crate::chart::range::TestRange;
+        let mut d = crate::drive::Driver::new("lab-dates");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("dated.pine"),
+            "//@version=6\nstrategy(\"Dated\", overlay = true)\nlen = input.int(5, \"Length\")\n\
+             if ta.crossover(close, ta.sma(close, len))\n    strategy.entry(\"L\", strategy.long)\n\
+             if ta.crossunder(close, ta.sma(close, len))\n    strategy.close(\"L\")\n",
+        )
+        .unwrap();
+        d.app.set_interval(Timeframe::parse("1h").unwrap());
+        d.app.add_script("dated.pine");
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+        let uid = d.app.strategies.runs[0].uid;
+        d.app.chart.set_range(uid, Some(TestRange::Months3));
+        // Not while its history is on the way (the demo has it all at once),
+        // which it says only until then.
+        d.app.chart.studies.iter_mut().for_each(|s| s.waits = s.uid == uid);
+        d.app.lab_run();
+        assert!(d.app.lab.job.is_none());
+        assert_eq!(d.app.lab.status, STILL_LOADING);
+        d.wait(|a| {
+            let r = &a.strategies.runs[0];
+            !r.loading && r.broker.span.is_some() && !r.broker.trades.is_empty()
+        });
+        d.wait(|a| a.lab.status.is_empty());
+        let run = &d.app.strategies.runs[0];
+        let bars = d.app.chart.bars.clone();
+        let w = run.broker.window(&bars);
+        assert!(w.start >= crate::chart::range::WARM && w.end == bars.len(), "{w:?}");
+        assert!(run.curves.time[0] == bars[w.start].time && run.curves.pnl.len() == w.len());
+        assert_eq!(run.curves.at, w.start);
+        assert!(run.broker.fills.iter().all(|f| w.contains(&f.bar)));
+        // The optimizer: the inputs as they are come to the report.
+        let target = d.app.lab_target().unwrap();
+        let b = runner(&target, &[])(&[], &bars).unwrap();
+        assert_eq!(b.trades, run.broker.trades);
+        assert_eq!(
+            format!("{:?}", opentern_engine::Report::new(&b, &bars)),
+            format!("{:?}", run.report)
+        );
+        let net = run.report.all.net_profit;
+        d.app.lab.setup.mode = Mode::Optimize;
+        d.app.lab_params(target.meta)[0].on = true;
+        d.app.lab_params(target.meta)[0].range = Range::Int {
+            from: 5,
+            to: 7,
+            step: 1,
+        };
+        d.app.lab_run();
+        d.wait(|a| a.lab.opt.is_some());
+        let (_, o, _) = d.app.lab.opt.as_ref().unwrap();
+        let five = o.trials.iter().find(|t| t.values == [PValue::Int(5)]).unwrap();
+        assert_eq!(five.summary.net_profit, net);
+        // Walk-forward keeps to the dates, warmed up from its first window:
+        // the first in-sample piece trades as the report does.
+        d.app.lab.setup.mode = Mode::WalkForward;
+        (d.app.lab.setup.in_sample, d.app.lab.setup.out_sample) = (400, 200);
+        d.app.lab_params(target.meta)[0].range = Range::Int {
+            from: 5,
+            to: 5,
+            step: 1,
+        };
+        d.app.lab_run();
+        d.wait(|a| a.lab.walk.is_some());
+        let (_, r) = d.app.lab.walk.as_ref().unwrap();
+        assert_eq!(r.windows[0].in_time.0, bars[w.start].time);
+        assert_eq!(r.windows.last().unwrap().out_time.1, bars[w.end - 1].time);
+        let cut = r.windows[0].in_time.1;
+        let there = d.app.strategies.runs[0]
+            .broker
+            .trades
+            .iter()
+            .filter(|t| t.exit_time <= cut);
+        assert_eq!(r.windows[0].in_sample.total_trades, there.count());
+        // The portfolio's other symbols go back as far.
+        d.app.lab.setup.mode = Mode::Portfolio;
+        d.app.lab_run();
+        d.wait(|a| a.lab.port.is_some());
+        let r = d.app.lab.port.as_ref().unwrap();
+        let from = run_from(&d.app);
+        assert!(
+            r.equity[0].0 >= from && r.equity[0].0 < from + 4 * 86_400_000,
+            "{from} {:?}",
+            r.equity[0]
+        );
+        assert!(r.legs.iter().filter(|l| l.summary.total_trades > 0).count() > 1);
+    }
+
+    fn run_from(a: &crate::app::App) -> i64 {
+        a.chart.studies.iter().find_map(|s| s.trade).unwrap().0
+    }
+
     /// The whole flow in the real app: Strategy settings override the
     /// script's properties, and every lab mode runs and shows its results.
     #[test]
@@ -2988,6 +3189,7 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
                 tf,
                 tz: jiff::tz::TimeZone::UTC,
                 forming_at: None,
+                lead: 0,
             },
             capital: 30_000.0,
         };

@@ -278,13 +278,16 @@ impl Report {
         let all: Vec<&Trade> = b.trades.iter().collect();
         let longs: Vec<&Trade> = b.trades.iter().filter(|t| t.long).collect();
         let shorts: Vec<&Trade> = b.trades.iter().filter(|t| !t.long).collect();
-        let n = bars.len().min(b.equity.len());
+        // Only the dates it traded in.
+        let w = b.window(bars);
+        let (bars, equity, position) = (&bars[w.clone()], &b.equity[w.clone()], &b.position[w.clone()]);
+        let n = w.len();
         let last_close = bars.get(n.wrapping_sub(1)).map(|x| x.close).unwrap_or(0.0);
         let mut r = Report {
             initial_capital: cap,
-            all: side(&all, &b.position, |_| true),
-            long: side(&longs, &b.position, |p| p > 0.0),
-            short: side(&shorts, &b.position, |p| p < 0.0),
+            all: side(&all, position, |_| true),
+            long: side(&longs, position, |p| p > 0.0),
+            short: side(&shorts, position, |p| p < 0.0),
             open_pnl: b.open_profit(last_close),
             open_trades: b.lots.len(),
             ..Default::default()
@@ -294,11 +297,12 @@ impl Report {
         }
         // Buy and hold: the whole capital from the first trade's entry
         // price to the last close, without costs, as TradingView's report
-        // has it (the first bar's open with no trades).
+        // has it (the first bar's open with no trades, or with dates of its
+        // own to start on).
         let first = b
             .fills
             .iter()
-            .find(|f| !f.exit)
+            .find(|f| !f.exit && b.span.is_none())
             .map(|f| f.price)
             .unwrap_or(bars[0].open);
         if first > 0.0 {
@@ -308,7 +312,7 @@ impl Report {
         r.outperformance = r.all.net_profit - r.buy_hold_pnl;
         // On the bar-close equity, open trades included: a loss counts while
         // it's being sat through (TradingView's go by closed trades).
-        let rets = monthly_returns(cap, &bars[..n], &b.equity[..n]);
+        let rets = monthly_returns(cap, bars, equity);
         (r.sharpe, r.sortino) = sharpe_sortino(&rets, b.props.risk_free_rate);
         // CAGR on closed trades only, as TradingView's report has it.
         let final_eq = cap + r.all.net_profit;
@@ -319,14 +323,14 @@ impl Report {
             0.0
         };
         r.return_on_capital = r.all.net_profit / cap * 100.0;
-        let (dd, avg_dd, dd_len) = excursions(&b.equity[..n], true);
-        let (ru, avg_ru, ru_len) = excursions(&b.equity[..n], false);
+        let (dd, avg_dd, dd_len) = excursions(equity, true);
+        let (ru, avg_ru, ru_len) = excursions(equity, false);
         r.max_drawdown = dd;
-        r.max_drawdown_pct = largest_move_pct(cap, &b.equity[..n], true);
+        r.max_drawdown_pct = largest_move_pct(cap, equity, true);
         r.avg_drawdown = avg_dd;
         r.avg_drawdown_bars = dd_len;
         r.max_runup = ru;
-        r.max_runup_pct = largest_move_pct(cap, &b.equity[..n], false);
+        r.max_runup_pct = largest_move_pct(cap, equity, false);
         let ((dd_ib, dd_ib_pct), (ru_ib, ru_ib_pct)) = trade_excursions(b);
         r.max_drawdown_intrabar = dd_ib;
         r.max_drawdown_intrabar_pct = dd_ib_pct;
@@ -338,7 +342,7 @@ impl Report {
         // Margin: position value × margin %, on bars in the market.
         let margins: Vec<f64> = (0..n)
             .map(|i| {
-                let p = b.position[i];
+                let p = position[i];
                 let pct = if p > 0.0 {
                     b.props.margin_long
                 } else {

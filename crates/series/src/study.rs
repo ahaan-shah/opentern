@@ -832,6 +832,9 @@ pub struct About {
     pub adjusted: Option<u64>,
     pub extended: bool,
     pub replay: bool,
+    /// The dates a strategy trades in (ms, the end left out); the bars
+    /// before them are there to warm up on. `None`: every bar.
+    pub trade: Option<(i64, i64)>,
     /// A replay's moment (ms): nothing from after it may be read, from other
     /// symbols and intervals either.
     pub now: Option<i64>,

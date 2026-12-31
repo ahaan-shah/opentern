@@ -1420,6 +1420,7 @@ impl App {
                             let spec = opentern_engine::alerts::StudySpec {
                                 id: s.meta().id.to_string(),
                                 inputs: serde_json::to_value(&s.inst.inputs).unwrap_or_default(),
+                                until: s.until(),
                             };
                             a.set_spec(k, Some(spec));
                         }
@@ -1788,6 +1789,8 @@ impl App {
                     .studies
                     .iter()
                     .find(|s| s.uid == *uid)
+                    // (Its dates are over: quiet, as with Opentern closed.)
+                    .filter(|s| s.until().is_none_or(|t| forming < t))
                     .and_then(|s| crate::watcher::script_alerts(&s.inst))
                     .map_or(Probe::Nothing, |l| Probe::Script(l, on_bar(forming)))
             }

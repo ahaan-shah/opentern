@@ -70,16 +70,27 @@ fn pearson(a: &[f64], b: &[f64]) -> f64 {
 }
 
 pub fn combine(legs: &[Leg]) -> PortfolioResult {
-    let mut times: Vec<i64> = legs.iter().flat_map(|l| l.bars.iter().map(|b| b.time)).collect();
+    // Each on the dates it traded in.
+    let on: Vec<std::ops::Range<usize>> = legs.iter().map(|l| l.broker.window(l.bars)).collect();
+    let mut times: Vec<i64> = legs
+        .iter()
+        .zip(&on)
+        .flat_map(|(l, w)| match l.broker.span {
+            Some(_) => l.bars[w.clone()].iter(),
+            None => l.bars.iter(),
+        })
+        .map(|b| b.time)
+        .collect();
     times.sort_unstable();
     times.dedup();
     let cap: f64 = legs.iter().map(|l| l.broker.props.initial_capital).sum();
     // Each leg's equity on the union grid.
     let grids: Vec<Vec<f64>> = legs
         .iter()
-        .map(|l| {
-            let n = l.bars.len().min(l.broker.equity.len());
-            let mut k = 0;
+        .zip(&on)
+        .map(|(l, w)| {
+            let n = w.end;
+            let mut k = w.start;
             let mut cur = l.broker.props.initial_capital;
             times
                 .iter()
@@ -96,9 +107,10 @@ pub fn combine(legs: &[Leg]) -> PortfolioResult {
     let total: Vec<f64> = (0..times.len()).map(|i| grids.iter().map(|g| g[i]).sum()).collect();
     let rows: Vec<LegRow> = legs
         .iter()
-        .map(|l| {
+        .zip(&on)
+        .map(|(l, w)| {
             let n = l.bars.len().min(l.broker.equity.len());
-            let bh = match (l.bars.first(), l.bars.get(n.wrapping_sub(1))) {
+            let bh = match (l.bars[w.clone()].first(), l.bars[w.clone()].last()) {
                 (Some(a), Some(b)) if a.open > 0.0 => (b.close / a.open - 1.0) * 100.0,
                 _ => 0.0,
             };

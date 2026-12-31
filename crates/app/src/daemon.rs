@@ -759,6 +759,7 @@ mod tests {
                 study_spec: study.map(|id| StudySpec {
                     id: id.into(),
                     inputs: serde_json::json!({"len": 1, "length": 1}),
+                    until: None,
                 }),
                 list: list.then(|| ListTarget {
                     name: "Mine".into(),

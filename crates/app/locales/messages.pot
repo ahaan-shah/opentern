@@ -131,6 +131,9 @@ msgstr ""
 msgid "1 week"
 msgstr ""
 
+msgid "1 year"
+msgstr ""
+
 msgid "1 year in 1 day intervals"
 msgstr ""
 
@@ -155,6 +158,9 @@ msgstr ""
 msgid "24h volume"
 msgstr ""
 
+msgid "3 months"
+msgstr ""
+
 msgid "3 months in 1 hour intervals"
 msgstr ""
 
@@ -162,6 +168,9 @@ msgid "3M return"
 msgstr ""
 
 msgid "5 days in 5 minute intervals"
+msgstr ""
+
+msgid "5 years"
 msgstr ""
 
 msgid "5 years in 1 week intervals"
@@ -1491,6 +1500,9 @@ msgid "Chart toolbar"
 msgstr ""
 
 msgid "Chart type"
+msgstr ""
+
+msgid "Chart's candles"
 msgstr ""
 
 msgid "Charts"
@@ -5087,6 +5099,9 @@ msgstr ""
 msgid "No bars yet"
 msgstr ""
 
+msgid "No candles in these dates."
+msgstr ""
+
 msgid "No chat mentions that."
 msgstr ""
 
@@ -5915,6 +5930,9 @@ msgstr ""
 
 #, message
 msgid "Pick at least one input to optimize."
+msgstr ""
+
+msgid "Pick dates"
 msgstr ""
 
 msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
@@ -8229,6 +8247,9 @@ msgid "The stop-loss has to be {0} the entry price."
 msgstr ""
 
 msgid "The strategy isn't on the chart any more."
+msgstr ""
+
+msgid "The strategy's history is still loading."
 msgstr ""
 
 #, message

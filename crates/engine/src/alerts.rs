@@ -361,6 +361,10 @@ pub struct ListTarget {
 pub struct StudySpec {
     pub id: String,
     pub inputs: serde_json::Value,
+    /// A strategy whose picked dates end: from then on (ms) there's nothing
+    /// new to trade, and its `alert()` calls stay quiet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<i64>,
 }
 
 impl Default for Alert {
@@ -1461,6 +1465,7 @@ mod tests {
         a.study_spec = Some(StudySpec {
             id: "rsi".into(),
             inputs: serde_json::json!({"length": 7}),
+            until: None,
         });
         let json = serde_json::to_value(&a).unwrap();
         assert_eq!(json["condition"]["Price"]["value"], 5.0);

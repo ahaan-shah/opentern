@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 /// The most bars loaded to get there: past this a longer interval is the
 /// way (a year of minutes).
-const MOST: usize = 500_000;
+pub(super) const MOST: usize = 500_000;
 /// An older page that takes longer than this isn't coming.
 const PAGE: Duration = Duration::from_secs(45);
 
@@ -56,6 +56,30 @@ impl Going {
     }
 }
 
+/// Its history is all in, and it doesn't go back that far.
+pub(super) fn whole() -> String {
+    tr("That's as far back as its history goes on this interval.").into()
+}
+
+/// More than a chart loads.
+pub(super) fn far() -> String {
+    tr("That's a lot of bars. A longer interval goes back further.").into()
+}
+
+/// The next older page, with `n` bars in: asked for, waited for, or given up
+/// on (`failed`: the source has said why).
+pub(super) fn page(asked: &mut Option<(usize, Instant)>, n: usize, failed: Option<String>) -> Step {
+    match *asked {
+        Some((k, _)) if k == n && failed.is_some() => Step::Stay(failed.unwrap_or_default()),
+        Some((k, at)) if k == n && at.elapsed() < PAGE => Step::Wait,
+        Some((k, _)) if k == n => Step::Stay(tr("Older history didn't load. Try again.").into()),
+        _ => {
+            *asked = Some((n, Instant::now()));
+            Step::More
+        }
+    }
+}
+
 /// What a step of going there came to.
 #[derive(Debug, PartialEq)]
 pub enum Step {
@@ -73,7 +97,7 @@ pub enum Step {
 impl Chart {
     /// The zone dates on this chart are in: daily and longer bars are
     /// stamped at UTC midnight of their date.
-    fn date_zone(&self) -> TimeZone {
+    pub(super) fn date_zone(&self) -> TimeZone {
         match self.tf.is_intraday() {
             true => self.tz.clone(),
             false => TimeZone::UTC,
@@ -126,10 +150,9 @@ impl Chart {
         if self.complete {
             return match g.from {
                 i64::MIN => Step::There,
-                _ => Step::Short(tr("That's as far back as its history goes on this interval.").into()),
+                _ => Step::Short(whole()),
             };
         }
-        let far = || tr("That's a lot of bars. A longer interval goes back further.").to_string();
         if n >= MOST {
             return Step::Short(far());
         }
@@ -140,15 +163,7 @@ impl Chart {
                 return Step::Stay(far());
             }
         }
-        match g.asked {
-            Some((k, _)) if k == n && failed.is_some() => Step::Stay(failed.unwrap_or_default()),
-            Some((k, at)) if k == n && at.elapsed() < PAGE => Step::Wait,
-            Some((k, _)) if k == n => Step::Stay(tr("Older history didn't load. Try again.").into()),
-            _ => {
-                g.asked = Some((n, Instant::now()));
-                Step::More
-            }
-        }
+        page(&mut g.asked, n, failed)
     }
 
     /// Its history is in: a replay starts there, or the view moves on the
@@ -339,28 +354,97 @@ fn ms(d: Date, t: Time, tz: &TimeZone) -> Option<i64> {
 /// The calendar that opens from button `r`: a date or a range to go to,
 /// or where a replay starts.
 pub fn picker(r: &egui::Response, chart: &mut Chart, t: &Theme, replay: bool) {
-    let id = r.id.with("go-to");
     let popup = egui::Popup::default_response_id(r);
+    let picks = if replay { Picks::Start } else { Picks::Any };
+    let menu = egui::Popup::menu(r);
+    if let Some((from, to)) = calendar(r, popup, menu, chart, t, picks) {
+        match replay {
+            true => chart.replay_to(from),
+            false => chart.go_to(from, to),
+        }
+    }
+}
+
+/// The calendar for two dates, on button `r` while popup `id` is open, from
+/// the ones there are (`now`): the days picked, both included.
+pub fn dates_picker(
+    r: &egui::Response,
+    id: Id,
+    chart: &Chart,
+    t: &Theme,
+    now: Option<(Date, Date)>,
+) -> Option<(Date, Date)> {
+    let draft = r.id.with("go-to");
+    if let Some((a, b)) = now.filter(|_| egui::Popup::is_id_open(&r.ctx, id))
+        && r.ctx.data(|d| d.get_temp::<Draft>(draft).is_none())
+    {
+        let start = Draft {
+            range: true,
+            from: a.to_string(),
+            to: b.to_string(),
+            ..Default::default()
+        };
+        r.ctx.data_mut(|d| d.insert_temp(draft, start));
+    }
+    let popup = egui::Popup::from_response(r)
+        .id(id)
+        .open_memory(None)
+        .align(egui::RectAlign::BOTTOM_END);
+    let (from, to) = calendar(r, id, popup, chart, t, Picks::Dates)?;
+    let day = |ms| {
+        Some(
+            jiff::Timestamp::from_millisecond(ms)
+                .ok()?
+                .to_zoned(chart.date_zone())
+                .date(),
+        )
+    };
+    Some((day(from)?, day(to?)?))
+}
+
+/// What the calendar is for.
+#[derive(Clone, Copy, PartialEq)]
+enum Picks {
+    /// A date or a range to go to, or the oldest bar.
+    Any,
+    /// Where a replay starts.
+    Start,
+    /// A range.
+    Dates,
+}
+
+/// The calendar itself, in `menu` (whose popup is `popup`): the times picked.
+fn calendar(
+    r: &egui::Response,
+    popup: Id,
+    menu: egui::Popup<'_>,
+    chart: &Chart,
+    t: &Theme,
+    picks: Picks,
+) -> Option<(i64, Option<i64>)> {
+    let id = r.id.with("go-to");
+    let (replay, only) = (picks == Picks::Start, picks == Picks::Dates);
     let open = egui::Popup::is_id_open(&r.ctx, popup);
     if !open {
         r.ctx.data_mut(|d| d.remove_temp::<Draft>(id));
     }
-    egui::Popup::menu(r)
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+    let mut picked_times = None;
+    menu.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             let zone = chart.date_zone();
             let today = jiff::Zoned::now().with_time_zone(zone.clone()).date();
             let mut d: Draft = ui.data(|x| x.get_temp(id)).unwrap_or_else(|| Draft {
                 // (A still of the range tab.)
-                range: !replay
-                    && std::env::var("OPENTERN_STILL").is_ok_and(|s| s.split(',').any(|p| p == "go-to:range")),
+                range: only
+                    || !replay
+                        && std::env::var("OPENTERN_STILL").is_ok_and(|s| s.split(',').any(|p| p == "go-to:range")),
                 ..Default::default()
             });
             let clock = chart.tf.is_intraday();
             const WIDE: f32 = 238.0;
             ui.set_width(WIDE);
             ui.spacing_mut().item_spacing.y = 6.0;
-            if !replay {
+            if picks == Picks::Any {
                 let options = [(false, tr("Date")), (true, tr("Range"))];
                 ui.vertical_centered(|ui| {
                     if w::segmented_within(ui, t, &mut d.range, &options, WIDE) {
@@ -435,19 +519,17 @@ pub fn picker(r: &egui::Response, chart: &mut Chart, t: &Theme, replay: bool) {
                 }
             }
             ui.data_mut(|x| x.insert_temp(id, d));
-            if let Some((from, to)) = go {
-                match replay {
-                    true => chart.replay_to(from),
-                    false => chart.go_to(from, to),
-                }
+            if go.is_some() {
+                picked_times = go;
                 ui.close();
             }
         });
+    picked_times
 }
 
 /// While older history loads for a date: how far it is, and a way out.
 pub fn progress(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
-    if chart.going.as_ref().is_none_or(|g| g.asked.is_none()) {
+    if chart.going.as_ref().is_none_or(|g| g.asked.is_none()) && (chart.going.is_some() || !chart.asks_for_range()) {
         return;
     }
     let text = match chart.history().first().map(|b| b.time) {
@@ -493,6 +575,9 @@ pub fn progress(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
     // (The chart under it takes no click.)
     ui.interact(bar, Id::new(("going-bar", chart.id)), Sense::click());
     if w::tool_button(&mut inner, t, ph::X, tr("Stop"), false, 32.0).clicked() {
+        if chart.going.is_none() {
+            return chart.stop_loading_range();
+        }
         let kept = chart.going.take().is_some_and(|g| g.keep);
         if kept && chart.bars.is_empty() && chart.replay_ui.sync != Some(true) {
             chart.exit_replay();

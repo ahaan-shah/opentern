@@ -131,6 +131,9 @@ msgstr "1銘柄"
 msgid "1 week"
 msgstr "1週間"
 
+msgid "1 year"
+msgstr "1年"
+
 msgid "1 year in 1 day intervals"
 msgstr "日足で1年"
 
@@ -155,6 +158,9 @@ msgstr "24時間出来高"
 msgid "24h volume"
 msgstr "24時間出来高"
 
+msgid "3 months"
+msgstr "3か月"
+
 msgid "3 months in 1 hour intervals"
 msgstr "1時間足で3か月"
 
@@ -163,6 +169,9 @@ msgstr "3か月リターン"
 
 msgid "5 days in 5 minute intervals"
 msgstr "5分足で5日"
+
+msgid "5 years"
+msgstr "5年"
 
 msgid "5 years in 1 week intervals"
 msgstr "週足で5年"
@@ -1492,6 +1501,9 @@ msgstr "チャートツールバー"
 
 msgid "Chart type"
 msgstr "チャートタイプ"
+
+msgid "Chart's candles"
+msgstr "チャートのローソク足"
 
 msgid "Charts"
 msgstr "チャート"
@@ -5087,6 +5099,9 @@ msgstr "足が届きませんでした。"
 msgid "No bars yet"
 msgstr "バーはまだありません"
 
+msgid "No candles in these dates."
+msgstr "この期間にローソク足はありません。"
+
 msgid "No chat mentions that."
 msgstr "該当するチャットはありません。"
 
@@ -5916,6 +5931,9 @@ msgstr "設定 → 通知で、音色、鳴らす回数、音量を選べます�
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "最適化する入力を1つ以上選んでください。"
+
+msgid "Pick dates"
+msgstr "期間を選択"
 
 msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
 msgstr "タブの横で取引所を選び、暗号資産なら現物か無期限も選べます。検索は次回のために覚えておきます。"
@@ -8230,6 +8248,9 @@ msgstr "ストップロスは建値より{0}にしてください。"
 
 msgid "The strategy isn't on the chart any more."
 msgstr "ストラテジーはもうチャートにありません。"
+
+msgid "The strategy's history is still loading."
+msgstr "ストラテジーの履歴を読み込み中です。"
 
 #, message
 msgid "The take-profit has to be {0} the entry price."

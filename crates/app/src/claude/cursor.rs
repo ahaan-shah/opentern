@@ -101,6 +101,7 @@ pub enum Spot {
     LabRange(usize),
     LabRun,
     ReportSettings,
+    ReportDates,
     Index(u64),
     PaperOrder,
     /// The market overview: its market, chart and period, the heatmap's
@@ -1049,6 +1050,7 @@ impl App {
             "strategy_lab" if action == "run" => tab(Tab::Lab),
             "strategy_report" if !self.writing_script() && self.strategy_for(a).is_some() => tab(Tab::Report),
             "strategy_settings" if on == Some(Tab::Report) && (has("set") || has("reset")) => one(Spot::ReportSettings),
+            "strategy_settings" if on == Some(Tab::Report) && has("range") => one(Spot::ReportDates),
             "open_in_editor" => tab(Tab::Editor),
             "editor" if action == "open" => tab(Tab::Editor),
             "custom_index" if action == "open" => match self.index_named(st(a, "name")) {

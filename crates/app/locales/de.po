@@ -131,6 +131,9 @@ msgstr "1 Symbol"
 msgid "1 week"
 msgstr "1 Woche"
 
+msgid "1 year"
+msgstr "1 Jahr"
+
 msgid "1 year in 1 day intervals"
 msgstr "1 Jahr in 1-Tages-Intervallen"
 
@@ -155,6 +158,9 @@ msgstr "24h-Volumen"
 msgid "24h volume"
 msgstr "24h-Volumen"
 
+msgid "3 months"
+msgstr "3 Monate"
+
 msgid "3 months in 1 hour intervals"
 msgstr "3 Monate in 1-Stunden-Intervallen"
 
@@ -163,6 +169,9 @@ msgstr "3M-Rendite"
 
 msgid "5 days in 5 minute intervals"
 msgstr "5 Tage in 5-Minuten-Intervallen"
+
+msgid "5 years"
+msgstr "5 Jahre"
 
 msgid "5 years in 1 week intervals"
 msgstr "5 Jahre in 1-Wochen-Intervallen"
@@ -1492,6 +1501,9 @@ msgstr "Chart-Leiste"
 
 msgid "Chart type"
 msgstr "Charttyp"
+
+msgid "Chart's candles"
+msgstr "Kerzen des Charts"
 
 msgid "Charts"
 msgstr "Diagramme"
@@ -5087,6 +5099,9 @@ msgstr "Es kamen keine Balken zurück."
 msgid "No bars yet"
 msgstr "Noch keine Balken"
 
+msgid "No candles in these dates."
+msgstr "Keine Kerzen in diesem Zeitraum."
+
 msgid "No chat mentions that."
 msgstr "Kein Chat erwähnt das."
 
@@ -5916,6 +5931,9 @@ msgstr "Wähle in Einstellungen → Benachrichtigungen einen Ton, wie oft er spi
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Wähle mindestens eine Eingabe zum Optimieren."
+
+msgid "Pick dates"
+msgstr "Daten wählen"
 
 msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
 msgstr "Wähle neben den Tabs Börsen und, für Coins, Spot oder Perpetual. Die Suche merkt sie sich für das nächste Mal."
@@ -8230,6 +8248,9 @@ msgstr "Der Stop-Loss muss {0} dem Einstiegspreis liegen."
 
 msgid "The strategy isn't on the chart any more."
 msgstr "Die Strategie ist nicht mehr auf dem Chart."
+
+msgid "The strategy's history is still loading."
+msgstr "Der Verlauf der Strategie lädt noch."
 
 #, message
 msgid "The take-profit has to be {0} the entry price."

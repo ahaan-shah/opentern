@@ -15,6 +15,7 @@ use crate::i18n::{msg, nt};
 pub(crate) mod geom;
 pub(crate) mod paint;
 pub mod profile;
+pub mod range;
 pub mod replay;
 mod replay_parts;
 mod replay_sync;
@@ -212,6 +213,12 @@ pub struct StudyView {
     pub look: StudyLook,
     pub visible: bool,
     pub pane: u64,
+    /// A strategy's dates, picked in the Strategy Report (`range.rs`).
+    pub range: Option<range::TestRange>,
+    /// Those as times (`About::trade`), as it last ran.
+    pub(crate) trade: Option<(i64, i64)>,
+    /// It runs once the history they need is in.
+    pub(crate) waits: bool,
 }
 
 impl StudyView {
@@ -423,6 +430,8 @@ pub struct Chart {
     pub legend_collapsed: bool,
     next_uid: u64,
     asked_more: bool,
+    /// Loading the history its strategies' dates need.
+    pub(crate) testing: range::Loading,
     /// No data session: its desk shows no charts and nothing there reads
     /// it (`follow.rs`). It keeps the bars it had.
     pub asleep: bool,
@@ -719,6 +728,9 @@ pub struct SavedStudy {
     /// An overlay moved into a pane needs no flag: its `pane` says so.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub main: bool,
+    /// A strategy's dates (none: the chart's candles).
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "range::read")]
+    pub range: Option<range::TestRange>,
 }
 
 fn yes() -> bool {
@@ -918,6 +930,7 @@ impl Chart {
             legend_collapsed: false,
             next_uid: 1,
             asked_more: false,
+            testing: Default::default(),
             asleep: false,
             unread: None,
             fit_days: None,
@@ -1240,6 +1253,7 @@ impl Chart {
             if let Some(r) = self.starting.iter().find(|r| stands_for(s, r)) {
                 return SavedStudy {
                     visible: s.visible,
+                    range: s.range,
                     ..r.clone()
                 };
             }
@@ -1251,6 +1265,7 @@ impl Chart {
                 pane: s.pane,
                 uid: s.uid,
                 main: s.pane == 0 && s.meta().placement == Placement::Pane,
+                range: s.range,
             }
         });
         // Scripts not on the chart yet (a layout saved straight after
@@ -1299,6 +1314,7 @@ impl Chart {
         self.complete = false;
         self.asked_more = false;
         (self.going, self.landing) = (None, None);
+        self.ranges_start_over();
         for c in &mut self.compares {
             c.bars.clear();
             c.status = Status::Loading;
@@ -1399,6 +1415,9 @@ impl Chart {
             inst,
             visible: true,
             pane,
+            range: None,
+            trade: None,
+            waits: false,
         });
         self.added(uid);
         uid
@@ -1444,6 +1463,9 @@ impl Chart {
             inst,
             visible,
             pane,
+            range: None,
+            trade: None,
+            waits: false,
         });
         self.added(uid);
         uid
@@ -1524,6 +1546,13 @@ impl Chart {
     /// new and forming ones, with the plots it reads as they stand.
     fn run_study(&mut self, i: usize, full: bool) {
         let uid = self.studies[i].uid;
+        if self.studies[i].waits {
+            // It runs once, when the history its dates need is in.
+            self.jobs.retain(|j| j.uid != uid);
+            let n = self.bars.len();
+            self.studies[i].inst.out.resize(n);
+            return;
+        }
         // (Built-ins do the same either way.)
         let last_forming = !self.studies[i].inst.runs_elsewhere() || self.last_forming();
         if full {
@@ -1606,6 +1635,7 @@ impl Chart {
         opentern_series::study::About {
             tick: Some((self.symbol.tick_size, self.symbol.precision())),
             next: self.studies[i].inst.reads_next().then(|| self.next_session()).flatten(),
+            trade: self.studies[i].trade,
             ..self.about()
         }
     }
@@ -2064,6 +2094,7 @@ impl Chart {
     }
 
     fn recompute_all(&mut self) {
+        self.mind_ranges();
         let n = self.bars.len();
         if self.background && self.studies.iter().any(|s| jobs::goes_elsewhere(&s.inst, n)) {
             self.shared = Some((
@@ -2077,9 +2108,10 @@ impl Chart {
         self.shared = None;
     }
 
-    /// Whether study `uid`'s whole-history run is under way.
+    /// Whether study `uid`'s whole-history run is under way, or waits for
+    /// the history its dates need.
     pub fn computing(&self, uid: u64) -> bool {
-        self.jobs.iter().any(|j| j.uid == uid)
+        self.jobs.iter().any(|j| j.uid == uid) || self.studies.iter().any(|s| s.uid == uid && s.waits)
     }
 
     /// How long study `uid`'s run has been under way, if it is.
@@ -2097,7 +2129,8 @@ impl Chart {
         for s in &mut self.studies {
             if jobs::goes_elsewhere(&s.inst, n) {
                 let strategy = s.inst.state().and_then(crate::strategy::broker_of).is_some();
-                s.inst.realign(older.filter(|_| !strategy), n);
+                // (One that waits isn't read meanwhile.)
+                s.inst.realign(older.filter(|_| !strategy || s.waits), n);
             }
         }
     }
@@ -4426,6 +4459,7 @@ plot(open, editable=false)
             pane,
             uid: pane + 1,
             main: false,
+            range: None,
         };
         let pane = |id: u64, weight: f32| Pane {
             id,

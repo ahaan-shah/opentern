@@ -1972,7 +1972,25 @@ impl App {
         let Some(run) = run else {
             return error("There's no strategy on the chart. Add a strategy script first.");
         };
-        let (file, props) = (run.file.clone(), run.props.clone());
+        let (file, props, uid) = (run.file.clone(), run.props.clone(), run.uid);
+        if let Some(r) = a.get("range").and_then(Value::as_str) {
+            use crate::chart::range::TestRange;
+            let range = match r.trim() {
+                "chart" | "" => None,
+                r => match TestRange::parse(r) {
+                    Some(r) => Some(r),
+                    None => {
+                        return error(
+                            "range is chart, 3m, 1y, 5y, all, or two dates like 2025-01-01..2025-12-31 (both included).",
+                        );
+                    }
+                },
+            };
+            let Some(uid) = uid.filter(|_| run.kind == "strategy") else {
+                return error("That script isn't a strategy on the chart.");
+            };
+            self.chart.set_range(uid, range);
+        }
         if flag(a, "reset") == Some(true) {
             self.set_strategy_overrides(&file, json!({}));
         } else if let Some(set) = a.get("set").and_then(Value::as_object) {
@@ -1992,6 +2010,7 @@ impl App {
             "file": file,
             "settings": p.to_json(),
             "changed_from_script": over,
+            "dates": uid.map(|u| self.range_json(u)),
             "note": "Changing settings reruns the strategy; call strategy_report for the new results.",
         }))
     }
@@ -3035,6 +3054,18 @@ mod drive_tests {
         .unwrap();
         ok(&call(&mut d, "add_script_to_chart", json!({"file": "cross.pine"})));
         d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+
+        // Its dates, which it can take back.
+        let r = ok(&call(&mut d, "strategy_settings", json!({"range": "3m"})));
+        assert!(r.contains(r#""range":"3m""#), "{r}");
+        let range = |d: &Driver| d.app.chart.saved_studies().iter().find_map(|s| s.range);
+        assert!(range(&d).is_some());
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.loading && r.broker.span.is_some()));
+        let r = ok(&call(&mut d, "strategy_report", json!({})));
+        assert!(r.contains(r#""loading":false"#), "{r}");
+        ok(&call(&mut d, "undo", json!({})));
+        assert_eq!(range(&d), None);
+        d.wait(|a| (a.strategies.runs.iter()).any(|r| r.broker.span.is_none() && !r.broker.trades.is_empty()));
 
         let r = ok(&call(
             &mut d,

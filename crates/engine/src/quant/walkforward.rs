@@ -92,6 +92,22 @@ fn max_dd(curve: &[f64]) -> f64 {
 }
 
 pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &Progress) -> Result<WalkResult, String> {
+    let run = |v: &[PValue], b: &[Bar], _: Option<i64>| run(v, b);
+    walk_forward_in(w, bars, 0..bars.len(), 0, &run, progress)
+}
+
+/// [`walk_forward`] over the bars in `range` only. Each run is given up to
+/// `lead` bars from before its window, to warm up on, and the time it may
+/// trade from (`None` without any).
+pub fn walk_forward_in(
+    w: &WalkSetup,
+    all: &[Bar],
+    range: std::ops::Range<usize>,
+    lead: usize,
+    run: &(impl Fn(&[PValue], &[Bar], Option<i64>) -> Option<crate::Broker> + Sync),
+    progress: &Progress,
+) -> Result<WalkResult, String> {
+    let bars = &all[range.clone()];
     let wins = windows(bars.len(), w);
     if wins.is_empty() {
         return Err(format!(
@@ -120,7 +136,12 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
             res.cancelled = true;
             break;
         }
-        let outcome = optimize::search(&w.optimize, &bars[in_from..in_to], run, progress)?;
+        // Where the window is in `all`, and its warm-up before it.
+        let at = range.start + in_from;
+        let warm = lead.min(at);
+        let from = (lead > 0).then(|| all[at].time);
+        let run = |v: &[PValue], b: &[Bar]| run(v, b, from);
+        let outcome = optimize::search(&w.optimize, &all[at - warm..range.start + in_to], &run, progress)?;
         let mut win = Window {
             in_from,
             in_to,
@@ -136,12 +157,12 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
             out_max_drawdown: 0.0,
         };
         let best = outcome.best().cloned();
-        let off = in_to - in_from;
+        let off = warm + in_to - in_from;
         // A script that stopped early (a runtime error) may have no equity
         // on the out-of-sample bars: then it's as if nothing scored.
         let ran = best
             .as_ref()
-            .and_then(|t| run(&t.values, &bars[in_from..out_to]).map(|b| (t.clone(), b)))
+            .and_then(|t| run(&t.values, &all[at - warm..range.start + out_to]).map(|b| (t.clone(), b)))
             .filter(|(_, b)| b.equity.len() >= off);
         if let Some((t, b)) = ran {
             if res.initial_capital == 0.0 {
@@ -150,13 +171,17 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
             }
             let curve = &b.equity;
             let mut seg = Vec::with_capacity(out_to - in_to);
-            for k in off..curve.len().min(out_to - in_from) {
+            for k in off..curve.len().min(warm + out_to - in_from) {
                 eq += curve[k] - curve[k - 1];
                 seg.push(eq);
-                res.equity.push((bars[in_from + k].time, eq));
+                res.equity.push((all[at - warm + k].time, eq));
             }
             let trades: Vec<&Trade> = b.trades.iter().filter(|x| x.exit_bar >= off).collect();
-            win.out_net = curve.get(curve.len().min(out_to - in_from) - 1).copied().unwrap_or(0.0) - curve[off - 1];
+            win.out_net = curve
+                .get(curve.len().min(warm + out_to - in_from) - 1)
+                .copied()
+                .unwrap_or(0.0)
+                - curve[off - 1];
             win.out_trades = trades.len();
             win.out_winners = trades.iter().filter(|x| x.pnl > 0.0).count();
             win.out_max_drawdown = max_dd(&seg);

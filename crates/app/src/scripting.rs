@@ -137,6 +137,9 @@ pub struct ScriptRun {
     pub(crate) checked: Option<Instant>,
     /// Bumped on every Python result (strategy runs rebuild on it).
     pub(crate) out_seq: u64,
+    /// The first bar of its last run, and of the one its output is from.
+    sent_from: Option<i64>,
+    pub(crate) ran_from: Option<i64>,
 }
 
 fn leak(s: impl Into<String>) -> &'static str {
@@ -776,6 +779,8 @@ impl App {
             env_key: String::new(),
             checked: None,
             out_seq: 0,
+            sent_from: None,
+            ran_from: None,
         });
         let i = self.scripts.len() - 1;
         if held && self.scripts[i].restore.is_some() {
@@ -888,6 +893,7 @@ impl App {
                         };
                         run.output = Some(out);
                         run.out_seq += 1;
+                        run.ran_from = run.sent_from;
                         if let Some(uid) = run.uid
                             && let Some(s) = self.chart.study_mut(uid)
                         {
@@ -933,11 +939,16 @@ impl App {
             let data_changed = run.sent_version != self.chart.data_version;
             let inputs_changed = run.sent_inputs.as_ref() != Some(&inputs) || run.sent_links != print;
             let soon = run.last_run.is_none_or(|t| t.elapsed() > Duration::from_millis(500));
-            if n > 0 && run.desc.is_some() && (inputs_changed || (data_changed && soon && !run.in_flight)) {
+            // (One whose history is still loading runs once it's in.)
+            let waits = run
+                .uid
+                .is_some_and(|u| self.chart.studies.iter().any(|s| s.uid == u && s.waits));
+            if n > 0 && !waits && run.desc.is_some() && (inputs_changed || (data_changed && soon && !run.in_flight)) {
                 if let Some(r) = run.runner.as_mut() {
                     r.run(script_bars(&self.chart), inputs_json(&inputs), lines);
                 }
                 run.sent_links = print;
+                run.sent_from = self.chart.bars.first().map(|b| b.time);
                 run.sent_version = self.chart.data_version;
                 run.sent_inputs = Some(inputs);
                 run.last_run = Some(Instant::now());
@@ -1126,6 +1137,7 @@ mod bar_time_tests {
             pane: 0,
             uid: 5,
             main: false,
+            range: None,
         }];
         state.windows = vec![crate::multi::WindowState {
             chart: chart.clone(),
@@ -1164,6 +1176,7 @@ mod waiting_tests {
             pane: 300,
             uid: 301,
             main: false,
+            range: None,
         }
     }
 

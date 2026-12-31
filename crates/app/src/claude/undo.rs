@@ -119,7 +119,7 @@ fn study_key(s: &SavedStudy) -> impl PartialEq + '_ {
         p.colors.clear();
     }
     (
-        (&s.id, &s.inputs, s.visible, s.pane),
+        (&s.id, &s.inputs, s.visible, s.pane, s.range),
         (plots, &l.hlines, &l.fills, l.labels_on_scale, l.precision, l.intervals),
     )
 }
@@ -262,6 +262,7 @@ fn areas(tool: &str, a: &Value) -> &'static [Area] {
         ("screener", "to_watchlist") => &[Lists],
         ("screener", _) => &[Screen],
         ("alerts", _) => &[Alerts],
+        ("strategy_settings", _) if a.get("range").is_some() => &[Studies],
         ("open_panel" | "market_overview", _) => &[Panel],
         ("desk", "add" | "move" | "remove" | "resize") => &[Desk, Panel],
         _ => &[],

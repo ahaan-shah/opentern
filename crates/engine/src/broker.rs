@@ -605,6 +605,11 @@ pub struct Broker {
     trough: Option<f64>,
     #[serde(default)]
     pub risk: Risk,
+    /// The dates it trades in (ms, the end left out): bars that start
+    /// outside them are read by the script but nothing is ordered or filled
+    /// on them. `None`: every bar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<(i64, i64)>,
     #[serde(skip)]
     execution: Option<BarExecution>,
 }
@@ -615,6 +620,19 @@ impl Broker {
             props,
             ..Default::default()
         }
+    }
+
+    /// Whether the bar it's on is one of the dates it trades in.
+    fn trading(&self) -> bool {
+        self.span.is_none_or(|(from, to)| (from..to).contains(&self.time))
+    }
+
+    /// Which of `bars` it traded on: what a report counts.
+    pub fn window(&self, bars: &[Bar]) -> std::ops::Range<usize> {
+        let n = bars.len().min(self.equity.len());
+        let Some((from, to)) = self.span else { return 0..n };
+        let a = bars[..n].partition_point(|b| b.time < from);
+        a..bars[..n].partition_point(|b| b.time < to).max(a)
     }
 
     /// The price at which the position would be margin-called.
@@ -752,7 +770,7 @@ impl Broker {
     /// sizes it when placed, not at the fill: 100% of equity at the close
     /// can be more than the account has at the next open).
     pub fn submit(&mut self, mut o: Order) {
-        if self.halted() {
+        if self.halted() || !self.trading() {
             return;
         }
         if o.qty.is_none() && matches!(o.kind, OrderKind::Entry | OrderKind::Order) && self.mark > 0.0 {
@@ -1472,10 +1490,12 @@ impl Broker {
     /// orders fill in the order price reaches them, and one that follows
     /// another (an entry's exit) only sees the prices after it.
     pub fn open_bar_on(&mut self, index: usize, bar: &Bar, path: &[f64]) {
-        if self.pending.is_empty() && self.lots.is_empty() && !self.risk.watching() {
-            self.bar = index;
-            self.time = bar.time;
-        } else {
+        self.bar = index;
+        self.time = bar.time;
+        if !self.trading() {
+            // What was still waiting on the last day never fills.
+            self.pending.clear();
+        } else if !(self.pending.is_empty() && self.lots.is_empty() && !self.risk.watching()) {
             self.begin_fill_bar_on(index, bar, path.to_vec());
             while self.next_bar_fill_group() {}
             self.execution = None;
@@ -1508,9 +1528,13 @@ impl Broker {
         self.bar = index;
         self.time = bar.time;
         self.mark = bar.open;
-        for lot in &mut self.lots {
-            lot.hi = lot.hi.max(bar.open);
-            lot.lo = lot.lo.min(bar.open);
+        if self.trading() {
+            for lot in &mut self.lots {
+                lot.hi = lot.hi.max(bar.open);
+                lot.lo = lot.lo.min(bar.open);
+            }
+        } else {
+            self.pending.clear();
         }
         let last_vertex = path.len().saturating_sub(1);
         self.execution = Some(BarExecution {
@@ -1598,6 +1622,9 @@ impl Broker {
     /// Advances to the next tick that fills orders. Orders at that tick
     /// fill before the next recalculation.
     pub fn next_bar_fill_group(&mut self) -> bool {
+        if !self.trading() {
+            return false;
+        }
         let mut cursor = self
             .execution
             .take()
@@ -1877,6 +1904,10 @@ impl Broker {
     /// End of the bar: market orders fill at the close when the strategy
     /// processes orders on close (or `immediately`); equity is recorded.
     pub fn close_bar(&mut self, bar: &Bar) {
+        if !self.trading() {
+            self.record_close(bar);
+            return;
+        }
         let now: Vec<Order> = self
             .pending
             .iter()
@@ -1901,6 +1932,15 @@ impl Broker {
     }
 
     fn record_close(&mut self, bar: &Bar) {
+        if !self.trading() {
+            // Flat before the first day; as the last one left it after.
+            let eq = self.equity.last().copied().unwrap_or(self.props.initial_capital);
+            self.equity.push(eq);
+            self.equity_hi.push(eq);
+            self.equity_lo.push(eq);
+            self.position.push(self.position_size());
+            return;
+        }
         self.last_close = bar.close;
         let eq = self.equity_at(bar.close);
         // Intrabar extremes of equity: open positions at the bar's high/low.
@@ -1979,6 +2019,88 @@ mod tests {
             b.close_bar(x);
         }
         b
+    }
+
+    /// Bars outside the dates are flat before and frozen after, whatever
+    /// the orders; inside, everything is as in a run of those bars alone.
+    #[test]
+    fn nothing_trades_outside_the_dates() {
+        let bars: Vec<Bar> = (0..60)
+            .map(|i| {
+                let p = 100.0 + (i % 7) as f64 * 3.0 + i as f64 * 0.1;
+                bar(i as i64 * 1000, p, p + 4.0, p - 5.0, p + 1.0)
+            })
+            .collect();
+        let orders = |i: i64, b: &mut Broker| match i % 9 {
+            1 => b.submit(Order::market("L", OrderKind::Entry, true)),
+            4 => b.submit(Order::market("S", OrderKind::Entry, false)),
+            6 => {
+                let mut o = Order::market("X", OrderKind::Exit, false);
+                o.stop = Some(118.0);
+                b.submit(o);
+            }
+            _ => {}
+        };
+        for (props, on_fills) in [
+            (Props::default(), false),
+            (Props::default(), true),
+            (
+                Props {
+                    process_orders_on_close: true,
+                    ..Props::default()
+                },
+                false,
+            ),
+        ] {
+            let run = |bars: &[Bar], span: Option<(i64, i64)>| {
+                let mut b = Broker::new(props.clone());
+                b.span = span;
+                for (i, x) in bars.iter().enumerate() {
+                    if on_fills {
+                        b.begin_fill_bar(i, x);
+                        while b.next_bar_fill_group() {}
+                        orders(x.time / 1000, &mut b);
+                        b.begin_close_fills();
+                        while b.next_bar_fill_group() {}
+                        b.finish_fill_bar(x);
+                    } else {
+                        b.open_bar(i, x);
+                        orders(x.time / 1000, &mut b);
+                        b.close_bar(x);
+                    }
+                }
+                b
+            };
+            let all = run(&bars, Some((19_000, 41_000)));
+            let alone = run(&bars[19..41], None);
+            assert_eq!(all.window(&bars), 19..41);
+            assert!(all.trades.len() > 2 && !alone.lots.is_empty());
+            let times =
+                |b: &Broker| -> Vec<_> { b.trades.iter().map(|t| (t.entry_time, t.exit_time, t.pnl)).collect() };
+            assert_eq!(times(&all), times(&alone));
+            assert_eq!(all.equity[19..41], alone.equity[..]);
+            assert_eq!(all.position[19..41], alone.position[..]);
+            assert_eq!(all.lots[0].hi, alone.lots[0].hi);
+            let last = alone.equity[21];
+            assert!(all.equity[..19].iter().all(|e| *e == all.props.initial_capital));
+            assert!(all.equity[41..].iter().chain(&all.equity_lo[41..]).all(|e| *e == last));
+            assert_eq!(all.equity.len(), bars.len());
+            assert_eq!(
+                (all.max_drawdown, all.max_runup, all.net_profit),
+                (alone.max_drawdown, alone.max_runup, alone.net_profit)
+            );
+            // The report counts the same bars: everything but where buy and
+            // hold starts, which is the first day with dates.
+            let (mut a, mut b) = (
+                crate::Report::new(&all, &bars),
+                crate::Report::new(&alone, &bars[19..41]),
+            );
+            assert_eq!(a.buy_hold_pct, (bars[40].close / bars[19].open - 1.0) * 100.0);
+            for r in [&mut a, &mut b] {
+                (r.buy_hold_pct, r.buy_hold_pnl, r.outperformance) = (0.0, 0.0, 0.0);
+            }
+            assert_eq!(format!("{a:?}"), format!("{b:?}"));
+        }
     }
 
     #[test]

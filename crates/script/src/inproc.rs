@@ -298,6 +298,9 @@ impl Study for ScriptStudy {
             .filter_map(|(id, key)| Some((key.clone(), c.link(id, 0)?)))
             .collect();
         if let Some(h) = &mut self.host {
+            if let Some(b) = &mut h.broker {
+                b.span = c.about.trade;
+            }
             h.begin(c.bar, c.index, c.forming, c.count, c.new_session, c.tf);
         }
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

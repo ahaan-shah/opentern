@@ -131,6 +131,9 @@ msgstr "1 symbol"
 msgid "1 week"
 msgstr "1 vecka"
 
+msgid "1 year"
+msgstr "1 år"
+
 msgid "1 year in 1 day intervals"
 msgstr "1 år i intervall om 1 dag"
 
@@ -155,6 +158,9 @@ msgstr "24h-volym"
 msgid "24h volume"
 msgstr "24h-volym"
 
+msgid "3 months"
+msgstr "3 månader"
+
 msgid "3 months in 1 hour intervals"
 msgstr "3 månader i intervall om 1 timme"
 
@@ -163,6 +169,9 @@ msgstr "Avkastning 3M"
 
 msgid "5 days in 5 minute intervals"
 msgstr "5 dagar i intervall om 5 minuter"
+
+msgid "5 years"
+msgstr "5 år"
 
 msgid "5 years in 1 week intervals"
 msgstr "5 år i intervall om 1 vecka"
@@ -1492,6 +1501,9 @@ msgstr "Diagramfält"
 
 msgid "Chart type"
 msgstr "Diagramtyp"
+
+msgid "Chart's candles"
+msgstr "Diagrammets ljus"
 
 msgid "Charts"
 msgstr "Diagram"
@@ -5087,6 +5099,9 @@ msgstr "Inga staplar kom tillbaka."
 msgid "No bars yet"
 msgstr "Inga staplar än"
 
+msgid "No candles in these dates."
+msgstr "Inga ljus under de här datumen."
+
 msgid "No chat mentions that."
 msgstr "Ingen chatt nämner det."
 
@@ -5916,6 +5931,9 @@ msgstr "Välj en ton, hur många gånger den spelas och hur högt i Inställning
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Välj minst en indata att optimera."
+
+msgid "Pick dates"
+msgstr "Välj datum"
 
 msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
 msgstr "Välj börser och, för kryptovalutor, Spot eller Perpetual, bredvid flikarna. Sökningen kommer ihåg dem till nästa gång."
@@ -8230,6 +8248,9 @@ msgstr "Stop loss måste ligga {0} ingångspriset."
 
 msgid "The strategy isn't on the chart any more."
 msgstr "Strategin finns inte längre i diagrammet."
+
+msgid "The strategy's history is still loading."
+msgstr "Strategins historik laddas fortfarande."
 
 #, message
 msgid "The take-profit has to be {0} the entry price."

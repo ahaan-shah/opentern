@@ -259,6 +259,30 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   fills on real prices. Sub-minute timeframes come only where a provider has
   them (Binance's 1s); elsewhere 1-minute charts keep the guess.
 
+## The report's dates (issue #184, Dec 2026)
+`chart/range.rs`; the button in `strategy.rs` (`dates_button`), the calendar in `goto.rs`.
+- **One range per strategy on the chart** (`StudyView::range`, `SavedStudy::range`: `"3m"`,
+  `"1y"`, `"5y"`, `"all"`, `"2025-01-01..2025-12-31"`), saved in the layout. `None` is Chart's candles
+  and runs exactly as before. A range this version can't read is Chart's candles. Presets don't hold it.
+- **Enforced in one place, `Broker::span`** (ms, end left out), for every language; hosts only pass on
+  `About::trade`. Before it: flat, orders dropped. After it: frozen, a trade still open stays open,
+  valued at the last candle inside. An order placed on a candle before the start never fills inside.
+  A script's own dates apply as well. `Broker::window` is the bars inside; the report, equity curve,
+  buy and hold and the Lab count only those.
+- **Loading** (`App::poll_ranges`): older pages the way going to a date gets them (`goto::page`: its
+  timeouts, 500,000 candles, its messages), the view left alone, plus 500 candles before the
+  first day to warm up (more with `max_bars_back`). The strategy doesn't run until they're in (`waits`); the
+  report from before stays. Stopped, failed or too little: it runs on what's there, and the button
+  shows the dates used.
+- 3 months, 1 year and 5 years have no end, only a start that moves once a day, so live candles
+  cause no reruns. Days are in the chart's date zone (`date_zone`).
+- **Alerts:** a range up to today goes on as before. Once picked dates are over, the strategy's own
+  `alert()` calls are quiet (`StudySpec::until`, so with Opentern closed too); alerts on its plots go on.
+- **Replay** keeps the range: nothing after its moment counts.
+- **Strategy Lab:** the same range, with the warm-up before each run; walk-forward's windows are cut
+  from the range; the portfolio loads it for every symbol (All: back to the chart's first candle),
+  so "Bars per symbol" is only there without one.
+
 ## Phase 12 (done): quant tools
 - **Strategy Lab** bottom tab (`app/src/lab.rs`) on the strategy picked in the
   Strategy Report: **Optimize** (tick inputs, from/to/by; maximize net profit, PF,

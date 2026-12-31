@@ -131,6 +131,9 @@ msgstr "1 символ"
 msgid "1 week"
 msgstr "1 неделя"
 
+msgid "1 year"
+msgstr "1 год"
+
 msgid "1 year in 1 day intervals"
 msgstr "1 год с интервалом 1 день"
 
@@ -155,6 +158,9 @@ msgstr "Объём за 24ч"
 msgid "24h volume"
 msgstr "Объём за 24ч"
 
+msgid "3 months"
+msgstr "3 месяца"
+
 msgid "3 months in 1 hour intervals"
 msgstr "3 месяца с интервалом 1 час"
 
@@ -163,6 +169,9 @@ msgstr "Доходность 3М"
 
 msgid "5 days in 5 minute intervals"
 msgstr "5 дней с интервалом 5 минут"
+
+msgid "5 years"
+msgstr "5 лет"
 
 msgid "5 years in 1 week intervals"
 msgstr "5 лет с интервалом 1 неделя"
@@ -1492,6 +1501,9 @@ msgstr "Панель графика"
 
 msgid "Chart type"
 msgstr "Тип графика"
+
+msgid "Chart's candles"
+msgstr "Свечи графика"
 
 msgid "Charts"
 msgstr "Графики"
@@ -5087,6 +5099,9 @@ msgstr "Бары не получены."
 msgid "No bars yet"
 msgstr "Баров пока нет"
 
+msgid "No candles in these dates."
+msgstr "Нет свечей за эти даты."
+
 msgid "No chat mentions that."
 msgstr "Ни в одном чате этого нет."
 
@@ -5916,6 +5931,9 @@ msgstr "Выберите звук, сколько раз он играет и е
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Выберите хотя бы один параметр для оптимизации."
+
+msgid "Pick dates"
+msgstr "Выбрать даты"
 
 msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
 msgstr "Выберите биржи, а для монет — Спот или Бессрочный, рядом с вкладками. Поиск запомнит их на следующий раз."
@@ -8230,6 +8248,9 @@ msgstr "Стоп-лосс должен быть {0} цены входа."
 
 msgid "The strategy isn't on the chart any more."
 msgstr "Стратегии больше нет на графике."
+
+msgid "The strategy's history is still loading."
+msgstr "История стратегии ещё загружается."
 
 #, message
 msgid "The take-profit has to be {0} the entry price."

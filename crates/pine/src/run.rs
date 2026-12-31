@@ -1909,6 +1909,13 @@ impl Higher {
 }
 
 impl PineStudy {
+    /// How many bars back `strategy(max_bars_back = …)` says it looks (0:
+    /// it doesn't).
+    pub fn max_bars_back(&self) -> usize {
+        let v = self.prog.props.get("max_bars_back").and_then(|v| v.as_u64());
+        v.unwrap_or(0) as usize
+    }
+
     pub(crate) fn new(prog: Arc<Program>, inputs: &Inputs) -> PineStudy {
         let mut vals = Vec::new();
         let mut srcs = Vec::new();
@@ -2564,6 +2571,9 @@ impl Study for PineStudy {
         g.kind = c.about.kind;
         (g.adjusted, g.extended, g.replay) = (c.about.adjusted, c.about.extended, c.about.replay);
         g.now = c.about.now;
+        if let Some(br) = &mut g.broker {
+            br.span = c.about.trade;
+        }
         if c.index == 0 {
             g.first_time = c.bar.time;
         }

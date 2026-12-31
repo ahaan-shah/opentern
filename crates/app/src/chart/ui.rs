@@ -6241,6 +6241,9 @@ mod tests {
                 look: super::super::style::StudyLook::defaults(meta),
                 visible: true,
                 pane: 7,
+                range: None,
+                trade: None,
+                waits: false,
             },
             bars,
         )

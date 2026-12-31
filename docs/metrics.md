@@ -100,7 +100,7 @@ so the same strategy reads differently here:
 | Commission paid | Σ entry and exit commission of closed trades |
 | Expected payoff (avg trade) | net profit / closed trades |
 | Open P&L | open position marked at the last close |
-| Buy & hold P&L | initial capital × (last close / first trade's entry price − 1), no costs, as TradingView (the first bar's open with no trades) |
+| Buy & hold P&L | initial capital × (last close / first trade's entry price − 1), no costs, as TradingView (the first bar's open with no trades). With dates picked: from the open of their first candle, traded or not |
 | Strategy outperformance | net profit − buy & hold P&L |
 | Sharpe | (mean monthly return − risk-free rate / 12) / σ(monthly returns), population σ |
 | Sortino | (mean monthly return − risk-free rate / 12) / downside deviation vs the risk-free rate |
@@ -111,6 +111,11 @@ each later one from the end of the month before. The first and last month count 
 the run covers only part of them, and a month out of the market counts as 0%. At least two
 months are needed. The risk-free rate is the script's `risk_free_rate`, 2% a year unless given.
 Nothing is annualised.
+
+**With dates picked** (the report's dates button), every figure on this page is of the candles
+inside them alone: they start on the first one with the full initial capital, and "the last close" and
+"the last bar" are the last one inside. A trade open there stays open. The candles before only
+warm up the indicators.
 
 ## Trades analysis (All / Long / Short)
 Total, winners (P&L > 0), losers (< 0), even; percent profitable; average P&L, win, loss;

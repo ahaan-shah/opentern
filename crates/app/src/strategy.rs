@@ -4,6 +4,7 @@
 //! metrics (`opentern_engine::Report`; formulas in `docs/metrics.md`).
 
 use crate::app::App;
+use crate::chart::range::TestRange;
 use crate::chart::{MarkFill, TradeMarkStyle, TradeMarks};
 use crate::claude::cursor;
 use crate::i18n::{msg, nt, tr, trf, trm};
@@ -17,12 +18,18 @@ use opentern_pine::PineStudy;
 use opentern_series::study::Instance;
 use std::sync::Arc;
 
+/// What the dates button needs beside its text.
+const PILL: f32 = 34.0;
+
 pub struct StrategyRun {
     pub uid: u64,
     pub name: String,
     pub broker: Broker,
     pub report: Report,
     pub curves: crate::equity::Curves,
+    /// It's from before the dates asked for: their history, or the run over
+    /// it, is on its way.
+    pub loading: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -74,6 +81,8 @@ impl ReportTab {
 pub struct Strategies {
     pub runs: Vec<StrategyRun>,
     pub(crate) key: (u64, u64, u64, bool),
+    /// The chart, symbol and interval the runs are of.
+    place: Option<(u64, String, Timeframe)>,
     pub selected: Option<u64>,
     pub tab: ReportTab,
     pub status: String,
@@ -211,7 +220,14 @@ pub(crate) fn closed_broker(inst: &Instance, bars: &[Bar], forming: bool) -> Opt
 
 /// A Python strategy's per-bar orders, filled bar by bar by the broker
 /// (orders from a still-forming last bar are left out, as above).
-pub fn replay(props: Props, intents: &[serde_json::Value], bars: &[Bar], forming: bool) -> Broker {
+/// `span`: the dates it trades in (`Broker::span`).
+pub fn replay(
+    props: Props,
+    intents: &[serde_json::Value],
+    bars: &[Bar],
+    forming: bool,
+    span: Option<(i64, i64)>,
+) -> Broker {
     let last = if forming {
         bars.len().saturating_sub(1)
     } else {
@@ -227,6 +243,7 @@ pub fn replay(props: Props, intents: &[serde_json::Value], bars: &[Bar], forming
         }
     }
     let mut b = Broker::new(props);
+    b.span = span;
     let num = |it: &serde_json::Value, k: &str| it.get(k).and_then(|x| x.as_f64());
     let text = |it: &serde_json::Value, k: &str| it.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
     for (i, bar) in bars.iter().enumerate() {
@@ -323,8 +340,31 @@ impl App {
             return;
         }
         self.strategies.key = key;
+        let place = Some((self.chart.id, self.chart.symbol.id.clone(), self.chart.tf));
+        let mut before = std::mem::take(&mut self.strategies.runs);
+        if std::mem::replace(&mut self.strategies.place, place.clone()) != place {
+            before.clear();
+        }
         let mut runs = Vec::new();
         for s in &self.chart.studies {
+            if s.range.is_some() && (self.chart.computing(s.uid) || self.python_lags(s.uid)) {
+                // The report from before stays up until the new one is in.
+                runs.push(match before.iter().position(|r| r.uid == s.uid) {
+                    Some(k) => StrategyRun {
+                        loading: true,
+                        ..before.swap_remove(k)
+                    },
+                    None => StrategyRun {
+                        uid: s.uid,
+                        name: s.meta().short.to_string(),
+                        broker: Broker::default(),
+                        report: Report::default(),
+                        curves: Default::default(),
+                        loading: true,
+                    },
+                });
+                continue;
+            }
             let pine = closed_broker(&s.inst, &self.chart.bars, forming);
             let broker = match pine {
                 Some(b) => b,
@@ -343,7 +383,7 @@ impl App {
                         self.chart.symbol.tick_size,
                         crate::pine_host::min_qty_of(&self.chart.symbol),
                     );
-                    replay(props, &out.intents, &self.chart.bars, forming)
+                    replay(props, &out.intents, &self.chart.bars, forming, s.trade)
                 }
             };
             let report = Report::new(&broker, &self.chart.bars);
@@ -354,10 +394,20 @@ impl App {
                 broker,
                 report,
                 curves,
+                loading: false,
             });
         }
         self.strategies.runs = runs;
-        self.chart.marks = self.strategies.current().and_then(|run| {
+        if let Some((uid, still)) = self.strategies.current().map(|r| r.uid).zip(self.still_dates.take()) {
+            let (range, open) = still.split_once(':').unwrap_or((&still, ""));
+            for what in ["menu", "pick"].into_iter().filter(|w| *w == open) {
+                self.egui_ctx
+                    .data_mut(|d| d.insert_temp(egui::Id::new(("report-dates", what)), true));
+            }
+            self.chart.set_range(uid, TestRange::parse(range));
+        }
+        // (Marks count bars, and those are changing.)
+        self.chart.marks = self.strategies.current().filter(|r| !r.loading).and_then(|run| {
             let study = self.chart.studies.iter().find(|s| s.uid == run.uid && s.visible)?;
             let mut marks = marks(&run.broker);
             if let Some(script) = self.scripts.iter().find(|s| s.uid == Some(run.uid)) {
@@ -366,6 +416,114 @@ impl App {
             marks.style.trades &= study.shown(self.chart.tf);
             Some(Arc::new(marks))
         });
+    }
+
+    /// Whether Python strategy `uid`'s orders are still those of the bars
+    /// from before older ones came in.
+    fn python_lags(&self, uid: u64) -> bool {
+        let first = self.chart.bars.first().map(|b| b.time);
+        let run = self.scripts.iter().find(|r| r.uid == Some(uid) && !r.lang.in_process());
+        run.is_some_and(|r| r.ran_from != first)
+    }
+
+    /// The dates button: what strategy `uid` trades over, and its menu.
+    pub(crate) fn dates_button(&mut self, ui: &mut Ui, t: &Theme, uid: u64) {
+        let Some(s) = self.chart.studies.iter().find(|s| s.uid == uid) else {
+            return;
+        };
+        let (range, waits) = (s.range, self.chart.computing(uid) && s.range.is_some());
+        let text = self.dates_text(uid);
+        let g = ui.painter().layout_no_wrap(text, theme::medium(12.5), t.text);
+        let (rect, resp) = ui.allocate_exact_size(vec2(g.size().x + PILL, 26.0), Sense::click());
+        let calendar = egui::Id::new("report-dates");
+        let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp))
+            || egui::Popup::is_id_open(ui.ctx(), calendar);
+        let hover = crate::motion::toggle(ui.ctx(), resp.id, resp.hovered() || open, crate::motion::MICRO);
+        let p = ui.painter();
+        p.rect_filled(rect, CornerRadius::same(7), t.hover_wash());
+        p.rect_filled(
+            rect,
+            CornerRadius::same(7),
+            crate::motion::with_alpha(t.hover_wash(), hover),
+        );
+        let color = crate::motion::lerp_color(t.text2, t.text, hover);
+        p.galley_with_override_text_color(pos2(rect.left() + 10.0, rect.center().y - g.size().y / 2.0), g, color);
+        let end = pos2(rect.right() - 14.0, rect.center().y);
+        if waits {
+            crate::widgets::paint_spinner(ui, egui::Rect::from_center_size(end, vec2(12.0, 12.0)), t.text3);
+        } else {
+            crate::widgets::paint_icon(p, end, crate::icons::ph::CARET_DOWN, 11.0, color);
+        }
+        cursor::mark(ui, cursor::Spot::ReportDates, rect);
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+        // (Stills.)
+        let start =
+            |what: &str| ui.data_mut(|d| d.remove_temp::<bool>(egui::Id::new(("report-dates", what))).is_some());
+        if start("menu") {
+            egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&resp));
+        }
+        let mut pick = start("pick");
+        let mut chosen = None;
+        egui::Popup::menu(&resp).align(egui::RectAlign::BOTTOM_END).show(|ui| {
+            use crate::widgets as w;
+            ui.set_width(170.0);
+            ui.spacing_mut().item_spacing.y = 1.0;
+            if w::menu_item(ui, t, None, tr("Chart's candles"), "", range.is_none()).clicked() {
+                chosen = Some(None);
+            }
+            for r in TestRange::CHOICES {
+                if w::menu_item(ui, t, None, tr(r.name()), "", range == Some(r)).clicked() {
+                    chosen = Some(Some(r));
+                }
+            }
+            w::menu_rule(ui, t);
+            let picked = matches!(range, Some(TestRange::Dates(..)));
+            if w::menu_item(ui, t, None, tr("Pick dates"), "", picked).clicked() {
+                pick = true;
+                ui.close();
+            }
+            if chosen.is_some() {
+                ui.close();
+            }
+        });
+        let now = match range {
+            Some(TestRange::Dates(a, b)) => Some((a, b)),
+            _ => None,
+        };
+        if pick {
+            egui::Popup::open_id(ui.ctx(), calendar);
+        }
+        if let Some((a, b)) = crate::chart::goto::dates_picker(&resp, calendar, &self.chart, t, now) {
+            chosen = Some(Some(TestRange::Dates(a, b)));
+        }
+        if let Some(short) = self
+            .chart
+            .testing
+            .short
+            .clone()
+            .filter(|_| range.is_some() && !waits && !open)
+        {
+            resp.tip(trm(&short));
+        }
+        if let Some(r) = chosen
+            && r != range
+        {
+            self.chart.set_range(uid, r);
+        }
+    }
+
+    /// "31 Dec 2025 – 31 Dec 2026".
+    pub(crate) fn dates_text(&self, uid: u64) -> String {
+        let s = self.chart.studies.iter().find(|s| s.uid == uid);
+        let Some((a, b)) = s.and_then(|s| self.chart.range_days(s)) else {
+            return "—".into();
+        };
+        let text = |d: jiff::civil::Date| {
+            d.to_zoned(jiff::tz::TimeZone::UTC)
+                .map(|z| crate::i18n::date(&z, "%-d %b %Y"))
+                .unwrap_or_default()
+        };
+        format!("{} – {}", text(a), text(b))
     }
 
     pub(crate) fn report_tab(&mut self, ui: &mut Ui, t: &Theme) {
@@ -406,7 +564,12 @@ impl App {
             // The buttons on the right keep their room; the tabs scroll in
             // what's left, so the row never stretches the report.
             let list = self.strategies.tab == ReportTab::List;
-            let buttons = if narrow {
+            let dates = self.strategies.current().map(|r| r.uid);
+            let pill = dates.map_or(0.0, |uid| {
+                let text = self.dates_text(uid);
+                crate::widgets::widest(ui, theme::medium(12.5), [text.as_str()]) + PILL + 6.0
+            });
+            let buttons: f32 = if narrow {
                 26.0 + if list { 34.0 } else { 0.0 }
             } else {
                 let font = theme::medium(12.5);
@@ -415,7 +578,7 @@ impl App {
                     .map(|n| crate::widgets::widest(ui, font.clone(), [n]) + 26.0)
                     .sum()
             };
-            let room = (ui.available_width() - buttons - 10.0 - self.desks.corner).max(60.0);
+            let room = (ui.available_width() - buttons - pill - 10.0 - self.desks.corner).max(60.0);
             crate::widgets::tab_scroll(ui, "report-tabs", self.strategies.tab, room, |ui, reveal| {
                 ui.horizontal(|ui| {
                     for tab in ReportTab::ALL {
@@ -433,6 +596,10 @@ impl App {
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(self.desks.corner);
+                if let Some(uid) = dates {
+                    self.dates_button(ui, t, uid);
+                    ui.add_space(4.0);
+                }
                 // Short of room, the two buttons here become icons.
                 let settings = if narrow {
                     crate::widgets::tool_button(ui, t, crate::icons::ph::GEAR_SIX, "", false, 26.0)
@@ -480,6 +647,13 @@ impl App {
         let Some(run) = self.strategies.runs.iter().find(|r| Some(r.uid) == cur) else {
             return;
         };
+        if run.loading && run.curves.len() == 0 {
+            // Its first report: nothing to show yet.
+            let r = ui.available_rect_before_wrap();
+            let spot = egui::Rect::from_center_size(r.center(), vec2(20.0, 20.0));
+            crate::widgets::paint_spinner(ui, spot, t.text3);
+            return;
+        }
         let ccy = if self.chart.symbol.currency.is_empty() {
             "USD".to_string()
         } else {
@@ -509,7 +683,7 @@ impl App {
                     view.range = None;
                     view.of = run.uid;
                 }
-                jump = overview(ui, t, run, &mut view, colors, &ctx).map(|i| (i, true));
+                jump = overview(ui, t, run, &mut view, colors, &ctx).map(|i| (run.curves.at + i, true));
                 if view.from_first_trade != from_first {
                     let start = if view.from_first_trade { "first" } else { "all" };
                     self.save_value(crate::equity::START_KEY, start);
@@ -526,10 +700,16 @@ impl App {
             ReportTab::Properties => {
                 let sym = self.chart.symbol.id.clone();
                 let tf = self.chart.tf.label();
-                properties(ui, t, run, &self.chart.bars, &sym, &tf, &ctx)
+                properties(ui, t, run, &sym, &tf, &ctx)
             }
         }
         if let Some((i, clicked)) = jump {
+            // One from before older bars came in is found by its time.
+            let run = self.strategies.runs.iter().find(|r| Some(r.uid) == cur && r.loading);
+            let i = match run.and_then(|r| r.curves.time.get(i.saturating_sub(r.curves.at))) {
+                Some(&at) => self.chart.bars.partition_point(|b| b.time < at),
+                _ => i,
+            };
             if clicked {
                 self.show_chart();
             }
@@ -1250,10 +1430,11 @@ fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) -> Option<(usize,
 }
 
 #[allow(clippy::too_many_arguments)]
-fn properties(ui: &mut Ui, t: &Theme, run: &StrategyRun, bars: &[Bar], sym: &str, tf: &str, f: &Fmt) {
+fn properties(ui: &mut Ui, t: &Theme, run: &StrategyRun, sym: &str, tf: &str, f: &Fmt) {
     let p = &run.broker.props;
+    let bars = &run.curves.time;
     let range = match (bars.first(), bars.last()) {
-        (Some(a), Some(b)) => format!("{} — {}", time_text(a.time, &f.tz), time_text(b.time, &f.tz)),
+        (Some(a), Some(b)) => format!("{} — {}", time_text(*a, &f.tz), time_text(*b, &f.tz)),
         _ => "—".into(),
     };
     let size = match p.qty_type {
@@ -1296,6 +1477,80 @@ fn properties(ui: &mut Ui, t: &Theme, run: &StrategyRun, bars: &[Bar], sym: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The dates button: picked from its menu, loaded, kept with the layout
+    /// and the interval, read and set by the agent, and off again.
+    #[test]
+    fn the_dates_button() {
+        let mut d = crate::drive::Driver::new("report-dates");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("dates.pine"),
+            "//@version=6\nstrategy(\"Dates\", overlay = true)\n\
+             if ta.crossover(close, ta.sma(close, 9))\n    strategy.entry(\"L\", strategy.long)\n\
+             if ta.crossunder(close, ta.sma(close, 9))\n    strategy.close(\"L\")\n",
+        )
+        .unwrap();
+        d.app.set_interval(Timeframe::parse("4h").unwrap());
+        d.app.add_script("dates.pine");
+        d.app.layout.tab = Some(crate::shell::Tab::Report);
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let uid = d.app.strategies.runs[0].uid;
+        let plain = format!("{:?}", d.app.strategies.runs[0].report.all);
+        let text = d.app.dates_text(uid);
+        let pill = d.text_rect(&text).expect("the button");
+        d.click(pill.center());
+        for name in ["Chart's candles", "3 months", "1 year", "5 years", "Pick dates"] {
+            assert!(d.text_rect(name).is_some(), "{name}");
+        }
+        let year = d.text_rect("1 year").unwrap();
+        d.click(year.center());
+        assert_eq!(
+            d.app.chart.studies.iter().find(|s| s.uid == uid).unwrap().range,
+            Some(TestRange::Year)
+        );
+        let ready = |a: &App| a.strategies.runs.iter().any(|r| !r.loading && r.broker.span.is_some());
+        d.wait(ready);
+        let year = d.app.range_json(uid);
+        assert_eq!(
+            (year["range"].as_str(), year["loading"].as_bool()),
+            (Some("1y"), Some(false))
+        );
+        let run = &d.app.strategies.runs[0];
+        let from = run.broker.span.unwrap().0;
+        assert!(run.broker.trades.len() > 20 && run.broker.trades.iter().all(|t| t.entry_time >= from));
+        assert!(run.curves.time[0] >= from);
+        let csv = trades_csv(&run.broker, &d.app.chart.tz);
+        assert_eq!(csv.lines().count(), 1 + 2 * run.broker.trades.len());
+        assert_eq!(d.app.chart.marks.as_ref().unwrap().links.len(), run.broker.trades.len());
+        // Another interval and a restart keep them.
+        d.app.set_interval(Timeframe::parse("1D").unwrap());
+        d.wait(ready);
+        assert!(d.app.strategies.runs[0].curves.time.len() > 300);
+        d.app.save_layout_now();
+        let json = d.app.store.layout_json(d.app.layout_id).unwrap().unwrap();
+        assert!(json.contains("\"range\":\"1y\""));
+        let state = d.app.chart.state();
+        assert!(state.studies.iter().any(|s| s.range == Some(TestRange::Year)));
+        // The agent sets others, and takes them back.
+        let r = d
+            .app
+            .tool_strategy_settings(&serde_json::json!({"range": "2026-01-01..2026-03-31"}));
+        assert!(r.to_string().contains("2026-03-31"), "{r}");
+        d.wait(|a| ready(a) && a.strategies.runs[0].broker.span.unwrap().1 != i64::MAX);
+        let b = &d.app.strategies.runs[0].broker;
+        let to = b.span.unwrap().1;
+        assert!(b.fills.iter().all(|f| f.time < to));
+        let bad = d.app.tool_strategy_settings(&serde_json::json!({"range": "soon"}));
+        assert!(bad.to_string().contains("two dates"));
+        d.app.tool_strategy_settings(&serde_json::json!({"range": "chart"}));
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.loading && r.broker.span.is_none()));
+        assert_ne!(plain, "");
+    }
 
     fn at(s: &str) -> i64 {
         s.parse::<jiff::Timestamp>().unwrap().as_millisecond()
@@ -2101,8 +2356,8 @@ if barstate.isrealtime and strategy.position_size > 0
             serde_json::json!({"bar": 3, "type": "close", "id": "L"}),
         ];
         let zero = vec![serde_json::json!({"bar": 0, "type": "entry", "id": "L", "long": true, "qty": 0.0})];
-        assert!(replay(Props::default(), &zero, &bars, false).lots.is_empty());
-        let b = replay(Props::default(), &intents, &bars, false);
+        assert!(replay(Props::default(), &zero, &bars, false, None).lots.is_empty());
+        let b = replay(Props::default(), &intents, &bars, false, None);
         assert_eq!(b.trades.len(), 1);
         assert_eq!((b.trades[0].entry_price, b.trades[0].exit_price), (11.0, 14.0));
         assert_eq!(b.trades[0].qty, 2.0);
