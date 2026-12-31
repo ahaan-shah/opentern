@@ -6593,6 +6593,9 @@ msgstr "Ersetzen durch"
 msgid "Replay"
 msgstr "Replay"
 
+msgid "Replay all charts together"
+msgstr "Alle Charts zusammen abspielen"
+
 #, message
 msgid "Replay: {a}"
 msgstr "Replay: {a}"

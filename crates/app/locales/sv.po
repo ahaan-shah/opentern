@@ -6593,6 +6593,9 @@ msgstr "Ersätt med"
 msgid "Replay"
 msgstr "Repris"
 
+msgid "Replay all charts together"
+msgstr "Spela upp alla diagram tillsammans"
+
 #, message
 msgid "Replay: {a}"
 msgstr "Repris: {a}"

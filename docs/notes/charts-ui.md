@@ -470,7 +470,7 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
 - **Bar replay** (`chart/replay.rs`): Replay → click a bar → play/pause, step,
   speed (10 s … 0.03 s per bar), jump to real time. Live data goes to the hidden
   bars meanwhile; studies and strategies only see replayed bars; no history paging
-  while replaying.
+  while replaying. More in "Replaying several charts" below.
 - **Built-ins drawn by the chart** (`series/builtins/charted.rs` metas with no
   plots, painted in `chart/profile.rs`; numbers in `series/profile.rs`): VPVR,
   Session VP, Visible Average Price, Seasonality (own pane, month axis). Drawing
@@ -918,8 +918,36 @@ plot's width is known). At most 500,000 bars: a date clearly further is refused 
 When it can't get there (too far, no answer) the chart and the replay stay as they were (`Step::Stay`,
 issue #169); past the start of the history it goes to the oldest bar (`Step::Short`).
 Dates on daily and longer bars are UTC midnights, on intraday ones the chart's zone.
-A new symbol or interval cancels it. Stills: `go-to`, `go-to:range`.
+A new symbol or interval cancels it (but for `Going::kept`, a replay's own). Stills: `go-to`, `go-to:range`.
 Replay: `replay_at` (a date), `replay_back`; the `Shift` arrows act only while one runs.
+
+## Replaying several charts (issue #184, Dec 2026)
+
+A replay is at a **moment** (`Replay::now`): the end of the candle last stepped to, by the app's
+candle-end code (`strategy::bar_end`), never `time + interval`. Everything goes by it:
+- A chart shows the bars over by then (`cut`) and the one under way half-built (`half`,
+  `chart/replay_parts.rs`), added up from shorter bars that are over too: those of a chart on
+  the same symbol in the window, else fetched (`Request::Stretch`, the hub's fetch workers and
+  so the request limits; about 1,000 bars ahead at a time). Bars that don't reach back to the
+  candle's open, or straddle it, are no use; without any the candle is left out, never shown
+  finished. Yahoo keeps little intraday history: far back its candle under way is missing.
+- `replay_move` goes forward by ticks (`tick_bars`, one `settle`), back by a rebuild. A
+  dividend passed with ADJ on rebuilds too.
+- `chart/replay_sync.rs` (`App::tend_replays`, before the strategies each pass): with the button
+  on (`App::replay_sync`, saved as `replay_sync`, on by default) one chart leads, the one last worked with
+  (`ReplayUi::led`), and the others follow it: choosing, moment, speed, playing, close. Only the
+  leader has the controls and steps. A replay plays only while a chart of it is drawn. Any new
+  function the user or the agent changes a replay with must set `led`.
+- Another interval (or EXT) keeps the replay: `reset_series` empties `full` and the bars that
+  come are put at the moment (`replay_absorb`), older ones loaded (`Going::kept`). When there
+  are none, a chart alone starts at its oldest bar with a note; one of several stays empty until the
+  moment reaches it.
+- Another symbol ends it on that chart (`ReplayUi::left`); the Replay button there joins again.
+- Nothing else may show the future either: compares (`Compare::shown`, never `.bars` on
+  screen), volume profiles' inner bars, footprints (none for the half candle), ADJ by days, and
+  `request.security` feeds (`About::now`: only bars over by the moment, with lookahead too).
+Stills: `replay:sync`, `replay:solo` (5m and 1h, the hours added up from the 5 minutes: the
+demo's intervals are separate walks, so in other demo replays half candles don't match the finished ones).
 
 ## The Screener stays live (issue #156, Dec 2026)
 

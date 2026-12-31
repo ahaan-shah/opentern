@@ -1100,7 +1100,7 @@ impl App {
 
     fn replay_status(&self) -> Value {
         let c = &self.chart;
-        let Some(r) = c.replay.as_ref().filter(|r| !r.selecting) else {
+        let Some(r) = c.replay.as_ref().filter(|r| r.now.is_some()) else {
             return json!({"replaying": false});
         };
         let b = c.bars.last();
@@ -1109,6 +1109,7 @@ impl App {
             "playing": r.playing,
             "speed": crate::chart::replay::SPEEDS[r.speed.min(5)].1,
             "bars_left": r.left(),
+            "all_charts_together": c.replay_ui.sync == Some(true),
             "current_bar": b.map(|b| json!({
                 "time": iso(b.time), "open": b.open, "high": b.high, "low": b.low, "close": b.close, "volume": b.volume,
             })),

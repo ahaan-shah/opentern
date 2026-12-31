@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- **Replay all your charts together** (issue #184): with several charts, bar replay runs on all of them at the same moment. Step or play one and the rest go along, each on its own interval and symbol. The candle under way on a longer interval grows as it did then, and nothing from later shows. A button in the replay controls turns this off. Thanks to ajmz for this and the next one.
+- **Bar replay stays when you change the interval** (issue #184), at the same moment and speed.
 - **CSV files open as a table you can edit** in the Editor: type in cells, copy and paste to and from Excel or Sheets, insert, delete, sort and filter, with the tools in a bar under the tabs that folds away. Only the cells you change are written, so the rest of the file stays exactly as it was. The switch at the end of the bar shows the file as text.
 - **Mouse buttons as shortcuts** (issue #164): in Settings → Keyboard shortcuts, click the pencil and press the middle, back or forward button, with Ctrl, Alt or Shift if you like. It works on the chart, beside the action's keys. Thanks to depaled for this and the next one.
 - **Earnings say whether they came out before the open or after the close** (issue #165), and on intraday charts the mark is on that part of the day: a report after the close is on the day's last candle, or on its own candle with extended hours on. Thanks to JakeHPark for this and the next one.

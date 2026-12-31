@@ -16,6 +16,8 @@ pub(crate) mod geom;
 pub(crate) mod paint;
 pub mod profile;
 pub mod replay;
+mod replay_parts;
+mod replay_sync;
 pub mod scale;
 mod scripted;
 pub mod style;
@@ -141,6 +143,8 @@ pub struct Compare {
     pub symbol: Symbol,
     pub session: u64,
     pub bars: Vec<Bar>,
+    /// How many of them a replay has reached; none without one.
+    pub known: Option<usize>,
     pub status: Status,
     pub color: opentern_series::Rgba,
     pub mode: CompareMode,
@@ -155,24 +159,31 @@ pub struct Compare {
 }
 
 impl Compare {
+    /// Its bars, those a replay hasn't reached left out.
+    pub fn shown(&self) -> &[Bar] {
+        &self.bars[..self.known.unwrap_or(usize::MAX).min(self.bars.len())]
+    }
+
     /// The close at or before `t` (an as-of join on time).
     pub fn close_at(&self, t: i64) -> Option<f64> {
-        let i = match self.bars.binary_search_by_key(&t, |b| b.time) {
+        let bars = self.shown();
+        let i = match bars.binary_search_by_key(&t, |b| b.time) {
             Ok(i) => i,
             Err(0) => return None,
             Err(i) => i - 1,
         };
-        Some(self.bars[i].close)
+        Some(bars[i].close)
     }
 
     /// The bar at or before `t`.
     pub fn bar_at(&self, t: i64) -> Option<&Bar> {
-        let i = match self.bars.binary_search_by_key(&t, |b| b.time) {
+        let bars = self.shown();
+        let i = match bars.binary_search_by_key(&t, |b| b.time) {
             Ok(i) => i,
             Err(0) => return None,
             Err(i) => i - 1,
         };
-        self.bars.get(i)
+        bars.get(i)
     }
 }
 
@@ -509,6 +520,7 @@ pub struct Chart {
     pub compares: Vec<Compare>,
     /// Bar replay, while it's on (see `replay.rs`).
     pub replay: Option<replay::Replay>,
+    pub replay_ui: replay::ReplayUi,
 }
 
 /// One step in a chart's undo history: its drawings as they were, a
@@ -864,6 +876,7 @@ impl Chart {
             built_for: String::new(),
             compares: Vec::new(),
             replay: None,
+            replay_ui: Default::default(),
             symbol,
             tf,
             bars: Vec::new(),
@@ -949,6 +962,7 @@ impl Chart {
                     symbol: x.symbol,
                     session: 0,
                     bars: Vec::new(),
+                    known: None,
                     status: Status::Loading,
                     color: x.color,
                     mode,
@@ -1126,6 +1140,9 @@ impl Chart {
             Event::Status { status, .. } => c.status = status,
             _ => {}
         }
+        if self.replaying() {
+            self.cut_compares();
+        }
     }
 
     /// Adds a symbol to compare (the app opens its data). Comparing puts
@@ -1141,6 +1158,7 @@ impl Chart {
             symbol,
             session: 0,
             bars: Vec::new(),
+            known: self.replaying().then_some(0),
             status: Status::Loading,
             color,
             mode: CompareMode::Percent,
@@ -1250,6 +1268,7 @@ impl Chart {
     /// off (issue #170).
     pub fn reset_series(&mut self, symbol: Symbol, tf: Timeframe) {
         let same = self.symbol.id == symbol.id;
+        self.replay_reset(same, self.tf != tf);
         self.sym_tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
         self.symbol = symbol;
         self.tf = tf;
@@ -1265,7 +1284,6 @@ impl Chart {
         self.complete = false;
         self.asked_more = false;
         (self.going, self.landing) = (None, None);
-        self.replay = None;
         for c in &mut self.compares {
             c.bars.clear();
             c.status = Status::Loading;
@@ -1591,6 +1609,7 @@ impl Chart {
                 .map(|c| opentern_data::hub::Adjust::id_of(&c.dividends, &c.splits)),
             extended: self.shows_ext(),
             replay: self.replaying(),
+            now: self.replay_now(),
             ..Default::default()
         }
     }
@@ -2289,13 +2308,17 @@ impl Chart {
     }
 
     /// Whether the newest bar can still change: not once its market has
-    /// closed on it, nor in a replay. (A brick goes by the traded bar it's
+    /// closed on it, nor in a replay (but for a candle it has reached half
+    /// of). (A brick goes by the traded bar it's
     /// made from.)
     pub(crate) fn last_forming(&self) -> bool {
+        if self.replaying() {
+            // One still being built is.
+            return self.replay_half().is_some();
+        }
         let now = jiff::Timestamp::now().as_millisecond();
         let t = self.raw_time().or(self.bars.last().map(|b| b.time));
-        !self.replaying()
-            && t.is_some_and(|t| crate::strategy::forming_at(&self.symbol, self.tf, t, self.shows_ext(), now))
+        t.is_some_and(|t| crate::strategy::forming_at(&self.symbol, self.tf, t, self.shows_ext(), now))
     }
 
     /// The time of the last bar as it traded.
@@ -2712,7 +2735,13 @@ impl Chart {
         let Some(c) = self.adjusts() else { return bars.to_vec() };
         match self.daily.as_ref().filter(|(id, _)| *id == self.symbol.id) {
             Some((_, d)) if self.adjusts_by_days() => {
-                dividend_adjust_by_days(&self.symbol, bars, self.tf, &d.bars, &c.dividends, &c.splits)
+                // (In a replay, the days it has reached.)
+                let known = self.replay_now().map_or(d.bars.len(), |now| {
+                    let day = Timeframe::new(1, opentern_core::Unit::Day);
+                    let over = |b: &Bar| crate::strategy::bar_end(&self.symbol, day, b.time, false) <= now;
+                    d.bars.partition_point(over)
+                });
+                dividend_adjust_by_days(&self.symbol, bars, self.tf, &d.bars[..known], &c.dividends, &c.splits)
             }
             _ => dividend_adjust(bars, &c.dividends, &self.sym_tz),
         }
@@ -3088,6 +3117,8 @@ mod clip_tests;
 mod move_tests;
 #[cfg(test)]
 mod pick_tests;
+#[cfg(test)]
+mod replay_tests;
 #[cfg(test)]
 mod scale_tests;
 #[cfg(test)]

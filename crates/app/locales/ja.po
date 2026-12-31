@@ -6593,6 +6593,9 @@ msgstr "置き換え後"
 msgid "Replay"
 msgstr "リプレイ"
 
+msgid "Replay all charts together"
+msgstr "すべてのチャートを一緒にリプレイ"
+
 #, message
 msgid "Replay: {a}"
 msgstr "リプレイ: {a}"

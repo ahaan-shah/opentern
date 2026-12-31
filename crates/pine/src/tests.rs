@@ -2384,6 +2384,43 @@ fn security_counts_another_markets_day_as_its_chart_does() {
     }
 }
 
+/// In a replay, another symbol's bars stop at its moment: a feed has them
+/// finished, and lookahead (or the forming bar) would show how they end.
+#[test]
+fn feeds_stop_at_a_replays_moment() {
+    let b = bars(48);
+    let h4 = Timeframe::parse("4h").unwrap();
+    let fours: Vec<Bar> = b
+        .chunks(4)
+        .map(|c| Bar {
+            close: c[3].close,
+            ..c[0]
+        })
+        .collect();
+    let e = Env::default();
+    e.feeds.write().unwrap().insert(
+        crate::feed_key("BINANCE:ETHUSDT", h4),
+        std::sync::Arc::new(fours.clone()),
+    );
+    let run = |now: Option<i64>, forming: bool| {
+        let src = "//@version=6\nindicator(\"T\")\nplot(request.security(\"BINANCE:ETHUSDT\", \"240\", close, lookahead = barmerge.lookahead_on))";
+        let s = compile(src, "t.pine", e.clone()).unwrap();
+        let mut inst = Instance::with_factory(s.meta(), &s.meta().default_inputs(), s.factory());
+        inst.set_about(opentern_series::study::About {
+            now,
+            replay: now.is_some(),
+            ..Default::default()
+        });
+        // Two hours into the sixth one.
+        inst.recompute_with_last(&b[..22], &[false; 22], H1, forming);
+        inst.out.plots[0][21]
+    };
+    assert_eq!(run(None, false), fours[5].close, "the feed has it finished");
+    let now = Some(b[22].time);
+    assert_eq!(run(now, false), fours[4].close);
+    assert_eq!(run(now, true), fours[4].close);
+}
+
 /// Ways of writing things that real scripts use.
 #[test]
 fn loose_syntax() {

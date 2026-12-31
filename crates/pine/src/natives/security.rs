@@ -66,6 +66,9 @@ pub(crate) struct SecState {
     total: Option<usize>,
     /// The feed's length when that was counted.
     fed: usize,
+    /// How many of the feed's bars were over at a replay's moment, and that
+    /// moment (all of them without one).
+    known: (Option<i64>, usize),
     /// What it returned on the chart bar it last ran on.
     out: Option<(usize, V)>,
     /// The last bar's day, and the day's first bar.
@@ -345,6 +348,7 @@ fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool
         end: None,
         total: None,
         fed: 0,
+        known: (None, 0),
         out: None,
         day: (i64::MIN, 0),
         new_session: false,
@@ -655,17 +659,21 @@ fn from_feed(
     let opens = |st: &SecState, b: &Bar| bar_opens(st.tf, b.time, &st.tz, st.market);
     // The feed can go on past the chart (a replay's), or lag it.
     let newest = x.g.newest();
-    if st.end.is_none_or(|(n, _)| n != newest) || st.fed != feed.len() {
+    if st.end.is_none_or(|(n, _)| n != newest) || st.fed != feed.len() || st.known.0 != x.g.now {
         st.fed = feed.len();
+        // One still under way then has its last price in the feed already.
+        let over = |m: i64| feed.partition_point(|b| bar_closes(st.tf, b.time, &st.tz, st.market, cut.extended) <= m);
+        st.known = (x.g.now, x.g.now.map_or(feed.len(), over));
         let last = if newest == i64::MAX {
             i64::MAX
         } else {
             x.g.close_time(newest)
         };
-        let n = feed.partition_point(|b| opens(st, b) < last);
+        let n = feed.partition_point(|b| opens(st, b) < last).min(st.known.1);
         st.end = Some((newest, n.checked_sub(1).map_or(i64::MAX, |k| feed[k].time)));
         st.total = Some(n);
     }
+    let feed = &feed[..st.known.1.min(feed.len())];
     let mut fresh = false;
     let mut inside = Vec::new();
     // Every feed bar that has finished by this chart bar's close.

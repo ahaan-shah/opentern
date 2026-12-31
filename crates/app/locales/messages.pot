@@ -6593,6 +6593,9 @@ msgstr ""
 msgid "Replay"
 msgstr ""
 
+msgid "Replay all charts together"
+msgstr ""
+
 #, message
 msgid "Replay: {a}"
 msgstr ""

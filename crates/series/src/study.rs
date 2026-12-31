@@ -827,6 +827,9 @@ pub struct About {
     pub adjusted: Option<u64>,
     pub extended: bool,
     pub replay: bool,
+    /// A replay's moment (ms): nothing from after it may be read, from other
+    /// symbols and intervals either.
+    pub now: Option<i64>,
 }
 
 /// What a study sees on each bar.

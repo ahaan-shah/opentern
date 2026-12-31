@@ -182,7 +182,13 @@ impl Chart {
             .or_else(|| mine().min_by_key(start));
         let step = self.tf.millis().unwrap_or(30 * 86_400_000);
         match inner {
-            Some(i) => inside(&self.bars, a, b, step, &i.bars, &i.keys),
+            Some(i) => {
+                // (In a replay, those over by its moment.)
+                let ms = i.tf.millis().unwrap_or(0);
+                let over = |now: i64| i.bars.partition_point(|b| b.time + ms <= now);
+                let k = self.replay_now().map_or(i.bars.len(), over).min(i.keys.len());
+                inside(&self.bars, a, b, step, &i.bars[..k], &i.keys[..k])
+            }
             None => own(),
         }
     }

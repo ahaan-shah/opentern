@@ -48,6 +48,10 @@ fn request(g: &mut G, a: &[V]) -> R {
         x => x,
     };
     let (value_area, imbalance) = (percent(1, 70.0), percent(2, 300.0));
+    // The trades are the whole bar's: not known inside it, in a replay.
+    if g.forming && g.now.is_some() {
+        return Ok(V::Na);
+    }
     let want = crate::PrintKey {
         symbol: g.env.tickerid.clone(),
         tf: g.tf,

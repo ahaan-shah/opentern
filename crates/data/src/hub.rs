@@ -79,6 +79,17 @@ pub enum Request {
         count: usize,
         like: Like,
     },
+    /// One stretch of the past, from the bar holding `from` up to `to` (ms),
+    /// answered as a `Fetch` is: a replay's shorter candles. A few bars from
+    /// before it come too, where there are any. (`ext`: extended hours.)
+    Stretch {
+        seq: u64,
+        symbol: Symbol,
+        tf: Timeframe,
+        from: i64,
+        to: i64,
+        ext: bool,
+    },
     /// A company's fundamentals (custom indices).
     Fundamentals {
         seq: u64,
@@ -502,14 +513,18 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
     }
     // A few threads answer one-off fetches, so a screener over a hundred
     // symbols doesn't start a hundred threads.
-    let (fetch_tx, fetch_rx) = unbounded::<(u64, Symbol, Timeframe, usize, Like)>();
+    let (fetch_tx, fetch_rx) = unbounded::<(u64, Symbol, Timeframe, Part, Like)>();
     for k in 0..4 {
         let (dir, out, rx) = (dir.clone(), out.clone(), fetch_rx.clone());
         let _ = std::thread::Builder::new()
             .name(format!("data-fetch-{k}"))
             .spawn(move || {
-                for (seq, symbol, tf, count, like) in rx {
-                    let result = fetch_like(&dir, demo, &symbol, tf, count, &like).map_err(|e| e.to_string());
+                for (seq, symbol, tf, part, like) in rx {
+                    let result = match part {
+                        Part::Newest(count) => fetch_like(&dir, demo, &symbol, tf, count, &like),
+                        Part::Stretch(from, to) => fetch_stretch(demo, &symbol, tf, (from, to), like.ext),
+                    };
+                    let result = result.map_err(|e| e.to_string());
                     out.send(Event::Fetched {
                         seq,
                         symbol: symbol.id.clone(),
@@ -545,7 +560,18 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                 count,
                 like,
             } => {
-                let _ = fetch_tx.send((seq, symbol, tf, count, like));
+                let _ = fetch_tx.send((seq, symbol, tf, Part::Newest(count), like));
+            }
+            Request::Stretch {
+                seq,
+                symbol,
+                tf,
+                from,
+                to,
+                ext,
+            } => {
+                let like = Like { ext, adjust: None };
+                let _ = fetch_tx.send((seq, symbol, tf, Part::Stretch(from, to), like));
             }
             Request::Fundamentals { seq, symbol } => {
                 let _ = fund_tx.send((seq, symbol));
@@ -734,6 +760,70 @@ fn fetch_bars(
     count: usize,
 ) -> crate::provider::Result<Vec<Bar>> {
     fetch_bars_from(&*provider_for(symbol, demo), dir, demo, symbol, tf, count, false)
+}
+
+/// Which bars a one-off fetch is for: the newest, or those between two times.
+enum Part {
+    Newest(usize),
+    Stretch(i64, i64),
+}
+
+/// The most bars of a stretch asked of a source.
+const STRETCH_MAX: i64 = 20_000;
+
+/// The bars of `tf` from the one holding `from` up to `to`, and a few from
+/// before (they tell that nothing is missing at its start). Straight from
+/// the source: the cache holds each history in one piece, without holes.
+fn fetch_stretch(
+    demo: bool,
+    symbol: &Symbol,
+    tf: Timeframe,
+    (from, to): (i64, i64),
+    ext: bool,
+) -> crate::provider::Result<Vec<Bar>> {
+    let provider = (ext && has_ext(symbol, tf, demo))
+        .then(|| extended_provider(symbol, tf))
+        .flatten()
+        .unwrap_or_else(|| provider_for(symbol, demo));
+    stretch_from(&*provider, symbol, tf, (from, to))
+}
+
+fn stretch_from(
+    provider: &dyn Provider,
+    symbol: &Symbol,
+    tf: Timeframe,
+    (from, to): (i64, i64),
+) -> crate::provider::Result<Vec<Bar>> {
+    const DAY: i64 = 86_400_000;
+    const BEFORE: i64 = 20;
+    let base = resample::choose_base(tf, &provider.natives()).ok_or_else(|| {
+        crate::provider::Error::Bad(format!("{} bars aren't available for {}.", tf.label(), symbol.ticker()))
+    })?;
+    let ms = base.millis().unwrap_or(30 * DAY).max(1);
+    let few = BEFORE * resample::base_per_bar(tf, base) as i64;
+    let n = ((to - from).max(0) / ms + few).min(STRETCH_MAX) as usize;
+    let mut bars = provider.before(symbol, base, to, n)?;
+    bars.retain(|b| b.time < to);
+    if bars.first().is_none_or(|b| b.time > from) {
+        // Yahoo and the like don't page back: everything since then (a long
+        // weekend earlier, for a bar from before it).
+        let mut since = provider.since(symbol, base, from - 5 * DAY)?;
+        since.retain(|b| b.time < to);
+        if since.first().map(|b| b.time) < bars.first().map(|b| b.time) || bars.is_empty() {
+            bars = since;
+        }
+    }
+    if base == tf {
+        return Ok(bars);
+    }
+    let tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
+    let day = day_starts(symbol);
+    Ok(resample::resample_on(
+        resample::whole_periods(&bars, tf, &tz, day),
+        tf,
+        &tz,
+        day,
+    ))
 }
 
 /// The newest `count` bars of `tf`, made `like` a chart's.
@@ -4927,6 +5017,41 @@ mod tests {
             close: price,
             volume: 1.0,
             quote_volume: None,
+        }
+    }
+
+    /// A stretch of the past, whether the source pages back or not, with a
+    /// few bars from before it and none from after.
+    #[test]
+    fn a_stretch_of_the_past() {
+        let min = 60_000;
+        let all: Vec<Bar> = (0..20_000).map(|i| priced(i * min, i as f64)).collect();
+        let sym = Symbol::bare("BINANCE:BTCUSDT");
+        struct Newer(Has);
+        impl Provider for Newer {
+            fn natives(&self) -> Vec<Timeframe> {
+                self.0.natives()
+            }
+            fn latest(&self, s: &Symbol, t: Timeframe, n: usize) -> crate::provider::Result<Vec<Bar>> {
+                self.0.latest(s, t, n)
+            }
+            fn since(&self, s: &Symbol, tf: Timeframe, t: i64) -> crate::provider::Result<Vec<Bar>> {
+                self.0.since(s, tf, t)
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+                Err(Error::Offline)
+            }
+        }
+        let (from, to) = (9_000 * min, 9_600 * min);
+        let five = Timeframe::new(5, opentern_core::Unit::Minute);
+        let sources: [Box<dyn Provider>; 2] = [Box::new(Has(all.clone())), Box::new(Newer(Has(all.clone())))];
+        for p in &sources {
+            let got = stretch_from(&**p, &sym, five, (from, to)).unwrap();
+            assert!(got[0].time < from && got.windows(2).all(|w| w[1].time - w[0].time == 5 * min));
+            assert_eq!(got.last().map(|b| (b.time, b.close)), Some((to - 5 * min, 9_599.0)));
         }
     }
 

@@ -311,7 +311,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "replay",
-            "Bar replay on the active chart, as TradingView's: the chart cuts back to a bar and steps forward; indicators and strategies only see replayed bars. Actions: start {time} (the last bar shown), step {bars?}, back {bars?} (the same backwards), play {speed?: 10s, 3s, 1s, 0.3s, 0.1s or 0.03s per bar}, pause, stop (back to live), status. Use snapshot between steps to see the chart.",
+            "Bar replay on the active chart, as TradingView's: the chart cuts back to a bar and steps forward; indicators and strategies only see replayed bars. all_charts_together in the answer: the layout's other charts go along, at the same moment (the user's button in the replay controls). It stays when the interval changes and ends with another symbol. Actions: start {time} (the last bar shown), step {bars?}, back {bars?} (the same backwards), play {speed?: 10s, 3s, 1s, 0.3s, 0.1s or 0.03s per bar}, pause, stop (back to live), status. Use snapshot between steps to see the chart.",
             json!({
                 "action": s("start, step, back, play, pause, stop or status."),
                 "time": s("For start: a date or UTC time."),
@@ -1054,7 +1054,7 @@ impl App {
             "bars_loaded": c.bars.len(),
             "last_bars": last,
             "last_bar_closes": end.map(super::control::iso),
-            "last_bar_finished": end.map(|e| c.replaying() || e <= jiff::Timestamp::now().as_millisecond()),
+            "last_bar_finished": end.map(|e| (c.replaying() && c.replay_half().is_none()) || e <= jiff::Timestamp::now().as_millisecond()),
             "extended_hours": self.extended_json(&c.symbol),
             "studies": studies,
             "scripts_not_on_chart_because_of_errors": failing,

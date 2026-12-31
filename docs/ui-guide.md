@@ -107,6 +107,7 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 | Notifications | `ph::BELL_SIMPLE` |
 | Can't reach the internet or a source (proxy down, market data failed) | `ph::CLOUD_SLASH` |
 | A tooltip / more info next to a control | `ph::INFO` in `t.text3` |
+| Replay all charts together | `ph::LINK`, lit while on |
 | Pick a date | `ph::CALENDAR_BLANK` (via `w::date_picker`) |
 | Close | `ph::X` |
 | Delete | `ph::TRASH` |

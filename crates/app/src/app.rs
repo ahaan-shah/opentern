@@ -257,6 +257,8 @@ pub struct App {
     still_price_menu: bool,
     /// `OPENTERN_STILL=replay:play`: start a replay once bars are in.
     still_replay: bool,
+    /// Two charts of one symbol, 5m and 1h, in a replay: together or not.
+    still_replays: Option<bool>,
     /// Screenshots: the theme a switch stops halfway to (`theme-fade:`, or
     /// goes all the way with `:play` after it).
     still_fade: Option<String>,
@@ -292,6 +294,9 @@ pub struct App {
     /// Settings → Drawings: after each drawing, back to the cursor (else
     /// the tool stays picked until another is, or Esc).
     pub(crate) back_to_cursor: bool,
+    /// A layout's charts replay together (`chart/replay_sync.rs`).
+    pub(crate) replay_sync: bool,
+    pub(crate) replay_seq: u64,
     /// Settings → Drawings: the intervals new drawings show on.
     pub(crate) draw_shows: Shows,
     /// Settings → General → "Agent animations": the agent's cursor draws
@@ -561,6 +566,7 @@ impl App {
             still_drag: false,
             still_price_menu: false,
             still_replay: false,
+            still_replays: None,
             still_fade: None,
             still_colors: None,
             still_claude: None,
@@ -577,6 +583,8 @@ impl App {
             draw_styles: HashMap::new(),
             styles_unsaved: HashMap::new(),
             back_to_cursor: false,
+            replay_sync: true,
+            replay_seq: 0,
             draw_shows: Default::default(),
             agent_anim: true,
             cursor: Default::default(),
@@ -596,6 +604,7 @@ impl App {
             panics: 0,
         };
         app.back_to_cursor = app.store.value(crate::settings::AFTER_DRAWING).as_deref() == Some("cursor");
+        app.read_replay_sync();
         app.agent_anim = app.store.value(crate::settings::AGENT_ANIM).as_deref() != Some("off");
         app.read_editor_settings();
         app.layout_autosave = app.store.value(crate::layouts::AUTOSAVE).as_deref() != Some("off");
@@ -1293,6 +1302,16 @@ impl App {
                 self.layout.fav_toolbar_vertical = part == "favbar:vertical";
             } else if part == "replay:play" {
                 self.still_replay = true;
+            } else if part == "replay:sync" || part == "replay:solo" {
+                self.still_replays = Some(part == "replay:sync");
+                self.set_grid(crate::multi::Grid::TwoCols);
+                let (sym, five) = (self.chart.symbol.clone(), Timeframe::parse("5m"));
+                self.set_interval(five.unwrap_or(self.chart.tf));
+                self.with_slot(1, |a| {
+                    let hour = Timeframe::parse("1h").unwrap_or(a.chart.tf);
+                    a.chart.reset_series(sym, hour);
+                    a.open_chart();
+                });
             } else if part == "replay" {
                 self.chart.toggle_replay();
             } else if let Some(kind) = part.strip_prefix("kind:") {
@@ -3569,7 +3588,8 @@ impl App {
     /// One-off history arrived: for the screener, or a backtest over other
     /// symbols.
     fn fetched(&mut self, seq: u64, symbol: &str, _tf: Timeframe, result: Result<Vec<opentern_core::Bar>, String>) {
-        if seq >= crate::claude::analyst::FETCH_BASE {
+        if self.replay_fetched(seq, &result) {
+        } else if seq >= crate::claude::analyst::FETCH_BASE {
             self.claude_fetched(seq, result);
         } else if seq >= crate::indices::SEQ_BASE {
             self.indices_fetched(symbol, result);
@@ -3925,6 +3945,33 @@ impl App {
             let n = self.chart.bars.len();
             self.chart.toggle_replay();
             self.chart.replay_from(n - 1161);
+        }
+        if let Some(on) = self.still_replays
+            && self.chart.bars.len() > 300
+            && self.with_slot(1, |a| a.chart.bars.len() > 300) == Some(true)
+        {
+            self.still_replays = None;
+            self.replay_sync = on;
+            // The demo's intervals are apart: the hours of these 5 minutes.
+            let hour = self.with_slot(1, |a| a.chart.tf).unwrap_or(self.chart.tf);
+            let hours = opentern_data::resample::resample_on(
+                &self.chart.bars,
+                hour,
+                &jiff::tz::TimeZone::UTC,
+                opentern_data::resample::Day::Midnight,
+            );
+            self.with_slot(1, |a| {
+                a.chart.apply_deferred(opentern_data::Event::Bars {
+                    chart: a.chart.id,
+                    bars: hours,
+                    complete: true,
+                });
+            });
+            let n = self.chart.bars.len();
+            self.chart.replay_from(n - 40);
+            if !on {
+                self.with_slot(1, |a| a.chart.replay_from(a.chart.bars.len() - 20));
+            }
         }
         if self.still_price_menu
             && let Some(b) = self.chart.bars.last().copied()
@@ -4324,6 +4371,7 @@ impl App {
         self.mind_keychain(ctx.input(|i| i.focused));
         self.poll_keychain();
         self.poll_data();
+        self.tend_replays();
         self.poll_debugger(ctx.cumulative_pass_nr());
         let now = ctx.input(|i| i.time);
         if self.onboarding.as_ref().is_some_and(|o| o.covers(now)) {
@@ -4347,6 +4395,8 @@ impl App {
         self.poll_backup(ctx);
         self.poll_desk_windows(ctx);
         self.with_front(App::poll_claude);
+        // (The agent may have worked one.)
+        self.tend_replays();
         self.poll_visit();
         self.each_desk(|a| a.poll_overview(ctx));
         self.tend_charts();

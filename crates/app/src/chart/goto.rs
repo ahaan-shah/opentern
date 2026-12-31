@@ -32,8 +32,28 @@ pub struct Going {
     pub to: Option<i64>,
     /// Start a replay there, at this speed.
     pub replay: Option<usize>,
+    /// Only the history: a replay under way needs it (another interval, or
+    /// a chart that joined it).
+    keep: bool,
     /// The bars there were when an older page was last asked for.
     asked: Option<(usize, Instant)>,
+}
+
+impl Going {
+    /// The history back to `from`, for a replay to go on.
+    pub(super) fn kept(from: i64) -> Going {
+        Going {
+            from,
+            to: None,
+            replay: None,
+            keep: true,
+            asked: None,
+        }
+    }
+
+    pub(super) fn keeps(&self) -> bool {
+        self.keep
+    }
 }
 
 /// What a step of going there came to.
@@ -66,6 +86,7 @@ impl Chart {
             from,
             to,
             replay: None,
+            keep: false,
             asked: None,
         });
     }
@@ -83,18 +104,25 @@ impl Chart {
 
     /// One look at whether it can go there now.
     pub fn going_step(&mut self) -> Step {
+        let kept = self.going.as_ref().is_some_and(|g| g.keep);
         let failed = match &self.status {
+            // (Yahoo's say so until their first poll, with the history in.)
+            super::Status::Loading if kept && !self.history().is_empty() => None,
             super::Status::Loading => return Step::Wait,
             super::Status::Offline(e) | super::Status::Error(e) => Some(e.clone()),
             super::Status::Live => None,
         };
-        let (Some(g), Some(first)) = (&mut self.going, self.raw.first()) else {
+        let bars = match self.replay.as_ref().filter(|r| kept && r.now.is_some()) {
+            Some(r) => &r.full,
+            None => &self.raw,
+        };
+        let (Some(g), Some(first)) = (&mut self.going, bars.first()) else {
             return Step::Wait;
         };
         if first.time <= g.from {
             return Step::There;
         }
-        let n = self.raw.len();
+        let n = bars.len();
         if self.complete {
             return match g.from {
                 i64::MIN => Step::There,
@@ -107,7 +135,7 @@ impl Chart {
         }
         // Clearly too far: say so now, not after minutes of loading.
         if g.from != i64::MIN && g.asked.is_none() {
-            let each = (self.raw[n - 1].time - first.time) / (n as i64 - 1).max(1);
+            let each = (bars[n - 1].time - first.time) / (n as i64 - 1).max(1);
             if each > 0 && n > 100 && (first.time - g.from) / each > MOST as i64 {
                 return Step::Stay(far());
             }
@@ -127,6 +155,9 @@ impl Chart {
     /// next frame (`land`, which knows how wide it is).
     pub fn arrive(&mut self) {
         let Some(g) = self.going.take() else { return };
+        if g.keep {
+            return;
+        }
         match g.replay {
             Some(speed) => {
                 self.replay_at(g.from);
@@ -167,11 +198,40 @@ impl Chart {
         self.agent.glide(before, (self.view.right, self.view.bar_w));
     }
 
+    /// The history a replay needs doesn't go back that far, or didn't load:
+    /// what to tell the user, unless the chart shows some of it anyway. A
+    /// replay of its own starts at the oldest bar then; in the others' it
+    /// waits, empty, for the moment to reach it.
+    fn kept_short(&mut self, step: Step) -> Option<String> {
+        self.going = None;
+        let alone = self.replay_ui.sync != Some(true);
+        let r = self.replay.as_mut()?;
+        r.told = true;
+        if r.cut > 0 || r.half.is_some() {
+            return None;
+        }
+        match step {
+            Step::Short(why) => {
+                if alone {
+                    self.replay_at(i64::MIN);
+                }
+                Some(why)
+            }
+            Step::Stay(why) => {
+                if alone {
+                    self.exit_replay();
+                }
+                Some(why)
+            }
+            _ => None,
+        }
+    }
+
     /// Replays from a time: at once when its bars are there, else once
     /// they're loaded.
     pub fn replay_to(&mut self, t: i64) {
         let speed = self.replay.as_ref().map_or(2, |r| r.speed);
-        let here = match self.replay.as_ref().filter(|r| !r.full.is_empty()) {
+        let here = match self.replay.as_ref().filter(|r| r.now.is_some()) {
             Some(r) => r.full.first().is_some_and(|b| b.time <= t),
             None => self.raw.first().is_some_and(|b| b.time <= t),
         };
@@ -182,10 +242,12 @@ impl Chart {
             self.exit_replay();
         }
         self.replay = None;
+        self.replay_ui.led = true;
         self.going = Some(Going {
             from: t,
             to: None,
             replay: Some(speed),
+            keep: false,
             asked: None,
         });
     }
@@ -194,12 +256,17 @@ impl Chart {
 impl crate::app::App {
     /// Takes every chart that's on its way to a date a step further.
     pub(crate) fn poll_going(&mut self) {
-        let (mut more, mut notes) = (Vec::new(), Vec::new());
+        let (mut more, mut notes, mut kept) = (Vec::new(), Vec::new(), Vec::new());
         for c in crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks) {
             if c.going.is_none() {
                 continue;
             }
-            match c.going_step() {
+            let step = c.going_step();
+            if c.going.as_ref().is_some_and(Going::keeps) && matches!(step, Step::Short(_) | Step::Stay(_)) {
+                kept.extend(c.kept_short(step));
+                continue;
+            }
+            match step {
                 Step::Wait => self.egui_ctx.request_repaint_after(Duration::from_millis(500)),
                 Step::More => more.push(c.id),
                 Step::There => c.arrive(),
@@ -220,6 +287,12 @@ impl crate::app::App {
         for why in notes {
             let body = crate::i18n::trm(&why).to_string();
             self.notify(ph::CALENDAR_BLANK, tr("Go to date"), &body, None);
+        }
+        // (Several charts may say the same.)
+        kept.dedup();
+        for why in kept {
+            let body = crate::i18n::trm(&why).to_string();
+            self.notify(ph::REWIND, tr("Bar replay"), &body, None);
         }
     }
 }
@@ -377,7 +450,7 @@ pub fn progress(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
     if chart.going.as_ref().is_none_or(|g| g.asked.is_none()) {
         return;
     }
-    let text = match chart.bars.first().map(|b| b.time) {
+    let text = match chart.history().first().map(|b| b.time) {
         Some(at) => {
             let z = jiff::Timestamp::from_millisecond(at).unwrap_or_default();
             let at = crate::i18n::date(&z.to_zoned(chart.date_zone()), "%b %Y");
@@ -387,7 +460,13 @@ pub fn progress(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
     };
     let galley = ui.painter().layout_no_wrap(text, theme::regular(12.5), t.text2);
     let size = vec2(galley.size().x + 12.0 + 32.0 + 12.0, 42.0);
-    let bar = Rect::from_center_size(pos2(pane.center().x, pane.bottom() - size.y / 2.0 - 12.0), size);
+    // (Over the replay's controls.)
+    let above = if chart.replay.is_some() && !chart.replay_ui.hidden {
+        50.0
+    } else {
+        0.0
+    };
+    let bar = Rect::from_center_size(pos2(pane.center().x, pane.bottom() - size.y / 2.0 - 12.0 - above), size);
     let radius = CornerRadius::same(12);
     let p = ui.painter();
     p.add(ui.visuals().popup_shadow.as_shape(bar, radius));
@@ -414,7 +493,10 @@ pub fn progress(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
     // (The chart under it takes no click.)
     ui.interact(bar, Id::new(("going-bar", chart.id)), Sense::click());
     if w::tool_button(&mut inner, t, ph::X, tr("Stop"), false, 32.0).clicked() {
-        chart.going = None;
+        let kept = chart.going.take().is_some_and(|g| g.keep);
+        if kept && chart.bars.is_empty() && chart.replay_ui.sync != Some(true) {
+            chart.exit_replay();
+        }
     }
 }
 

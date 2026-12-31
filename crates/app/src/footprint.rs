@@ -53,7 +53,9 @@ impl App {
         let c = &self.chart;
         let market = Market::of(&c.symbol);
         let bars = c.bars.get(left..to.min(c.bars.len())).unwrap_or(&[]);
+        let half = c.replay_half().map(|b| b.time);
         bars.iter()
+            .filter(|b| Some(b.time) != half)
             .map(|b| (*b, bar_closes(c.tf, b.time, &c.sym_tz, market, c.shows_ext())))
             .collect()
     }

@@ -63,6 +63,10 @@ pub fn draw(p: &Painter, chart: &Chart, i: usize, y: &YMap, x: &XMap, rect: Rect
         return false;
     };
     let b = &chart.bars[i];
+    // (The trades are the whole candle's: not of one a replay is inside.)
+    if chart.replay_half().is_some_and(|h| h.time == b.time) {
+        return false;
+    }
     let Some(f) = shot.bars.get(&b.time).filter(|f| !f.rows.is_empty()) else {
         return false;
     };

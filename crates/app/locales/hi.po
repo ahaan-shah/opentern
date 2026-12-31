@@ -6593,6 +6593,9 @@ msgstr "इससे बदलें"
 msgid "Replay"
 msgstr "रीप्ले"
 
+msgid "Replay all charts together"
+msgstr "सभी चार्ट एक साथ रीप्ले करें"
+
 #, message
 msgid "Replay: {a}"
 msgstr "रीप्ले: {a}"

@@ -321,6 +321,8 @@ pub(crate) struct G {
     pub adjusted: Option<u64>,
     pub extended: bool,
     pub replay: bool,
+    /// A replay's moment (`About::now`).
+    pub now: Option<i64>,
     pub forming: bool,
     pub new_session: bool,
     pub tf: Timeframe,
@@ -431,6 +433,7 @@ impl G {
             adjusted: None,
             extended: false,
             replay: false,
+            now: None,
             day: (i64::MIN, 0),
             wanted: Vec::new(),
             prints: Vec::new(),
@@ -2560,6 +2563,7 @@ impl Study for PineStudy {
         g.visible = c.visible;
         g.kind = c.about.kind;
         (g.adjusted, g.extended, g.replay) = (c.about.adjusted, c.about.extended, c.about.replay);
+        g.now = c.about.now;
         if c.index == 0 {
             g.first_time = c.bar.time;
         }

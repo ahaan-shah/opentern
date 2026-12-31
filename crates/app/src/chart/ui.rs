@@ -555,7 +555,7 @@ fn show_as(
     painted: Option<(&ChartStyle, f32)>,
 ) -> Vec<Action> {
     let mut actions = Vec::new();
-    chart.replay_tick(ui.ctx());
+    chart.replay_drawn(ui.ctx());
     super::agent::Show::tick(chart, ui.ctx(), cui.main_rect.width());
     let now = ui.ctx().input(|i| i.time);
     let full = ui.max_rect();
@@ -589,14 +589,14 @@ fn show_as(
         .compares
         .iter()
         .enumerate()
-        .filter(|(_, c)| c.visible && c.mode == CompareMode::Scale && !c.bars.is_empty())
+        .filter(|(_, c)| c.visible && c.mode == CompareMode::Scale && !c.shown().is_empty())
         .map(|(i, _)| i)
         .collect();
     let own_w: Vec<f32> = own
         .iter()
         .map(|&i| {
             let c = &chart.compares[i];
-            let widest = c.bars.iter().rev().take(500).map(|b| b.high).fold(0.0f64, f64::max);
+            let widest = c.shown().iter().rev().take(500).map(|b| b.high).fold(0.0f64, f64::max);
             let sample = format!("{}0", format::price(widest.max(1.0) * 10.0, c.symbol.precision()));
             let w = painter.layout_no_wrap(sample, scale_font.clone(), pal.text).size().x;
             (w + 18.0).clamp(56.0, 140.0)
@@ -2080,7 +2080,7 @@ fn show_as(
             .iter()
             .filter(|c| c.visible && c.mode == CompareMode::Pane && c.pane == pane_id)
         {
-            if let Some(b) = c.bars.last() {
+            if let Some(b) = c.shown().last() {
                 tags.push((
                     g.y.y(b.close),
                     format::price(b.close, c.symbol.precision()),
@@ -2130,7 +2130,7 @@ fn show_as(
     if let Some(g) = geos.first() {
         for (ci, col, y) in &owns {
             let c = &chart.compares[*ci];
-            let Some(b) = c.bars.last() else { continue };
+            let Some(b) = c.shown().last() else { continue };
             let yy = y.y(b.close);
             if yy >= g.rect.top() && yy <= g.rect.bottom() {
                 let r = Rect::from_min_size(pos2(col.left() + 1.0, yy - tag_h / 2.0), vec2(col.width() - 2.0, tag_h));
@@ -2608,7 +2608,7 @@ fn compare_points(chart: &Chart, first: usize, last: usize) -> Vec<(usize, Vec<(
         .enumerate()
         .filter(|(_, c)| c.visible && c.mode == CompareMode::Percent)
         .map(|(k, c)| {
-            let cbase = c.close_at(base_t).or_else(|| c.bars.first().map(|b| b.close));
+            let cbase = c.close_at(base_t).or_else(|| c.shown().first().map(|b| b.close));
             let pts = (first..=last.min(n - 1))
                 .filter_map(|j| {
                     let v = c.close_at(chart.bars[j].time)?;
@@ -5265,7 +5265,7 @@ fn legend(
                 let value = idx
                     .and_then(|i| chart.bars.get(i))
                     .and_then(|b| c.close_at(b.time))
-                    .or_else(|| c.bars.last().map(|b| b.close));
+                    .or_else(|| c.shown().last().map(|b| b.close));
                 let text = match (value, &c.status) {
                     (Some(v), _) => format::price(v, c.symbol.precision()),
                     (None, Status::Error(e)) | (None, Status::Offline(e)) => trm(e).into_owned(),

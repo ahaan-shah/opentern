@@ -6593,6 +6593,9 @@ msgstr "替换为"
 msgid "Replay"
 msgstr "回放"
 
+msgid "Replay all charts together"
+msgstr "所有图表一起回放"
+
 #, message
 msgid "Replay: {a}"
 msgstr "回放：{a}"
