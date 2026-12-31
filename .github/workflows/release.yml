@@ -41,7 +41,7 @@ jobs:
           key: release-${{ matrix.target }}
       - run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libdbus-1-dev libxkbcommon-dev \
+          sudo apt-get install -y pkg-config libxkbcommon-dev \
             libwayland-dev libgl1-mesa-dev libgtk-3-dev
       - run: ./scripts/package-linux.sh ${{ matrix.target }}
       - name: The tarball runs

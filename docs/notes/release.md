@@ -16,7 +16,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
    Windows x64 + ARM64 zips and an Inno Setup installer
    (`scripts/package-windows.ps1`, `packaging/windows/opentern.iss`; never
    change its AppId), plus `SHA256SUMS`, `install.sh` (Linux) and `install.ps1`
-   (Windows). Asset names are a contract with the updater.
+   (Windows). Asset names are a contract with the updater. Building on Linux doesn't need
+   `libdbus-1-dev` since 0.4.2: D-Bus is zbus, in Rust. The file dialogs (`rfd`) open
+   `libdbus-1.so.3` while running, with zenity when it isn't there, so the binary doesn't
+   link to it either.
    `THIRD-PARTY-LICENSES.txt` (`scripts/third-party-licenses.py`; re-run after
    dependency or asset changes) ships in every package and in the binary
    (`opentern --licenses`).
