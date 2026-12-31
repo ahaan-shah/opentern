@@ -1217,9 +1217,16 @@ impl Doc {
     /// Looks for cells again when what's looked for or the table changed;
     /// whether it did.
     pub(super) fn find_cells(&mut self, ctx: &egui::Context, query: &super::find::Query) -> bool {
+        // (It may have changed while another file was in front.)
+        self.read_table(ctx);
+        let rev = self.text.rev();
+        if self.table.hits_of.as_ref().is_some_and(|(r, ..)| *r != rev) {
+            (self.table.hits, self.table.hits_of) = Default::default();
+        }
         let came = self.table.hits.poll();
-        let key = (self.text.rev(), self.table.turn);
+        let key = (rev, self.table.turn);
         if self.table.part
+            || self.table.rev != rev
             || self
                 .table
                 .hits_of
@@ -1550,7 +1557,9 @@ impl App {
             self.filter_here(&ctx);
         }
         if what == "table:find" || what == "table:replace" {
-            self.editor.find.query.text = "Technology".into();
+            if let Some(d) = self.table_doc_mut() {
+                d.find.query.text = "Technology".into();
+            }
             self.open_find(&ctx, id, what == "table:replace");
         }
         false

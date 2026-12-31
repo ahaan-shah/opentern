@@ -1491,7 +1491,7 @@ fn tiles_fit(lang: &str, csv: bool) {
                 d.app.editor.docs[0].preview = false;
                 settle(&mut d, 10);
                 d.app.editor.docs[0].preview = true;
-                d.app.editor.find.bar = None;
+                d.app.editor.docs[0].find.bar = None;
                 settle(&mut d, 40);
             }
         }

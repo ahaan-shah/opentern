@@ -2,7 +2,7 @@
 //! that slides open and shut as they do. Replacing goes on in the same row,
 //! or in a second one where there's no room for it.
 
-use super::{Bar, Did, Field, parse_line, selection};
+use super::{Bar, Did, Field, parse_line};
 use crate::app::App;
 use crate::editor::{Doc, code_colors, grid};
 use crate::i18n::{tr, trf};
@@ -63,18 +63,14 @@ impl App {
     pub(in crate::editor) fn find_row_room(&mut self, ui: &Ui, area: Rect) -> f32 {
         let ctx = ui.ctx();
         let readonly = self.find_readonly();
-        let f = &self.editor.find;
-        // (The same motion as the bar over code: one Find for every file.)
-        let open = motion::glide(ctx, Id::new("editor-find-shown"), f.bar.is_some());
-        let replacing = f.bar == Some(Bar::Find) && f.replacing && !readonly;
-        let unfold = motion::glide(ctx, Id::new("editor-find-unfold"), replacing);
+        let (open, unfold) = self.find_motion(ctx);
         let line = if area.height() < 2.0 * ROW + 50.0 { LOW } else { ROW };
         let s = sizes(ui, area.width(), readonly);
         let one = 2.0 * PAD + 200.0 + s.beside + RULE + 160.0 + 4.0 + s.words[0] + s.words[1] + 10.0 + s.btn;
         let two = area.width() < one;
         let lines = if two { 1.0 + unfold } else { 1.0 };
         let h = line * lines * open;
-        self.editor.find.row = Some(Row {
+        self.editor.find_shown.row = Some(Row {
             rect: Rect::from_min_size(area.min, vec2(area.width(), h)),
             line,
             open,
@@ -86,15 +82,12 @@ impl App {
 
     pub(super) fn find_row(&mut self, ui: &mut Ui, t: &Theme, row: Row, id: Id) {
         let ctx = ui.ctx().clone();
-        if ctx.memory(|m| m.has_focus(id)) {
-            self.editor.find.selected = Some((id, selection(&ctx, id)));
-        }
-        if let Some(bar) = self.editor.find.bar {
-            self.editor.find.last = Some(bar);
-        }
-        let shut = self.editor.find.bar.is_none();
-        let Some(bar) = self.editor.find.last.filter(|_| row.open > 0.0) else {
-            self.editor.find.near = ctx.memory(|m| m.has_focus(id));
+        self.keep_selection(&ctx, id);
+        let Some(f) = self.editor.find_mut() else { return };
+        f.last = f.bar.or(f.last);
+        let (of, shut) = (f.of, f.bar.is_none());
+        let Some(bar) = f.last.filter(|_| row.open > 0.0) else {
+            self.editor.find_shown.near = ctx.memory(|m| m.has_focus(id));
             return;
         };
         let readonly = self.find_readonly();
@@ -102,7 +95,7 @@ impl App {
         let r = row.rect;
         // It comes from under the tools, as they do from under the tabs.
         let top = r.bottom() - row.line * if row.two { 1.0 + row.unfold } else { 1.0 };
-        let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt("find-row"));
+        let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("find-row", of)));
         ui.set_clip_rect(r.intersect(ui.clip_rect()));
         ui.painter().rect_filled(r, CornerRadius::ZERO, c.bg);
         ui.painter()
@@ -124,7 +117,7 @@ impl App {
         if bar == Bar::Line {
             let table = self.table_doc().map(Doc::table_rows);
             let lines = table.unwrap_or_else(|| self.editor.doc().map_or(1, |d| d.text.split('\n').count()));
-            let f = &mut self.editor.find;
+            let Some(f) = self.editor.find_mut() else { return };
             let (reads, hint) = match table {
                 Some(_) => (grid::place(&f.line).is_some(), tr("Go to cell")),
                 None => (parse_line(&f.line).is_some(), tr("Go to line")),
@@ -138,7 +131,7 @@ impl App {
                 t,
                 at,
                 &mut f.line,
-                Field::Line,
+                of.field(Field::Line),
                 (ph::HASH, hint),
                 (&range, bad),
                 false,
@@ -160,14 +153,12 @@ impl App {
             (motion::lerp(alone, half, row.unfold), (spare - half).min(FIELD))
         };
         let current = self.find_current(&ctx, id);
-        let total = self
-            .table_doc()
-            .map_or(self.editor.find.hits.len(), |d| d.cell_hits().len());
-        let on = self.editor.find.replacing && !readonly;
+        let total = self.find_total();
+        let on = self.editor.find().is_some_and(|f| f.replacing) && !readonly;
         // (From its first frame: its field may have been given the keyboard.)
         let replacing = row.unfold > 0.0 || on;
         let tip = self.keys.tip(tr("Replace"), Action::Editor(Ed::Replace));
-        let f = &mut self.editor.find;
+        let Some(f) = self.editor.find_mut() else { return };
 
         // The count in full, or "3/12" where the text needs the room.
         let mut count = f.count(current, total);
@@ -182,13 +173,14 @@ impl App {
         let at = Rect::from_min_size(pos2(left, top), vec2(wide, row.line));
         let bad = f.bad;
         let what = (ph::MAGNIFYING_GLASS, tr("Find"));
-        did.changed |= input(&mut ui, t, at, &mut f.query.text, Field::Find, what, (&count, bad), on);
+        let field = of.field(Field::Find);
+        did.changed |= input(&mut ui, t, at, &mut f.query.text, field, what, (&count, bad), on);
 
         let mut x = at.right() + 4.0;
         let lit = f.query.case || f.query.word || f.query.regex;
         let mut b = place(&mut ui, square(x, top), "options");
         let more = w::tool_button(&mut b, t, ph::SLIDERS_HORIZONTAL, tr("Search options"), lit, s.btn);
-        did.changed |= f.options_menu(t, &more);
+        did.changed |= self.editor.find_options(t, &more);
         x += s.btn + s.gap;
         for (glyph, tip, back) in [
             (ph::CARET_UP, trf!("Previous match ({})", "Shift Enter"), true),
@@ -206,8 +198,11 @@ impl App {
         if !readonly {
             let mut b = place(&mut ui, square(x, top), "replace");
             if w::tool_button(&mut b, t, ph::REPEAT, &tip, on, s.btn).clicked() {
-                f.replacing = !on;
-                f.focus = Some((if on { Field::Find } else { Field::Replace }, true));
+                if let Some(f) = self.editor.find_mut() {
+                    f.replacing = !on;
+                }
+                let to = if on { Field::Find } else { Field::Replace };
+                self.editor.focus_find(to, true);
             }
             x += s.btn + s.gap;
         }
@@ -235,7 +230,10 @@ impl App {
             };
             let at = Rect::from_min_size(pos2(x, y), vec2(with, row.line));
             let what = (ph::REPEAT, tr("Replace with"));
-            input(&mut ui, t, at, &mut f.with, Field::Replace, what, ("", false), on);
+            if let Some(f) = self.editor.find_mut() {
+                let field = of.field(Field::Replace);
+                input(&mut ui, t, at, &mut f.with, field, what, ("", false), on);
+            }
             x = at.right() + 4.0;
             for (k, (glyph, label, key, hit)) in [
                 (ph::REPEAT_ONCE, tr("Replace"), "Enter", &mut did.one),
@@ -288,7 +286,7 @@ fn input(
     t: &Theme,
     r: Rect,
     text: &mut String,
-    field: Field,
+    id: Id,
     (glyph, hint): (&str, &str),
     (note, bad): (&str, bool),
     tabs: bool,
@@ -310,7 +308,7 @@ fn input(
     let mut child = place(ui, r, "field");
     let resp = child.add(
         w::field(text)
-            .id(field.id())
+            .id(id)
             .margin(egui::Margin {
                 left: start as i8,
                 right: end.min(120.0) as i8,

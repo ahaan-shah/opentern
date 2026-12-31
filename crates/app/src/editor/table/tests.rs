@@ -4,7 +4,7 @@ use super::*;
 use crate::drive::Driver;
 use crate::editor::find::Field;
 use crate::editor::grid::{HEAD_H, ROW_H};
-use crate::editor::tests::{editor_with, frames, typed};
+use crate::editor::tests::{editor_with, field, frames, typed};
 use crate::icons::ph;
 use egui::{Event, ImeEvent, Key as K, Pos2};
 
@@ -727,7 +727,7 @@ fn find_slides_open_in_a_row_of_its_own() {
     frames(&mut d, 40);
     assert!((top(&d) - shut - 2.0 * BAR_H).abs() < 1.0);
     // Esc shuts it, and the cells have the keys.
-    let p = Field::Find.id();
+    let p = field(&d, Field::Find);
     d.ctx.clone().memory_mut(|m| m.request_focus(p));
     frames(&mut d, 2);
     d.frame(vec![event(K::Escape, Modifiers::NONE)]);
@@ -905,7 +905,7 @@ fn the_stills_open() {
         assert_eq!(t.card.is_some(), what == "table:filter", "{what}");
         assert_eq!(t.grid.sel.single(), what != "table:select", "{what}");
         assert_eq!(d.app.table_bar_open(), what != "table:folded", "{what}");
-        let find = &d.app.editor.find;
+        let find = d.app.editor.find().unwrap();
         assert_eq!(find.bar.is_some(), what == "table:find" || what == "table:replace");
         assert_eq!(find.replacing, what == "table:replace");
     }
@@ -1150,7 +1150,7 @@ fn table_pictures() {
         press(&mut d, "Text");
         shot(&mut d, "13-text-find");
         press(&mut d, "Table");
-        let field = Field::Find.id();
+        let field = field(&d, Field::Find);
         ctx.memory_mut(|m| m.request_focus(field));
         frames(&mut d, 2);
         key(&mut d, K::Escape);

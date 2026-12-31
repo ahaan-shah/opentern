@@ -580,9 +580,20 @@ order and applies them together at the end. Esc discards a reset, and closing
 its prompt suspends it until Reset points is picked again.
 
 ## Find, Replace and Go to line (Dec 2026, issue #134)
-`editor/find.rs`. The match Find is on is the code's selection. egui drops a
-field's selection when it loses the keyboard, so `Find::selected` keeps it while
-the bar has the focus. Keys go through `find_keys` before the code sees them:
+`editor/find.rs`. **Every open file has its own** (`Doc::find`, the maintainer, 31 Dec 2026:
+one for all of them opened everywhere at once): the bar, what's typed, the options,
+the matches and the selection. It goes with the tab; a file put aside with its workspace
+keeps it (`Find::in_use` keeps such a file from being read again), and nothing is saved.
+Reach it with `Editor::find`, always the file in front's. What's about the frame (whose bar
+is up, the field to focus, a table's row) is `Editor::find_shown`; `find_in_front` starts
+that afresh when another file comes to the front and snaps the slide, so only opening and
+closing move. The fields' ids carry the Find's own number (`Of`): egui keeps the keyboard
+and a field's undo by id. Where the cursor is (`Doc::caret`) is the file's too.
+A link followed from a note opens its file after the bar is drawn, never before.
+
+The match Find is on is the code's selection. egui drops a
+field's selection when it loses the keyboard, so `Find::selected` keeps it until
+the code has it again. Keys go through `find_keys` before the code sees them:
 egui's text field has its own Ctrl+H (backspace), Ctrl+K and Ctrl+U (delete to the
 line's end or start). **Ctrl+K is a chord prefix**, as in VS Code and Pine Editor
 (issue #134, the maintainer, 18 Dec 2026; a one-key toggle in 0.3.27 fought

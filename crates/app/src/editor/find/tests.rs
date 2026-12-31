@@ -1,5 +1,6 @@
 use super::*;
 use crate::drive::Driver;
+use crate::editor::tests::{editor_with, field, frames};
 use egui::Event;
 
 fn q(text: &str) -> Query {
@@ -113,7 +114,7 @@ fn find_and_replace_from_the_keyboard() {
     d.key(Key::F, Modifiers::COMMAND);
     d.frame(vec![]);
     assert!(
-        d.ctx.memory(|m| m.has_focus(Field::Find.id())),
+        d.ctx.memory(|m| m.has_focus(field(&d, Field::Find))),
         "the field has the keyboard"
     );
     typed(&mut d, "fast");
@@ -124,12 +125,15 @@ fn find_and_replace_from_the_keyboard() {
     d.key(Key::Enter, Modifiers::SHIFT);
     d.key(Key::Enter, Modifiers::SHIFT);
     assert_eq!(d.app.code_selection(&d.ctx, id), (34, 38), "round the top to the last");
-    assert!(d.ctx.memory(|m| m.has_focus(Field::Find.id())), "still in the field");
+    assert!(
+        d.ctx.memory(|m| m.has_focus(field(&d, Field::Find))),
+        "still in the field"
+    );
     assert_eq!(text(&d), code, "nothing typed into the code");
 
     // Esc closes it, the cursor back in the code, on the match.
     d.key(Key::Escape, Modifiers::NONE);
-    assert_eq!(d.app.editor.find.bar, None);
+    assert_eq!(d.app.editor.find().unwrap().bar, None);
     assert!(d.ctx.memory(|m| m.has_focus(id)));
     assert_eq!(d.app.code_selection(&d.ctx, id), (34, 38));
 
@@ -137,7 +141,7 @@ fn find_and_replace_from_the_keyboard() {
     ctrl_h(&mut d);
     d.key(Key::Tab, Modifiers::NONE);
     d.frame(vec![]);
-    assert!(d.ctx.memory(|m| m.has_focus(Field::Replace.id())));
+    assert!(d.ctx.memory(|m| m.has_focus(field(&d, Field::Replace))));
     typed(&mut d, "quick");
     d.key(Key::Enter, Modifiers::NONE);
     assert_eq!(text(&d), "fast = 1\nslow = 2\nplot(fast)\nplot(quick + slow)\n");
@@ -172,18 +176,18 @@ fn going_to_a_line() {
     for _ in 0..60 {
         d.frame(vec![]);
     }
-    assert_eq!(d.app.editor.caret, (150, 3));
+    assert_eq!(d.app.editor.doc().unwrap().caret, (150, 3));
     assert!(!d.text_rects("150").is_empty(), "it scrolled there");
     // It stays for the next line, what's typed taking the last one's place.
     typed(&mut d, "7");
     d.key(Key::Enter, Modifiers::NONE);
-    assert_eq!(d.app.editor.caret, (7, 1));
-    assert_eq!(d.app.editor.find.bar, Some(Bar::Line));
+    assert_eq!(d.app.editor.doc().unwrap().caret, (7, 1));
+    assert_eq!(d.app.editor.find().unwrap().bar, Some(Bar::Line));
     // Esc closes it, the cursor where it went.
     d.key(Key::Escape, Modifiers::NONE);
-    assert_eq!(d.app.editor.find.bar, None);
+    assert_eq!(d.app.editor.find().unwrap().bar, None);
     assert!(d.ctx.memory(|m| m.has_focus(id)));
-    assert_eq!(d.app.editor.caret, (7, 1));
+    assert_eq!(d.app.editor.doc().unwrap().caret, (7, 1));
 }
 
 /// Ctrl+K starts a chord, as in VS Code and Pine Editor: Ctrl+C then
@@ -308,22 +312,26 @@ fn search_options_in_words() {
     d.key(Key::F, Modifiers::COMMAND);
     d.frame(vec![]);
     typed(&mut d, "len");
-    assert_eq!(d.app.editor.find.hits.len(), 3);
+    assert_eq!(d.app.editor.find().unwrap().hits.len(), 3);
     let options = d.text_rects(ph::SLIDERS_HORIZONTAL);
     let options = options.iter().max_by(|a, b| a.right().total_cmp(&b.right())).unwrap();
     d.click(options.center());
     let word = d.text_rects("Whole word")[0].center();
     d.click(word);
-    assert_eq!(d.app.editor.find.hits.len(), 2);
+    assert_eq!(d.app.editor.find().unwrap().hits.len(), 2);
     let case = d.text_rects("Match case")[0].center();
     d.click(case);
-    assert_eq!(d.app.editor.find.hits.len(), 1, "the menu stays open for a second");
+    assert_eq!(
+        d.app.editor.find().unwrap().hits.len(),
+        1,
+        "the menu stays open for a second"
+    );
     d.key(Key::Escape, Modifiers::NONE);
     d.frame(vec![]);
     assert!(d.text_rects("Whole word").is_empty(), "the menu closed");
-    assert_eq!(d.app.editor.find.bar, Some(Bar::Find), "the bar didn't");
+    assert_eq!(d.app.editor.find().unwrap().bar, Some(Bar::Find), "the bar didn't");
     d.key(Key::Escape, Modifiers::NONE);
-    assert_eq!(d.app.editor.find.bar, None);
+    assert_eq!(d.app.editor.find().unwrap().bar, None);
 }
 
 /// Page Down and Page Up move the cursor and the view, Shift selects, and
@@ -343,16 +351,20 @@ fn paging_through_the_code() {
     cursor(&mut d, id, 5, 5);
     d.key(Key::PageDown, Modifiers::NONE);
     d.frame(vec![]);
-    let (line, col) = d.app.editor.caret;
+    let (line, col) = d.app.editor.doc().unwrap().caret;
     assert!(line > 5 && col == 6, "{line}:{col}");
     assert!(d.app.editor.scrolled.0 > 0.0, "the view moved");
     for _ in 0..60 {
         d.key(Key::PageDown, Modifiers::NONE);
     }
-    assert_eq!(d.app.editor.caret, (200, 4), "the last line, at its end");
+    assert_eq!(d.app.editor.doc().unwrap().caret, (200, 4), "the last line, at its end");
     d.key(Key::PageUp, Modifiers::NONE);
     d.frame(vec![]);
-    assert_eq!(d.app.editor.caret, (200 - (line - 1), 6), "back a page, in its column");
+    assert_eq!(
+        d.app.editor.doc().unwrap().caret,
+        (200 - (line - 1), 6),
+        "back a page, in its column"
+    );
     d.key(Key::PageUp, Modifiers::SHIFT);
     let (a, b) = d.app.code_selection(&d.ctx, id);
     assert!(b > a, "Shift selects");
@@ -367,16 +379,16 @@ fn find_takes_the_word_at_the_cursor() {
     cursor(&mut d, id, 20, 20);
     d.key(Key::F, Modifiers::COMMAND);
     d.frame(vec![]);
-    assert_eq!(d.app.editor.find.query.text, "fast_len");
+    assert_eq!(d.app.editor.find().unwrap().query.text, "fast_len");
     assert_eq!(d.app.code_selection(&d.ctx, id), (18, 26));
     assert!(d.all_texts().iter().any(|(t, _)| t == "2 of 2"));
     // Away from any word, it keeps what was looked for.
     d.key(Key::Escape, Modifiers::NONE);
     cursor(&mut d, id, 10, 10);
-    d.app.editor.find.query.regex = true;
+    d.app.editor.docs[0].find.query.regex = true;
     d.key(Key::F, Modifiers::COMMAND);
     d.frame(vec![]);
-    assert_eq!(d.app.editor.find.query.text, "fast_len");
+    assert_eq!(d.app.editor.find().unwrap().query.text, "fast_len");
     typed(&mut d, "(fast");
     assert!(d.all_texts().iter().any(|(t, _)| t == "Invalid pattern"));
     assert_eq!(word_at("a  b", 2), None);
@@ -400,4 +412,407 @@ fn tab_and_back() {
         );
         assert_eq!(text(&d), code, "{a}-{b}");
     }
+}
+
+const ONE: &str = "fast = 1\nslow = 2\nplot(fast)\nplot(fast + slow)\n";
+const TWO: &str = "slow = 1\nplot(slow)\nfast = slow\n";
+const CELLS: &str = "k,v\nab,1\nb,ab\nc,ab\n";
+
+/// Files open side by side, with no explorer, so a name is its tab's.
+fn several(name: &str, files: &[(&str, &str)]) -> Driver {
+    let mut d = editor_with(name, files);
+    d.app.editor.show_files(false);
+    frames(&mut d, 40);
+    d
+}
+
+/// A click on a file's tab.
+fn tab(d: &mut Driver, name: &str) {
+    let at = d.text_rects(name);
+    let at = at.iter().min_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
+    d.click(at.center());
+    assert_eq!(d.app.editor.doc().unwrap().key, name);
+}
+
+fn code(d: &Driver) -> Id {
+    Id::new(("code", &d.app.editor.doc().unwrap().key))
+}
+
+/// The keyboard goes to the text in front, the cursor at its start.
+fn write(d: &mut Driver) {
+    let id = code(d);
+    cursor(d, id, 0, 0);
+}
+
+fn focus(d: &Driver) -> Option<Id> {
+    d.ctx.memory(|m| m.focused())
+}
+
+/// The bar in front, what's typed in it and whether Replace is open.
+fn bar(d: &Driver) -> (Option<Bar>, &str, &str, bool) {
+    let f = d.app.editor.find().unwrap();
+    (f.bar, &f.query.text, &f.with, f.replacing)
+}
+
+fn says(d: &mut Driver, what: &str) -> bool {
+    d.texts().iter().any(|s| s == what)
+}
+
+#[test]
+fn every_file_has_its_own_find() {
+    let mut d = several("find-own", &[("one.pine", ONE), ("two.pine", TWO)]);
+    write(&mut d);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "slow");
+    d.key(Key::Enter, Modifiers::NONE);
+    assert!(says(&mut d, "2 of 3"));
+
+    // The other one's was never opened, and nothing is typed anywhere.
+    tab(&mut d, "one.pine");
+    assert_eq!(bar(&d), (None, "", "", false));
+    assert_eq!(focus(&d), None);
+    assert_eq!(d.app.editor.docs[0].text, ONE);
+    assert_eq!(d.app.editor.docs[1].find.query.text, "slow");
+    write(&mut d);
+    ctrl_h(&mut d);
+    typed(&mut d, "fast");
+    d.key(Key::Tab, Modifiers::NONE);
+    d.frame(vec![]);
+    typed(&mut d, "quick");
+    d.app.editor.docs[0].find.query.case = true;
+    assert_eq!(bar(&d), (Some(Bar::Find), "fast", "quick", true));
+
+    // Back and forth, each as it was left, its match still selected.
+    for _ in 0..2 {
+        tab(&mut d, "two.pine");
+        assert_eq!(bar(&d), (Some(Bar::Find), "slow", "", false));
+        assert!(!d.app.editor.find().unwrap().query.case);
+        assert!(says(&mut d, "2 of 3") && !says(&mut d, "Replace all"));
+        assert_eq!(focus(&d), None, "as after any click on a tab");
+        tab(&mut d, "one.pine");
+        assert_eq!(bar(&d), (Some(Bar::Find), "fast", "quick", true));
+        assert!(says(&mut d, "1 of 3") && says(&mut d, "Replace all"));
+        assert_eq!(focus(&d), None);
+    }
+
+    // Closing one leaves the other open; so does going to a line.
+    write(&mut d);
+    d.key(Key::Escape, Modifiers::NONE);
+    assert_eq!(bar(&d).0, None);
+    d.app.open_go_to_line();
+    frames(&mut d, 2);
+    typed(&mut d, "3");
+    d.key(Key::Enter, Modifiers::NONE);
+    assert_eq!(d.app.line_gone_to(), Some(2));
+    tab(&mut d, "two.pine");
+    assert_eq!(bar(&d), (Some(Bar::Find), "slow", "", false));
+    assert_eq!(d.app.line_gone_to(), None);
+    tab(&mut d, "one.pine");
+    assert_eq!(bar(&d).0, Some(Bar::Line));
+    assert_eq!(d.app.editor.find().unwrap().line, "3");
+    assert_eq!(d.app.line_gone_to(), Some(2), "its own line, not the other's");
+    assert_eq!(d.app.panics, 0);
+}
+
+/// F3 and Replace all look for what the file in front does, with its bar
+/// closed too.
+#[test]
+fn stepping_and_replacing_stay_in_the_file() {
+    let mut d = several("find-in-front", &[("one.pine", ONE), ("two.pine", TWO)]);
+    write(&mut d);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "slow");
+    d.key(Key::Escape, Modifiers::NONE);
+    tab(&mut d, "one.pine");
+    // Nothing was looked for here.
+    write(&mut d);
+    d.key(Key::F3, Modifiers::NONE);
+    assert_eq!(bar(&d).0, None);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "fast");
+    d.key(Key::Escape, Modifiers::NONE);
+
+    tab(&mut d, "two.pine");
+    write(&mut d);
+    d.key(Key::F3, Modifiers::NONE);
+    let id = code(&d);
+    assert_eq!(bar(&d).1, "slow");
+    assert_eq!(d.app.code_selection(&d.ctx, id), (0, 4));
+    d.key(Key::F3, Modifiers::SHIFT);
+    assert_eq!(d.app.code_selection(&d.ctx, id), (27, 31));
+
+    // (Open already, it goes on to Replace with.)
+    ctrl_h(&mut d);
+    typed(&mut d, "s");
+    assert_eq!(bar(&d), (Some(Bar::Find), "slow", "s", true));
+    frames(&mut d, 30);
+    let all = d.text_rects("Replace all")[0].center();
+    d.click(all);
+    assert_eq!(d.app.editor.docs[1].text, TWO.replace("slow", "s"));
+    assert_eq!(d.app.editor.docs[0].text, ONE);
+    tab(&mut d, "one.pine");
+    assert_eq!(bar(&d), (None, "fast", "", false));
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Undo in the field takes back what was typed in it, never brings what was
+/// looked for in another file.
+#[test]
+fn undo_in_the_field_is_the_files_own() {
+    let mut d = several("find-undo", &[("one.pine", ONE), ("two.pine", TWO)]);
+    write(&mut d);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "slow");
+    frames(&mut d, 90);
+    tab(&mut d, "one.pine");
+    write(&mut d);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "plot");
+    frames(&mut d, 90);
+    typed(&mut d, "ting");
+    frames(&mut d, 90);
+    assert_eq!(bar(&d).1, "plotting");
+    assert_eq!(focus(&d), Some(field(&d, Field::Find)));
+    d.key(Key::Z, Modifiers::COMMAND);
+    assert_eq!(bar(&d).1, "plot");
+    for _ in 0..5 {
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert!(!bar(&d).1.contains("slow"), "{}", bar(&d).1);
+    }
+    assert_eq!(d.app.editor.docs[1].find.query.text, "slow");
+    assert_eq!(
+        (&d.app.editor.docs[0].text, &d.app.editor.docs[1].text),
+        (&ONE.into(), &TWO.into())
+    );
+}
+
+/// The first frame after a switch is the last one: nothing slides, jumps or
+/// is the other file's. Only opening and closing it move.
+#[test]
+fn a_switch_shows_the_files_find_at_once() {
+    let note = "# Notes\n\nfast and slow\n";
+    let files = [
+        ("one.pine", ONE),
+        ("two.pine", TWO),
+        ("n.md", note),
+        ("t.csv", CELLS),
+        ("u.csv", CELLS),
+    ];
+    let mut d = several("find-still", &files);
+    let show = |d: &mut Driver, f: &str| {
+        d.app.open_in_editor(f);
+        frames(d, 40);
+    };
+    for (f, what) in [("t.csv", "ab"), ("n.md", "slow"), ("one.pine", "fast")] {
+        show(&mut d, f);
+        write(&mut d);
+        d.key(Key::F, Modifiers::COMMAND);
+        frames(&mut d, 2);
+        typed(&mut d, what);
+        if f != "n.md" {
+            ctrl_h(&mut d);
+        }
+        frames(&mut d, 40);
+    }
+    let seen = |d: &mut Driver| {
+        let all = d.all_texts();
+        let r = d.app.panel_rect.unwrap();
+        let round = |r: Rect| [r.left(), r.top(), r.right(), r.bottom()].map(|x| x.round() as i32);
+        let here = all.into_iter().filter(|(_, at)| r.contains(at.center()));
+        here.map(|(s, at)| (s, round(at))).collect::<Vec<_>>()
+    };
+    let order = [
+        "two.pine", "one.pine", "u.csv", "t.csv", "one.pine", "t.csv", "two.pine", "n.md", "u.csv", "n.md", "one.pine",
+    ];
+    for f in order {
+        d.app.open_in_editor(f);
+        let first = seen(&mut d);
+        let f_ = d.app.editor.find().unwrap();
+        let at = (f32::from(u8::from(f_.bar.is_some())), f32::from(u8::from(f_.replacing)));
+        assert_eq!(d.app.find_motion(&d.ctx), at, "{f}");
+        frames(&mut d, 40);
+        assert_eq!(first, seen(&mut d), "{f}");
+    }
+
+    // Left in the middle of its slide, it's there on the way back.
+    show(&mut d, "u.csv");
+    write(&mut d);
+    d.app.open_go_to_line();
+    frames(&mut d, 3);
+    let k = d.app.find_motion(&d.ctx).0;
+    assert!(k > 0.0 && k < 1.0, "it slides when it's opened: {k}");
+    d.app.open_in_editor("two.pine");
+    d.frame(vec![]);
+    assert_eq!(d.app.find_motion(&d.ctx).0, 0.0);
+    d.app.open_in_editor("u.csv");
+    d.frame(vec![]);
+    assert_eq!(d.app.find_motion(&d.ctx).0, 1.0);
+    assert_eq!(d.app.panics, 0);
+}
+
+/// A switch that's not a click (the agent's) takes the keyboard from the
+/// other file's field, and what's typed then goes nowhere.
+#[test]
+fn a_switch_takes_the_keys_from_the_other_files_field() {
+    let mut d = several("find-keys", &[("t.csv", CELLS), ("two.pine", TWO)]);
+    d.app.open_in_editor("t.csv");
+    frames(&mut d, 5);
+    write(&mut d);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "ab");
+    assert!(says(&mut d, "1 of 3"));
+    d.app.open_in_editor("two.pine");
+    d.frame(vec![Event::Text("z".into())]);
+    frames(&mut d, 2);
+    assert_eq!(focus(&d), None);
+    assert_eq!(bar(&d), (None, "", "", false));
+    write(&mut d);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "plot");
+    d.app.open_in_editor("t.csv");
+    d.frame(vec![Event::Text("z".into())]);
+    frames(&mut d, 2);
+    assert_eq!(bar(&d), (Some(Bar::Find), "ab", "", false));
+    assert_eq!(focus(&d), None);
+    assert_eq!(
+        (&d.app.editor.docs[0].text, &d.app.editor.docs[1].text),
+        (&CELLS.into(), &TWO.into())
+    );
+    // A field that was to have the keyboard doesn't take it later.
+    d.app.open_go_to_line();
+    d.app.open_in_editor("two.pine");
+    frames(&mut d, 2);
+    d.app.open_in_editor("t.csv");
+    frames(&mut d, 2);
+    assert_eq!(focus(&d), None);
+    assert_eq!(d.app.panics, 0);
+}
+
+#[test]
+fn closing_a_tab_forgets_its_find() {
+    let files = [("one.pine", ONE), ("two.pine", TWO), ("three.pine", ONE)];
+    let mut d = several("find-closed", &files);
+    for (f, what) in [("three.pine", "plot"), ("two.pine", "slow")] {
+        d.app.open_in_editor(f);
+        frames(&mut d, 3);
+        write(&mut d);
+        d.key(Key::F, Modifiers::COMMAND);
+        frames(&mut d, 2);
+        typed(&mut d, what);
+    }
+    // A neighbour's tab goes: this one's stays, the keys in it.
+    d.app.close_or_ask(0);
+    frames(&mut d, 3);
+    assert_eq!(bar(&d), (Some(Bar::Find), "slow", "", false));
+    assert_eq!(focus(&d), Some(field(&d, Field::Find)));
+    // Its own goes, from the field: the next file is ready to type in.
+    d.app.editor.home = true;
+    d.key(Key::W, Modifiers::COMMAND);
+    frames(&mut d, 3);
+    assert_eq!(d.app.editor.doc().unwrap().key, "three.pine");
+    assert_eq!(bar(&d), (Some(Bar::Find), "plot", "", false));
+    assert_eq!(focus(&d), Some(code(&d)));
+    d.app.reopen_doc();
+    frames(&mut d, 3);
+    assert_eq!(d.app.editor.doc().unwrap().key, "two.pine");
+    assert_eq!(bar(&d), (None, "", "", false));
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Another workspace's files are put aside and come back with their Find.
+#[test]
+fn a_file_put_aside_keeps_its_find() {
+    let mut d = Driver::new("find-aside");
+    let root = d.app.scripts_dir();
+    std::fs::create_dir_all(&root).unwrap();
+    for f in ["one.pine", "two.pine"] {
+        std::fs::write(root.join(f), ONE).unwrap();
+    }
+    d.app.new_workspace();
+    d.app.open_in_editor("two.pine");
+    d.app.open_in_editor("one.pine");
+    let f = &mut d.app.editor.docs[1].find;
+    (f.bar, f.query, f.with) = (Some(Bar::Find), q("fast"), "quick".into());
+    d.app.switch_workspace(0);
+    d.frame(vec![]);
+    assert!(d.app.editor.docs.is_empty());
+    d.app.switch_workspace(1);
+    d.frame(vec![]);
+    assert_eq!(d.app.editor.doc().unwrap().key, "one.pine");
+    assert_eq!(bar(&d), (Some(Bar::Find), "fast", "quick", false));
+    assert_eq!(d.app.editor.docs[0].find.bar, None);
+}
+
+/// Renamed, a file keeps its Find; changed on disk while another is in
+/// front, it's looked through again before anything of it shows.
+#[test]
+fn find_follows_the_file() {
+    let long = format!("k,v\n{}", "ab,ab\n".repeat(50));
+    let mut d = several("find-follows", &[("t.csv", &long), ("one.pine", ONE)]);
+    write(&mut d);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "fast");
+    d.key(Key::Enter, Modifiers::NONE);
+    assert!(says(&mut d, "2 of 3"));
+    d.app.rename_path("one.pine", "new.pine");
+    frames(&mut d, 3);
+    assert_eq!(bar(&d), (Some(Bar::Find), "fast", "", false));
+    assert!(says(&mut d, "2 of 3"), "on the same match");
+
+    tab(&mut d, "t.csv");
+    write(&mut d);
+    d.key(Key::F, Modifiers::COMMAND);
+    frames(&mut d, 2);
+    typed(&mut d, "ab");
+    d.key(Key::Enter, Modifiers::SHIFT);
+    assert!(says(&mut d, "100 of 100"));
+    let root = d.app.scripts_dir();
+    std::fs::write(root.join("new.pine"), "fast\n").unwrap();
+    frames(&mut d, 3);
+    tab(&mut d, "new.pine");
+    assert_eq!(d.app.editor.find().unwrap().hits.len(), 1);
+    let (_, end) = d.app.code_selection(&d.ctx, code(&d));
+    assert!(end <= 5, "{end}");
+    std::fs::write(root.join("t.csv"), "k\né\nab\n").unwrap();
+    frames(&mut d, 3);
+    tab(&mut d, "t.csv");
+    assert_eq!(d.app.editor.doc().unwrap().cell_hits(), [(2, 0)]);
+    write(&mut d);
+    d.key(Key::F3, Modifiers::NONE);
+    assert!(says(&mut d, "1 of 1"));
+    assert_eq!(d.app.panics, 0);
+}
+
+/// A built-in has Find without Replace; a picture has none.
+#[test]
+fn read_only_files_and_pictures() {
+    let mut d = several("find-read-only", &[("one.pine", ONE), ("p.png", "")]);
+    d.key(Key::F, Modifiers::COMMAND);
+    d.key(Key::F3, Modifiers::NONE);
+    assert_eq!(bar(&d).0, None);
+    d.app.open_in_editor("one.pine");
+    frames(&mut d, 3);
+    write(&mut d);
+    ctrl_h(&mut d);
+    frames(&mut d, 3);
+    assert!(says(&mut d, "Replace all"));
+    d.app.open_builtin_source("rsi");
+    frames(&mut d, 3);
+    assert_eq!(bar(&d), (None, "", "", false));
+    write(&mut d);
+    ctrl_h(&mut d);
+    typed(&mut d, "rsi");
+    assert_eq!(bar(&d), (Some(Bar::Find), "rsi", "", false));
+    assert!(!says(&mut d, "Replace all"));
+    d.key(Key::Tab, Modifiers::NONE);
+    assert_ne!(focus(&d), Some(field(&d, Field::Replace)));
+    assert_eq!(d.app.panics, 0);
 }

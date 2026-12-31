@@ -62,6 +62,10 @@ pub struct Doc {
     history: history::History,
     changed: f64,
     pub(crate) table: table::Table,
+    /// Its Find, Replace and Go to line.
+    pub(crate) find: find::Find,
+    /// Where the cursor is, for the status bar: (line, column), 1-based.
+    pub(crate) caret: (usize, usize),
     /// Whether `text` was `saved`, for the two as they were then.
     same: std::cell::Cell<(u64, u64, bool)>,
 }
@@ -90,11 +94,13 @@ impl Doc {
         self.text = self.saved.clone();
         self.mtime = mtime;
         self.table.drop_edit();
+        self.find.reread(&self.text);
     }
 
     /// Back to what's on disk.
     pub(crate) fn revert(&mut self) {
         self.text = self.saved.clone();
+        self.find.reread(&self.text);
     }
 }
 
@@ -156,8 +162,6 @@ pub struct Editor {
     /// Several picked rows whose Delete was chosen: the same dialog asks.
     pub(crate) confirm_many: Vec<String>,
     explorer_w: f32,
-    /// Where the cursor is, for the status bar: (line, column), 1-based.
-    caret: (usize, usize),
     /// The explorer is showing (Ctrl+B).
     sidebar: bool,
     /// What's in the scripts folder, as `list_files` read it: the files and
@@ -219,8 +223,8 @@ pub struct Editor {
     pub(crate) complete: Option<(String, crate::complete::Popup)>,
     /// The Pine debugger (the Debug tab).
     pub(crate) debug: crate::debugger::Debugger,
-    /// Find, Replace and Go to line.
-    pub(crate) find: find::Find,
+    /// The Find bar on screen; what's in it is each file's own.
+    find_shown: find::Shown,
     /// Markdown notes' live preview.
     pub(crate) live: live::Live,
     /// The last click was in the Editor: its shortcuts come before the
@@ -274,7 +278,6 @@ impl Default for Editor {
             confirm_delete: None,
             confirm_many: Vec::new(),
             explorer_w: 250.0,
-            caret: (1, 1),
             sidebar: true,
             listed: Default::default(),
             files_moving: false,
@@ -302,7 +305,7 @@ impl Default for Editor {
             seen_active: None,
             complete: None,
             debug: Default::default(),
-            find: Default::default(),
+            find_shown: Default::default(),
             live: Default::default(),
             home: false,
             closing: None,
@@ -1213,9 +1216,10 @@ impl App {
                 self.open_in_editor(f);
             }
         }
-        // What nothing was typed in is read again when it's wanted.
+        // What nothing was typed in, in its Find neither, is read again when
+        // it's wanted.
         let closed = std::mem::take(&mut self.editor.aside);
-        let wanted = |d: &Doc| d.dirty() || !d.history.is_empty();
+        let wanted = |d: &Doc| d.dirty() || !d.history.is_empty() || d.find.in_use();
         self.editor.aside = closed.into_iter().filter(wanted).collect();
         let at = shown.and_then(|k| self.doc_index(k));
         self.editor.active = at.unwrap_or(self.editor.docs.len().saturating_sub(1));
@@ -1277,6 +1281,8 @@ impl App {
                 history: Default::default(),
                 changed: 0.0,
                 table: Default::default(),
+                find: Default::default(),
+                caret: (1, 1),
                 same: Default::default(),
             });
             self.editor.active = self.editor.docs.len() - 1;
@@ -1319,6 +1325,8 @@ impl App {
             history: Default::default(),
             changed: 0.0,
             table: Default::default(),
+            find: Default::default(),
+            caret: (1, 1),
             same: Default::default(),
         });
         self.editor.active = self.editor.docs.len() - 1;
@@ -1350,6 +1358,8 @@ impl App {
             history: Default::default(),
             changed: 0.0,
             table: Default::default(),
+            find: Default::default(),
+            caret: (1, 1),
             same: Default::default(),
         });
         self.editor.active = self.editor.docs.len() - 1;
@@ -1991,7 +2001,8 @@ impl App {
         }
         if close {
             let code = |a: &App| a.editor.doc().map(|d| Id::new(("code", &d.key)));
-            let typing = code(self).is_some_and(|id| ui.memory(|m| m.has_focus(id)));
+            let typing =
+                code(self).is_some_and(|id| ui.memory(|m| m.has_focus(id))) || self.find_field(ui.ctx()).is_some();
             self.close_or_ask(self.editor.active);
             // The next file is ready to type in.
             if typing
@@ -3014,6 +3025,7 @@ impl App {
             return;
         }
 
+        self.find_in_front(ui.ctx());
         // A table's tools; what's under them goes down as they open.
         let csv = self.editor.doc().is_some_and(|d| d.lang == Lang::Csv && !d.readonly);
         let mut top = bar.bottom();
@@ -3029,7 +3041,6 @@ impl App {
 
         // Its Find is a row of its own, under them (as text too: nothing
         // moves with the switch).
-        self.editor.find.row = None;
         if csv {
             let room = Rect::from_min_max(pos2(full.left(), top), full.max);
             top += self.find_row_room(ui, room);
@@ -3119,7 +3130,7 @@ impl App {
         let (icon, col) = file_icon(d.lang);
         put(p, icon, col, &theme::regular(13.0));
         put(p, &d.title, c.text2, &font);
-        let line = self.editor.caret.0.saturating_sub(1);
+        let line = d.caret.0.saturating_sub(1);
         if let Some((_, name, _)) = outline(&d.text, d.lang).into_iter().rev().find(|(l, _, _)| *l <= line) {
             put(p, ph::CARET_RIGHT, c.dim, &theme::regular(10.0));
             put(p, ph::CUBE, c.keyword, &theme::regular(12.0));
@@ -3532,10 +3543,9 @@ impl App {
         }
         self.find_refresh();
         let current_hit = self.find_current(ui.ctx(), id);
-        let reveal = self.editor.find.reveal.take();
+        let reveal = self.editor.docs[a].find.reveal.take();
         let rise = std::mem::take(&mut self.editor.rise);
-        let gone_to = self.line_gone_to(id);
-        let hits = &self.editor.find.hits;
+        let gone_to = self.line_gone_to();
         // What the bar covers.
         let covered = self.find_covers();
         let doc = &mut self.editor.docs[a];
@@ -3547,6 +3557,7 @@ impl App {
             ui.memory_mut(|m| m.request_focus(id));
             ui.data_mut(|d| d.insert_temp(id.with("scroll-to"), line));
         }
+        let hits = &doc.find.hits;
 
         // Drawn under the code, like the empty states elsewhere, but grey.
         if let Some((icon, text)) = &watermark {
@@ -3790,7 +3801,7 @@ impl App {
             });
         });
         if let Some(cr) = caret {
-            self.editor.caret = cr;
+            self.editor.docs[a].caret = cr;
         }
         if !readonly && let Some((ci, changed, typed)) = typed_at {
             let open = self.editor.complete.as_ref().map(|(_, p)| p.at);
@@ -4157,7 +4168,7 @@ impl App {
             let (font, room) = (font.clone(), (x, r.right() - 12.0));
             return self.table_status(ui, t, r, font, room);
         }
-        let (line, col) = self.editor.caret;
+        let (line, col) = d.caret;
         let right = trf!(
             "Ln {line}, Col {col}      Spaces: {}      {encoding}      {}",
             indent_unit(d.lang).len(),
@@ -4491,7 +4502,9 @@ impl App {
         let by = page.min(to.abs_diff(line)) as f32 * row_h;
         self.editor.minimap_to = Some((if up { offset - by } else { offset + by }).max(0.0));
         // In case it was scrolled out of sight.
-        self.editor.find.reveal = Some((ci, ci));
+        if let Some(d) = self.editor.docs.get_mut(self.editor.active) {
+            d.find.reveal = Some((ci, ci));
+        }
     }
 
     /// Comments or uncomments the lines selected. They stay selected; a
@@ -5253,7 +5266,7 @@ mod tests {
             d.text_rect(".env").is_some() && d.text_rect(".notes").is_some(),
             "shown"
         );
-        assert!(d.app.editor.find.bar.is_none(), "Replace stays closed");
+        assert!(d.app.editor.find().unwrap().bar.is_none(), "Replace stays closed");
         // A hidden folder is read once it's open, and Git's never shows.
         let (files, dirs) = d.app.explorer_shows();
         assert!(!files.iter().any(|f| f.starts_with(".notes/")), "{files:?}");
@@ -5963,6 +5976,11 @@ mod tests {
         d.frame(vec![]);
     }
 
+    /// A field of the Find in front.
+    pub(super) fn field(d: &crate::drive::Driver, f: find::Field) -> Id {
+        d.app.editor.find().expect("a file").id(f)
+    }
+
     pub(super) fn press(d: &mut crate::drive::Driver, label: &str) {
         let r = d.text_rect(label).unwrap_or_else(|| panic!("{label}"));
         d.click(r.center());
@@ -6217,7 +6235,7 @@ mod tests {
         assert_eq!(d.app.layout.tab, Some(crate::shell::Tab::Editor));
         assert_eq!(d.app.editor.doc().unwrap().jump, Some(2));
         frames(&mut d, 3);
-        assert_eq!(d.app.editor.caret.0, 3);
+        assert_eq!(d.app.editor.doc().unwrap().caret.0, 3);
         assert!(d.app.script_error("bad.pine").unwrap().contains("nope"));
         // Run says so again, and adds nothing.
         d.app.run_script();

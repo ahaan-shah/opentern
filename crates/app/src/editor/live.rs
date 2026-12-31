@@ -2476,16 +2476,16 @@ impl App {
         }
         self.find_refresh();
         let current_hit = self.find_current(ui.ctx(), id);
-        let reveal = self.editor.find.reveal.take();
+        let reveal = self.editor.docs[a].find.reveal.take();
         let rise = std::mem::take(&mut self.editor.rise);
-        let gone_to = self.line_gone_to(id);
+        let gone_to = self.line_gone_to();
         let covered = self.find_covers();
         let scripts = self.listed_files();
         if let Some(line) = self.editor.docs[a].jump.take() {
             let text = &self.editor.docs[a].text;
             let ci: usize = text.split('\n').take(line).map(|l| l.chars().count() + 1).sum();
             self.select_code(ui.ctx(), id, (ci, ci));
-            self.editor.find.reveal = None;
+            self.editor.docs[a].find.reveal = None;
             ui.memory_mut(|m| m.request_focus(id));
             ui.data_mut(|d| d.insert_temp(id.with("scroll-to"), line));
         }
@@ -2519,7 +2519,7 @@ impl App {
 
         // Whose markup shows: where the cursor is, or the match Find is on.
         let down = ui.input(|i| i.pointer.primary_down());
-        let finding = self.editor.find.bar.is_some();
+        let finding = self.editor.docs[a].find.bar.is_some();
         let sel = (focused || finding).then(|| self.code_selection(ui.ctx(), id));
         let now = ui.input(|i| i.time);
         let live = &mut self.editor.live;
@@ -2609,7 +2609,7 @@ impl App {
         let mut changed = false;
         let editor = &mut self.editor;
         let (live, doc) = (std::cell::RefCell::new(&mut editor.live), &mut editor.docs[a]);
-        let hits = &editor.find.hits;
+        let hits = &doc.find.hits;
         let out = scroll.show(&mut child, |ui| {
             let view = ui.clip_rect();
             ui.horizontal_top(|ui| {
@@ -3067,11 +3067,11 @@ impl App {
             b.2 = column.y;
         }
         if let Some(cr) = caret {
-            self.editor.caret = cr;
+            self.editor.docs[a].caret = cr;
         }
         if let Some(c) = cell {
             self.select_code(ui.ctx(), id, (c, c));
-            self.editor.find.reveal = None;
+            self.editor.docs[a].find.reveal = None;
             self.editor.live.held.0 = Some((c, c));
         }
         self.editor.live.sizing = held;
@@ -3090,7 +3090,7 @@ impl App {
                 };
                 d.text.replace_range(at, &new);
                 self.select_code(ui.ctx(), id, (to(s), to(e)));
-                self.editor.find.reveal = None;
+                self.editor.docs[a].find.reveal = None;
                 self.editor.live.near = None;
             }
             ui.ctx().request_repaint();
@@ -3101,18 +3101,21 @@ impl App {
                 d.text.replace_range(at..at + 1, if on { "x" } else { " " });
             }
         }
-        if let Some(to) = follow {
+        if follow.is_some() {
             match self.editor.live.before {
                 Some(b) => self.select_code(ui.ctx(), id, b),
                 None => ui.memory_mut(|m| m.surrender_focus(id)),
             }
-            self.editor.find.reveal = None;
-            self.follow_link(ui.ctx(), &key, &to);
+            self.editor.docs[a].find.reveal = None;
         }
         if self.find_refresh() || changed || sel.is_some_and(|s| s != self.code_selection(ui.ctx(), id)) {
             ui.ctx().request_repaint();
         }
         self.find_bar(ui, t, rect, id);
+        // Last: it can open another file.
+        if let Some(to) = follow {
+            self.follow_link(ui.ctx(), &key, &to);
+        }
     }
 
     /// A link in the note `key` was clicked: the web opens in the browser, a
