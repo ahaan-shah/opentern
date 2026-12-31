@@ -195,9 +195,24 @@ no Snooze of their own.
   comes (Friday's daily used to on Monday). `watcher::OnBar` says when the newest bar ends
   and when it has settled (`strategy::settles_at`: a minute later for the closing print, plus
   the delay of late prices; a daily alert with extended hours, after those). It fires on the
-  settled values, once (`Watch::closed_bucket`, `Alerts::since`): a later correction or the
+  settled values, once (`Watch::from`, `Alerts::since`): a later correction or the
   next bar is no news, nor is a bar that was over at the first look. While trading goes on the next
   bar usually comes first and closes it as before. `Alerts::next_close` wakes the app for it.
+- **A candle is judged on its bar, not on the last look** (Dec 2026). `Watch::from` is the first
+  bar not judged yet; a look (`watcher::Look`) brings the bars that closed since
+  (`Condition::closed`: value and level at each close, the close before, the price as it
+  traded), from the chart or the watcher's feed. `{{close}}` and the price in what's sent are
+  that candle's (`Hit::price`). After a gap every candle that closed meanwhile is judged on its
+  real close and the newest that met it rings, once; a script's likewise (two intervals or
+  more at once: only the newest it raised). The last look counts as a close only where the bars
+  have none (the night's prices), and never across a pause (`Watch::paused`).
+- **After sleep or a lost connection nothing is judged until the bars are whole** (Dec 2026).
+  `data::awake` beats once a second and counts the pauses over 15 s of wall clock (a sleeping
+  computer, a stopped process). `Event::Loaded { pauses }` says a session's bars came from the
+  provider whole, and after which pause; `awake::Fresh` hears a session's events and answers
+  `price()` (a price since the pause: enough for a live price or line alert) and `bars()` (needed
+  for closes, moves, plots and scripts: `watcher::needs_bars`). The chart and each watcher feed
+  keep one. How the bars are fetched again: `docs/notes/data.md` → Data flow.
 - **Where an alert's price comes from** (issue #46, Dec 2026): one live
   source at a time. The chart answers (`on_chart`) only while it's
   `Status::Live` and not replaying; a watcher feed only once its session

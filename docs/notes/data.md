@@ -28,6 +28,13 @@ request. Someone who joins gets what's in at once, and wakes a session that wait
 It ends with its last viewer. A changed index or symbol setting is another key. Events go
 out under `Shared`'s lock (so in order); no request is made while it's held.
 
+**No hole after sleep or a drop** (Dec 2026). `awake` counts the times the process stood still
+(15 s or more of wall clock); a session that notices one leaves its stream (likely dead without
+saying so) and downloads again at once. It also downloads again when a candle ended between the
+download and the stream's first price, and, while the stream works but the download failed, every
+10 s to a minute. `Event::Loaded { pauses }` tells each viewer its bars are whole, and since which
+pause (`None`: they may have a hole). Alerts wait for it (`docs/notes/alerts.md`).
+
 **One-off fetches are made like a chart** (`hub::Like`, Dec 2026): `Request::Fetch { like }`
 can ask for extended hours (cached apart, `#ext`) and for bars adjusted for a list of
 dividends and splits. Weeks and months are then built from adjusted days: a dividend on a

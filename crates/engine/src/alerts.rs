@@ -4,6 +4,7 @@
 //! TradingView's trigger options. Script alerts (`alert()`,
 //! `alertcondition`) are events from the script and don't go through here.
 
+use opentern_core::Bar;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -396,6 +397,69 @@ impl Alert {
     }
 }
 
+/// A bar that's over, as a condition sees it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Closed {
+    pub time: i64,
+    /// What it closed at, as it traded.
+    pub price: f64,
+    /// The condition's (value, level) on it, and on the bar before.
+    pub seen: (f64, f64),
+    pub before: Option<(f64, f64)>,
+}
+
+impl Condition {
+    /// Its (value, level) at every close of `bars` from `from` up to (not
+    /// with) `until`, oldest first. `traded`: the bars as they traded, where
+    /// those the study saw differ; `plot`: the study's values on `bars`;
+    /// `end`: when the bar stamped so is over (a line is read there).
+    pub fn closed(
+        &self,
+        (from, until): (i64, i64),
+        bars: &[Bar],
+        traded: &[Bar],
+        plot: Option<&[f64]>,
+        end: impl Fn(i64) -> i64,
+    ) -> Vec<Closed> {
+        let see = |i: usize| -> (f64, f64) {
+            let close = bars[i].close;
+            let missing = (f64::NAN, f64::NAN);
+            match self {
+                Condition::Price { value, .. } => (close, *value),
+                Condition::Line { .. } => (close, self.line_price(end(bars[i].time)).unwrap_or(f64::NAN)),
+                Condition::Plot { value, .. } => {
+                    let v = plot.and_then(|p| p.get(i)).copied().unwrap_or(f64::NAN);
+                    (v, value.unwrap_or(close))
+                }
+                Condition::Move { bars: back, .. } => (i.checked_sub(*back as usize).filter(|_| *back > 0))
+                    .and_then(|k| self.move_values(close, bars[k].close))
+                    .unwrap_or(missing),
+                Condition::Script { .. } => missing,
+            }
+        };
+        let mut out = Vec::new();
+        let mut i = bars.partition_point(|b| b.time < from);
+        // The last of the bars before (several bricks can share a time: the
+        // last one is where that candle left them).
+        let mut before = i.checked_sub(1).map(see);
+        while i < bars.len() && bars[i].time < until {
+            let time = bars[i].time;
+            i += bars[i..].partition_point(|b| b.time <= time);
+            let seen = see(i - 1);
+            let k = traded.partition_point(|b| b.time <= time);
+            let price = traded[..k].last().map_or(bars[i - 1].close, |b| b.close);
+            out.push(Closed {
+                time,
+                price,
+                seen,
+                before,
+            });
+            before = Some(seen);
+        }
+        out
+    }
+}
+
 /// An alert's memory between prices (not saved: it starts fresh).
 #[derive(Clone, Debug, Default)]
 pub struct Watch {
@@ -404,8 +468,9 @@ pub struct Watch {
     last_in_bucket: Option<(f64, f64)>,
     prev_close: Option<(f64, f64)>,
     fired_bucket: Option<i64>,
-    /// The bar already taken as closed, before the next one came.
-    closed_bucket: Option<i64>,
+    /// "Once per bar close": the first bar that hasn't been judged. The one
+    /// that was forming at the first look (what closed before is history).
+    from: Option<i64>,
     last_fire: Option<i64>,
 }
 
@@ -416,6 +481,11 @@ impl Watch {
     /// whether the alert fires. Turning a fired `Once` alert off is the
     /// caller's job.
     pub fn feed(&mut self, a: &Alert, value: f64, level: f64, now: i64, bucket: i64, closed: bool) -> bool {
+        if a.freq == Freq::OncePerBarClose {
+            return self
+                .feed_closes(a, &[], (value, level), now, (bucket, closed))
+                .is_some();
+        }
         if !a.active || a.expired(now) {
             return false;
         }
@@ -423,39 +493,93 @@ impl Watch {
             return false;
         };
         let cur = (value, level);
-        let mut fire = false;
-        if a.freq == Freq::OncePerBarClose {
-            // A new bar: the previous one closed on its last values, and
-            // was news then unless it had been before.
-            if bucket != self.bucket
-                && let Some(last) = self.last_in_bucket
-            {
-                fire = self.closed_bucket != Some(self.bucket) && op.test(self.prev_close, last);
-                self.prev_close = Some(last);
-            }
-            if closed && self.closed_bucket != Some(bucket) {
-                // (One that was over at the first look is history.)
-                fire |= self.prev.is_some() && op.test(self.prev_close, cur);
-                self.prev_close = Some(cur);
-                self.closed_bucket = Some(bucket);
-            }
-        } else {
-            let hit = op.test(self.prev, cur);
-            fire = match a.freq {
-                Freq::Once => hit,
-                Freq::OncePerBar => hit && self.fired_bucket != Some(bucket),
-                Freq::EveryTime => hit && self.last_fire.is_none_or(|t| now - t >= 1000),
-                Freq::OncePerBarClose => false,
-            };
-        }
-        self.prev = Some(cur);
-        self.bucket = bucket;
-        self.last_in_bucket = Some(cur);
+        let hit = op.test(self.prev, cur);
+        let fire = match a.freq {
+            Freq::Once => hit,
+            Freq::OncePerBar => hit && self.fired_bucket != Some(bucket),
+            Freq::EveryTime => hit && self.last_fire.is_none_or(|t| now - t >= 1000),
+            Freq::OncePerBarClose => false,
+        };
+        self.looked(cur, bucket);
         if fire {
             self.fired_bucket = Some(bucket);
             self.last_fire = Some(now);
         }
         fire
+    }
+
+    fn looked(&mut self, cur: (f64, f64), bucket: i64) {
+        self.prev = Some(cur);
+        self.bucket = bucket;
+        self.last_in_bucket = Some(cur);
+    }
+
+    /// "Once per bar close": the first bar not judged yet (none before the
+    /// first look).
+    pub fn from(&self) -> Option<i64> {
+        self.from
+    }
+
+    /// The process stood still: the last look is no longer what its bar
+    /// closed on.
+    pub fn paused(&mut self) {
+        self.last_in_bucket = None;
+    }
+
+    /// "Once per bar close": as [`Watch::feed`], with the bars that closed
+    /// since [`Watch::from`] (`closes`, oldest first). A bar that isn't among
+    /// them (the night's prices, where the bars have none) closed on the last
+    /// look at it. Returns the bar it fires for: the newest one that met it.
+    pub fn feed_closes(
+        &mut self,
+        a: &Alert,
+        closes: &[Closed],
+        cur: (f64, f64),
+        now: i64,
+        (bucket, closed): (i64, bool),
+    ) -> Option<Closed> {
+        if !a.active || a.expired(now) {
+            return None;
+        }
+        let op = a.condition.op()?;
+        let next = bucket + i64::from(closed);
+        let mut hit = None;
+        // (One that was over at the first look is history.)
+        if let Some(from) = self.from {
+            let mut due: Vec<Closed> = closes.iter().filter(|c| c.time >= from).copied().collect();
+            let mut looked = |time: i64, seen: (f64, f64)| {
+                if time >= from && !due.iter().any(|c| c.time == time) {
+                    due.push(Closed {
+                        time,
+                        price: seen.0,
+                        seen,
+                        before: None,
+                    });
+                }
+            };
+            if bucket != self.bucket
+                && let Some(last) = self.last_in_bucket
+            {
+                looked(self.bucket, last);
+            }
+            if closed {
+                looked(bucket, cur);
+            }
+            due.sort_by_key(|c| c.time);
+            for mut c in due {
+                c.before = c.before.or(self.prev_close);
+                if op.test(c.before, c.seen) {
+                    hit = Some(c);
+                }
+                self.prev_close = Some(c.seen);
+            }
+        }
+        self.from = Some(self.from.map_or(next, |f| f.max(next)));
+        self.looked(cur, bucket);
+        if hit.is_some() {
+            self.last_fire = Some(now);
+        }
+        hit
     }
 }
 
@@ -549,6 +673,105 @@ mod tests {
         assert!(!w.feed(&above, 11.0, 10.0, 1, 60, true));
         assert!(!w.feed(&above, 11.0, 10.0, 2, 120, false));
         assert!(w.feed(&above, 11.0, 10.0, 3, 120, true));
+    }
+
+    fn bars(closes: &[(i64, f64)]) -> Vec<Bar> {
+        closes
+            .iter()
+            .map(|&(time, c)| Bar {
+                time,
+                open: c,
+                high: c,
+                low: c,
+                close: c,
+                quote_volume: None,
+                volume: 1.0,
+            })
+            .collect()
+    }
+
+    /// The bars say what a candle closed at, not the last look, which can be
+    /// from its middle; after a gap each is judged and the newest that met it
+    /// rings, once.
+    #[test]
+    fn closes_come_from_the_bars() {
+        let a = price_alert(Op::GreaterThan, Freq::OncePerBarClose, 10.0);
+        let mut w = Watch::default();
+        let look = |w: &mut Watch, b: &[Bar], closed: bool| {
+            let last = b.last().unwrap();
+            let until = last.time + i64::from(closed);
+            let closes = w
+                .from()
+                .map_or(Vec::new(), |f| a.condition.closed((f, until), b, b, None, |t| t));
+            let hit = w.feed_closes(&a, &closes, (last.close, 10.0), 0, (last.time, closed));
+            hit.map(|c| (c.time, c.price))
+        };
+        assert_eq!(look(&mut w, &bars(&[(0, 12.0), (60, 12.0)]), false), None, "history");
+        // Last heard at 12, it closed at 9.
+        assert_eq!(look(&mut w, &bars(&[(0, 12.0), (60, 9.0), (120, 13.0)]), false), None);
+        // Last heard at 13. The gap: 120 closed at 14, 180 at 11, 240 at 8.
+        let after = bars(&[(60, 9.0), (120, 14.0), (180, 11.0), (240, 8.0), (300, 15.0)]);
+        assert_eq!(look(&mut w, &after, false), Some((180, 11.0)));
+        assert_eq!(look(&mut w, &after, false), None, "once");
+        assert_eq!(look(&mut w, &after, true), Some((300, 15.0)));
+        assert_eq!(look(&mut w, &after, true), None);
+        // A last look from before a pause is no close.
+        let mut w = Watch::default();
+        assert!(!w.feed(&a, 12.0, 10.0, 0, 60, false));
+        w.paused();
+        assert!(!w.feed(&a, 9.0, 10.0, 0, 120, false));
+    }
+
+    /// What each kind reads off a bar that's over.
+    #[test]
+    fn every_kind_reads_its_bar() {
+        let b = bars(&[(0, 10.0), (60, 11.0), (120, 12.0), (180, 13.0)]);
+        let seen = |c: &Condition, plot: Option<&[f64]>| {
+            let v = c.closed((60, 180), &b, &b, plot, |t| t + 60);
+            assert_eq!(
+                v.iter().map(|c| (c.time, c.price)).collect::<Vec<_>>(),
+                [(60, 11.0), (120, 12.0)]
+            );
+            assert_eq!(v[1].before, Some(v[0].seen));
+            (v[0].before, v[1].seen)
+        };
+        let op = Op::Crossing;
+        let level = Condition::Price { op, value: 11.5 };
+        assert_eq!(seen(&level, None), (Some((10.0, 11.5)), (12.0, 11.5)));
+        // Its price where the bar ends.
+        let line = Condition::Line {
+            op,
+            t1: 0,
+            p1: 0.0,
+            t2: 180,
+            p2: 180.0,
+            extend: false,
+            drawing: None,
+        };
+        assert_eq!(seen(&line, None), (Some((10.0, 60.0)), (12.0, 180.0)));
+        let plot = |value| Condition::Plot {
+            uid: 1,
+            study: "S".into(),
+            plot: 0,
+            title: "S".into(),
+            op,
+            value,
+        };
+        let values = [1.0, 2.0, 3.0, 4.0];
+        assert_eq!(seen(&plot(Some(2.5)), Some(&values)).1, (3.0, 2.5));
+        assert_eq!(seen(&plot(None), Some(&values)).1, (3.0, 12.0));
+        let (dir, pct) = (Dir::Up, 5.0);
+        let up = Condition::Move { dir, pct, bars: 1 };
+        let (before, (v, l)) = seen(&up, None);
+        assert!(before.unwrap().0.is_nan(), "no bar before the first");
+        assert!((v - (12.0 / 11.0 - 1.0) * 100.0).abs() < 1e-9 && l == 5.0);
+        // Bricks that share a time count as one candle: the last of them.
+        let bricks = bars(&[(0, 10.0), (60, 11.0), (60, 12.0), (120, 13.0)]);
+        let v = plot(None).closed((60, 120), &bricks, &b, Some(&values), |t| t);
+        assert_eq!(
+            (v.len(), v[0].seen, v[0].before, v[0].price),
+            (1, (3.0, 12.0), Some((1.0, 10.0)), 11.0)
+        );
     }
 
     #[test]

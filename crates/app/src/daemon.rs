@@ -364,12 +364,13 @@ fn take(alerts: &mut Alerts, store: &mut Store, events: Vec<Event>) {
 
 /// Fires what's due; `prices`: only the alerts on the price itself.
 fn check(alerts: &mut Alerts, store: &mut Store, prices: bool) {
-    for h in alerts.evaluate_some(store, prices, |a, w, now| w.probe(a, now)) {
+    for h in alerts.evaluate_some(store, prices, |a, w, now, from| w.look(a, &a.symbol, now, from)) {
         let a = &alerts.list[h.i].0;
         let symbol = h.symbol.as_deref().unwrap_or(&a.symbol);
         let w = &alerts.watcher;
-        let price = w
-            .price_beside(a, symbol)
+        let price = h
+            .price
+            .or_else(|| w.price_beside(a, symbol))
             .or_else(|| w.price(a, symbol))
             .unwrap_or(f64::NAN);
         alerts.fire(store, h.i, price, None, h.message, h.symbol.as_deref());
@@ -720,6 +721,156 @@ mod tests {
         assert!(batch(&[9.0, 12.0, 9.0]).is_empty(), "only once");
         assert_eq!(batch(&[9.0, 21.0, 9.0, 22.0, 9.0]), ["at 21"], "once per bar");
         assert_eq!(store.value(FIRED_AWAY).as_deref(), Some("2"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "Once per bar close" goes by what the candle closed at: its close is in
+    /// the message, not the next one's price, and after a gap (sleep, a lost
+    /// connection) nothing is judged before the bars are in again, when each
+    /// candle that closed meanwhile is, and the newest that met it rings.
+    /// Every kind of condition, and a watchlist's.
+    #[test]
+    fn candles_are_judged_on_their_closes_after_a_gap_too() {
+        use opentern_data::{Request, hub::Status};
+        use opentern_engine::alerts::{Alert, Condition, Dir, Freq, ListTarget, Op, StudySpec};
+        let dir = std::env::temp_dir().join(format!("opentern-daemon-gap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = Store::open(&dir).unwrap();
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(
+            dir.join("scripts/above.pine"),
+            "//@version=6\nindicator(\"Above\")\nif close > 100\n    alert(\"above\")\nplot(close)\n",
+        )
+        .unwrap();
+        let mut alerts = Alerts::load(&store, dir.join("scripts"));
+        let sym = opentern_core::starter_watchlist().remove(0);
+        let op = Op::GreaterThan;
+        let mut add = |name: &str, condition, study: Option<&str>, list: bool| {
+            let a = Alert {
+                name: name.into(),
+                symbol: if list { String::new() } else { sym.id.clone() },
+                sym: Some(sym.clone()),
+                tf: "1h".into(),
+                condition,
+                freq: Freq::OncePerBarClose,
+                message: "{{close}}".into(),
+                notify: false,
+                sound: false,
+                study_spec: study.map(|id| StudySpec {
+                    id: id.into(),
+                    inputs: serde_json::json!({"len": 1, "length": 1}),
+                }),
+                list: list.then(|| ListTarget {
+                    name: "Mine".into(),
+                    symbols: vec![sym.clone()],
+                }),
+                ..Alert::default()
+            };
+            alerts.save(&mut store, a).unwrap();
+        };
+        add("price", Condition::Price { op, value: 100.0 }, None, false);
+        let line = Condition::Line {
+            op,
+            t1: 0,
+            p1: 100.0,
+            t2: 1,
+            p2: 100.0,
+            extend: true,
+            drawing: None,
+        };
+        add("line", line, None, false);
+        let dir_up = Dir::Up;
+        let up = |pct| Condition::Move {
+            dir: dir_up,
+            pct,
+            bars: 1,
+        };
+        add("move", up(5.0), None, false);
+        add("list", up(5.0), None, true);
+        let plot = |value| Condition::Plot {
+            uid: 1,
+            study: "SMA".into(),
+            plot: 0,
+            title: "SMA".into(),
+            op,
+            value,
+        };
+        add("plot", plot(Some(100.0)), Some("pine:above.pine"), false);
+        let script = Condition::Script {
+            uid: 1,
+            study: "Above".into(),
+            title: None,
+        };
+        add("script", script, Some("pine:above.pine"), false);
+        let sent = std::cell::RefCell::new(Vec::new());
+        let list: Vec<Alert> = alerts.list.iter().map(|(a, _)| a.clone()).collect();
+        alerts.watcher.sync(list.iter(), &|r| sent.borrow_mut().push(r));
+        let chart = match &sent.borrow()[..] {
+            [Request::Open { chart, .. }] => *chart,
+            _ => panic!("one session"),
+        };
+        let hour = 3_600_000;
+        // Hours that are far from over: nothing settles by the clock.
+        let t0 = crate::alerts::now_ms() / hour * hour;
+        let bar = |k: i64, c: f64| opentern_core::Bar {
+            time: t0 + k * hour,
+            open: c,
+            high: c,
+            low: c,
+            close: c,
+            quote_volume: None,
+            volume: 1.0,
+        };
+        let tick = |k, c| Event::Tick { chart, bar: bar(k, c) };
+        let status = |status| Event::Status { chart, status };
+        let bars = |closes: &[f64]| Event::Bars {
+            chart,
+            bars: closes.iter().enumerate().map(|(k, c)| bar(k as i64 - 2, *c)).collect(),
+            complete: true,
+        };
+        let loaded = |pauses| Event::Loaded { chart, pauses };
+        let now = Some(opentern_data::awake::pauses());
+        let mut look = |events: Vec<Event>| -> Vec<(String, String)> {
+            let had = alerts.log.len();
+            take(&mut alerts, &mut store, events);
+            check(&mut alerts, &mut store, false);
+            let mut new: Vec<_> = alerts.log[..alerts.log.len() - had]
+                .iter()
+                .map(|f| (f.name.clone(), f.message.clone()))
+                .collect();
+            // (The script says its own.)
+            new.sort();
+            new
+        };
+        let all = |close: &str| -> Vec<(String, String)> {
+            ["line", "list", "move", "plot", "price", "script"]
+                .iter()
+                .map(|n| (n.to_string(), if *n == "script" { "above" } else { close }.to_string()))
+                .collect()
+        };
+        let live = Status::Live;
+        // An hour before was above: history.
+        let first = look(vec![bars(&[110.0, 90.0, 90.0]), loaded(now), status(live.clone())]);
+        assert!(first.is_empty(), "{first:?}");
+        // It closes at 110. The next price comes in the same batch: 80.
+        assert_eq!(look(vec![tick(0, 110.0), tick(1, 80.0)]), all("110"));
+        assert!(look(vec![tick(1, 120.0)]).is_empty(), "not closed yet");
+        // The computer slept: a price from before isn't looked at.
+        let slept = look(vec![loaded(Some(u64::MAX)), tick(2, 130.0)]);
+        assert!(slept.is_empty(), "{slept:?}");
+        // Hour 1 closed at 85, hour 2 at 95, hour 3 at 109, hour 4 at 70.
+        let lost = || status(Status::Offline("x".into()));
+        let after = [110.0, 90.0, 110.0, 85.0, 95.0, 109.0, 70.0, 90.0];
+        assert!(look(vec![lost(), bars(&after)]).is_empty(), "not live yet");
+        // A stream that's back before the download: still a hole.
+        assert!(look(vec![status(live.clone())]).is_empty());
+        assert_eq!(look(vec![bars(&after), loaded(now), status(live.clone())]), all("109"));
+        assert!(look(vec![tick(5, 90.0)]).is_empty(), "once");
+        // It closes while it's reconnecting.
+        let mut more = after.to_vec();
+        more.extend([111.0, 60.0]);
+        more[7] = 100.0;
+        assert_eq!(look(vec![lost(), bars(&more), loaded(now), status(live)]), all("111"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

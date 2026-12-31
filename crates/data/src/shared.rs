@@ -51,6 +51,9 @@ pub(crate) struct State {
     pub splits: Vec<(i64, f64)>,
     corporate: Option<Corporate>,
     status: Status,
+    /// How often the process had stood still when the bars were downloaded
+    /// (`awake::pauses`); None once the connection has been lost.
+    loaded: Option<u64>,
     /// The delisted pair it stands in for, and what it shows instead.
     replaced: Option<(Symbol, Symbol)>,
 }
@@ -152,6 +155,7 @@ impl Shared {
                 splits: Vec::new(),
                 corporate: None,
                 status: Status::Loading,
+                loaded: None,
                 replaced: None,
             }),
             retry: AtomicBool::new(false),
@@ -194,6 +198,8 @@ impl Shared {
         if matches!(st.status, Status::Offline(_) | Status::Error(_)) {
             self.retry.store(true, Ordering::Release);
         }
+        let pauses = st.loaded;
+        self.out.send(Event::Loaded { chart, pauses });
         let status = st.status.clone();
         self.out.send(Event::Status { chart, status });
     }
@@ -231,8 +237,35 @@ impl Shared {
         self.lock().replaced = Some((from, to));
     }
 
+    /// The bars are all in, as of `pauses` (`awake::pauses`).
+    pub fn loaded(&self, pauses: u64) {
+        let mut st = self.lock();
+        st.loaded = Some(pauses);
+        for v in &st.viewers {
+            self.out.send(Event::Loaded {
+                chart: v.chart,
+                pauses: st.loaded,
+            });
+        }
+    }
+
+    /// The bars lack some.
+    pub fn hole(&self) {
+        let mut st = self.lock();
+        st.loaded = None;
+        for v in &st.viewers {
+            self.out.send(Event::Loaded {
+                chart: v.chart,
+                pauses: None,
+            });
+        }
+    }
+
     pub fn status(&self, status: Status) {
         let mut st = self.lock();
+        if status != Status::Live {
+            st.loaded = None;
+        }
         for v in &st.viewers {
             self.out.send(Event::Status {
                 chart: v.chart,

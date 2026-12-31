@@ -6,10 +6,11 @@
 //! here touches the UI.
 
 use opentern_core::{Bar, Symbol, Timeframe};
+use opentern_data::awake::Fresh;
 use opentern_data::hub::Like;
 use opentern_data::yahoo::Ext;
 use opentern_data::{Event, Request};
-use opentern_engine::alerts::{Alert, Condition};
+use opentern_engine::alerts::{Alert, Closed, Condition, Freq};
 use opentern_pine::PineStudy;
 use opentern_series::study::{Inputs, Instance};
 use std::collections::HashMap;
@@ -23,6 +24,36 @@ pub enum Probe {
     Script(Vec<Raised>, OnBar),
     /// Not known yet (no bars, or the study failed).
     Nothing,
+}
+
+/// What an alert sees now, and the bars that closed since it last judged one.
+pub struct Look {
+    pub probe: Probe,
+    pub closes: Vec<Closed>,
+}
+
+impl Look {
+    /// `closes` gives the bars from the first moment up to (not with) the
+    /// second; asked only when any can have closed since `from`.
+    pub fn with(probe: Probe, from: Option<i64>, now: i64, closes: impl FnOnce((i64, i64)) -> Vec<Closed>) -> Look {
+        let closes = match (&probe, from) {
+            (Probe::Values(_, _, on) | Probe::Script(_, on), Some(from)) => {
+                let until = on.time + i64::from(now >= on.settles);
+                if from < until {
+                    closes((from, until))
+                } else {
+                    Vec::new()
+                }
+            }
+            _ => Vec::new(),
+        };
+        Look { probe, closes }
+    }
+}
+
+/// Whether an alert needs its bars whole, not just the price now.
+pub fn needs_bars(a: &Alert) -> bool {
+    a.freq == Freq::OncePerBarClose || !a.condition.on_price()
 }
 
 /// The bar an alert's look is on.
@@ -147,9 +178,21 @@ struct Feed {
     /// bars are the cache's, whose last close can be hours old; alerts
     /// wait, or they fired on it.
     live: bool,
+    /// Nor are they to go by after a pause, or with a hole in them.
+    fresh: Fresh,
 }
 
 impl Feed {
+    /// What an alert goes by is there, and not from before a pause.
+    fn ready(&self, a: &Alert) -> bool {
+        let fresh = if needs_bars(a) {
+            self.fresh.bars()
+        } else {
+            self.fresh.price()
+        };
+        self.live && fresh
+    }
+
     /// Which of `bars` open a trading day (US stocks: with their night).
     fn day_starts(&self, bars: &[Bar]) -> Vec<bool> {
         let market = opentern_core::calendar::Market::of(&self.symbol);
@@ -286,6 +329,7 @@ impl Watcher {
                     version: 0,
                     resets: 0,
                     live: false,
+                    fresh: Fresh::default(),
                 },
             );
         }
@@ -442,11 +486,13 @@ impl Watcher {
         let chart = match &e {
             Event::Bars { chart, .. } | Event::Tick { chart, .. } | Event::Lot { chart, .. } => *chart,
             Event::Status { chart, .. } | Event::Corporate { chart, .. } => *chart,
+            Event::Loaded { chart, .. } => *chart,
             _ => return Some(e),
         };
         let Some(f) = self.feeds.values_mut().find(|f| f.session == chart) else {
             return Some(e);
         };
+        f.fresh.hear(&e);
         match e {
             Event::Bars { bars, .. } => {
                 f.sessions = f.day_starts(&bars);
@@ -531,7 +577,7 @@ impl Watcher {
 
     /// What the alert sees now on `symbol` (one of a watchlist alert's).
     pub fn probe_on(&mut self, a: &Alert, symbol: &str, now: i64) -> Probe {
-        let Some(f) = self.feeds.get(&feed_key(a, symbol)).filter(|f| f.live) else {
+        let Some(f) = self.feeds.get(&feed_key(a, symbol)).filter(|f| f.ready(a)) else {
             return Probe::Nothing;
         };
         let Some(last) = f.bars.last() else {
@@ -582,6 +628,29 @@ impl Watcher {
                 script_alerts(inst).map_or(Probe::Nothing, |list| Probe::Script(list, bucket))
             }
         }
+    }
+
+    /// What the alert sees now on `symbol`, with the bars that closed from
+    /// `from` on.
+    pub fn look(&mut self, a: &Alert, symbol: &str, now: i64, from: Option<i64>) -> Look {
+        let probe = self.probe_on(a, symbol, now);
+        Look::with(probe, from, now, |span| self.closed(a, symbol, span))
+    }
+
+    fn closed(&self, a: &Alert, symbol: &str, span: (i64, i64)) -> Vec<Closed> {
+        let Some(f) = self.feeds.get(&feed_key(a, symbol)) else {
+            return Vec::new();
+        };
+        let plot = match &a.condition {
+            Condition::Plot { plot, .. } => self
+                .runs
+                .get(&(a.id, symbol.to_string()))
+                .and_then(|r| r.inst.as_ref()?.out.plots.get(*plot)),
+            _ => None,
+        };
+        let end = |t| crate::strategy::bar_end(&f.symbol, f.tf, t, f.ext);
+        a.condition
+            .closed(span, &f.bars, &f.bars, plot.map(|p| p.as_slice()), end)
     }
 
     /// The alert's study, built on first use and brought up to date with

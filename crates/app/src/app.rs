@@ -3573,6 +3573,7 @@ impl App {
                 e @ (Event::Bars { chart, .. }
                 | Event::Tick { chart, .. }
                 | Event::Status { chart, .. }
+                | Event::Loaded { chart, .. }
                 | Event::Lot { chart, .. }
                 | Event::Corporate { chart, .. }) => {
                     let mut charts = crate::desk::charts_mut(&mut self.chart, &mut self.slots, &mut self.desks);

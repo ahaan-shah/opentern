@@ -194,6 +194,13 @@ pub enum Event {
         chart: u64,
         status: Status,
     },
+    /// Nothing is missing from the chart's bars, which were downloaded after
+    /// `pauses` pauses of the process; `None`: they may have a hole since the
+    /// connection was lost (`awake::Fresh`).
+    Loaded {
+        chart: u64,
+        pauses: Option<u64>,
+    },
     Quote {
         id: String,
         last: f64,
@@ -298,6 +305,7 @@ impl Hub {
         let (tx, req_rx) = unbounded();
         let (ev_tx, rx) = unbounded();
         let out = Out { tx: ev_tx, wake };
+        crate::awake::start();
         std::thread::Builder::new()
             .name("data-hub".into())
             .spawn(move || manager(dir, demo, req_rx, out))
@@ -2071,8 +2079,14 @@ impl Session {
             let mut blocked = false;
             // Whoever joined before this attempt is served by it.
             self.shared.retry();
+            let mut pauses = crate::awake::pauses();
+            let mut loaded_at = crate::provider::now_ms();
+            // Whether the bars there are lack none.
+            let mut whole = false;
             match self.load() {
                 Ok(()) => {
+                    whole = true;
+                    self.shared.loaded(pauses);
                     // The answer came: any earlier error goes away now,
                     // not when the stream's first price arrives.
                     self.status(Status::Live);
@@ -2113,12 +2127,35 @@ impl Session {
             let started = Instant::now();
             let mut live = false;
             let mut closed = false;
+            let mut paused = false;
+            let mut tried = Instant::now();
+            let mut again = RELOAD;
             // A second handle, so requests handled mid-stream (older
             // history) can still use the provider.
             let provider = self.provider.clone();
             let (symbol, base) = (self.symbol.clone(), self.base);
             let result = provider.stream(&symbol, base, &mut |item| {
+                // The computer slept: what came meanwhile is missing, and
+                // the connection is likely dead without saying so.
+                if crate::awake::pauses() != pauses {
+                    paused = true;
+                    return false;
+                }
                 if let Live::Bar(b) = item {
+                    // The bars that are missing: the download failed though
+                    // the stream works, or a bar ended between the two.
+                    let ended = !live && whole && self.ended_since(&b, loaded_at);
+                    if ended || (!whole && tried.elapsed() >= again) {
+                        (tried, again) = (Instant::now(), (again * 2).min(RELOAD * 6));
+                        let (p, at) = (crate::awake::pauses(), crate::provider::now_ms());
+                        whole = self.load().is_ok();
+                        if whole {
+                            (pauses, loaded_at) = (p, at);
+                            self.shared.loaded(p);
+                        } else {
+                            self.shared.hole();
+                        }
+                    }
                     if !live {
                         live = true;
                         self.status(Status::Live);
@@ -2137,6 +2174,11 @@ impl Session {
                     self.save(&[last]);
                 }
                 return;
+            }
+            if paused {
+                self.status(Status::Offline("The live connection closed. Reconnecting…".into()));
+                backoff = Duration::from_secs(1);
+                continue;
             }
             // A stream that carried prices for a while is healthy: the next
             // reconnect needn't wait (an unstable proxy used to push this to
@@ -2167,6 +2209,16 @@ impl Session {
             }
             backoff = (backoff * 2).min(Duration::from_secs(10));
         }
+    }
+
+    /// Whether the newest bar there is ended after it was downloaded (at
+    /// `at`) and `b`, a stream's first, is a later one: its last prices were
+    /// never heard.
+    fn ended_since(&self, b: &Bar, at: i64) -> bool {
+        let Some(last) = self.state().bars.last().map(|l| l.time) else {
+            return false;
+        };
+        b.time > last && self.base.millis().is_some_and(|step| at < last + step)
     }
 
     fn tick(&mut self, b: Bar) {
@@ -2204,6 +2256,10 @@ impl Session {
         }
     }
 }
+
+/// How soon a download that failed is tried again while the stream works;
+/// longer each time.
+const RELOAD: Duration = Duration::from_secs(10);
 
 /// Sends quotes, and derives quotes for formulas (`BTCUSDT/ETHUSDT`) from
 /// their legs' quotes.
@@ -4804,6 +4860,111 @@ mod tests {
         s.more(1);
         assert_eq!(events(&erx), (None, true), "nothing more to show");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The computer slept mid-stream: the session downloads what it missed
+    /// before it's live again, and says from when its bars can be relied on.
+    /// So does one whose bar ended between the download and the first price,
+    /// and one whose download failed though the stream works.
+    #[test]
+    fn bars_missed_are_downloaded_before_its_live_again() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        const MIN: i64 = 60_000;
+        let now = crate::provider::now_ms() / MIN * MIN;
+        let bar = move |k: i64, close: f64| Bar {
+            time: now + k * MIN,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume: 1.0,
+            quote_volume: None,
+        };
+        struct Naps {
+            loads: AtomicUsize,
+            streams: AtomicUsize,
+            bar: Box<dyn Fn(i64, f64) -> Bar + Send + Sync>,
+        }
+        impl Provider for Naps {
+            fn natives(&self) -> Vec<Timeframe> {
+                vec![Timeframe::new(1, opentern_core::Unit::Minute)]
+            }
+            fn latest(&self, s: &Symbol, tf: Timeframe, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                self.since(s, tf, 0)
+            }
+            fn since(&self, _: &Symbol, _: Timeframe, _: i64) -> crate::provider::Result<Vec<Bar>> {
+                let bar = &self.bar;
+                Ok(match self.loads.fetch_add(1, Ordering::Relaxed) {
+                    0 => vec![bar(-1, 10.0), bar(0, 11.0)],
+                    // After the nap.
+                    1 => vec![bar(0, 12.0), bar(1, 13.0), bar(2, 14.0)],
+                    // After its bar ended unheard.
+                    _ => vec![bar(2, 15.0), bar(3, 16.0)],
+                })
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn stream(
+                &self,
+                _: &Symbol,
+                _: Timeframe,
+                sink: &mut dyn FnMut(Live) -> bool,
+            ) -> crate::provider::Result<()> {
+                if self.streams.fetch_add(1, Ordering::Relaxed) == 0 {
+                    assert!(sink(Live::Bar((self.bar)(0, 11.5))));
+                    crate::awake::MADE_UP.with(|m| m.set(1));
+                    assert!(!sink(Live::Bar((self.bar)(2, 99.0))), "the old connection is left");
+                    return Ok(());
+                }
+                assert!(sink(Live::Bar((self.bar)(3, 16.5))));
+                while sink(Live::Idle) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Ok(())
+            }
+        }
+        let tf = Timeframe::new(1, opentern_core::Unit::Minute);
+        let sym = pair("BINANCE:BTCUSDT");
+        let (etx, erx) = unbounded();
+        let (ctx, crx) = unbounded();
+        let naps = Naps {
+            loads: AtomicUsize::new(0),
+            streams: AtomicUsize::new(0),
+            bar: Box::new(bar),
+        };
+        let mut s = session(&sym, (tf, tf), Arc::new(naps), None, Vec::new(), crx, etx);
+        let run = std::thread::spawn(move || s.main());
+        let (mut said, mut bars, before) = (Vec::new(), Vec::new(), crate::awake::pauses());
+        until(&erx, |e| {
+            match e {
+                Event::Bars { bars: b, .. } => {
+                    said.push("bars".to_string());
+                    bars = b;
+                }
+                Event::Tick { bar, .. } => said.push(format!("{}", bar.close)),
+                Event::Loaded { pauses, .. } => said.push(match pauses {
+                    Some(n) => format!("whole {}", n - before),
+                    None => "hole".into(),
+                }),
+                Event::Status { status, .. } => said.push(match status {
+                    Status::Live => "live".into(),
+                    Status::Loading => "loading".into(),
+                    _ => "lost".into(),
+                }),
+                _ => {}
+            }
+            said.last().is_some_and(|s| s == "16.5")
+        });
+        ctx.send(Cmd::Stop).unwrap();
+        run.join().unwrap();
+        let closes: Vec<f64> = bars.iter().map(|b| b.close).collect();
+        assert_eq!(closes, [10.0, 12.0, 13.0, 15.0, 16.0], "nothing is missing");
+        let want = [
+            "loading", "bars", "whole 0", "live", "live", "11.5", "lost", "bars", "whole 1", "live", "bars", "whole 1",
+            "live", "16.5",
+        ];
+        assert_eq!(said, want);
     }
 
     /// Issue #130: a source that answers with no bars doesn't wipe the ones

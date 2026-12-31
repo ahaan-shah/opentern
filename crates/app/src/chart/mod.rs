@@ -396,6 +396,9 @@ pub struct Chart {
     pub bars: Vec<Bar>,
     sessions: Vec<bool>,
     pub status: Status,
+    /// Whether the alerts can go by its bars (the computer slept, or the
+    /// connection was lost: not until they've been downloaded again).
+    pub fresh: opentern_data::awake::Fresh,
     /// When the newest bar last changed (or a new one began): the legend
     /// warns when a live chart's prices stop moving while its market is
     /// open (`stale_for`).
@@ -882,6 +885,7 @@ impl Chart {
             bars: Vec::new(),
             sessions: Vec::new(),
             status: Status::Loading,
+            fresh: Default::default(),
             moved: None,
             newest: None,
             complete: false,
@@ -2411,6 +2415,7 @@ impl Chart {
     /// [`Chart::apply`], leaving the studies' step for ticks to
     /// [`Chart::settle`]: a batch of ticks steps them once, on the newest.
     pub fn apply_deferred(&mut self, e: Event) {
+        self.fresh.hear(&e);
         let newest = match &e {
             Event::Bars { bars, .. } => bars.last(),
             Event::Tick { bar, .. } => Some(bar),

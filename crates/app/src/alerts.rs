@@ -17,7 +17,7 @@ use crate::tip::Tip;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use egui::{Align, Align2, CornerRadius, Layout, Sense, Ui, pos2, vec2};
 use opentern_core::Timeframe;
-use opentern_engine::alerts::{Alert, Condition, Failure, Freq, Watch};
+use opentern_engine::alerts::{Alert, Closed, Condition, Failure, Freq, Watch};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -126,11 +126,13 @@ pub struct Report {
 }
 
 /// An alert that fired: its place in the list, a script's message (else
-/// empty), and for a watchlist alert the symbol it fired on.
+/// empty), for a watchlist alert the symbol it fired on, and what the candle
+/// closed at when it fired for one that's over (else the price now is it).
 pub struct Hit {
     pub i: usize,
     pub message: String,
     pub symbol: Option<String>,
+    pub price: Option<f64>,
 }
 
 pub struct Alerts {
@@ -147,6 +149,8 @@ pub struct Alerts {
     seen: HashMap<(i64, String), HashSet<(i64, String)>>,
     /// The bar that was forming when they were last looked at.
     since: HashMap<(i64, String), i64>,
+    /// `awake::pauses` at the last look.
+    pauses: u64,
     tx: Option<Sender<Delivery>>,
     delivery: Option<std::thread::JoinHandle<()>>,
     /// What the delivery thread says back.
@@ -619,6 +623,7 @@ impl Alerts {
             subs: HashMap::new(),
             seen: HashMap::new(),
             since: HashMap::new(),
+            pauses: opentern_data::awake::pauses(),
             tx,
             delivery,
             reports,
@@ -780,9 +785,12 @@ impl Alerts {
     pub fn evaluate(
         &mut self,
         store: &mut opentern_core::Store,
-        probe: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64) -> crate::watcher::Probe,
+        mut probe: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64) -> crate::watcher::Probe,
     ) -> Vec<Hit> {
-        self.evaluate_some(store, false, probe)
+        self.evaluate_some(store, false, |a, w, now, _| crate::watcher::Look {
+            probe: probe(a, w, now),
+            closes: Vec::new(),
+        })
     }
 
     /// Whether an alert that goes by the price itself is on.
@@ -790,25 +798,48 @@ impl Alerts {
         !self.snoozed && self.list.iter().any(|(a, _)| a.active && a.condition.on_price())
     }
 
-    /// Feeds every active alert what it sees now (`probe`; a watchlist
+    /// The first bar alert `a` has yet to judge (on `symbol`, for a watchlist
+    /// alert); None when it doesn't go by bars that closed, or hasn't looked.
+    fn from(&self, i: usize, symbol: &str) -> Option<i64> {
+        let (a, w) = &self.list[i];
+        let key = (a.id, symbol.to_string());
+        if matches!(a.condition, Condition::Script { .. }) {
+            return self.since.get(&key).copied();
+        }
+        if a.freq != Freq::OncePerBarClose {
+            return None;
+        }
+        match a.list {
+            None => w.from(),
+            Some(_) => self.subs.get(&key).and_then(Watch::from),
+        }
+    }
+
+    /// Feeds every active alert what it sees now (`look`; a watchlist
     /// alert asks the watcher for each of its symbols) and returns the ones
     /// that fire, with a script's message if it has one. Expired alerts are
     /// switched off and saved. `prices`: only the alerts on the price itself.
+    /// `look` is told from when on it wants the bars that closed.
     pub fn evaluate_some(
         &mut self,
         store: &mut opentern_core::Store,
         prices: bool,
-        mut probe: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64) -> crate::watcher::Probe,
+        mut look: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64, Option<i64>) -> crate::watcher::Look,
     ) -> Vec<Hit> {
-        use crate::watcher::Probe;
+        use crate::watcher::{Look, Probe};
         if self.snoozed {
             return Vec::new();
         }
         let now = now_ms();
+        let pauses = opentern_data::awake::pauses();
+        if std::mem::replace(&mut self.pauses, pauses) != pauses {
+            let own = self.list.iter_mut().map(|(_, w)| w);
+            own.chain(self.subs.values_mut()).for_each(Watch::paused);
+        }
         let mut fire: Vec<Hit> = Vec::new();
         let mut expired = Vec::new();
         // When bars waited for settle: worth a look then, with no price in.
-        let mut closes: Vec<i64> = Vec::new();
+        let mut settle: Vec<i64> = Vec::new();
         for i in 0..self.list.len() {
             let a = &self.list[i].0;
             if !a.active || (prices && !a.condition.on_price()) {
@@ -821,19 +852,25 @@ impl Alerts {
             let id = a.id;
             // (symbol, what it sees): one for a plain alert, one per symbol
             // for a watchlist alert.
-            let seen_now: Vec<(Option<String>, Probe)> = match &a.list {
-                None => vec![(None, probe(a, &mut self.watcher, now))],
+            let seen_now: Vec<(Option<String>, Look)> = match &a.list {
+                None => {
+                    let from = self.from(i, "");
+                    vec![(None, look(&self.list[i].0, &mut self.watcher, now, from))]
+                }
                 Some(l) => {
-                    let a = a.clone();
-                    l.symbols
-                        .iter()
-                        .map(|s| (Some(s.id.clone()), self.watcher.probe_on(&a, &s.id, now)))
+                    let ids: Vec<String> = l.symbols.iter().map(|s| s.id.clone()).collect();
+                    ids.into_iter()
+                        .map(|id| {
+                            let from = self.from(i, &id);
+                            let l = self.watcher.look(&self.list[i].0, &id, now, from);
+                            (Some(id), l)
+                        })
                         .collect()
                 }
             };
-            for (symbol, p) in seen_now {
+            for (symbol, Look { probe, closes }) in seen_now {
                 let key = (id, symbol.clone().unwrap_or_default());
-                match p {
+                match probe {
                     Probe::Nothing => {}
                     Probe::Script(raised, on) => {
                         let (forming, a) = (on.time, &self.list[i].0);
@@ -852,10 +889,16 @@ impl Alerts {
                         let settled = close_only && now >= on.settles;
                         let waits = now >= on.ends && !settled;
                         if close_only && !settled {
-                            closes.push(on.settles);
+                            settle.push(on.settles);
                         }
                         let since = self.since.insert(key.clone(), forming + i64::from(settled));
                         let seen = self.seen.entry(key).or_default();
+                        // Several bars went by at once (a lost connection):
+                        // only the newest of what they raised is news.
+                        let gap = since
+                            .zip(Timeframe::parse(&a.tf).and_then(|tf| tf.millis()))
+                            .is_some_and(|(s, step)| forming - s >= 2 * step);
+                        let before = fire.len();
                         for r in raised {
                             let wanted = match title {
                                 Some(t) => &r.title == t,
@@ -866,18 +909,24 @@ impl Alerts {
                                 continue;
                             }
                             if seen.insert((r.time, r.message.clone())) && since.is_some_and(|s| r.at >= s) {
+                                let over = r.at < forming || settled;
+                                let bar = closes.iter().find(|c| over && c.time == r.at);
                                 fire.push(Hit {
                                     i,
                                     message: r.message,
                                     symbol: symbol.clone(),
+                                    price: bar.map(|c| c.price),
                                 });
                             }
+                        }
+                        if gap && fire.len() > before {
+                            fire.drain(before..fire.len() - 1);
                         }
                     }
                     Probe::Values(v, l, b) => {
                         let closed = now >= b.settles;
                         if !closed && self.list[i].0.freq == Freq::OncePerBarClose {
-                            closes.push(b.settles);
+                            settle.push(b.settles);
                         }
                         let b = b.time;
                         if self.fed.get(&key) == Some(&(v, l, b, closed)) {
@@ -889,11 +938,18 @@ impl Alerts {
                             None => w,
                             Some(_) => self.subs.entry(key).or_default(),
                         };
-                        if w.feed(a, v, l, now, b, closed) {
+                        let price = if a.freq == Freq::OncePerBarClose {
+                            w.feed_closes(a, &closes, (v, l), now, (b, closed))
+                                .map(|c| Some(c.price))
+                        } else {
+                            w.feed(a, v, l, now, b, closed).then_some(None)
+                        };
+                        if let Some(price) = price {
                             fire.push(Hit {
                                 i,
                                 message: String::new(),
                                 symbol,
+                                price,
                             });
                         }
                     }
@@ -906,7 +962,7 @@ impl Alerts {
             let _ = self.save(store, a);
         }
         if !prices {
-            self.next_close = closes.into_iter().min();
+            self.next_close = settle.into_iter().min();
         }
         // An "only once" watchlist alert stops at its first symbol.
         let mut once = HashSet::new();
@@ -1422,6 +1478,10 @@ impl App {
         if a.list.is_some()
             || a.symbol != self.chart.symbol.id
             || self.chart.status != opentern_data::hub::Status::Live
+            || !(match crate::watcher::needs_bars(a) {
+                true => self.chart.fresh.bars(),
+                false => self.chart.fresh.price(),
+            })
             || self.chart.replaying()
         {
             return false;
@@ -1468,6 +1528,13 @@ impl App {
             })
     }
 
+    /// A Python study whose last answer lacks the chart's newest bar.
+    fn python_behind(&self, uid: u64, plot: usize) -> bool {
+        let run = self.scripts.iter().find(|r| r.uid == Some(uid));
+        run.and_then(|r| r.output.as_ref()?.plots.get(plot))
+            .is_some_and(|p| p.values.len() < self.chart.bars.len())
+    }
+
     /// The chart's view of an alert: the value it watches, the level, and
     /// the bar.
     fn chart_probe(&self, a: &Alert, now: i64) -> crate::watcher::Probe {
@@ -1501,22 +1568,20 @@ impl App {
         let b = on_bar(b);
         match &a.condition {
             Condition::Price { value, .. } => Probe::Values(price, *value, b),
-            Condition::Line { drawing, .. } => {
-                // Follow the drawing if it moved.
-                let cond = match drawing.and_then(|id| self.chart.drawings.iter().find(|d| d.id == id)) {
-                    Some(d) => line_condition(d, opentern_engine::alerts::Op::Crossing).unwrap_or(a.condition.clone()),
-                    None => a.condition.clone(),
-                };
-                match cond.line_price(now) {
-                    Some(l) => Probe::Values(price, l, b),
-                    None => Probe::Nothing,
-                }
-            }
+            Condition::Line { .. } => match self.followed(&a.condition).line_price(now) {
+                Some(l) => Probe::Values(price, l, b),
+                None => Probe::Nothing,
+            },
             // Nor while it runs over its history again: a bar that closes
             // meanwhile is news once it's back.
             Condition::Plot { uid, .. } | Condition::Script { uid, .. }
                 if self.waits_for_feeds(*uid) || self.chart.computing(*uid) =>
             {
+                Probe::Nothing
+            }
+            // Python works at its own pace: a bar that closed is judged once
+            // it has seen the next one.
+            Condition::Plot { uid, plot, .. } if a.freq == Freq::OncePerBarClose && self.python_behind(*uid, *plot) => {
                 Probe::Nothing
             }
             Condition::Plot { uid, plot, value, .. } => {
@@ -1549,6 +1614,36 @@ impl App {
                     .map_or(Probe::Nothing, |l| Probe::Script(l, on_bar(forming)))
             }
         }
+    }
+
+    /// A line's condition where its drawing is on the chart now, if it moved.
+    fn followed(&self, c: &Condition) -> Condition {
+        let Condition::Line { op, drawing, .. } = c else {
+            return c.clone();
+        };
+        let on = drawing.and_then(|id| self.chart.drawings.iter().find(|d| d.id == id));
+        on.and_then(|d| line_condition(d, *op)).unwrap_or_else(|| c.clone())
+    }
+
+    /// The chart's bars that closed in `span`, as the alert sees them.
+    fn chart_closed(&self, a: &Alert, span: (i64, i64)) -> Vec<Closed> {
+        let c = &self.chart;
+        let plot = match &a.condition {
+            Condition::Plot { uid, plot, .. } => {
+                let study = c.studies.iter().find(|s| s.uid == *uid);
+                Some(study.and_then(|s| s.inst.out.plots.get(*plot)).map_or(&[][..], |p| p))
+            }
+            _ => None,
+        };
+        let bars = if plot.is_some() { &c.bars } else { c.live_bars() };
+        let end = |t| crate::strategy::bar_end(&c.symbol, c.tf, t, c.shows_ext());
+        self.followed(&a.condition).closed(span, bars, c.live_bars(), plot, end)
+    }
+
+    /// The chart's view of an alert, with the bars that closed from `from` on.
+    fn chart_look(&self, a: &Alert, now: i64, from: Option<i64>) -> crate::watcher::Look {
+        let probe = self.chart_probe(a, now);
+        crate::watcher::Look::with(probe, from, now, |span| self.chart_closed(a, span))
     }
 
     /// Watchlist alerts follow their list: a symbol added or removed there
@@ -1616,20 +1711,21 @@ impl App {
     /// studies haven't been stepped yet).
     pub(crate) fn check_alerts(&mut self, prices: bool) {
         let now = now_ms();
-        let mut probes: HashMap<i64, crate::watcher::Probe> = self
+        let mut looks: HashMap<i64, crate::watcher::Look> = self
             .alerts
             .list
             .iter()
-            .filter(|(a, _)| {
+            .enumerate()
+            .filter(|(_, (a, _))| {
                 a.active && !self.alerts.snoozed && (!prices || a.condition.on_price()) && self.on_chart(a)
             })
-            .map(|(a, _)| (a.id, self.chart_probe(a, now)))
+            .map(|(i, (a, _))| (a.id, self.chart_look(a, now, self.alerts.from(i, ""))))
             .collect();
         let fire = self
             .alerts
-            .evaluate_some(&mut self.store, prices, |a, w, now| match probes.remove(&a.id) {
-                Some(p) => p,
-                None => w.probe(a, now),
+            .evaluate_some(&mut self.store, prices, |a, w, now, from| match looks.remove(&a.id) {
+                Some(l) => l,
+                None => w.look(a, &a.symbol, now, from),
             });
         // A market that shut brings no price to wake up for.
         if let Some(at) = self.alerts.next_close {
@@ -1637,11 +1733,27 @@ impl App {
             self.egui_ctx.request_repaint_after(wait);
         }
         for h in fire {
-            self.fire_alert(h.i, h.message, h.symbol);
+            self.fire_hit(h);
         }
     }
 
-    fn fire_alert(&mut self, i: usize, script_message: String, on: Option<String>) {
+    #[cfg(test)]
+    fn fire_alert(&mut self, i: usize, message: String, symbol: Option<String>) {
+        self.fire_hit(Hit {
+            i,
+            message,
+            symbol,
+            price: None,
+        });
+    }
+
+    fn fire_hit(&mut self, hit: Hit) {
+        let Hit {
+            i,
+            message: script_message,
+            symbol: on,
+            price: closed,
+        } = hit;
         let symbol = on.clone().unwrap_or_else(|| self.alerts.list[i].0.symbol.clone());
         let a = &self.alerts.list[i].0;
         let on_chart = || {
@@ -1651,10 +1763,8 @@ impl App {
                 .then(night)
                 .flatten()
         };
-        let price = self
-            .alerts
-            .watcher
-            .price_beside(a, &symbol)
+        let price = closed
+            .or_else(|| self.alerts.watcher.price_beside(a, &symbol))
             .or_else(on_chart)
             .or_else(|| self.chart_price(&symbol))
             .or_else(|| self.alerts.watcher.price(a, &symbol))
