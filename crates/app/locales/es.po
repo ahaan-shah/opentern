@@ -3710,6 +3710,9 @@ msgstr "Capital inicial"
 msgid "Input"
 msgstr "Entrada"
 
+msgid "Input presets"
+msgstr "Ajustes de parámetros"
+
 msgid "Inputs"
 msgstr "Parámetros"
 
@@ -6938,6 +6941,9 @@ msgstr "Guardar como"
 msgid "Save as default"
 msgstr "Guardar como predeterminado"
 
+msgid "Save as preset"
+msgstr "Guardar como ajuste"
+
 msgid "Save changes to {0} files?"
 msgstr "¿Guardar los cambios en {0} archivos?"
 
@@ -8035,9 +8041,15 @@ msgstr "Ese archivo es demasiado grande para una lista."
 msgid "That file is too big to import."
 msgstr "El archivo es demasiado grande para importarlo."
 
+msgid "That file isn't an input preset."
+msgstr "Ese archivo no es un ajuste de parámetros."
+
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "No es un archivo exportado de Opentern."
+
+msgid "That preset is for another indicator or script."
+msgstr "Ese ajuste es de otro indicador o script."
 
 #, message
 msgid "That price isn't valid."
@@ -9584,6 +9596,9 @@ msgstr "{0}  No está en el gráfico"
 
 msgid "{0}  On the chart"
 msgstr "{0}  En el gráfico"
+
+msgid "{0}  Saving replaces the preset with this name."
+msgstr "{0}  Al guardar se reemplaza el ajuste con este nombre."
 
 msgid "{0}  Saving replaces the template with this name."
 msgstr "{0}  Al guardar se reemplaza la plantilla con este nombre."

@@ -949,6 +949,25 @@ candle-end code (`strategy::bar_end`), never `time + interval`. Everything goes 
 Stills: `replay:sync`, `replay:solo` (5m and 1h, the hours added up from the 5 minutes: the
 demo's intervals are separate walks, so in other demo replays half candles don't match the finished ones).
 
+## Input presets (issue #184, Dec 2026)
+`presets.rs`; the Defaults menu in `dialogs/study.rs`.
+- **What one holds:** the inputs by id and, for a strategy, its properties (`Props::to_json`, all of
+  them, so it gives the same settings if the script's own change). Never colours (inputs of
+  that kind too), styles or visibility. A source linked to another indicator is left out: the link
+  names one on that chart only. Whatever a preset doesn't hold stays as it is.
+- **Applying** goes through `App::apply_preset`: inputs with `set_inputs`, properties as the script's
+  overrides, so on every chart it's on, as in Strategy settings. The dialog's Cancel puts both back.
+  A click outside or Esc while it asks for a name goes back to the settings.
+- **Saved** as templates of the kind `inputs:<study id>`: no migration, they travel with the templates
+  in exports and handoffs, and older versions keep them unseen. One this version can't read isn't
+  listed, and stays saved. A script renamed or moved takes along its presets and its saved default
+  (`follow_script_move`; the default used to stay behind).
+- **A file** is the same JSON (`format`, `version`, `study`, `title`, `name`, `inputs`, `properties`),
+  named after the file it's saved as; a script's folder isn't written. It's for this study when the id
+  matches; for a script, the file's name or the script's title. Untrusted: `Preset::read` takes 256 KB at
+  most and keeps only what the study takes, within its limits (`InputSpec::accepts`, `property`). A different
+  preset with its name isn't replaced: the new one gets a number.
+
 ## The Screener stays live (issue #156, Dec 2026)
 
 `screener/live.rs`. Only while its switch is on (`ScreenSetup::live`, "Not live"/"Live" beside

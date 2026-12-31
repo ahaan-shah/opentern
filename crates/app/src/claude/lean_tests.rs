@@ -527,3 +527,63 @@ fn each_agent_offers_its_own_modes() {
     let chat = d.app.new_chat();
     assert_eq!(d.app.claude.chat_mut(chat).unwrap().mode, Mode::Auto);
 }
+
+/// The agent lists, saves, applies and deletes input presets, and its undo
+/// takes each back, a strategy's properties too.
+#[test]
+fn input_presets_and_their_undo() {
+    use opentern_series::study::Value as In;
+    let mut d = start("lean-presets");
+    let dir = d.app.scripts_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("cross.pine"),
+        "//@version=5\nstrategy(\"Cross\", overlay = true)\nfast = input.int(5, \"Fast\")\n\
+         if ta.crossover(close, ta.sma(close, fast))\n    strategy.entry(\"L\", strategy.long)\n",
+    )
+    .unwrap();
+    d.app.add_script("cross.pine");
+    let there = |a: &crate::app::App| a.chart.studies.iter().any(|s| s.meta().id == "pine:cross.pine");
+    d.wait(there);
+    let study = |d: &Driver| {
+        let mut all = d.app.chart.studies.iter();
+        let s = all.find(|s| s.meta().id == "pine:cross.pine").unwrap();
+        (s.uid, s.meta(), s.inst.inputs.clone())
+    };
+    let set = |d: &mut Driver, v: i64| {
+        let (uid, _, mut inputs) = study(d);
+        inputs.set("fast", In::Int(v));
+        d.app.chart.set_inputs(uid, &inputs);
+    };
+    let ask = |what: &str, preset: &str| json!({"action": "defaults", "name": "Cross", "do": what, "preset": preset});
+    let chat = d.app.new_chat();
+    set(&mut d, 8);
+    let r = mcp(&mut d, chat, "indicator", ask("save_preset", "Mine"));
+    assert!(!failed(&r), "{r}");
+    let r = mcp(&mut d, chat, "indicator", ask("presets", ""));
+    assert!(!failed(&r) && said(&r).contains("Mine"), "{r}");
+    let own = json!({"slippage": 3});
+    d.app.set_strategy_overrides("cross.pine", own.clone());
+    set(&mut d, 12);
+    let r = mcp(&mut d, chat, "indicator", ask("apply_preset", "Mine"));
+    assert!(!failed(&r), "{r}");
+    assert_eq!(study(&d).2.int("fast"), 8);
+    assert_eq!(d.app.strategy_overrides("cross.pine"), json!({}));
+    let r = mcp(&mut d, chat, "undo", json!({}));
+    assert!(!failed(&r), "{r}");
+    d.wait(there);
+    assert_eq!(study(&d).2.int("fast"), 12);
+    assert_eq!(d.app.strategy_overrides("cross.pine"), own);
+    let m = study(&d).1;
+    let r = mcp(&mut d, chat, "indicator", ask("delete_preset", "Mine"));
+    assert!(!failed(&r) && d.app.presets(m).is_empty(), "{r}");
+    let r = mcp(&mut d, chat, "undo", json!({}));
+    assert!(!failed(&r) && d.app.presets(m) == ["Mine"], "{r}");
+    for (what, name) in [
+        ("apply_preset", "Other"),
+        ("delete_preset", ""),
+        ("some_preset", "Mine"),
+    ] {
+        assert!(failed(&mcp(&mut d, chat, "indicator", ask(what, name))), "{what}");
+    }
+}

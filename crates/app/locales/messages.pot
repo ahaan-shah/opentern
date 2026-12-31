@@ -3710,6 +3710,9 @@ msgstr ""
 msgid "Input"
 msgstr ""
 
+msgid "Input presets"
+msgstr ""
+
 msgid "Inputs"
 msgstr ""
 
@@ -6938,6 +6941,9 @@ msgstr ""
 msgid "Save as default"
 msgstr ""
 
+msgid "Save as preset"
+msgstr ""
+
 msgid "Save changes to {0} files?"
 msgstr ""
 
@@ -8035,8 +8041,14 @@ msgstr ""
 msgid "That file is too big to import."
 msgstr ""
 
+msgid "That file isn't an input preset."
+msgstr ""
+
 #, message
 msgid "That isn't an Opentern export file."
+msgstr ""
+
+msgid "That preset is for another indicator or script."
 msgstr ""
 
 #, message
@@ -9583,6 +9595,9 @@ msgid "{0}  Not on the chart"
 msgstr ""
 
 msgid "{0}  On the chart"
+msgstr ""
+
+msgid "{0}  Saving replaces the preset with this name."
 msgstr ""
 
 msgid "{0}  Saving replaces the template with this name."

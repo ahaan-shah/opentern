@@ -849,6 +849,8 @@ General → "Agent animations" (`App::agent_anim`, store key
     (`alert_from`); it refuses a trend line that already ended (it could never
     go off). `conditions` (2 to 4) makes or edits one that needs all of them, `list`
     shows them, and a move names its `condition`. `news` (`claude/news.rs`), `open_panel side`, `watchlist flag`.
+  - `indicator` defaults also does `presets`, `save_preset`, `apply_preset` and `delete_preset`;
+    `undo` takes them back, a strategy's properties too (`Kept::Presets`).
   - Left out on purpose: API keys, data sources, notification accounts and
     export/import.
 - **`open_panel` sizes the bottom panel** (`size`: small, half, large, max or a

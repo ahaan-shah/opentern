@@ -7,6 +7,7 @@ use super::more::hex;
 use super::tools::{error, pretty, text};
 use crate::app::App;
 use crate::chart::style::{PlotLook, StudyLook, UNIT_NAMES};
+use crate::presets::Preset;
 use opentern_series::color::Rgba;
 use opentern_series::study::{Display, InputKind, LineStyle, PlotStyle, Value as In, within};
 use serde_json::{Map, Value, json};
@@ -703,6 +704,9 @@ impl App {
         let meta = sv.meta();
         let (inputs, look) = (sv.inst.inputs.clone(), sv.look.clone());
         let what = st(a, "do");
+        if what == "presets" || what.ends_with("_preset") {
+            return self.indicator_presets(uid, meta, what, st(a, "preset"));
+        }
         let (new_inputs, new_look) = match what {
             "reset" => self.study_defaults(meta),
             "save" => {
@@ -715,7 +719,7 @@ impl App {
             }
             _ => {
                 return error(
-                    "defaults needs do: reset (to the saved default), save (these settings as the default) or factory.",
+                    "defaults needs do: reset (to the saved default), save (these settings as the default), factory, presets, save_preset, apply_preset or delete_preset.",
                 );
             }
         };
@@ -730,6 +734,56 @@ impl App {
                 "{title} is back to factory settings; the saved default is gone."
             )),
             _ => text(format!("{title} is back to its default settings.")),
+        }
+    }
+
+    /// The Defaults menu's presets: named inputs (and a strategy's
+    /// properties), without the look.
+    fn indicator_presets(&mut self, uid: u64, meta: &'static opentern_series::Meta, what: &str, name: &str) -> Value {
+        let names = self.presets(meta);
+        if what == "presets" {
+            return pretty(&json!({"presets": names}));
+        }
+        let name = crate::presets::clean(name);
+        if name.is_empty() {
+            return error(format!("{what} needs \"preset\": its name."));
+        }
+        if what != "save_preset" && !names.contains(&name) {
+            return error(format!(
+                "{} has no preset \"{name}\". It has: {}.",
+                meta.short,
+                if names.is_empty() {
+                    "none".into()
+                } else {
+                    names.join(", ")
+                }
+            ));
+        }
+        match what {
+            "save_preset" => {
+                let strategy = self.preset_strategy(uid);
+                if !Preset::possible(meta, strategy.is_some()) {
+                    return error(format!("{} has no inputs to save.", meta.short));
+                }
+                let Some(s) = self.chart.studies.iter().find(|s| s.uid == uid) else {
+                    return error("That study just went away.");
+                };
+                let p = Preset::of(meta, &s.inst.inputs, strategy.as_ref(), &name);
+                self.save_preset(meta, &p);
+                text(format!("Saved these inputs as \"{name}\"."))
+            }
+            "apply_preset" => {
+                let Some(p) = self.saved_preset(meta, &name) else {
+                    return error("That preset can't be read.");
+                };
+                self.apply_preset(uid, &p);
+                text(format!("Applied \"{name}\". Now {}.", self.indicator_title(uid)))
+            }
+            "delete_preset" => {
+                self.delete_preset(meta, &name);
+                text(format!("Deleted the preset \"{name}\"."))
+            }
+            _ => error("do is presets, save_preset, apply_preset or delete_preset."),
         }
     }
 }

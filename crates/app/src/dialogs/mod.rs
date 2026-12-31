@@ -320,6 +320,13 @@ impl App {
             return;
         }
         if resp.should_close() {
+            // Naming a preset: back to the settings.
+            if let Modal::Study(s) = &mut modal
+                && s.naming.take().is_some()
+            {
+                self.modal = Some(modal);
+                return;
+            }
             // Esc or a click outside: settings dialogs cancel their preview.
             match &mut modal {
                 Modal::Study(s) => s.cancel(self),
@@ -350,8 +357,15 @@ fn save_template(
         TemplateKind::Drawing(_) => tr("Save drawing template"),
         TemplateKind::Screener => tr("Save screener template"),
     };
-    let mut done = Done::Keep;
-    if frame(ui, t, title, 380.0, |ui| {
+    let kind_key = kind.key();
+    let exists = app.store.templates(&kind_key).iter().any(|x| x.name == name.trim());
+    let replaces = exists.then(|| {
+        trf!(
+            "{}  Saving replaces the template with this name.",
+            crate::icons::ph::INFO
+        )
+    });
+    let chips = |ui: &mut Ui| {
         if kind == TemplateKind::Indicators && !app.chart.studies.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
@@ -367,6 +381,47 @@ fn save_template(
                 }
             });
         }
+    };
+    let options = |ui: &mut Ui| {
+        // Offered only when the drawing has text; off, a template is the look alone.
+        if let TemplateKind::Drawing(tool) = kind
+            && app.drawing_text_now(tool).is_some()
+        {
+            ui.add_space(8.0);
+            crate::widgets::checkbox(ui, keep_text, tr("Keep text"));
+        }
+    };
+    match name_form(ui, t, title, name, replaces, chips, options) {
+        Named::Asking => Done::Keep,
+        Named::Cancel => Done::Close,
+        Named::Save => {
+            app.save_template(kind, name.trim(), *keep_text, look);
+            Done::Close
+        }
+    }
+}
+
+/// What came of [`name_form`] this frame.
+pub(crate) enum Named {
+    Asking,
+    Cancel,
+    Save,
+}
+
+/// The small dialog that asks what to save something as. `replaces` warns
+/// that the name is taken; `above` and `below` go round the name's field.
+pub(crate) fn name_form(
+    ui: &mut Ui,
+    t: &Theme,
+    title: &str,
+    name: &mut String,
+    replaces: Option<String>,
+    above: impl FnOnce(&mut Ui),
+    below: impl FnOnce(&mut Ui),
+) -> Named {
+    let mut done = Named::Asking;
+    if frame(ui, t, title, 380.0, |ui| {
+        above(ui);
         ui.add_space(10.0);
         ui.label(egui::RichText::new(tr("Name")).font(theme::medium(12.0)).color(t.text2));
         let r = ui.add(
@@ -377,24 +432,10 @@ fn save_template(
         if !r.has_focus() && name.is_empty() {
             r.request_focus();
         }
-        let exists = app.store.templates(&kind.key()).iter().any(|x| x.name == name.trim());
-        if exists {
-            ui.label(
-                egui::RichText::new(trf!(
-                    "{}  Saving replaces the template with this name.",
-                    crate::icons::ph::INFO
-                ))
-                .font(theme::regular(12.0))
-                .color(t.warn),
-            );
+        if let Some(warning) = replaces {
+            ui.label(egui::RichText::new(warning).font(theme::regular(12.0)).color(t.warn));
         }
-        // Offered only when the drawing has text; off, a template is the look alone.
-        if let TemplateKind::Drawing(tool) = kind
-            && app.drawing_text_now(tool).is_some()
-        {
-            ui.add_space(8.0);
-            crate::widgets::checkbox(ui, keep_text, tr("Keep text"));
-        }
+        below(ui);
         ui.add_space(14.0);
         // A row, not a right-to-left layout: that one takes all the height a
         // modal offers and stretched this dialog down the screen.
@@ -402,7 +443,7 @@ fn save_template(
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add_space((ui.available_width() - 168.0).max(0.0));
             if crate::widgets::secondary(ui, tr("Cancel")).clicked() {
-                done = Done::Close;
+                done = Named::Cancel;
             }
             let ok = crate::widgets::button(
                 ui,
@@ -413,12 +454,11 @@ fn save_template(
             )
             .clicked();
             if (ok || enter) && !name.trim().is_empty() {
-                app.save_template(kind, name.trim(), *keep_text, look);
-                done = Done::Close;
+                done = Named::Save;
             }
         });
     }) {
-        done = Done::Close;
+        done = Named::Cancel;
     }
     done
 }

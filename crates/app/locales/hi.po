@@ -3710,6 +3710,9 @@ msgstr "प्रारंभिक पूँजी"
 msgid "Input"
 msgstr "इनपुट"
 
+msgid "Input presets"
+msgstr "इनपुट प्रीसेट"
+
 msgid "Inputs"
 msgstr "इनपुट"
 
@@ -6938,6 +6941,9 @@ msgstr "इस रूप में सहेजें"
 msgid "Save as default"
 msgstr "डिफ़ॉल्ट के रूप में सहेजें"
 
+msgid "Save as preset"
+msgstr "प्रीसेट के रूप में सहेजें"
+
 msgid "Save changes to {0} files?"
 msgstr "{0} फ़ाइलों के बदलाव सेव करें?"
 
@@ -8035,9 +8041,15 @@ msgstr "यह फ़ाइल सूची के लिए बहुत बड
 msgid "That file is too big to import."
 msgstr "फ़ाइल आयात के लिए बहुत बड़ी है।"
 
+msgid "That file isn't an input preset."
+msgstr "यह फ़ाइल इनपुट प्रीसेट नहीं है।"
+
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "यह Opentern की निर्यात फ़ाइल नहीं है।"
+
+msgid "That preset is for another indicator or script."
+msgstr "यह प्रीसेट किसी और इंडिकेटर या स्क्रिप्ट का है।"
 
 #, message
 msgid "That price isn't valid."
@@ -9584,6 +9596,9 @@ msgstr "{0}  चार्ट पर नहीं"
 
 msgid "{0}  On the chart"
 msgstr "{0}  चार्ट पर"
+
+msgid "{0}  Saving replaces the preset with this name."
+msgstr "{0}  सहेजने पर इस नाम का प्रीसेट बदल जाएगा।"
 
 msgid "{0}  Saving replaces the template with this name."
 msgstr "{0}  सहेजने पर इस नाम का टेम्पलेट बदल जाएगा।"

@@ -3710,6 +3710,9 @@ msgstr "Начальный капитал"
 msgid "Input"
 msgstr "Ввод"
 
+msgid "Input presets"
+msgstr "Наборы параметров"
+
 msgid "Inputs"
 msgstr "Параметры"
 
@@ -6938,6 +6941,9 @@ msgstr "Сохранить как"
 msgid "Save as default"
 msgstr "Сделать по умолчанию"
 
+msgid "Save as preset"
+msgstr "Сохранить как набор"
+
 msgid "Save changes to {0} files?"
 msgstr "Сохранить изменения в файлах ({0})?"
 
@@ -8035,9 +8041,15 @@ msgstr "Этот файл слишком большой для списка."
 msgid "That file is too big to import."
 msgstr "Файл слишком велик для импорта."
 
+msgid "That file isn't an input preset."
+msgstr "Этот файл не является набором параметров."
+
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "Это не файл экспорта Opentern."
+
+msgid "That preset is for another indicator or script."
+msgstr "Этот набор — для другого индикатора или скрипта."
 
 #, message
 msgid "That price isn't valid."
@@ -9584,6 +9596,9 @@ msgstr "{0}  Не на графике"
 
 msgid "{0}  On the chart"
 msgstr "{0}  На графике"
+
+msgid "{0}  Saving replaces the preset with this name."
+msgstr "{0}  Сохранение заменит набор с этим именем."
 
 msgid "{0}  Saving replaces the template with this name."
 msgstr "{0}  Сохранение заменит шаблон с этим именем."

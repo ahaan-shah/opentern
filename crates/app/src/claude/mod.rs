@@ -1440,7 +1440,7 @@ impl App {
         }
     }
 
-    fn new_chat(&mut self) -> u64 {
+    pub(crate) fn new_chat(&mut self) -> u64 {
         self.claude_load();
         let id = self.claude.chats.iter().map(|c| c.id).max().unwrap_or(0) + 1;
         let agent = self.claude.current();

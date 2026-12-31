@@ -3710,6 +3710,9 @@ msgstr "初期資金"
 msgid "Input"
 msgstr "入力"
 
+msgid "Input presets"
+msgstr "入力プリセット"
+
 msgid "Inputs"
 msgstr "入力"
 
@@ -6938,6 +6941,9 @@ msgstr "名前を付けて保存"
 msgid "Save as default"
 msgstr "既定として保存"
 
+msgid "Save as preset"
+msgstr "プリセットとして保存"
+
 msgid "Save changes to {0} files?"
 msgstr "{0}個のファイルの変更を保存しますか?"
 
@@ -8035,9 +8041,15 @@ msgstr "このファイルはリストには大きすぎます。"
 msgid "That file is too big to import."
 msgstr "ファイルが大きすぎてインポートできません。"
 
+msgid "That file isn't an input preset."
+msgstr "このファイルは入力プリセットではありません。"
+
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "Openternのエクスポートファイルではありません。"
+
+msgid "That preset is for another indicator or script."
+msgstr "別のインジケーターまたはスクリプトのプリセットです。"
 
 #, message
 msgid "That price isn't valid."
@@ -9584,6 +9596,9 @@ msgstr "{0}  チャート外"
 
 msgid "{0}  On the chart"
 msgstr "{0}  チャート上"
+
+msgid "{0}  Saving replaces the preset with this name."
+msgstr "{0}  保存すると同名のプリセットを置き換えます。"
 
 msgid "{0}  Saving replaces the template with this name."
 msgstr "{0}  保存すると同名のテンプレートを置き換えます。"

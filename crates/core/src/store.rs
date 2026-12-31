@@ -438,6 +438,34 @@ impl Store {
         Ok(())
     }
 
+    /// The kinds that start with `prefix` and have any templates.
+    pub fn template_kinds(&self, prefix: &str) -> Vec<String> {
+        let some = self
+            .templates
+            .iter()
+            .filter(|(k, l)| k.starts_with(prefix) && !l.is_empty());
+        some.map(|(k, _)| k.clone()).collect()
+    }
+
+    /// Every template of the kind `from` becomes one of `to`; of two with
+    /// one name, the one that moved stays.
+    pub fn move_templates(&mut self, from: &str, to: &str) -> Result<()> {
+        if from == to {
+            return Ok(());
+        }
+        self.conn.execute(
+            "UPDATE OR REPLACE templates SET kind = ?2 WHERE kind = ?1",
+            params![from, to],
+        )?;
+        let moved = self.templates.remove(from).unwrap_or_default();
+        let list = self.templates.entry(to.to_string()).or_default();
+        list.retain(|t| !moved.iter().any(|m| m.name == t.name));
+        list.extend(moved);
+        list.sort_by_key(|a| a.name.to_lowercase());
+        self.version += 1;
+        Ok(())
+    }
+
     /// Makes `name` the default template of its kind (`None` clears it).
     pub fn set_default_template(&mut self, kind: &str, name: Option<&str>) -> Result<()> {
         let tx = self.conn.unchecked_transaction()?;
@@ -465,6 +493,11 @@ impl Store {
     /// The saved defaults for one indicator ("Save as default").
     pub fn indicator_default(&self, study: &str) -> Option<&str> {
         self.indicator_defaults.get(study).map(|s| s.as_str())
+    }
+
+    /// The studies with a saved default.
+    pub fn studies_with_default(&self) -> Vec<String> {
+        self.indicator_defaults.keys().cloned().collect()
     }
 
     pub fn set_indicator_default(&mut self, study: &str, json: Option<&str>) -> Result<()> {
@@ -549,6 +582,30 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Moved templates keep their JSON, win over one of their name, and are
+    /// there after a restart.
+    #[test]
+    fn templates_move_to_another_kind() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = Store::open(dir.path()).unwrap();
+        for (kind, name, json) in [
+            ("a:1", "X", "1"),
+            ("a:1", "Y", "2"),
+            ("a:2", "X", "3"),
+            ("a:2", "Z", "4"),
+        ] {
+            s.save_template(kind, name, json).unwrap();
+        }
+        s.move_templates("a:1", "a:2").unwrap();
+        for s in [s, Store::open(dir.path()).unwrap()] {
+            let got: Vec<_> = (s.templates("a:2").iter())
+                .map(|t| (t.name.as_str(), t.json.as_str()))
+                .collect();
+            assert_eq!(got, [("X", "1"), ("Y", "2"), ("Z", "4")]);
+            assert_eq!(s.template_kinds("a:"), ["a:2"]);
+        }
+    }
 
     /// A setting that can't be read isn't one that was never set.
     #[test]

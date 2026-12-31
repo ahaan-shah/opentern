@@ -10,7 +10,10 @@ use crate::chart::StudyLook;
 use crate::chart::style::UNIT_NAMES;
 use crate::i18n::{nt, of_study, tr, trf};
 use crate::icons::ph;
+use crate::motion;
+use crate::presets::{self, Preset};
 use crate::theme::Theme;
+use crate::tip::Tip;
 use egui::{Align, Layout, Ui};
 use opentern_series::study::{InputKind, InputSurface, Inputs, LineStyle, PlotStyle, Source, Value};
 
@@ -29,6 +32,12 @@ pub struct StudySettings {
     look: StudyLook,
     /// The symbol search open over the dialog, for this input.
     pub(crate) picking: InputPicker,
+    /// Save as preset: its name so far, asked for in place of the settings.
+    pub(crate) naming: Option<String>,
+    /// Import: the file picker's answer, read already.
+    importing: Option<crossbeam_channel::Receiver<Option<presets::Read>>>,
+    /// The strategy's own settings from before a preset changed them.
+    props: Option<(String, serde_json::Value)>,
 }
 
 /// The other indicators' plots study `me`'s `Source` inputs can read
@@ -149,6 +158,9 @@ impl StudySettings {
             inputs: s.inst.inputs.clone(),
             look: s.look.clone(),
             picking: None,
+            naming: None,
+            importing: None,
+            props: None,
         })
     }
 
@@ -156,6 +168,42 @@ impl StudySettings {
         app.chart.set_inputs(self.uid, &self.orig.0);
         if let Some(s) = app.chart.study_mut(self.uid) {
             s.look = self.orig.1.clone();
+        }
+        if let Some((file, was)) = &self.props
+            && app.strategy_overrides(file) != *was
+        {
+            app.set_strategy_overrides(file, was.clone());
+        }
+    }
+
+    /// Puts a preset's inputs (and a strategy's properties) on the study,
+    /// as if set by hand; the look stays.
+    pub(crate) fn apply_preset(&mut self, app: &mut App, p: &Preset) {
+        if self.props.is_none() {
+            let file = app.preset_strategy(self.uid).map(|s| s.file);
+            self.props = file.map(|f| (f.clone(), app.strategy_overrides(&f)));
+        }
+        app.apply_preset(self.uid, p);
+        if let Some(s) = app.chart.studies.iter().find(|s| s.uid == self.uid) {
+            self.inputs = s.inst.inputs.clone();
+        }
+    }
+
+    /// The study's settings as a preset called `name`.
+    fn preset(&self, app: &App, meta: &opentern_series::Meta, name: &str) -> Preset {
+        Preset::of(meta, &self.inputs, app.preset_strategy(self.uid).as_ref(), name)
+    }
+
+    /// A picked file: applied and added to the list, or one sentence why not.
+    pub(crate) fn import_preset(&mut self, app: &mut App, meta: &'static opentern_series::Meta, read: presets::Read) {
+        let strategy = app.preset_strategy(self.uid).is_some();
+        match read.and_then(|(stem, bytes)| Preset::read(&bytes, &stem, meta, strategy)) {
+            Ok(mut p) => {
+                self.apply_preset(app, &p);
+                p.name = app.free_preset_name(meta, &p);
+                app.save_preset(meta, &p);
+            }
+            Err(e) => app.notify(ph::WARNING, nt!("Couldn't import"), &e, None),
         }
     }
 
@@ -171,6 +219,26 @@ impl StudySettings {
                 if let Some(s) = app.chart.studies.iter().find(|s| s.uid == self.uid) {
                     self.inputs = s.inst.inputs.clone();
                 }
+            }
+            return Done::Keep;
+        }
+        let answer = self.importing.as_ref().map(|rx| rx.try_recv());
+        if answer
+            .as_ref()
+            .is_some_and(|a| *a != Err(crossbeam_channel::TryRecvError::Empty))
+        {
+            self.importing = None;
+        }
+        if let Some(Ok(Some(read))) = answer {
+            self.import_preset(app, meta, read);
+        }
+        if let Some(mut name) = self.naming.take() {
+            let taken = app.has_preset(meta, &presets::clean(&name));
+            let replaces = taken.then(|| trf!("{}  Saving replaces the preset with this name.", ph::INFO));
+            match super::name_form(ui, t, tr("Save as preset"), &mut name, replaces, |_| {}, |_| {}) {
+                super::Named::Asking => self.naming = Some(name),
+                super::Named::Cancel => {}
+                super::Named::Save => app.save_preset(meta, &self.preset(app, meta, &name)),
             }
             return Done::Keep;
         }
@@ -222,49 +290,21 @@ impl StudySettings {
                     None,
                     &trf!("Defaults  {}", ph::CARET_DOWN),
                 );
-                egui::Popup::menu(&resp).show(|ui| {
-                    ui.set_width(230.0);
-                    let saved = app.store.indicator_default(meta.id).is_some();
-                    if crate::widgets::menu_item(
-                        ui,
-                        t,
-                        Some(ph::ARROW_COUNTER_CLOCKWISE),
-                        tr("Reset settings"),
-                        "",
-                        false,
-                    )
-                    .clicked()
-                    {
-                        (self.inputs, self.look) = app.study_defaults(meta);
-                        inputs_changed = true;
-                        look_changed = true;
-                        ui.close();
-                    }
-                    if crate::widgets::menu_item(ui, t, Some(ph::FLOPPY_DISK), tr("Save as default"), "", false)
-                        .clicked()
-                    {
-                        app.save_study_default(meta, &self.inputs, &self.look);
-                        ui.close();
-                    }
-                    if crate::widgets::menu_row(
-                        ui,
-                        t,
-                        Some(ph::FACTORY),
-                        tr("Restore factory defaults"),
-                        "",
-                        false,
-                        saved,
-                    )
-                    .clicked()
-                    {
-                        app.clear_study_default(meta);
-                        self.inputs = meta.default_inputs();
-                        self.look = StudyLook::defaults(meta);
-                        inputs_changed = true;
-                        look_changed = true;
-                        ui.close();
-                    }
-                });
+                app.still_open(ui, &resp, "study-defaults");
+                // The room the list of presets has, above or below the button.
+                let screen = ui.ctx().content_rect();
+                let room = (resp.rect.top() - screen.top()).max(screen.bottom() - resp.rect.bottom());
+                egui::Popup::menu(&resp)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show(|ui| {
+                        ui.set_width(230.0);
+                        ui.spacing_mut().item_spacing.y = 1.0;
+                        self.preset_rows(ui, app, t, meta, room);
+                        if self.default_rows(ui, app, t, meta) {
+                            inputs_changed = true;
+                            look_changed = true;
+                        }
+                    });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if crate::widgets::primary(ui, tr("Ok")).clicked() {
                         done = Done::Close;
@@ -292,6 +332,103 @@ impl StudySettings {
             done = Done::Close;
         }
         done
+    }
+
+    /// The Defaults menu's presets: the saved ones (a click applies it, the
+    /// × deletes it), Save as preset, Import and Export.
+    fn preset_rows(&mut self, ui: &mut Ui, app: &mut App, t: &Theme, meta: &'static opentern_series::Meta, room: f32) {
+        use crate::widgets as w;
+        if !Preset::possible(meta, app.preset_strategy(self.uid).is_some()) {
+            return;
+        }
+        let names = app.presets(meta);
+        if !names.is_empty() {
+            // (What the rest of the menu takes; always a few rows.)
+            let tall = (room - 250.0).clamp(4.5 * 33.0, 8.5 * 33.0);
+            let list = egui::ScrollArea::vertical().id_salt("presets").max_height(tall);
+            list.auto_shrink([false, true]).show(ui, |ui| {
+                for name in names {
+                    let resp = w::menu_item_trailing(ui, t, Some(" "), &name, "", false, 28.0);
+                    let at = egui::Rect::from_center_size(
+                        resp.rect.right_center() - egui::vec2(16.0, 0.0),
+                        egui::vec2(24.0, 24.0),
+                    );
+                    let x = ui.interact(at, resp.id.with("del"), egui::Sense::click());
+                    let near = motion::hover_if(&resp, resp.hovered() || x.hovered());
+                    if near > 0.0 {
+                        let c = motion::lerp_color(t.text3, t.neg, motion::hover(&x));
+                        w::paint_icon(ui.painter(), at.center(), ph::X, 13.0, motion::with_alpha(c, near));
+                    }
+                    if x.tip(tr("Delete")).clicked() {
+                        app.delete_preset(meta, &name);
+                    } else if resp.clicked() {
+                        if let Some(p) = app.saved_preset(meta, &name) {
+                            self.apply_preset(app, &p);
+                        }
+                        ui.close();
+                    }
+                }
+            });
+            w::menu_rule(ui, t);
+        }
+        if w::menu_item(ui, t, Some(ph::BOOKMARK_SIMPLE), tr("Save as preset"), "", false).clicked() {
+            self.naming = Some(String::new());
+            ui.close();
+        }
+        if w::menu_item(ui, t, Some(ph::FILE_ARROW_UP), tr("Import"), "", false).clicked() {
+            if self.importing.is_none() {
+                self.importing = presets::pick_file(ui.ctx());
+            }
+            ui.close();
+        }
+        if w::menu_item(ui, t, Some(ph::FILE_ARROW_DOWN), tr("Export"), "", false).clicked() {
+            app.export_preset(meta, self.preset(app, meta, ""));
+            ui.close();
+        }
+        w::menu_rule(ui, t);
+    }
+
+    /// Reset settings, Save as default and Restore factory defaults. True
+    /// when the inputs and look changed.
+    fn default_rows(&mut self, ui: &mut Ui, app: &mut App, t: &Theme, meta: &'static opentern_series::Meta) -> bool {
+        let mut changed = false;
+        let saved = app.store.indicator_default(meta.id).is_some();
+        if crate::widgets::menu_item(
+            ui,
+            t,
+            Some(ph::ARROW_COUNTER_CLOCKWISE),
+            tr("Reset settings"),
+            "",
+            false,
+        )
+        .clicked()
+        {
+            (self.inputs, self.look) = app.study_defaults(meta);
+            changed = true;
+            ui.close();
+        }
+        if crate::widgets::menu_item(ui, t, Some(ph::FLOPPY_DISK), tr("Save as default"), "", false).clicked() {
+            app.save_study_default(meta, &self.inputs, &self.look);
+            ui.close();
+        }
+        if crate::widgets::menu_row(
+            ui,
+            t,
+            Some(ph::FACTORY),
+            tr("Restore factory defaults"),
+            "",
+            false,
+            saved,
+        )
+        .clicked()
+        {
+            app.clear_study_default(meta);
+            self.inputs = meta.default_inputs();
+            self.look = StudyLook::defaults(meta);
+            changed = true;
+            ui.close();
+        }
+        changed
     }
 
     fn style_tab(&mut self, ui: &mut Ui, t: &Theme, meta: &opentern_series::Meta) -> bool {

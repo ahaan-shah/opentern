@@ -272,7 +272,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "indicator",
-            "Everything in one indicator's or script's settings dialog, on the active chart (by its title from get_chart). Actions: get (inputs, style, intervals, whether a default is saved); values {from?, to?, count? (default 100, at most 1000)} (its plots' values bar by bar, as CSV); set {inputs: {id or title: value}}; style {plots?: [{plot (index or title), visible?, color? or colors?, width? 1-4, style? (line, line_with_breaks, step_line, histogram, columns, area, circles, cross, …), line_style? solid|dashed|dotted (lines only)}], levels?: [{level, visible?, value?, color?, line_style? solid|dashed|dotted, width?}], fills?: [{fill, visible?, color? or colors?}], labels_on_scale?, precision? (\"default\" or 0-8)}; visibility {intervals: {seconds?, minutes?, hours?, days?, weeks?, months?: bool}}; defaults {do: reset|save|factory} (the dialog's Defaults menu); show; hide. Colours: #RRGGBB, #RRGGBBAA or a name.",
+            "Everything in one indicator's or script's settings dialog, on the active chart (by its title from get_chart). Actions: get (inputs, style, intervals, whether a default is saved); values {from?, to?, count? (default 100, at most 1000)} (its plots' values bar by bar, as CSV); set {inputs: {id or title: value}}; style {plots?: [{plot (index or title), visible?, color? or colors?, width? 1-4, style? (line, line_with_breaks, step_line, histogram, columns, area, circles, cross, …), line_style? solid|dashed|dotted (lines only)}], levels?: [{level, visible?, value?, color?, line_style? solid|dashed|dotted, width?}], fills?: [{fill, visible?, color? or colors?}], labels_on_scale?, precision? (\"default\" or 0-8)}; visibility {intervals: {seconds?, minutes?, hours?, days?, weeks?, months?: bool}}; defaults {do: reset|save|factory, presets (lists them), or save_preset|apply_preset|delete_preset {preset: name}} (the dialog's Defaults menu; a preset is the inputs, without the look); show; hide. Colours: #RRGGBB, #RRGGBBAA or a name.",
             json!({
                 "action": s("get, values, set, style, visibility, defaults, show or hide."),
                 "from": s("For values: start (UTC)."), "to": s("For values: end."),
@@ -285,7 +285,8 @@ pub fn specs() -> Value {
                 "labels_on_scale": t("boolean"),
                 "precision": {"description": "\"default\" or 0-8."},
                 "intervals": {"type": "object"},
-                "do": s("For defaults: reset, save or factory."),
+                "do": s("For defaults."),
+                "preset": s("For defaults: a preset's name."),
             }),
             &["action", "name"]
         ),

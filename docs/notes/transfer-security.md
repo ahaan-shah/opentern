@@ -59,6 +59,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   fuzzing). Known limits: 5 guesses at a 6-digit code per offer; a LAN device can end an offer
   or a search (fails safe); the agents can
   read imported scripts, so a hostile script could try to talk them into something.
+- **Input preset files** (`presets.rs`, issue #184) are untrusted as well: 256 KB at most, values held to
+  the study's own limits, choices and kinds, anything else skipped.
 - **Network input is untrusted too** (reviewed Nov 2026). Don't weaken: TLS
   verification is only skipped for the IBKR gateway on this machine
   (`ibkr::is_loopback` compares the host exactly: `contains("://localhost")`

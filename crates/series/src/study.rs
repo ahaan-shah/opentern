@@ -201,6 +201,46 @@ impl InputSpec {
         self.presentation.active.as_ref().is_none_or(|rule| (rule.0)(inputs))
     }
 
+    /// `v` as this input takes it: within its limits, one of its choices,
+    /// of its kind; `None` when it can't be.
+    pub fn accepts(&self, v: &Value) -> Option<Value> {
+        match (&self.kind, v) {
+            (InputKind::Int { min, max, .. }, Value::Int(x)) => Some(Value::Int(within(*x, *min, *max))),
+            (InputKind::Int { min, max, .. }, Value::Float(x)) => Some(Value::Int(within(*x as i64, *min, *max))),
+            (InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. }, Value::Float(x)) => {
+                Some(Value::Float(within(*x, *min, *max)))
+            }
+            (InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. }, Value::Int(x)) => {
+                Some(Value::Float(within(*x as f64, *min, *max)))
+            }
+            (InputKind::Bool, Value::Bool(_)) => Some(v.clone()),
+            (InputKind::Source, Value::Text(s))
+                if Source::ALL.iter().any(|x| x.name() == s) || parse_link(s).is_some() =>
+            {
+                Some(v.clone())
+            }
+            (InputKind::Choice(opts) | InputKind::NumericChoice { options: opts, .. }, Value::Text(s))
+                if opts.contains(&s.as_str()) =>
+            {
+                Some(v.clone())
+            }
+            (InputKind::NumericChoice { legacy, .. }, Value::Text(s)) => legacy
+                .iter()
+                .find(|(old, _)| *old == s.as_str())
+                .map(|(_, current)| Value::Text((*current).to_owned())),
+            (InputKind::Timeframe { options, .. } | InputKind::Session { options }, Value::Text(s))
+                if options.is_none_or(|opts| opts.contains(&s.as_str())) =>
+            {
+                Some(v.clone())
+            }
+            (InputKind::Text | InputKind::TextArea | InputKind::Time | InputKind::Symbol, Value::Text(_)) => {
+                Some(v.clone())
+            }
+            (InputKind::Color, Value::Text(t)) if t.starts_with('#') => Some(v.clone()),
+            _ => None,
+        }
+    }
+
     fn shows_on(&self, surface: InputSurface) -> bool {
         match (self.presentation.display, surface) {
             (InputDisplay::Legacy, _) | (_, InputSurface::Other) => {
@@ -716,42 +756,7 @@ impl Inputs {
             let Some(v) = self.values.get(spec.id).or_else(|| one().flatten()) else {
                 continue;
             };
-            let ok = match (&spec.kind, v) {
-                (InputKind::Int { min, max, .. }, Value::Int(x)) => Some(Value::Int(within(*x, *min, *max))),
-                (InputKind::Int { min, max, .. }, Value::Float(x)) => Some(Value::Int(within(*x as i64, *min, *max))),
-                (InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. }, Value::Float(x)) => {
-                    Some(Value::Float(within(*x, *min, *max)))
-                }
-                (InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. }, Value::Int(x)) => {
-                    Some(Value::Float(within(*x as f64, *min, *max)))
-                }
-                (InputKind::Bool, Value::Bool(_)) => Some(v.clone()),
-                (InputKind::Source, Value::Text(s))
-                    if Source::ALL.iter().any(|x| x.name() == s) || parse_link(s).is_some() =>
-                {
-                    Some(v.clone())
-                }
-                (InputKind::Choice(opts) | InputKind::NumericChoice { options: opts, .. }, Value::Text(s))
-                    if opts.contains(&s.as_str()) =>
-                {
-                    Some(v.clone())
-                }
-                (InputKind::NumericChoice { legacy, .. }, Value::Text(s)) => legacy
-                    .iter()
-                    .find(|(old, _)| *old == s.as_str())
-                    .map(|(_, current)| Value::Text((*current).to_owned())),
-                (InputKind::Timeframe { options, .. } | InputKind::Session { options }, Value::Text(s))
-                    if options.is_none_or(|opts| opts.contains(&s.as_str())) =>
-                {
-                    Some(v.clone())
-                }
-                (InputKind::Text | InputKind::TextArea | InputKind::Time | InputKind::Symbol, Value::Text(_)) => {
-                    Some(v.clone())
-                }
-                (InputKind::Color, Value::Text(t)) if t.starts_with('#') => Some(v.clone()),
-                _ => None,
-            };
-            if let Some(v) = ok {
+            if let Some(v) = spec.accepts(v) {
                 out.values.insert(spec.id.to_string(), v);
             }
         }

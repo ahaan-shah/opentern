@@ -3710,6 +3710,9 @@ msgstr "Startkapital"
 msgid "Input"
 msgstr "Indata"
 
+msgid "Input presets"
+msgstr "Förinställningar för indata"
+
 msgid "Inputs"
 msgstr "Indata"
 
@@ -6938,6 +6941,9 @@ msgstr "Spara som"
 msgid "Save as default"
 msgstr "Spara som standard"
 
+msgid "Save as preset"
+msgstr "Spara som förinställning"
+
 msgid "Save changes to {0} files?"
 msgstr "Spara ändringar i {0} filer?"
 
@@ -8035,9 +8041,15 @@ msgstr "Filen är för stor för en lista."
 msgid "That file is too big to import."
 msgstr "Filen är för stor för att importeras."
 
+msgid "That file isn't an input preset."
+msgstr "Filen är ingen förinställning för indata."
+
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "Det är ingen exportfil från Opentern."
+
+msgid "That preset is for another indicator or script."
+msgstr "Förinställningen är för en annan indikator eller ett annat skript."
 
 #, message
 msgid "That price isn't valid."
@@ -9584,6 +9596,9 @@ msgstr "{0}  Inte i diagrammet"
 
 msgid "{0}  On the chart"
 msgstr "{0}  I diagrammet"
+
+msgid "{0}  Saving replaces the preset with this name."
+msgstr "{0}  Om du sparar ersätts förinställningen med det namnet."
 
 msgid "{0}  Saving replaces the template with this name."
 msgstr "{0}  Om du sparar ersätts mallen med det namnet."

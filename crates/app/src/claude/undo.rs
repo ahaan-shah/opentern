@@ -47,6 +47,9 @@ pub struct Look {
     others: Vec<Vec<(ChartStyle, bool)>>,
 }
 
+/// A template: its kind, name and JSON.
+type Saved = (String, String, String);
+
 /// Something a tool call may change, as it was.
 #[derive(Clone)]
 pub enum Kept {
@@ -86,8 +89,13 @@ pub enum Kept {
         id: u64,
         tree: Box<crate::desk::Node>,
     },
-    /// (kind, name, JSON).
-    Templates(Vec<(&'static str, String, String)>),
+    Templates(Vec<Saved>),
+    /// Saved input presets, and the properties of these strategies (file,
+    /// overrides), which a preset sets too.
+    Presets {
+        list: Vec<Saved>,
+        props: Vec<(String, Value)>,
+    },
 }
 
 /// The market overview, as it's shown.
@@ -181,6 +189,7 @@ impl Kept {
             ) => tab == t && height == h && max == m && widget == w && width == x && overview == o,
             (Kept::Desk { id, tree, .. }, Kept::Desk { id: i, tree: t, .. }) => id == i && tree.plain() == t.plain(),
             (Kept::Templates(a), Kept::Templates(b)) => a == b,
+            (Kept::Presets { list, props }, Kept::Presets { list: l, props: p }) => list == l && props == p,
             _ => false,
         }
     }
@@ -198,6 +207,7 @@ impl Kept {
             Kept::Panel { .. } => "the panels",
             Kept::Desk { .. } => "the desk",
             Kept::Templates(_) => "the templates",
+            Kept::Presets { .. } => "the presets or the strategy's settings",
         }
     }
 }
@@ -230,6 +240,7 @@ enum Area {
     Panel,
     Desk,
     Templates,
+    Presets,
 }
 
 /// What a tool may change.
@@ -238,6 +249,7 @@ fn areas(tool: &str, a: &Value) -> &'static [Area] {
     match (tool, st(a, "action")) {
         (_, "list" | "get" | "show" | "view" | "results" | "themes" | "templates") if tool != "indicator" => &[],
         ("add_indicator" | "add_script_to_chart" | "remove_from_chart", _) => &[Studies],
+        ("indicator", "defaults") => &[Studies, Presets],
         ("indicator", act) if act != "get" => &[Studies],
         ("drawings", _) => &[Drawings],
         ("open_symbol" | "set_timeframe", _) => &[Series],
@@ -340,13 +352,45 @@ impl App {
                 }
             }
             Area::Templates => {
-                let of = |kind: &'static str| {
-                    let list = self.store.templates(kind).iter();
-                    list.map(move |t| (kind, t.name.clone(), t.json.clone()))
-                };
-                Kept::Templates(TEMPLATES.into_iter().flat_map(of).collect())
+                let kinds = TEMPLATES.map(str::to_string);
+                Kept::Templates(self.keep_templates(&kinds))
+            }
+            Area::Presets => {
+                let runs = self.scripts.iter().filter(|r| r.kind == "strategy");
+                Kept::Presets {
+                    list: self.keep_templates(&self.store.template_kinds(crate::presets::KIND)),
+                    props: runs
+                        .map(|r| (r.file.clone(), self.strategy_overrides(&r.file)))
+                        .collect(),
+                }
             }
         })
+    }
+
+    fn keep_templates(&self, kinds: &[String]) -> Vec<Saved> {
+        let of = |kind: &String| {
+            let list = self.store.templates(kind).iter();
+            let kind = kind.clone();
+            list.map(move |t| (kind.clone(), t.name.clone(), t.json.clone()))
+        };
+        kinds.iter().flat_map(of).collect()
+    }
+
+    /// Templates as they were in `was`: those made since (they're in
+    /// `then`) go, those changed or deleted come back.
+    fn templates_back(&mut self, was: &[Saved], then: &[Saved]) {
+        for (kind, name, _) in then {
+            if !was.iter().any(|(k, n, _)| k == kind && n == name)
+                && let Err(e) = self.store.delete_template(kind, name)
+            {
+                self.couldnt_save(e);
+            }
+        }
+        for t in was.iter().filter(|t| !then.contains(t)) {
+            if let Err(e) = self.store.save_template(&t.0, &t.1, &t.2) {
+                self.couldnt_save(e);
+            }
+        }
     }
 
     /// Every look, in the theme's colours (a chart takes them when it's next
@@ -395,6 +439,12 @@ impl App {
             Kept::Panel { .. } => self.keep(Area::Panel, 0),
             Kept::Desk { id, .. } => self.keep(Area::Desk, *id),
             Kept::Templates(_) => self.keep(Area::Templates, 0),
+            Kept::Presets { props, .. } => Some(Kept::Presets {
+                list: self.keep_templates(&self.store.template_kinds(crate::presets::KIND)),
+                props: (props.iter())
+                    .map(|(f, _)| (f.clone(), self.strategy_overrides(f)))
+                    .collect(),
+            }),
         }
     }
 
@@ -620,16 +670,16 @@ impl App {
             Kept::Desk { id, tree, .. } => self.desk_back(*id, tree),
             Kept::Templates(was) => {
                 let Kept::Templates(then) = after else { return };
-                for (kind, name, _) in then {
-                    if !was.iter().any(|(k, n, _)| k == kind && n == name)
-                        && let Err(e) = self.store.delete_template(kind, name)
-                    {
-                        self.couldnt_save(e);
-                    }
-                }
-                for t in was.iter().filter(|t| !then.contains(t)) {
-                    if let Err(e) = self.store.save_template(t.0, &t.1, &t.2) {
-                        self.couldnt_save(e);
+                self.templates_back(was, then);
+            }
+            Kept::Presets { list, props } => {
+                let Kept::Presets { list: then, .. } = after else {
+                    return;
+                };
+                self.templates_back(list, then);
+                for (file, over) in props {
+                    if self.strategy_overrides(file) != *over {
+                        self.set_strategy_overrides(file, over.clone());
                     }
                 }
             }

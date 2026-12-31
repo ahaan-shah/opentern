@@ -3710,6 +3710,9 @@ msgstr "初始资金"
 msgid "Input"
 msgstr "输入"
 
+msgid "Input presets"
+msgstr "参数预设"
+
 msgid "Inputs"
 msgstr "参数"
 
@@ -6938,6 +6941,9 @@ msgstr "另存为"
 msgid "Save as default"
 msgstr "保存为默认"
 
+msgid "Save as preset"
+msgstr "保存为预设"
+
 msgid "Save changes to {0} files?"
 msgstr "保存对 {0} 个文件的更改?"
 
@@ -8035,9 +8041,15 @@ msgstr "该文件太大，无法作为列表。"
 msgid "That file is too big to import."
 msgstr "文件太大，无法导入。"
 
+msgid "That file isn't an input preset."
+msgstr "该文件不是参数预设。"
+
 #, message
 msgid "That isn't an Opentern export file."
 msgstr "这不是 Opentern 导出文件。"
+
+msgid "That preset is for another indicator or script."
+msgstr "该预设属于其他指标或脚本。"
 
 #, message
 msgid "That price isn't valid."
@@ -9584,6 +9596,9 @@ msgstr "{0}  不在图表上"
 
 msgid "{0}  On the chart"
 msgstr "{0}  在图表上"
+
+msgid "{0}  Saving replaces the preset with this name."
+msgstr "{0}  保存会替换同名预设。"
 
 msgid "{0}  Saving replaces the template with this name."
 msgstr "{0}  保存会替换同名模板。"

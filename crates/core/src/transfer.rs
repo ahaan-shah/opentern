@@ -1598,6 +1598,7 @@ mod tests {
         s.set_value("layout_id", &main.to_string()).unwrap();
         s.save_drawings("BINANCE:BTCUSDT", Some("[1,2,3]")).unwrap();
         s.save_template("chart", "Night", "{\"n\":1}").unwrap();
+        s.save_template("inputs:rsi", "Scalping", "{\"p\":1}").unwrap();
         s.set_default_template("chart", Some("Night")).unwrap();
         s.set_indicator_default("rsi", Some("{\"length\":7}")).unwrap();
         s.set_favorites("interval", &["1m".into(), "1h".into()]).unwrap();
@@ -1890,7 +1891,7 @@ mod tests {
         assert_eq!(c[&Item::Watchlists], 2);
         assert_eq!(c[&Item::Layouts], 2);
         assert_eq!(c[&Item::Drawings], 3);
-        assert_eq!(c[&Item::Templates], 2);
+        assert_eq!(c[&Item::Templates], 3);
         assert_eq!(c[&Item::Favorites], 2);
         assert_eq!(c[&Item::Alerts], 1);
         assert_eq!(c[&Item::Indices], 1);
@@ -1925,6 +1926,11 @@ mod tests {
         assert_eq!(s.drawings("BINANCE:BTCUSDT"), Some("[1,2,3]"));
         assert_eq!(s.default_template("chart").unwrap().name, "Night");
         assert_eq!(s.indicator_default("rsi"), Some("{\"length\":7}"));
+        assert_eq!(
+            s.templates("inputs:rsi")[0].json,
+            "{\"p\":1}",
+            "input presets travel too"
+        );
         assert_eq!(s.favorites("interval"), ["1m", "1h"]);
         assert_eq!(s.alerts().len(), 1);
         assert_eq!(s.value("telegram_chat_id").as_deref(), Some("42"));

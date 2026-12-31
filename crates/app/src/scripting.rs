@@ -620,6 +620,22 @@ impl App {
                 self.couldnt_save(e);
             }
         }
+        // So do its saved default and its presets.
+        for old in self.store.studies_with_default() {
+            if let (Some(new), Some(json)) = (id(&old), self.store.indicator_default(&old).map(str::to_string))
+                && let Err(e) = (self.store.set_indicator_default(&new, Some(&json)))
+                    .and_then(|_| self.store.set_indicator_default(&old, None))
+            {
+                self.couldnt_save(e);
+            }
+        }
+        for kind in self.store.template_kinds(crate::presets::KIND) {
+            if let Some(new) = kind.strip_prefix(crate::presets::KIND).and_then(id)
+                && let Err(e) = self.store.move_templates(&kind, &crate::presets::kind(&new))
+            {
+                self.couldnt_save(e);
+            }
+        }
         for file in self.script_files() {
             let Some(old) = moved_path(&file, to, from) else {
                 continue;

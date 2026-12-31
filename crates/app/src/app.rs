@@ -80,6 +80,8 @@ pub struct App {
     /// A watchlist being filled from a file (`listimport`), and the file
     /// picker it waits on (the list's id).
     pub list_import: Option<crate::listimport::ListImport>,
+    /// A preset being written to a file, and how it went.
+    pub(crate) preset_export: Option<crossbeam_channel::Receiver<Result<(), String>>>,
     pub list_pick: Option<(i64, crossbeam_channel::Receiver<Option<std::path::PathBuf>>)>,
     /// Import → Paste: the list waits for Ctrl+V.
     pub list_paste: Option<crate::listimport::ListPaste>,
@@ -478,6 +480,7 @@ impl App {
             last_flag: Default::default(),
             list_import: None,
             list_pick: None,
+            preset_export: None,
             list_paste: None,
             import_seq: 0,
             quotes: HashMap::new(),
@@ -1422,6 +1425,12 @@ impl App {
             // its row's right-click menu.
             "versions" | "versions:menu" => {
                 self.still_past(what.ends_with("menu"));
+                return;
+            }
+            // RSI's settings with the Defaults menu open on sample presets
+            // (`:none`, `:many`), or asking for one's name (`:name`).
+            "presets" | "presets:none" | "presets:many" | "presets:name" => {
+                self.still_presets(what.strip_prefix("presets:").unwrap_or_default());
                 return;
             }
             "delete-script" => {
@@ -4438,6 +4447,7 @@ impl App {
         self.poll_going();
         self.each_desk(App::poll_screener);
         self.poll_list_import();
+        self.poll_preset_export();
         self.tend_indices();
         self.poll_lab();
         self.poll_alerts();
