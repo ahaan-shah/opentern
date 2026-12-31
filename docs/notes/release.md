@@ -66,7 +66,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   once the app grew (0.3.5's first tag).
 
 ## Website
-**Screenshots (all retaken 24 Dec 2026 for 0.4.0):** demo data in a workspace whose
+**Screenshots (all retaken 31 Dec 2026, but `overview`, which still matched: 24 Dec):** demo data in a workspace whose
 `scripts/` holds `scripts/site-shots/trend_rider.pine` (a Supertrend strategy with an
 EMA filter and ATR stop and target; its inputs give the Lab something to vary, and it
 calculates on every tick so the legend shows its values) and `volume_profile.pine` (a
