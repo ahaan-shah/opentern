@@ -438,3 +438,80 @@ fn shift_drag_measures_over_drawings_that_cant_move() {
     assert!(!measured(&mut d), "it moves");
     assert_ne!(get(&d, rect).pts, was);
 }
+
+/// Empties the chart as another interval does, until its bars come. Returns
+/// the bars it had.
+fn unload(d: &mut Driver) -> Vec<opentern_core::Bar> {
+    let bars = d.app.chart.bars.clone();
+    let symbol = d.app.chart.symbol.clone();
+    d.app
+        .chart
+        .reset_series(symbol, opentern_core::Timeframe::parse("4h").unwrap());
+    bars
+}
+
+/// Issue #188: with no bars yet every time is at one spot, so the drawings
+/// were piled up in a column there, flat lines as coloured dots.
+#[test]
+fn drawings_wait_for_the_bars() {
+    let mut d = still("pick-loading");
+    let line = put(&mut d, Tool::TrendLine, &[(0.2, 0.5), (0.6, 0.5)]);
+    put(&mut d, Tool::Callout, &[(0.4, 0.4), (0.5, 0.3)]);
+    put(&mut d, Tool::Text, &[(0.3, 0.7)]);
+    put(&mut d, Tool::Rectangle, &[(0.2, 0.2), (0.7, 0.8)]);
+    put(&mut d, Tool::FibRetracement, &[(0.3, 0.3), (0.5, 0.8)]);
+    let a = get(&d, line).pts[0];
+    d.app.chart_ui.draw.set_measure(a, Anchor { p: a.p * 1.01, ..a });
+    unload(&mut d);
+    let with = d.shapes().len();
+    assert!(d.app.chart.bars.is_empty());
+    // Nor can one be picked where they were piled up.
+    let g = geo(&d);
+    let piled = g.pos(a);
+    assert!(g.rect.contains(piled), "{piled:?}");
+    assert_eq!(lit(&mut d, piled), None);
+    d.right_click(piled);
+    assert!(d.app.drawing_menu.is_none());
+    d.key(Key::Escape, Modifiers::NONE);
+    d.move_to(Pos2::ZERO);
+    d.app.chart.drawings.clear();
+    d.app.chart_ui.draw = Default::default();
+    // (The menu and what was hovered fade out.)
+    for _ in 0..60 {
+        d.frame(vec![]);
+    }
+    assert!(d.app.chart.bars.is_empty());
+    assert_eq!(with, d.shapes().len(), "nothing drawn of them");
+    assert_eq!(d.app.panics, 0);
+}
+
+/// The bars going from under a drag end it: it doesn't go on once the next
+/// ones are in, with the button long up.
+#[test]
+fn a_drag_ends_when_the_bars_go() {
+    let mut d = still("pick-let-go");
+    let line = put(&mut d, Tool::TrendLine, &[(0.2, 0.5), (0.6, 0.5)]);
+    let (from, to) = (d.at(0.3, 0.5), d.at(0.35, 0.6));
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        pressed,
+        button: egui::PointerButton::Primary,
+        modifiers: Modifiers::NONE,
+    };
+    d.move_to(from);
+    d.frame(vec![button(from, true)]);
+    d.move_to(to);
+    d.move_to(to + vec2(2.0, 0.0));
+    assert!(d.app.chart_ui.draw.busy(), "dragged");
+    let was = get(&d, line).pts.clone();
+    let bars = unload(&mut d);
+    d.frame(vec![]);
+    d.frame(vec![button(to, false)]);
+    d.app.chart.bars = bars;
+    d.frame(vec![]);
+    assert!(!d.app.chart_ui.draw.busy());
+    let (a, b) = (d.at(0.7, 0.8), d.at(0.8, 0.9));
+    d.drag(a, b);
+    assert_eq!(get(&d, line).pts, was);
+    assert_eq!(d.app.panics, 0);
+}

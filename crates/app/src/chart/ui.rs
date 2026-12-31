@@ -1085,6 +1085,9 @@ fn show_as(
     // Lit only while a click would take it: not under an alert's line or an
     // order's tag, nor once the pointer has left.
     cui.draw.hovered = None;
+    if n == 0 {
+        cui.draw.let_go();
+    }
     let drawing_used = !markers_used
         && !paper_used
         && !alert_used
@@ -2155,7 +2158,7 @@ fn show_as(
     }
 
     // ---- the quick measure's ends, marked on both axes
-    if let (Some(m), Some(g)) = (cui.draw.measure(), geos.first()) {
+    if let (Some(m), Some(g)) = (cui.draw.measure().filter(|_| n > 0), geos.first()) {
         let col = super::draw::measure_color(m.b.p >= m.a.p);
         let tm = super::draw::TimeMap {
             bars: &chart.bars,

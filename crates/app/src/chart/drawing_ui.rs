@@ -124,6 +124,17 @@ impl DrawUi {
         self.measure = Some(Measure { a, b, done: true });
     }
 
+    /// Drops what the pointer holds. The bars went from under it (another
+    /// symbol or interval), and the next ones may have other drawings.
+    pub(super) fn let_go(&mut self) {
+        self.drag = None;
+        self.drag_start = None;
+        self.group_drag = false;
+        self.bubble_drag = false;
+        self.zoom_from = None;
+        self.boxing = None;
+    }
+
     /// Escape: stop measuring, stop placing, then deselect.
     pub fn cancel(&mut self) {
         if self.measure.take().is_some() {
@@ -237,7 +248,8 @@ pub(crate) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a>
 /// The drawing under `p`, the part of it and whether it's locked
 /// (`draw::under`): what lights up is what a click or a drag takes.
 fn under(chart: &Chart, du: &DrawUi, tools: &Tools, g: &Geo, p: Pos2) -> Option<(u64, draw::Hit, bool)> {
-    if tools.hide_all {
+    // With no bars every time is at the same spot: nothing is drawn.
+    if tools.hide_all || chart.bars.is_empty() {
         return None;
     }
     draw::under(&chart.drawings, chart.tf, g, p, |id| du.is_selected(id)).map(|(d, h)| (d.id, h, d.locked))
@@ -744,7 +756,9 @@ fn finish(chart: &mut Chart, du: &mut DrawUi, tools: &Tools) {
     du.clicks = 0;
 }
 
-/// Paints the drawings (and the one being placed) on the main pane.
+/// Paints the drawings (and the one being placed) on the main pane, once
+/// its bars are in: until then there's no telling where a time is, and all
+/// of them landed in one column (issue #188).
 #[allow(clippy::too_many_arguments)]
 pub fn paint(
     painter: &egui::Painter,
@@ -756,6 +770,9 @@ pub fn paint(
     rect: Rect,
     bg: egui::Color32,
 ) {
+    if chart.bars.is_empty() {
+        return;
+    }
     let g = geo(chart, x, y, rect);
     let p = painter.with_clip_rect(rect);
     if !tools.hide_all {
@@ -823,7 +840,9 @@ pub fn paint(
 
 /// Paints the quick measure, if any (after the legend, so it's on top).
 pub fn paint_measure(painter: &egui::Painter, chart: &Chart, du: &DrawUi, x: XMap, y: YMap, rect: Rect) {
-    if let Some(m) = du.measure {
+    if let Some(m) = du.measure
+        && !chart.bars.is_empty()
+    {
         let g = geo(chart, x, y, rect);
         let p = painter.with_clip_rect(rect);
         draw::paint_measure(&p, &chart.symbol, &chart.bars, &g, m.a, m.b);

@@ -117,6 +117,10 @@ impl Map<'_> {
 /// of a label or table cell under the pointer.
 #[allow(clippy::too_many_arguments)]
 pub fn paint(p: &Painter, d: &Drawings, bars: &[Bar], x: &XMap, y: &YMap, rect: Rect, which: Which) {
+    // Left from the bars before, while the next ones load.
+    if bars.is_empty() {
+        return;
+    }
     let step = match bars {
         [.., a, b] => (b.time - a.time).max(1),
         _ => 60_000,

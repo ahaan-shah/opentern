@@ -53,6 +53,7 @@
 - **Paper orders keep market hours.** Placed while the market is shut, a market order, or closing a position, now waits for the open and fills at the first price then, gap included, instead of at once at the last price. It's with your other orders until then, so you can cancel it. Limits, stops, take profits and stop losses wait for the open too. US stocks fill in the regular session only, not on pre-market, after-hours or overnight prices. Crypto never shuts, so nothing changes there.
 
 ### Fixed
+- **No more coloured dots while a chart loads** (issue #188). Until the candles were in, your drawings were piled up in one spot, so a flat line was a dot and callouts sat on top of each other. They now appear with the candles. Thanks to JakeHPark.
 - **Pine errors name the exact line** (issue #184): in a statement written over several lines, the one the mistake is on, and in a function that stops while running, the line inside it. It was the line the statement or the call starts on.
 - **With the drawing toolbar hidden, the chart lines up with the panels above and below it.** It started a few pixels further in.
 - **A new day on futures and currencies starts in the evening** on intraday charts (issue #171): 18:00 New York on ES, 17:00 on EURUSD, as on TradingView. Session VWAP and everything else that restarts daily did so at midnight.
