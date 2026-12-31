@@ -516,3 +516,84 @@ fn four_charts_step_quickly() {
         time(&mut d, true)
     );
 }
+
+/// On real data: a coin and a stock, each on two intervals, in step, and
+/// another interval in the middle of it.
+#[test]
+#[ignore = "real services"]
+fn real_charts_stay_in_step() {
+    let mut d = Driver::live("replay-live");
+    d.app.set_grid(Grid::Four);
+    d.frame(vec![]);
+    let charts = [
+        ("BINANCE:BTCUSDT", "5m"),
+        ("BINANCE:BTCUSDT", "4h"),
+        ("NASDAQ:AAPL", "15m"),
+        ("NASDAQ:AAPL", "1D"),
+    ];
+    for (i, (id, interval)) in charts.into_iter().enumerate() {
+        d.app.with_slot(i, |a| {
+            let mut s = Symbol::bare(id);
+            if id.starts_with("NASDAQ") {
+                s.timezone = "America/New_York".into();
+            }
+            a.open_symbol(s);
+            a.set_interval(tf(interval));
+        });
+    }
+    let all = |d: &mut Driver, ready: fn(&Chart) -> bool| {
+        let t = std::time::Instant::now();
+        while !(0..4).all(|i| look(d, i, |c| ready(c))) {
+            assert!(t.elapsed().as_secs() < 60, "waited for a chart");
+            d.frame(vec![]);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    all(&mut d, |c| c.raw.len() > 200);
+    d.app.activate(0);
+    // Within a session, some days back.
+    let at = look(&mut d, 2, |c| {
+        let n = c.raw.len();
+        (n - 200..n)
+            .rev()
+            .map(|i| c.raw[i].time)
+            .find(|t| t.rem_euclid(24 * HOUR) == 16 * HOUR && *t < c.raw[n - 60].time)
+            .unwrap()
+    });
+    look(&mut d, 0, |c| c.replay_to(at));
+    let last = |d: &mut Driver, i: usize| look(d, i, |c| (c.replay_half(), c.raw.last().copied()));
+    all(&mut d, Chart::replaying);
+    let see = |d: &mut Driver, what: &str| {
+        for _ in 0..400 {
+            d.frame(vec![]);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        for i in 0..4 {
+            let now = look(d, i, |c| c.replay_now()).unwrap();
+            let (half, raw) = last(d, i);
+            let name = look(d, i, |c| format!("{} {}", c.symbol.id, c.tf.label()));
+            println!(
+                "{what}: {name} at {}, half {half:?}, last {raw:?}",
+                jiff::Timestamp::from_millisecond(now).unwrap()
+            );
+        }
+        let now: Vec<_> = (0..4).map(|i| look(d, i, |c| c.replay_now())).collect();
+        assert!(now.iter().all(|n| *n == now[0] && n.is_some()), "{now:?}");
+        let close = |d: &mut Driver, i| last(d, i).1.unwrap().close;
+        assert_eq!(close(d, 0), close(d, 1), "{what}: the coin");
+        assert!((close(d, 2) / close(d, 3) - 1.0).abs() < 1e-3, "{what}: the stock");
+    };
+    see(&mut d, "started");
+    for _ in 0..7 {
+        look(&mut d, 0, |c| c.replay_step());
+        d.frame(vec![]);
+    }
+    see(&mut d, "7 steps on");
+    // Another interval keeps the moment.
+    let was = look(&mut d, 0, |c| c.replay_now());
+    d.app.set_interval(tf("1h"));
+    d.wait(|a| a.chart.replaying() && !a.chart.raw.is_empty());
+    see(&mut d, "on 1h");
+    assert_eq!(look(&mut d, 0, |c| c.replay_now()), was);
+    assert_eq!(d.app.panics, 0);
+}
