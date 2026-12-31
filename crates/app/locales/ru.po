@@ -6091,6 +6091,9 @@ msgstr "Группировка цен"
 msgid "Price label"
 msgstr "Ценовая метка"
 
+msgid "Price label, line and name"
+msgstr "Ценовая метка, линия и название"
+
 msgid "Price labels"
 msgstr "Метки цен"
 

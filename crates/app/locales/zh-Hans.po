@@ -6091,6 +6091,9 @@ msgstr "价格合并"
 msgid "Price label"
 msgstr "价格标签"
 
+msgid "Price label, line and name"
+msgstr "价格标签、线和名称"
+
 msgid "Price labels"
 msgstr "价格标签"
 

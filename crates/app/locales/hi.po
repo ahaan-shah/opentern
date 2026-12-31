@@ -6091,6 +6091,9 @@ msgstr "भाव समूह"
 msgid "Price label"
 msgstr "प्राइस लेबल"
 
+msgid "Price label, line and name"
+msgstr "प्राइस लेबल, लाइन और नाम"
+
 msgid "Price labels"
 msgstr "भाव लेबल"
 

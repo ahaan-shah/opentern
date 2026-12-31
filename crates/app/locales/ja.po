@@ -6091,6 +6091,9 @@ msgstr "価格のまとめ"
 msgid "Price label"
 msgstr "価格ラベル"
 
+msgid "Price label, line and name"
+msgstr "価格ラベル・ライン・名前"
+
 msgid "Price labels"
 msgstr "価格ラベル"
 

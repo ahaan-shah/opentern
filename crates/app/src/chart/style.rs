@@ -256,11 +256,16 @@ pub struct ChartStyle {
     pub crosshair: Option<Rgba>,
     pub crosshair_style: LineStyle,
     pub scale_text: Option<Rgba>,
-    /// US stocks' extended hours: their icon, name, price and stripes. None:
-    /// the usual amber, blue and purple (`extended_color`).
+    /// US stocks' extended hours: the stripes behind the bars, and (`_label_`)
+    /// the price's label and line, the icon and the name. None: the usual
+    /// amber, blue and purple. The stripes' keep the names from when one
+    /// colour did both, so a colour saved then is theirs (issue #187).
     pub pre_market_color: Option<Rgba>,
     pub after_hours_color: Option<Rgba>,
     pub overnight_color: Option<Rgba>,
+    pub pre_market_label_color: Option<Rgba>,
+    pub after_hours_label_color: Option<Rgba>,
+    pub overnight_label_color: Option<Rgba>,
     pub scale_font: u8,
     pub watermark: bool,
     /// The app theme the colours above were set for; none until the chart
@@ -299,6 +304,9 @@ pub struct ThemeColors {
     pub pre_market_color: Option<Rgba>,
     pub after_hours_color: Option<Rgba>,
     pub overnight_color: Option<Rgba>,
+    pub pre_market_label_color: Option<Rgba>,
+    pub after_hours_label_color: Option<Rgba>,
+    pub overnight_label_color: Option<Rgba>,
 }
 
 impl Default for ThemeColors {
@@ -331,6 +339,9 @@ impl ThemeColors {
             pre_market_color: None,
             after_hours_color: None,
             overnight_color: None,
+            pre_market_label_color: None,
+            after_hours_label_color: None,
+            overnight_label_color: None,
             ..ChartStyle::default().colors()
         }
     }
@@ -402,6 +413,9 @@ impl Default for ChartStyle {
             pre_market_color: None,
             after_hours_color: None,
             overnight_color: None,
+            pre_market_label_color: None,
+            after_hours_label_color: None,
+            overnight_label_color: None,
             scale_font: 12,
             watermark: true,
             top_margin: 10,
@@ -461,6 +475,9 @@ impl ChartStyle {
             pre_market_color: self.pre_market_color,
             after_hours_color: self.after_hours_color,
             overnight_color: self.overnight_color,
+            pre_market_label_color: self.pre_market_label_color,
+            after_hours_label_color: self.after_hours_label_color,
+            overnight_label_color: self.overnight_label_color,
         }
     }
 
@@ -486,34 +503,39 @@ impl ChartStyle {
         self.pre_market_color = c.pre_market_color;
         self.after_hours_color = c.after_hours_color;
         self.overnight_color = c.overnight_color;
+        self.pre_market_label_color = c.pre_market_label_color;
+        self.after_hours_label_color = c.after_hours_label_color;
+        self.overnight_label_color = c.overnight_label_color;
     }
 
-    fn session_pick(&self, e: Extended) -> Option<Rgba> {
-        match e {
-            Extended::Pre => self.pre_market_color,
-            Extended::Post => self.after_hours_color,
-            Extended::Night => self.overnight_color,
-        }
-    }
-
-    /// The colour of these extended hours on this chart.
+    /// The colour of these extended hours' price label and line, icon and
+    /// name on this chart.
     pub fn session_color(&self, t: &Theme, e: Extended) -> Color32 {
-        self.session_pick(e).map_or_else(|| super::extended_color(t, e), c32)
+        let pick = match e {
+            Extended::Pre => self.pre_market_label_color,
+            Extended::Post => self.after_hours_label_color,
+            Extended::Night => self.overnight_label_color,
+        };
+        pick.map_or_else(|| super::extended_color(t, e), c32)
     }
 
-    /// Their stripes behind the bars, faint: tints of their own until a
-    /// colour is picked, then that colour as faint.
+    /// The colour behind their bars, as picked: `session_stripe` before it's
+    /// made faint.
+    pub fn session_background(&self, e: Extended) -> Rgba {
+        let (pick, usual) = match e {
+            Extended::Pre => (self.pre_market_color, 0xFF9900),
+            Extended::Post => (self.after_hours_color, 0x2666FF),
+            Extended::Night => (self.overnight_color, 0x9966FF),
+        };
+        pick.unwrap_or(Rgba::hex(usual))
+    }
+
+    /// Their stripes behind the bars, always faint.
     pub fn session_stripe(&self, e: Extended) -> Color32 {
-        const FAINT: u8 = 0x14;
-        match (self.session_pick(e), e) {
-            (Some(c), _) => {
-                let faint = (u32::from(FAINT) * u32::from(c.a()) + 127) / 255;
-                Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), faint as u8)
-            }
-            (None, Extended::Pre) => Color32::from_rgba_premultiplied(0x14, 0x0C, 0x00, FAINT),
-            (None, Extended::Post) => Color32::from_rgba_premultiplied(0x03, 0x08, 0x14, FAINT),
-            (None, Extended::Night) => Color32::from_rgba_premultiplied(0x0C, 0x08, 0x14, FAINT),
-        }
+        const FAINT: u32 = 0x14;
+        let c = self.session_background(e);
+        let faint = (FAINT * u32::from(c.a()) + 127) / 255;
+        Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), faint as u8)
     }
 
     /// Makes the colours the app theme `t`'s (and its way of up/down

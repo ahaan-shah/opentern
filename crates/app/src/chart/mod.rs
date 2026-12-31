@@ -67,7 +67,7 @@ pub fn fed_target(end: i64) -> Option<(f64, f64)> {
 }
 
 /// Pre-market amber, after-hours blue, overnight purple (as TradingView's).
-/// A chart's own are `ChartStyle::session_color`.
+/// A chart's own is `ChartStyle::session_color`.
 pub fn extended_color(t: &crate::theme::Theme, e: opentern_core::calendar::Extended) -> egui::Color32 {
     use opentern_core::calendar::Extended;
     match e {

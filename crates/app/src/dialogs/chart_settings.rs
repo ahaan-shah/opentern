@@ -8,7 +8,7 @@
 //! current workspace" all of its charts. The dialog's changes preview live;
 //! Cancel puts them back.
 
-use super::color::color_button;
+use super::color::{color_button, color_button_tip};
 use super::study::line_style_name;
 use super::{Done, TemplateKind, form_row, frame, section};
 use crate::app::App;
@@ -416,15 +416,18 @@ fn theme_color(ui: &mut Ui, t: &Theme, c: &mut Option<Rgba>, fallback: egui::Col
     if changed {
         *c = Some(v);
     }
-    if c.is_some()
-        && crate::widgets::text_link(ui, t, tr("Theme"))
-            .tip(tr("Follow the app theme"))
-            .clicked()
-    {
+    if c.is_some() && theme_link(ui, t) {
         *c = None;
         changed = true;
     }
     changed
+}
+
+/// The way back to the theme's colours, beside ones picked.
+fn theme_link(ui: &mut Ui, t: &Theme) -> bool {
+    crate::widgets::text_link(ui, t, tr("Theme"))
+        .tip(tr("Follow the app theme"))
+        .clicked()
 }
 
 /// Up/down colours: the two ways round, one under the other (easier to
@@ -819,13 +822,26 @@ fn canvas_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, max_right: u32) -> boo
         });
     }
     section(ui, t, tr("Extended hours"));
-    for (e, c) in [
-        (Extended::Pre, &mut s.pre_market_color),
-        (Extended::Post, &mut s.after_hours_color),
-        (Extended::Night, &mut s.overnight_color),
-    ] {
+    for e in [Extended::Pre, Extended::Post, Extended::Night] {
+        let (mut behind, mut ink) = (s.session_background(e), rgba(s.session_color(t, e)));
+        let (background, label) = match e {
+            Extended::Pre => (&mut s.pre_market_color, &mut s.pre_market_label_color),
+            Extended::Post => (&mut s.after_hours_color, &mut s.after_hours_label_color),
+            Extended::Night => (&mut s.overnight_color, &mut s.overnight_label_color),
+        };
         form_row(ui, t, tr(e.label()), |ui| {
-            changed |= theme_color(ui, t, c, crate::chart::extended_color(t, e));
+            if color_button_tip(ui, t, &mut behind, tr("Background")) {
+                *background = Some(behind);
+                changed = true;
+            }
+            if color_button_tip(ui, t, &mut ink, tr("Price label, line and name")) {
+                *label = Some(ink);
+                changed = true;
+            }
+            if (background.is_some() || label.is_some()) && theme_link(ui, t) {
+                (*background, *label) = (None, None);
+                changed = true;
+            }
         });
     }
     changed

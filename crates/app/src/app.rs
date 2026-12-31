@@ -2874,7 +2874,8 @@ impl App {
 
     /// `OPENTERN_STILL=ext-hours:<pre|after|night>`: every chart on a US stock
     /// in those hours, whatever the time. `:off` without their name, `:colors`
-    /// with colours picked, `:ext` with their bars.
+    /// with both colours picked, `:black` on a black canvas with black behind
+    /// the bars (issue #187), `:ext` with their bars.
     fn still_ext_hours(&mut self, spec: &str) {
         use opentern_core::calendar::Extended;
         use opentern_series::Rgba;
@@ -2900,6 +2901,16 @@ impl App {
                 s.pre_market_color = Some(Rgba::hex(0x26C6DA));
                 s.after_hours_color = Some(Rgba::hex(0xE91E63));
                 s.overnight_color = Some(Rgba::hex(0x7CB342));
+                s.pre_market_label_color = Some(Rgba::hex(0xFFEB3B));
+                s.after_hours_label_color = Some(Rgba::hex(0x00897B));
+                s.overnight_label_color = Some(Rgba::hex(0xFF7043));
+            }
+            if has("black") {
+                let black = Some(Rgba::hex(0x000000));
+                s.background = black;
+                s.pre_market_color = black;
+                s.after_hours_color = black;
+                s.overnight_color = black;
             }
             a.set_chart_style(s);
             a.set_ext(has("ext"));

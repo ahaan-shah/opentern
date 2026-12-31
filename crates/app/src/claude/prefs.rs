@@ -52,9 +52,12 @@ const CHART: &[(&str, &str)] = &[
     ("countdown", "bool"),
     ("ext_price_label", "bool"),
     ("ext_price_line", "bool"),
-    ("pre_market_color", SESSION_COLOUR),
-    ("after_hours_color", SESSION_COLOUR),
-    ("overnight_color", SESSION_COLOUR),
+    ("pre_market_color", SESSION_BACKGROUND),
+    ("after_hours_color", SESSION_BACKGROUND),
+    ("overnight_color", SESSION_BACKGROUND),
+    ("pre_market_label_color", SESSION_LABEL),
+    ("after_hours_label_color", SESSION_LABEL),
+    ("overnight_label_color", SESSION_LABEL),
     ("study_labels", "bool"),
     ("high_low_labels", "bool"),
     ("price_only", "bool: auto-scale fits the candles only"),
@@ -77,9 +80,16 @@ const CHART: &[(&str, &str)] = &[
     ("watermark", "bool"),
 ];
 
-/// What the extended hours' colours take: their icon, name, price and
-/// stripes on US stocks.
-const SESSION_COLOUR: &str = "#RRGGBB or a name; null = the usual";
+/// What the extended hours' colours on US stocks take.
+const SESSION_BACKGROUND: &str = "the background behind the bars: #RRGGBB or a name; null = the usual";
+const SESSION_LABEL: &str = "the price's label and line, the icon and name: #RRGGBB or a name; null = the usual";
+
+/// The extended hours' colours: written as a colour, null for the usual.
+fn session_colour(key: &str) -> bool {
+    CHART
+        .iter()
+        .any(|(k, takes)| *k == key && [SESSION_BACKGROUND, SESSION_LABEL].contains(takes))
+}
 
 /// What alerts do while Opentern is closed, as Settings → Notifications
 /// words it.
@@ -95,7 +105,7 @@ fn chart_value(key: &str, v: &Value) -> Result<Value, String> {
     };
     Ok(match key {
         "alert_style" | "crosshair_style" => style(v.as_str().unwrap_or(""))?,
-        "pre_market_color" | "after_hours_color" | "overnight_color" => match v {
+        _ if session_colour(key) => match v {
             Value::Null => Value::Null,
             Value::String(s) if matches!(norm(s).as_str(), "default" | "theme" | "usual") => Value::Null,
             _ => {
@@ -128,7 +138,7 @@ fn chart_shown(key: &str, v: &Value) -> Value {
     match (key, v) {
         ("alert_style" | "crosshair_style", Value::String(s)) => json!(s.to_lowercase()),
         ("timezone", Value::String(s)) => json!(s.to_lowercase()),
-        ("pre_market_color" | "after_hours_color" | "overnight_color", Value::Number(n)) => {
+        (_, Value::Number(n)) if session_colour(key) => {
             json!(super::more::hex(opentern_series::Rgba(n.as_u64().unwrap_or(0) as u32)))
         }
         ("timezone", Value::Object(o)) => o.get("Zone").cloned().unwrap_or(Value::Null),
@@ -506,6 +516,18 @@ mod tests {
             s
         );
         assert!(set(&s, json!({"overnight_color": "nice"})).is_err());
+        // The label's is apart from the background's.
+        let n = set(&n, json!({"overnight_label_color": "#FFFFFF"})).unwrap();
+        assert_eq!(n.overnight_label_color, Some(opentern_series::Rgba::hex(0xFFFFFF)));
+        assert_eq!(n.overnight_color, Some(opentern_series::Rgba::hex(0x26C6DA)));
+        let shown = serde_json::to_value(&n).unwrap();
+        assert_eq!(
+            chart_shown("overnight_label_color", &shown["overnight_label_color"]),
+            json!("#FFFFFF")
+        );
+        let n = set(&n, json!({"overnight_label_color": "theme"})).unwrap();
+        assert_eq!(n.overnight_label_color, None);
+        assert!(n.overnight_color.is_some());
         let bad: Map<String, Value> = serde_json::from_value(json!({"show_volume": "maybe"})).unwrap();
         assert!(patched(&s, &bad).is_err());
     }

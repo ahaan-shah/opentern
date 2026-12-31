@@ -6091,6 +6091,9 @@ msgstr "Prisgruppering"
 msgid "Price label"
 msgstr "Prisetikett"
 
+msgid "Price label, line and name"
+msgstr "Prisetikett, linje och namn"
+
 msgid "Price labels"
 msgstr "Prisetiketter"
 

@@ -558,12 +558,15 @@ a pair with fewer.
   top line (`show_session`, Chart settings → Status line → Session name). It only takes
   room nothing else needs: `title_block` with and without it must put every value on
   the same row, else only the icon shows; once gone it comes back with 24 px to spare,
-  so it doesn't blink as the values change width. `pre_market_color`,
-  `after_hours_color` and `overnight_color` (Canvas → Extended hours) are `ThemeColors`:
-  each theme keeps its own, None is the usual (`chart::extended_color`, whose amber is
-  the theme's; the market overview always uses it). Charts ask
-  `ChartStyle::session_color` and `session_stripe` (the stripes keep tints of their own
-  until a colour is picked). Tests and stills set `Chart::still_session`.
+  so it doesn't blink as the values change width. Each of the hours has two colours
+  (Canvas → Extended hours; issue #187): `pre_market_color`, `after_hours_color` and
+  `overnight_color` for the background (`ChartStyle::session_stripe`, always faint),
+  `…_label_color` for the price label, its line, the icon and the name
+  (`session_color`). The background's keep their names from when one colour did both, so
+  a colour saved then is the background's and the label is the theme's. All six are
+  `ThemeColors`: each theme keeps its own, None is the usual (the label's is
+  `chart::extended_color`, whose amber is the theme's; the market overview always uses
+  it). Tests and stills set `Chart::still_session`.
 
 ## Overnight (issue #150, 0.4.0, Dec 2026)
 - **The session:** `calendar::Extended::Night`, 20:00 to 04:00 New York, only

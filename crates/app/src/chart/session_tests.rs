@@ -180,58 +180,178 @@ fn the_usual_colours_are_as_they_were() {
         "pre_market_color",
         "after_hours_color",
         "overnight_color",
+        "pre_market_label_color",
+        "after_hours_label_color",
+        "overnight_label_color",
     ] {
         assert!(old.as_object_mut().unwrap().remove(k).is_some(), "{k}");
     }
     assert_eq!(serde_json::from_value::<ChartStyle>(old).unwrap(), s);
 }
 
-/// A picked colour is the icon's, the name's, the label's, the line's and
-/// the stripes', which stay as faint; it's saved, and each theme keeps its
-/// own like the canvas's.
+/// A look with a background and a label colour picked for each of the hours.
+fn picked() -> (ChartStyle, [(Rgba, Rgba); 3]) {
+    let picks = [
+        (Rgba::hex(0x26C6DA), Rgba::hex(0xFFEB3B)),
+        (Rgba::hex(0xE91E63), Rgba::hex(0x00897B)),
+        (Rgba::hex(0x7CB342), Rgba::hex(0xFF7043)),
+    ];
+    let s = ChartStyle {
+        pre_market_color: Some(picks[0].0),
+        pre_market_label_color: Some(picks[0].1),
+        after_hours_color: Some(picks[1].0),
+        after_hours_label_color: Some(picks[1].1),
+        overnight_color: Some(picks[2].0),
+        overnight_label_color: Some(picks[2].1),
+        ..Default::default()
+    };
+    (s, picks)
+}
+
+/// The background's colour is the stripes' alone, as faint as ever, and the
+/// label's is everything else's; both are saved (layouts and templates hold
+/// this JSON), and each theme keeps its own like the canvas's.
 #[test]
-fn a_picked_colour_is_the_sessions_everywhere() {
-    let pick = Rgba::hex(0x26C6DA);
+fn the_two_colours_are_apart() {
     let (dark, light) = (Theme::by_look("Tern Dark"), Theme::by_look("Tern Light"));
-    let mut s = ChartStyle::default();
+    let (mut s, picks) = picked();
     s.follow_theme(&dark);
-    s.pre_market_color = Some(pick);
-    s.after_hours_color = Some(pick);
-    s.overnight_color = Some(pick);
-    for e in HOURS {
-        assert_eq!(s.session_color(&dark, e), c32(pick));
-        assert_eq!(s.session_stripe(e).a(), 0x14, "as faint");
+    for (e, (background, label)) in HOURS.into_iter().zip(picks) {
+        assert_eq!(s.session_color(&dark, e), c32(label));
+        let (r, g, b) = (background.r(), background.g(), background.b());
         assert_eq!(
             s.session_stripe(e),
-            Color32::from_rgba_unmultiplied(0x26, 0xC6, 0xDA, 0x14)
+            Color32::from_rgba_unmultiplied(r, g, b, 0x14),
+            "as faint"
         );
     }
     let back: ChartStyle = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
     assert_eq!(back, s);
+    // A chart template too, saved as the Template menu does.
+    let mut d = Driver::new("session-template");
+    let kind = crate::dialogs::TemplateKind::Chart;
+    d.app.save_template(kind, "Hours", false, Some(&s));
+    let json = d.app.store.templates("chart")[0].json.clone();
+    let saved: ChartStyle = serde_json::from_str(&json).unwrap();
+    assert_eq!(saved.colors(), s.colors());
+    // One alone leaves the other the theme's.
+    let usual = ChartStyle::default();
+    let one = ChartStyle {
+        overnight_label_color: Some(picks[2].1),
+        ..usual.clone()
+    };
+    assert_eq!(
+        one.session_stripe(Extended::Night),
+        usual.session_stripe(Extended::Night)
+    );
+    assert_eq!(one.session_color(&dark, Extended::Night), c32(picks[2].1));
+    // Another theme has its own, and they come back, from a file too.
     s.follow_theme(&light);
     assert_eq!(s.colors(), ThemeColors::of(&light), "the light theme's own");
+    let mut s: ChartStyle = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
     s.follow_theme(&dark);
-    assert_eq!(s.overnight_color, Some(pick), "and back");
+    assert_eq!(s, back, "and back");
+}
 
-    // On the chart: the name and the price's label, a stripe behind a bar.
+/// A colour saved when one did both (never in a release) is the
+/// background's, here and among the other themes' colours; the label is the
+/// theme's again.
+#[test]
+fn one_colour_from_before_is_the_backgrounds() {
+    let (dark, light) = (Theme::by_look("Tern Dark"), Theme::by_look("Tern Light"));
+    let (mut s, picks) = picked();
+    s.follow_theme(&dark);
+    let kept = s.colors();
+    s.by_theme.insert(light.look(), kept);
+    let mut old = serde_json::to_value(&s).unwrap();
+    let strip = |v: &mut serde_json::Value| {
+        for k in [
+            "pre_market_label_color",
+            "after_hours_label_color",
+            "overnight_label_color",
+        ] {
+            assert!(v.as_object_mut().unwrap().remove(k).is_some(), "{k}");
+        }
+    };
+    strip(&mut old);
+    strip(&mut old["by_theme"][light.look()]);
+    let mut s: ChartStyle = serde_json::from_value(old).unwrap();
+    for t in [&dark, &light] {
+        s.follow_theme(t);
+        for (e, (background, _)) in HOURS.into_iter().zip(picks) {
+            assert_eq!(s.session_background(e), background);
+            assert_eq!(s.session_color(t, e), extended_color(t, e));
+        }
+    }
+}
+
+/// On the chart: a stripe behind the bars in the one, the price's label and
+/// line, the icon and the name in the other.
+#[test]
+fn the_chart_paints_the_label_and_the_background_apart() {
+    let (style, picks) = picked();
     let mut d = on("session-colours", "NASDAQ:AAPL");
-    d.app.chart.still_session = Some(Extended::Night);
-    d.app.chart.style.overnight_color = Some(pick);
-    d.app.set_ext(true);
-    d.wait(|a| !a.chart.bars.is_empty());
-    d.frame(vec![]);
-    let fills: Vec<Color32> = d
-        .shapes()
-        .iter()
-        .filter_map(|x| match x {
-            egui::Shape::Rect(r) => Some(r.fill),
-            _ => None,
-        })
-        .collect();
-    assert!(fills.contains(&c32(pick)), "the label");
-    assert!(fills.contains(&d.app.chart.style.session_stripe(Extended::Night)));
-    let usual = ChartStyle::default().session_stripe(Extended::Night);
-    assert!(!fills.contains(&usual), "no stripe in the old colour");
+    for (e, (background, label)) in HOURS.into_iter().zip(picks) {
+        d.app.chart.still_session = Some(e);
+        let theme = d.app.t();
+        let mut s = style.clone();
+        s.follow_theme(&theme);
+        d.app.set_chart_style(s);
+        for ext in [false, true] {
+            d.app.set_ext(ext);
+            d.wait(|a| !a.chart.bars.is_empty());
+            // The scale moves to make room for the price.
+            for _ in 0..60 {
+                d.frame(vec![]);
+            }
+            let (mut fills, mut dots, mut texts) = (Vec::new(), Vec::new(), Vec::new());
+            for x in d.shapes() {
+                match x {
+                    egui::Shape::Rect(r) => fills.push(r.fill),
+                    egui::Shape::Circle(c) => dots.push(c.fill),
+                    egui::Shape::Text(t) => {
+                        let ink = t.override_text_color.unwrap_or_else(|| {
+                            let c = t
+                                .galley
+                                .job
+                                .sections
+                                .first()
+                                .map_or(t.fallback_color, |s| s.format.color);
+                            if c == Color32::PLACEHOLDER { t.fallback_color } else { c }
+                        });
+                        texts.push((t.galley.text().to_string(), ink));
+                    }
+                    _ => {}
+                }
+            }
+            // Made opaque, a colour can come back a step off.
+            let has = |all: &[Color32], c: Color32| {
+                all.iter()
+                    .any(|x| x.to_array().iter().zip(c.to_array()).all(|(a, b)| a.abs_diff(b) <= 1))
+            };
+            let what = format!("{e:?}, extended hours {ext}");
+            let name = tr(e.label());
+            let icon = crate::chart::extended_icon(e);
+            for text in [name, icon] {
+                assert!(texts.contains(&(text.to_string(), c32(label))), "{text}: {what}");
+            }
+            // Beside the bars only while theirs don't show.
+            assert_eq!(
+                has(&fills, c32(label)),
+                d.app.chart.extended_beside().is_some(),
+                "the label: {what}"
+            );
+            assert_eq!(
+                has(&dots, c32(label)),
+                d.app.chart.extended_beside().is_some(),
+                "the line: {what}"
+            );
+            assert!(!fills.contains(&c32(background)), "{what}");
+            let stripe = d.app.chart.style.session_stripe(e);
+            assert_eq!(fills.contains(&stripe), ext, "the stripe: {what}");
+            assert!(!fills.contains(&ChartStyle::default().session_stripe(e)), "{what}");
+        }
+    }
     assert_eq!(d.app.panics, 0);
 }
 
@@ -252,6 +372,7 @@ fn chart_settings_has_the_name_and_the_colours() {
     d.click(ok);
     let mut s = d.app.chart.style.clone();
     s.overnight_color = Some(Rgba::hex(0x26C6DA));
+    s.overnight_label_color = Some(Rgba::hex(0xFF7043));
     d.app.set_chart_style(s);
     d.frame(vec![]);
     let dir = d.dir.clone();
@@ -261,7 +382,8 @@ fn chart_settings_has_the_name_and_the_colours() {
     d.frame(vec![]);
     assert!(!d.app.chart.style.show_session);
     assert_eq!(d.app.chart.style.overnight_color, Some(Rgba::hex(0x26C6DA)));
-    // Back to the usual one: its row's "Theme".
+    assert_eq!(d.app.chart.style.overnight_label_color, Some(Rgba::hex(0xFF7043)));
+    // Back to the usual ones: the row's "Theme".
     d.screen = vec2(1000.0, 900.0);
     d.app.modal = Some(Modal::ChartSettings(ChartSettings::new(&d.app).on_tab("canvas")));
     for _ in 0..20 {
@@ -284,7 +406,66 @@ fn chart_settings_has_the_name_and_the_colours() {
     }
     let (label, theme) = row.expect("the row, with its way back");
     assert!((label.center().y - theme.center().y).abs() < 8.0);
+    // Which swatch is which, on hover; each sets its own.
+    let tip = tr("Price label, line and name");
+    for (x, name) in [(-51.0, tr("Background")), (-17.0, tip)] {
+        let swatch = egui::pos2(theme.left() + x, label.center().y);
+        d.move_to(label.center());
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let before = d.text_rects(name).len();
+        d.move_to(swatch);
+        for _ in 0..90 {
+            d.frame(vec![]);
+        }
+        assert_eq!(d.text_rects(name).len(), before + 1, "{name}");
+        let was = d.app.chart.style.clone();
+        d.click(swatch);
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let head = d.text_rect(tr("Swatches")).expect("the picker");
+        let grid = d
+            .filled_rects()
+            .into_iter()
+            .map(|(r, _)| r)
+            .filter(|r| (r.size() - vec2(20.0, 20.0)).length() < 0.5 && r.top() > head.bottom())
+            .nth(15)
+            .expect("its swatches");
+        d.click(grid.center());
+        let now = d.app.chart.style.clone();
+        let changed = (
+            now.overnight_color != was.overnight_color,
+            now.overnight_label_color != was.overnight_label_color,
+        );
+        assert_eq!(
+            changed,
+            (name != tip, name == tip),
+            "{name}: {swatch:?}, {head:?}, {grid:?}"
+        );
+        d.click(label.center());
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+    }
     d.click(theme.center());
     assert_eq!(d.app.chart.style.overnight_color, None);
+    assert_eq!(d.app.chart.style.overnight_label_color, None, "both, in one click");
+    // It shows for the label's alone too.
+    d.app.modal = None;
+    let mut s = d.app.chart.style.clone();
+    s.overnight_label_color = Some(Rgba::hex(0xFF7043));
+    d.app.set_chart_style(s);
+    d.app.modal = Some(Modal::ChartSettings(ChartSettings::new(&d.app).on_tab("canvas")));
+    for _ in 0..20 {
+        d.frame(vec![]);
+    }
+    for _ in 0..20 {
+        d.scroll(egui::pos2(600.0, 450.0), -20.0);
+    }
+    let theme = d.text_rect(tr("Theme")).expect("the way back").center();
+    d.click(theme);
+    assert_eq!(d.app.chart.style.overnight_label_color, None);
     assert_eq!(d.app.panics, 0);
 }
