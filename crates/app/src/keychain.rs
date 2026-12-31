@@ -534,12 +534,15 @@ pub(crate) mod tests {
         dialogs: AtomicUsize,
         peeks: AtomicUsize,
         /// Called when it changes, if it tells (`mute`: it doesn't).
-        bell: Arc<Mutex<Option<Box<dyn Fn() + Send>>>>,
+        bell: Listener,
         mute: AtomicBool,
     }
 
+    /// Who's told when it changes.
+    type Listener = Arc<Mutex<Option<Box<dyn Fn() + Send>>>>;
+
     /// Takes the bell down.
-    struct Bell(Arc<Mutex<Option<Box<dyn Fn() + Send>>>>);
+    struct Bell(Listener);
     impl Drop for Bell {
         fn drop(&mut self) {
             *self.0.lock().unwrap() = None;

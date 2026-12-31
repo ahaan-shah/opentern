@@ -1426,13 +1426,13 @@ impl App {
                         }
                     }
                     // Where its line is now (the active chart's word first).
-                    line @ Condition::Line { drawing, .. } if own && !*moved => {
-                        if c.drawings.iter().any(|d| Some(d.id) == *drawing) {
-                            *moved = true;
-                            let now = followed(line, &c.drawings);
-                            if let Some(slot) = a.part_mut(k) {
-                                *slot = now;
-                            }
+                    line @ Condition::Line { drawing, .. }
+                        if own && !*moved && c.drawings.iter().any(|d| Some(d.id) == *drawing) =>
+                    {
+                        *moved = true;
+                        let now = followed(line, &c.drawings);
+                        if let Some(slot) = a.part_mut(k) {
+                            *slot = now;
                         }
                     }
                     _ => {}

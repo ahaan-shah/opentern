@@ -171,7 +171,7 @@ fn a_shorter_chart_moves_as_many_candles() {
     d.app.chart.toggle_replay();
     d.frame(vec![]);
     assert!(look(&mut d, 1, |c| c.replay.as_ref().is_some_and(|r| r.selecting)));
-    assert_eq!(look(&mut d, 1, |c| c.replay_ui.hidden), true);
+    assert!(look(&mut d, 1, |c| c.replay_ui.hidden));
     d.app.chart.replay_from(39);
     d.frame(vec![]);
     assert_eq!(look(&mut d, 1, |c| (c.bars.len(), c.replay_half())), (480, None));
@@ -221,7 +221,7 @@ fn on_its_own_with_the_button_off() {
     d.app.chart.replay_step();
     d.frame(vec![]);
     assert_eq!(look(&mut d, 1, |c| c.replay_now()), was);
-    assert_eq!(look(&mut d, 1, |c| c.replay_ui.hidden), false);
+    assert!(!look(&mut d, 1, |c| c.replay_ui.hidden));
     d.app.chart.exit_replay();
     d.frame(vec![]);
     assert!(look(&mut d, 1, |c| c.replaying()) && !d.app.chart.replaying());
