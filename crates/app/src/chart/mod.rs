@@ -532,7 +532,7 @@ pub struct Chart {
 #[derive(Clone, Debug)]
 enum Step {
     Drawings(Vec<draw::Drawing>),
-    AlertPrice(i64, f64),
+    AlertPrice(AlertMove),
     Symbol(Box<Crossing>),
 }
 
@@ -565,16 +565,27 @@ pub struct History {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Undone {
     Drawings,
-    AlertPrice(i64, f64),
+    AlertPrice(AlertMove),
     /// The symbol change with this id (`App::cross_symbols`), still in the
     /// history until each chart it moved has crossed it.
     Symbol(u64),
 }
 
-/// An active price alert drawn on the chart.
+/// A price alert to put back on the chart: the alert and which of its
+/// conditions, the price it goes to and the one it's at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AlertMove {
+    pub id: (i64, usize),
+    pub price: f64,
+    pub from: f64,
+}
+
+/// An active price alert drawn on the chart (one line for each price an
+/// alert watches).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AlertLine {
-    pub id: i64,
+    /// The alert, and which of its conditions.
+    pub id: (i64, usize),
     pub price: f64,
     /// Its name, or what it watches ("Price crossing 70000").
     pub label: String,
@@ -2943,8 +2954,8 @@ impl Chart {
 
     /// Remembers a price alert's price before it's moved on the chart, so
     /// undo puts it back (`App::undo_step` does, the alerts being the app's).
-    pub fn push_alert_undo(&mut self, id: i64, price: f64) {
-        self.push_step(Step::AlertPrice(id, price));
+    pub fn push_alert_undo(&mut self, back: AlertMove) {
+        self.push_step(Step::AlertPrice(back));
     }
 
     fn push_step(&mut self, step: Step) {
@@ -2969,7 +2980,7 @@ impl Chart {
                 self.drawings_changed += 1;
                 Some(Undone::Drawings)
             }
-            Step::AlertPrice(id, price) => Some(Undone::AlertPrice(id, price)),
+            Step::AlertPrice(m) => Some(Undone::AlertPrice(m)),
             Step::Symbol(c) => Some(Undone::Symbol(c.change)),
         }
     }
@@ -2986,15 +2997,15 @@ impl Chart {
                 self.drawings_changed += 1;
                 Some(Undone::Drawings)
             }
-            Step::AlertPrice(id, price) => Some(Undone::AlertPrice(id, price)),
+            Step::AlertPrice(m) => Some(Undone::AlertPrice(m)),
             Step::Symbol(c) => Some(Undone::Symbol(c.change)),
         }
     }
 
     /// After the app undid (`to_redo`) or redid an alert move: the price it
     /// replaced, so the other direction can put it back.
-    pub fn kept_alert(&mut self, to_redo: bool, id: i64, price: f64) {
-        let step = Step::AlertPrice(id, price);
+    pub fn kept_alert(&mut self, to_redo: bool, back: AlertMove) {
+        let step = Step::AlertPrice(back);
         if to_redo {
             self.redo.push(step);
         } else {

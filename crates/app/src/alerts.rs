@@ -17,7 +17,7 @@ use crate::tip::Tip;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use egui::{Align, Align2, CornerRadius, Layout, Sense, Ui, pos2, vec2};
 use opentern_core::Timeframe;
-use opentern_engine::alerts::{Alert, Closed, Condition, Failure, Freq, Watch};
+use opentern_engine::alerts::{Alert, BETWEEN, Closed, Condition, Failure, Freq, Seen, Sight, Watch};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -350,6 +350,11 @@ pub(crate) fn telegram_text(a: &Alert, price: f64, day: Option<f64>, note: &str,
         }
     };
     let (dot, head) = match &a.condition {
+        // Several: each on a line of its own under the ticker.
+        _ if a.several() => {
+            let all: Vec<String> = a.conditions().map(|c| tg_escape(&condition(c))).collect();
+            ("🟠", format!("\n{}", all.join("\n")))
+        }
         Condition::Price { op, value } => what(*op, n(*value), Some(price >= *value)),
         Condition::Line { op, .. } => what(*op, tr("the line").to_string(), None),
         Condition::Plot {
@@ -409,7 +414,8 @@ pub(crate) fn telegram_text(a: &Alert, price: f64, day: Option<f64>, note: &str,
         .collect();
     // One line break: Telegram already leaves a gap above the monospace
     // rows, and a blank line on top read as two.
-    let mut out = format!("{dot} <b>{}</b> {head}\n{}", tg_escape(ticker), rows.join("\n"));
+    let gap = if a.several() { "" } else { " " };
+    let mut out = format!("{dot} <b>{}</b>{gap}{head}\n{}", tg_escape(ticker), rows.join("\n"));
     let note: String = note.trim().chars().take(3000).collect();
     if !note.is_empty() {
         out += &format!("\n{}", tg_escape(&note));
@@ -759,7 +765,7 @@ impl Alerts {
         // fired again on the next price. An edit, or a resume,
         // starts it afresh.
         let same = |x: &Alert| {
-            x.condition == a.condition
+            x.conditions().eq(a.conditions())
                 && x.freq == a.freq
                 && x.tf == a.tf
                 && x.symbol == a.symbol
@@ -787,7 +793,7 @@ impl Alerts {
         store: &mut opentern_core::Store,
         mut probe: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64) -> crate::watcher::Probe,
     ) -> Vec<Hit> {
-        self.evaluate_some(store, false, |a, w, now, _| crate::watcher::Look {
+        self.evaluate_some(store, false, |a, _, w, now, _| crate::watcher::Look {
             probe: probe(a, w, now),
             closes: Vec::new(),
         })
@@ -795,7 +801,8 @@ impl Alerts {
 
     /// Whether an alert that goes by the price itself is on.
     pub fn goes_by_price(&self) -> bool {
-        !self.snoozed && self.list.iter().any(|(a, _)| a.active && a.condition.on_price())
+        let on = |a: &Alert| a.active && a.conditions().any(Condition::on_price);
+        !self.snoozed && self.list.iter().any(|(a, _)| on(a))
     }
 
     /// The first bar alert `a` has yet to judge (on `symbol`, for a watchlist
@@ -803,10 +810,10 @@ impl Alerts {
     fn from(&self, i: usize, symbol: &str) -> Option<i64> {
         let (a, w) = &self.list[i];
         let key = (a.id, symbol.to_string());
-        if matches!(a.condition, Condition::Script { .. }) {
+        if !a.several() && matches!(a.condition, Condition::Script { .. }) {
             return self.since.get(&key).copied();
         }
-        if a.freq != Freq::OncePerBarClose {
+        if a.freq != Freq::OncePerBarClose && !a.several() {
             return None;
         }
         match a.list {
@@ -819,12 +826,13 @@ impl Alerts {
     /// alert asks the watcher for each of its symbols) and returns the ones
     /// that fire, with a script's message if it has one. Expired alerts are
     /// switched off and saved. `prices`: only the alerts on the price itself.
-    /// `look` is told from when on it wants the bars that closed.
+    /// `look` is told which of its conditions, and from when on it wants the
+    /// bars that closed.
     pub fn evaluate_some(
         &mut self,
         store: &mut opentern_core::Store,
         prices: bool,
-        mut look: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64, Option<i64>) -> crate::watcher::Look,
+        mut look: impl FnMut(&Alert, usize, &mut crate::watcher::Watcher, i64, Option<i64>) -> crate::watcher::Look,
     ) -> Vec<Hit> {
         use crate::watcher::{Look, Probe};
         if self.snoozed {
@@ -842,11 +850,15 @@ impl Alerts {
         let mut settle: Vec<i64> = Vec::new();
         for i in 0..self.list.len() {
             let a = &self.list[i].0;
-            if !a.active || (prices && !a.condition.on_price()) {
+            if !a.active || (prices && !a.conditions().any(Condition::on_price)) {
                 continue;
             }
             if a.expired(now) {
                 expired.push(i);
+                continue;
+            }
+            if a.several() {
+                self.evaluate_all(i, prices, now, &mut look, &mut settle, &mut fire);
                 continue;
             }
             let id = a.id;
@@ -855,14 +867,14 @@ impl Alerts {
             let seen_now: Vec<(Option<String>, Look)> = match &a.list {
                 None => {
                     let from = self.from(i, "");
-                    vec![(None, look(&self.list[i].0, &mut self.watcher, now, from))]
+                    vec![(None, look(&self.list[i].0, 0, &mut self.watcher, now, from))]
                 }
                 Some(l) => {
                     let ids: Vec<String> = l.symbols.iter().map(|s| s.id.clone()).collect();
                     ids.into_iter()
                         .map(|id| {
                             let from = self.from(i, &id);
-                            let l = self.watcher.look(&self.list[i].0, &id, now, from);
+                            let l = self.watcher.look(&self.list[i].0, 0, &id, now, from);
                             (Some(id), l)
                         })
                         .collect()
@@ -970,6 +982,77 @@ impl Alerts {
         fire
     }
 
+    /// An alert with several conditions: they're all looked at together, once
+    /// each knows what it sees.
+    fn evaluate_all(
+        &mut self,
+        i: usize,
+        prices: bool,
+        now: i64,
+        look: &mut impl FnMut(&Alert, usize, &mut crate::watcher::Watcher, i64, Option<i64>) -> crate::watcher::Look,
+        settle: &mut Vec<i64>,
+        fire: &mut Vec<Hit>,
+    ) {
+        use crate::watcher::{Look, OnBar, Probe};
+        let a = &self.list[i].0;
+        let symbols: Vec<Option<String>> = match &a.list {
+            None => vec![None],
+            Some(l) => l.symbols.iter().map(|s| Some(s.id.clone())).collect(),
+        };
+        // Between two prices of a batch the studies haven't caught up.
+        let glimpse = prices && !a.on_price();
+        for symbol in symbols {
+            let from = self.from(i, symbol.as_deref().unwrap_or(""));
+            let mut sights: Vec<Sight> = Vec::new();
+            let mut bar: Option<OnBar> = None;
+            for k in 0..self.list[i].0.parts() {
+                let a = &self.list[i].0;
+                if glimpse && !a.part(k).on_price() {
+                    continue;
+                }
+                let Look { probe, closes } = match &symbol {
+                    None => look(a, k, &mut self.watcher, now, from),
+                    Some(s) => self.watcher.look(a, k, s, now, from),
+                };
+                let (seen, on) = match probe {
+                    Probe::Nothing => break,
+                    Probe::Values(v, l, on) => (Seen::Values(v, l), on),
+                    Probe::Script(raised, on) => (Seen::Raised(raised_for(a, k, raised, on, now)), on),
+                };
+                bar.get_or_insert(on);
+                sights.push(Sight { seen, closes });
+                if glimpse {
+                    let (a, own) = &mut self.list[i];
+                    let w = match &symbol {
+                        None => own,
+                        Some(s) => self.subs.entry((a.id, s.clone())).or_default(),
+                    };
+                    w.glimpse(a, k, &sights[sights.len() - 1], on.time);
+                }
+            }
+            let (a, own) = &mut self.list[i];
+            let Some(on) = bar.filter(|_| !glimpse && sights.len() == a.parts()) else {
+                continue;
+            };
+            let closed = now >= on.settles;
+            if !closed && a.freq == Freq::OncePerBarClose {
+                settle.push(on.settles);
+            }
+            let w = match &symbol {
+                None => own,
+                Some(s) => self.subs.entry((a.id, s.clone())).or_default(),
+            };
+            if let Some(r) = w.feed_all(a, &sights, now, (on.time, closed)) {
+                fire.push(Hit {
+                    i,
+                    message: String::new(),
+                    symbol,
+                    price: r.price,
+                });
+            }
+        }
+    }
+
     /// Fires alert `i` (on `symbol`, for a watchlist alert): counts it,
     /// logs it, and sends it where it asks. `price` fills `{{close}}`; a
     /// script's own message wins.
@@ -1003,14 +1086,14 @@ impl Alerts {
         let message = if !script_message.is_empty() {
             script_message
         } else if a.message.trim().is_empty() {
-            format!("{} — {}", ticker, a.condition.summary())
+            format!("{} — {}", ticker, a.summary())
         } else {
             opentern_engine::alerts::fill_message(&a.message, &ticker, &exchange, &a.tf, price, &time)
         };
         // Kept in English, sent in the interface's language.
-        let custom = message != format!("{ticker} — {}", a.condition.summary());
+        let custom = message != format!("{ticker} — {}", a.summary());
         let body = if !custom {
-            format!("{ticker} — {}", condition(&a.condition))
+            format!("{ticker} — {}", watched(&a))
         } else {
             message.clone()
         };
@@ -1089,6 +1172,41 @@ pub(crate) fn condition(c: &Condition) -> String {
     }
 }
 
+/// Everything an alert watches, on one line.
+pub(crate) fn watched(a: &Alert) -> String {
+    let all: Vec<String> = a.conditions().map(condition).collect();
+    all.join(BETWEEN)
+}
+
+/// What condition `k`'s script raised that it goes by: "Once per bar close"
+/// only once the bar it came on is over (as a single one's, `evaluate_some`).
+fn raised_for(
+    a: &Alert,
+    k: usize,
+    raised: Vec<crate::watcher::Raised>,
+    on: crate::watcher::OnBar,
+    now: i64,
+) -> Vec<(i64, (i64, String))> {
+    let Condition::Script { title, .. } = a.part(k) else {
+        return Vec::new();
+    };
+    let settled = now >= on.settles;
+    let waits = now >= on.ends && !settled;
+    let wanted = |r: &crate::watcher::Raised| {
+        let its = match title {
+            Some(t) => &r.title == t,
+            None => r.title.is_empty(),
+        };
+        let gone = r.at < on.time;
+        its && (a.freq != Freq::OncePerBarClose || (r.closed.unwrap_or(gone || settled) && (gone || !waits)))
+    };
+    raised
+        .into_iter()
+        .filter(wanted)
+        .map(|r| (r.at, (r.time, r.message)))
+        .collect()
+}
+
 /// A move as people read it: "Moving up 5% in 3 bars".
 fn moved(dir: opentern_engine::alerts::Dir, pct: f64, bars: u32) -> String {
     use opentern_engine::alerts::Dir;
@@ -1104,9 +1222,9 @@ fn moved(dir: opentern_engine::alerts::Dir, pct: f64, bars: u32) -> String {
 }
 
 /// A study's or a script's interval, which changes what it sees: shown
-/// with the alert.
+/// with the alert. So does the candle several conditions share.
 fn interval(a: &Alert) -> Option<&str> {
-    a.condition.on_study().then_some(a.tf.as_str())
+    (a.several() || a.on_study()).then_some(a.tf.as_str())
 }
 
 /// What an alert is called where it's listed: the first line of its
@@ -1147,7 +1265,14 @@ fn num(v: f64) -> String {
 pub(crate) fn shown(symbol: &str, message: &str) -> String {
     let ticker = symbol.rsplit(':').next().unwrap_or(symbol);
     match message.split_once(" — ") {
-        Some((t, rest)) if t == ticker => format!("{t} — {}", trm(rest)),
+        Some((t, rest)) if t == ticker => {
+            let whole = trm(rest);
+            if whole != rest || !rest.contains(BETWEEN) {
+                return format!("{t} — {whole}");
+            }
+            let each: Vec<_> = rest.split(BETWEEN).map(trm).collect();
+            format!("{t} — {}", each.join(BETWEEN))
+        }
         _ => message.to_string(),
     }
 }
@@ -1282,19 +1407,35 @@ impl App {
     /// Fills an alert's symbol details and study from the charts showing
     /// them (unchanged when no chart has them).
     pub(crate) fn fill_alert_context(&self, a: &mut Alert) {
+        let mut moved = vec![false; a.parts()];
         for c in crate::desk::charts(&self.chart, &self.slots, &self.desks) {
-            if c.symbol.id == a.symbol {
+            let own = c.symbol.id == a.symbol;
+            if own {
                 a.sym = Some(c.symbol.clone());
             }
-            let uid = match &a.condition {
-                Condition::Plot { uid, .. } | Condition::Script { uid, .. } => *uid,
-                _ => continue,
-            };
-            if let Some(s) = c.studies.iter().find(|s| s.uid == uid) {
-                a.study_spec = Some(opentern_engine::alerts::StudySpec {
-                    id: s.meta().id.to_string(),
-                    inputs: serde_json::to_value(&s.inst.inputs).unwrap_or_default(),
-                });
+            for (k, moved) in moved.iter_mut().enumerate() {
+                match a.part(k) {
+                    Condition::Plot { uid, .. } | Condition::Script { uid, .. } => {
+                        if let Some(s) = c.studies.iter().find(|s| s.uid == *uid) {
+                            let spec = opentern_engine::alerts::StudySpec {
+                                id: s.meta().id.to_string(),
+                                inputs: serde_json::to_value(&s.inst.inputs).unwrap_or_default(),
+                            };
+                            a.set_spec(k, Some(spec));
+                        }
+                    }
+                    // Where its line is now (the active chart's word first).
+                    line @ Condition::Line { drawing, .. } if own && !*moved => {
+                        if c.drawings.iter().any(|d| Some(d.id) == *drawing) {
+                            *moved = true;
+                            let now = followed(line, &c.drawings);
+                            if let Some(slot) = a.part_mut(k) {
+                                *slot = now;
+                            }
+                        }
+                    }
+                    _ => {}
+                }
             }
         }
         if a.sym.is_none() {
@@ -1324,49 +1465,71 @@ impl App {
     pub(crate) fn alert_lines(&mut self) {
         use std::hash::{Hash, Hasher};
         let on = self.chart.style.alert_lines || self.chart.style.alert_tags;
+        let shows = |a: &Alert| on && a.active && a.symbol == self.chart.symbol.id;
         let price_alerts = || {
-            self.alerts.list.iter().filter_map(|(a, _)| match a.condition {
-                Condition::Price { value, .. } if on && a.active && a.symbol == self.chart.symbol.id => {
-                    Some((a, value))
-                }
-                _ => None,
+            let all = self.alerts.list.iter().map(|(a, _)| a).filter(|a| shows(a));
+            all.flat_map(|a| {
+                let each = a.conditions().enumerate();
+                each.filter_map(move |(k, c)| match c {
+                    Condition::Price { value, .. } => Some((a, k, *value)),
+                    _ => None,
+                })
             })
         };
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        for (a, value) in price_alerts() {
-            (a.id, value.to_bits(), &a.name, &a.message, &a.condition.summary()).hash(&mut h);
+        for (a, k, value) in price_alerts() {
+            (a.id, k, value.to_bits(), &a.name, &a.message, a.part(k).summary()).hash(&mut h);
         }
         let sig = h.finish();
         if sig == self.chart.alerts_sig {
             return;
         }
         let lines = price_alerts()
-            .map(|(a, value)| crate::chart::AlertLine {
-                id: a.id,
-                price: value,
-                label: title(a).map_or_else(|| condition(&a.condition), str::to_string),
+            .map(|(a, part, price)| crate::chart::AlertLine {
+                id: (a.id, part),
+                price,
+                label: title(a).map_or_else(|| condition(a.part(part)), str::to_string),
             })
             .collect();
         self.chart.alerts = lines;
         self.chart.alerts_sig = sig;
     }
 
-    /// An alert line or tag dragged to `price`: the alert watches that
-    /// price now, and undo puts the old one back.
-    pub(crate) fn move_alert(&mut self, id: i64, price: f64) {
+    /// An alert line or tag dragged to `price`: that condition of the alert
+    /// watches that price now, and undo puts the old one back.
+    pub(crate) fn move_alert(&mut self, id: (i64, usize), price: f64) {
         if let Some(was) = self.set_alert_price(id, price)
             && was != price
         {
-            self.chart.push_alert_undo(id, was);
+            self.chart.push_alert_undo(crate::chart::AlertMove {
+                id,
+                price: was,
+                from: price,
+            });
         }
     }
 
-    /// Sets a price alert's price; the price it had, or none when there's
-    /// no such price alert.
-    fn set_alert_price(&mut self, id: i64, price: f64) -> Option<f64> {
+    /// One step of undo or redo: the step that takes it back, or none when
+    /// the alert is gone, or its conditions have changed since.
+    fn cross_alert(&mut self, m: crate::chart::AlertMove) -> Option<crate::chart::AlertMove> {
+        let (a, _) = self.alerts.list.iter().find(|(a, _)| a.id == m.id.0)?;
+        if a.several() && !matches!(a.part(m.id.1), Condition::Price { value, .. } if *value == m.from) {
+            return None;
+        }
+        let was = self.set_alert_price(m.id, m.price)?;
+        Some(crate::chart::AlertMove {
+            id: m.id,
+            price: was,
+            from: m.price,
+        })
+    }
+
+    /// Sets the price one of an alert's conditions watches; the price it
+    /// had, or none when there's no such one.
+    fn set_alert_price(&mut self, (id, part): (i64, usize), price: f64) -> Option<f64> {
         let (a, _) = self.alerts.list.iter().find(|(a, _)| a.id == id)?;
         let mut a = a.clone();
-        let Condition::Price { value, .. } = &mut a.condition else {
+        let Some(Condition::Price { value, .. }) = a.part_mut(part) else {
             return None;
         };
         let was = std::mem::replace(value, price);
@@ -1384,9 +1547,9 @@ impl App {
             match step {
                 crate::chart::Undone::Drawings => return,
                 crate::chart::Undone::Symbol(change) => return self.cross_symbols(true, change),
-                crate::chart::Undone::AlertPrice(id, price) => {
-                    if let Some(was) = self.set_alert_price(id, price) {
-                        self.chart.kept_alert(true, id, was);
+                crate::chart::Undone::AlertPrice(m) => {
+                    if let Some(back) = self.cross_alert(m) {
+                        self.chart.kept_alert(true, back);
                         return;
                     }
                 }
@@ -1400,9 +1563,9 @@ impl App {
             match step {
                 crate::chart::Undone::Drawings => return,
                 crate::chart::Undone::Symbol(change) => return self.cross_symbols(false, change),
-                crate::chart::Undone::AlertPrice(id, price) => {
-                    if let Some(was) = self.set_alert_price(id, price) {
-                        self.chart.kept_alert(false, id, was);
+                crate::chart::Undone::AlertPrice(m) => {
+                    if let Some(back) = self.cross_alert(m) {
+                        self.chart.kept_alert(false, back);
                         return;
                     }
                 }
@@ -1493,6 +1656,19 @@ impl App {
         {
             return false;
         }
+        // Several are looked at on the same bars: the chart's own ones, not
+        // bricks, with every study there.
+        if a.several() {
+            let there = |c: &Condition| match c {
+                Condition::Plot { uid, .. } | Condition::Script { uid, .. } => {
+                    self.chart.studies.iter().any(|s| s.uid == *uid)
+                }
+                _ => true,
+            };
+            use crate::chart::style::SeriesKind::{Kagi, LineBreak, PointFigure, Renko};
+            let bricks = matches!(self.chart.style.kind, Renko | LineBreak | Kagi | PointFigure);
+            return a.tf == self.chart.tf.label() && !bricks && a.conditions().all(there);
+        }
         match &a.condition {
             // A study's values depend on the interval (RSI on 5 minutes
             // isn't RSI on 1 hour): the chart's, when it shows the alert's.
@@ -1512,14 +1688,15 @@ impl App {
     /// interval: only the chart can run Python, so the alert waits for its
     /// interval to come back (said on its row).
     fn waits_for_interval(&self, a: &Alert) -> bool {
-        let (Condition::Plot { uid, .. } | Condition::Script { uid, .. }) = &a.condition else {
-            return false;
+        let on = |uid: u64| {
+            let its = |c: &Condition| matches!(c, Condition::Plot { uid: u, .. } | Condition::Script { uid: u, .. } if *u == uid);
+            a.conditions().any(its)
         };
         a.list.is_none()
             && a.symbol == self.chart.symbol.id
             && a.tf != self.chart.tf.label()
             && self.chart.studies.iter().any(|s| {
-                s.uid == *uid
+                on(s.uid)
                     && s.meta()
                         .id
                         .split_once(':')
@@ -1535,10 +1712,11 @@ impl App {
             .is_some_and(|p| p.values.len() < self.chart.bars.len())
     }
 
-    /// The chart's view of an alert: the value it watches, the level, and
-    /// the bar.
-    fn chart_probe(&self, a: &Alert, now: i64) -> crate::watcher::Probe {
-        use crate::watcher::Probe;
+    /// The chart's view of an alert's condition `k`: the value it watches, the
+    /// level, and the bar.
+    fn chart_probe(&self, a: &Alert, k: usize, now: i64) -> crate::watcher::Probe {
+        use crate::watcher::{Probe, untrue};
+        let condition = a.part(k);
         let Some(close) = self.chart.bars.last().map(|b| b.close) else {
             return Probe::Nothing;
         };
@@ -1550,14 +1728,14 @@ impl App {
         };
         // The bar they're counted in, as it traded too; a study's is the
         // chart's.
-        let b = match &a.condition {
+        let b = match condition {
             Condition::Plot { .. } => self.chart.bars.last().map(|b| b.time),
             _ => self.chart.raw_time(),
         };
         let mut b = b.unwrap_or(0);
         let mut price = price;
         if self.chart.shows_ext()
-            && a.condition.on_price()
+            && a.on_price()
             && let Some(x) =
                 crate::watcher::beside(self.chart.extended_now(), self.chart.raw_time(), self.chart.tf, now)
         {
@@ -1566,11 +1744,11 @@ impl App {
         let c = &self.chart;
         let on_bar = |time| crate::watcher::OnBar::of(&c.symbol, c.tf, time, c.shows_ext());
         let b = on_bar(b);
-        match &a.condition {
+        match condition {
             Condition::Price { value, .. } => Probe::Values(price, *value, b),
-            Condition::Line { .. } => match self.followed(&a.condition).line_price(now) {
+            Condition::Line { .. } => match followed(condition, &c.drawings).line_price(now) {
                 Some(l) => Probe::Values(price, l, b),
-                None => Probe::Nothing,
+                None => untrue(a, price, b),
             },
             // Nor while it runs over its history again: a bar that closes
             // meanwhile is news once it's back.
@@ -1598,10 +1776,10 @@ impl App {
                 }
             }
             Condition::Move { .. } => {
-                let closes = self.chart.raw_closes(a.condition.move_bars() + 1);
-                match a.condition.move_from(&closes) {
+                let closes = self.chart.raw_closes(condition.move_bars() + 1);
+                match condition.move_from(&closes) {
                     Some((v, l)) => Probe::Values(v, l, b),
-                    None => Probe::Nothing,
+                    None => untrue(a, price, b),
                 }
             }
             Condition::Script { uid, .. } => {
@@ -1616,19 +1794,11 @@ impl App {
         }
     }
 
-    /// A line's condition where its drawing is on the chart now, if it moved.
-    fn followed(&self, c: &Condition) -> Condition {
-        let Condition::Line { op, drawing, .. } = c else {
-            return c.clone();
-        };
-        let on = drawing.and_then(|id| self.chart.drawings.iter().find(|d| d.id == id));
-        on.and_then(|d| line_condition(d, *op)).unwrap_or_else(|| c.clone())
-    }
-
-    /// The chart's bars that closed in `span`, as the alert sees them.
-    fn chart_closed(&self, a: &Alert, span: (i64, i64)) -> Vec<Closed> {
+    /// The chart's bars that closed in `span`, as the alert's condition `k`
+    /// sees them.
+    fn chart_closed(&self, a: &Alert, k: usize, span: (i64, i64)) -> Vec<Closed> {
         let c = &self.chart;
-        let plot = match &a.condition {
+        let plot = match a.part(k) {
             Condition::Plot { uid, plot, .. } => {
                 let study = c.studies.iter().find(|s| s.uid == *uid);
                 Some(study.and_then(|s| s.inst.out.plots.get(*plot)).map_or(&[][..], |p| p))
@@ -1637,13 +1807,14 @@ impl App {
         };
         let bars = if plot.is_some() { &c.bars } else { c.live_bars() };
         let end = |t| crate::strategy::bar_end(&c.symbol, c.tf, t, c.shows_ext());
-        self.followed(&a.condition).closed(span, bars, c.live_bars(), plot, end)
+        followed(a.part(k), &c.drawings).closed(span, bars, c.live_bars(), plot, end)
     }
 
-    /// The chart's view of an alert, with the bars that closed from `from` on.
-    fn chart_look(&self, a: &Alert, now: i64, from: Option<i64>) -> crate::watcher::Look {
-        let probe = self.chart_probe(a, now);
-        crate::watcher::Look::with(probe, from, now, |span| self.chart_closed(a, span))
+    /// The chart's view of an alert's condition `k`, with the bars that closed
+    /// from `from` on.
+    fn chart_look(&self, a: &Alert, k: usize, now: i64, from: Option<i64>) -> crate::watcher::Look {
+        let probe = self.chart_probe(a, k, now);
+        crate::watcher::Look::with(probe, from, now, |span| self.chart_closed(a, k, span))
     }
 
     /// Watchlist alerts follow their list: a symbol added or removed there
@@ -1711,21 +1882,24 @@ impl App {
     /// studies haven't been stepped yet).
     pub(crate) fn check_alerts(&mut self, prices: bool) {
         let now = now_ms();
-        let mut looks: HashMap<i64, crate::watcher::Look> = self
-            .alerts
-            .list
-            .iter()
-            .enumerate()
-            .filter(|(_, (a, _))| {
-                a.active && !self.alerts.snoozed && (!prices || a.condition.on_price()) && self.on_chart(a)
-            })
-            .map(|(i, (a, _))| (a.id, self.chart_look(a, now, self.alerts.from(i, ""))))
-            .collect();
+        let mut looks: HashMap<(i64, usize), crate::watcher::Look> = HashMap::new();
+        for (i, (a, _)) in self.alerts.list.iter().enumerate() {
+            let asked = |k: &usize| !prices || a.part(*k).on_price();
+            let parts: Vec<usize> = (0..a.parts()).filter(asked).collect();
+            if a.active && !self.alerts.snoozed && !parts.is_empty() && self.on_chart(a) {
+                let from = self.alerts.from(i, "");
+                for k in parts {
+                    looks.insert((a.id, k), self.chart_look(a, k, now, from));
+                }
+            }
+        }
         let fire = self
             .alerts
-            .evaluate_some(&mut self.store, prices, |a, w, now, from| match looks.remove(&a.id) {
-                Some(l) => l,
-                None => w.look(a, &a.symbol, now, from),
+            .evaluate_some(&mut self.store, prices, |a, k, w, now, from| {
+                match looks.remove(&(a.id, k)) {
+                    Some(l) => l,
+                    None => w.look(a, k, &a.symbol, now, from),
+                }
             });
         // A market that shut brings no price to wake up for.
         if let Some(at) = self.alerts.next_close {
@@ -1759,7 +1933,7 @@ impl App {
         let on_chart = || {
             let c = &self.chart;
             let night = || crate::watcher::beside(c.extended_now(), c.raw_time(), c.tf, now_ms()).map(|p| p.0);
-            (self.on_chart(a) && c.shows_ext() && a.condition.on_price())
+            (self.on_chart(a) && c.shows_ext() && a.on_price())
                 .then(night)
                 .flatten()
         };
@@ -1802,9 +1976,7 @@ impl App {
             .and_then(|a| alert_symbol(a, symbol))
             .cloned()
             .unwrap_or_else(|| opentern_core::Symbol::bare(symbol));
-        let tf = a
-            .filter(|a| a.condition.on_study())
-            .and_then(|a| Timeframe::parse(&a.tf));
+        let tf = a.filter(|a| a.on_study()).and_then(|a| Timeframe::parse(&a.tf));
         let fits = |c: &crate::chart::ChartState| c.symbol.id == sym.id && tf.is_none_or(|tf| tf == c.tf);
         if self.chart.symbol.id == sym.id && tf.is_none_or(|tf| tf == self.chart.tf) {
             return self.show_chart();
@@ -1963,7 +2135,9 @@ impl App {
             // watchlist's; no rules between them.
             ui.spacing_mut().item_spacing.y = 2.0;
             for (a, _) in self.alerts.list.iter().rev() {
-                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 70.0), Sense::click());
+                // One line for each condition.
+                let more = a.more.len() as f32 * 17.0;
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 70.0 + more), Sense::click());
                 keys.row(ui, t, a.id, r, false);
                 let p = ui.painter();
                 // Pointer inside, not `hovered()`: the buttons would steal it.
@@ -1990,7 +2164,7 @@ impl App {
                 // Its message (else its name), what it watches with the
                 // ticker, then its state: each line its own step down, with
                 // room above and below. With neither, the ticker is the title.
-                let (y1, y2, y3) = (r.top() + 19.0, r.top() + 38.0, r.top() + 55.0);
+                let (y1, y2, y3) = (r.top() + 19.0, r.top() + 38.0, r.top() + 55.0 + more);
                 let dot = crate::motion::tween_color(ui.ctx(), ui.id().with((a.id, "dot")), c, 0.25);
                 p.circle_filled(pos2(r.left() + 13.0, y1), 3.5, dot);
                 let ticker = a.symbol.rsplit(':').next().unwrap_or(&a.symbol);
@@ -1998,7 +2172,7 @@ impl App {
                     Some(m) => (m.to_string(), condition_on(ticker, &a.condition)),
                     None => (ticker.to_string(), condition(&a.condition)),
                 };
-                let what = match interval(a) {
+                let what = match interval(a).filter(|_| !a.several()) {
                     Some(tf) => format!("{what} · {tf}"),
                     None => what,
                 };
@@ -2008,8 +2182,12 @@ impl App {
                 let name = crate::format::elide_to(p, &name, &font, room);
                 p.text(pos2(r.left() + 26.0, y1), Align2::LEFT_CENTER, name, font, t.text);
                 let font = theme::regular(12.5);
-                let what = crate::format::elide_to(p, &what, &font, r.width() - 34.0);
-                p.text(pos2(r.left() + 26.0, y2), Align2::LEFT_CENTER, what, font, t.text2);
+                let rest = a.more.iter().map(|m| condition(&m.condition));
+                for (k, what) in std::iter::once(what).chain(rest).enumerate() {
+                    let what = crate::format::elide_to(p, &what, &font, r.width() - 34.0);
+                    let at = pos2(r.left() + 26.0, y2 + k as f32 * 17.0);
+                    p.text(at, Align2::LEFT_CENTER, what, font.clone(), t.text2);
+                }
                 let failed = a.failures.first().map(|f| {
                     let more = a.failures.len() - 1;
                     let one = format!("{} {}: {}", crate::icons::ph::WARNING, tr(&f.channel), trm(&f.reason));
@@ -2022,7 +2200,14 @@ impl App {
                     (Some(e), _) if a.active && !self.alerts.snoozed => (trm(e).into_owned(), t.warn),
                     // A way of telling you that didn't work last time (issue #44).
                     (_, Some(f)) => (f, t.warn),
-                    _ => (trf!("{state} · {} · fired {}×", tr(a.freq.name()), a.fired), t.text3),
+                    _ => {
+                        // The interval several share, with their trigger.
+                        let mut freq = tr(a.freq.name()).to_string();
+                        if let Some(tf) = interval(a).filter(|_| a.several()) {
+                            freq = format!("{freq} · {tf}");
+                        }
+                        (trf!("{state} · {} · fired {}×", freq, a.fired), t.text3)
+                    }
                 };
                 if !a.failures.is_empty() {
                     let tip: Vec<String> = a
@@ -2233,6 +2418,15 @@ impl App {
             self.open_alert_chart(id, &symbol);
         }
     }
+}
+
+/// A line's condition where its drawing is now, if it moved.
+fn followed(c: &Condition, drawings: &[crate::chart::draw::Drawing]) -> Condition {
+    let Condition::Line { op, drawing, .. } = c else {
+        return c.clone();
+    };
+    let on = drawing.and_then(|id| drawings.iter().find(|d| d.id == id));
+    on.and_then(|d| line_condition(d, *op)).unwrap_or_else(|| c.clone())
 }
 
 /// A line drawing as an alert condition (`None` for other tools).
@@ -3201,5 +3395,155 @@ mod tests {
         d.app.layout.widget = Some(crate::shell::Widget::Alerts);
         settle_long(&mut d);
         assert_eq!(d.app.ws.current, 0, "a click from before isn't opened later");
+    }
+
+    /// Several conditions on the chart and off it: they ring together, a line
+    /// each in the panel, their prices on the scale, each dragged alone.
+    #[test]
+    fn several_conditions_ring_together() {
+        use opentern_engine::alerts::{Also, Op};
+        let mut d = crate::drive::Driver::new("alerts-several");
+        d.app.add_study(opentern_series::builtins::by_id("rsi").unwrap());
+        d.wait(|a| a.chart.status == opentern_data::hub::Status::Live && !a.chart.bars.is_empty());
+        let uid = d.app.chart.studies.last().unwrap().uid;
+        let (symbol, tf) = (d.app.chart.symbol.id.clone(), d.app.chart.tf);
+        let last = d.app.chart.bars.last().unwrap().close;
+        let price = |op, value| Condition::Price { op, value };
+        let rsi = |op, value| Also {
+            condition: Condition::Plot {
+                uid,
+                study: "RSI".into(),
+                plot: 0,
+                title: "RSI".into(),
+                op,
+                value: Some(value),
+            },
+            study_spec: None,
+        };
+        let also = |condition| Also {
+            condition,
+            study_spec: None,
+        };
+        let make = |more: Vec<Also>| Alert {
+            symbol: symbol.clone(),
+            tf: tf.label(),
+            condition: price(Op::GreaterThan, 0.0),
+            more,
+            ..Alert::default()
+        };
+        // Not while RSI is under 101; at once when all are true.
+        d.app.save_alert(make(vec![rsi(Op::GreaterThan, 101.0)]));
+        d.app.save_alert(make(vec![rsi(Op::GreaterThan, -1.0)]));
+        assert!(d.app.on_chart(&d.app.alerts.list[0].0));
+        d.wait(|a| a.alerts.log.len() == 1);
+        let ticker = d.app.chart.symbol.ticker().to_string();
+        let f = d.app.alerts.log[0].clone();
+        assert_eq!(
+            f.message,
+            format!("{ticker} — Price greater than 0 · RSI greater than -1")
+        );
+        assert_eq!(f.name, format!("{ticker} {}", tf.label()));
+        assert!(!d.app.alerts.list[1].0.active, "only once");
+        let text = telegram_text(&d.app.alerts.list[1].0, last, None, "", None);
+        let lines: Vec<&str> = text.lines().take(3).collect();
+        assert_eq!(
+            lines,
+            [
+                format!("🟠 <b>{ticker}</b>").as_str(),
+                "Price greater than 0",
+                "RSI greater than -1"
+            ]
+        );
+        // On another interval than the chart's: the watcher runs RSI.
+        let mut far = make(vec![rsi(Op::GreaterThan, -1.0)]);
+        far.tf = if tf.label() == "1h" { "4h" } else { "1h" }.into();
+        assert!(!d.app.on_chart(&far));
+        d.app.save_alert(far);
+        d.wait(|a| a.alerts.log.len() == 2);
+
+        // Two prices, two tags; dragging the second leaves the first.
+        for (a, _) in &mut d.app.alerts.list {
+            a.active = false;
+        }
+        let mut two = make(vec![
+            rsi(Op::GreaterThan, 101.0),
+            also(price(Op::CrossingUp, last * 1.01)),
+        ]);
+        two.condition = price(Op::CrossingDown, last * 0.99);
+        d.app.save_alert(two);
+        let id = d.app.alerts.list.last().unwrap().0.id;
+        d.app.layout.widget = Some(crate::shell::Widget::Alerts);
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let ids: Vec<_> = d.app.chart.alerts.iter().map(|a| a.id).collect();
+        assert_eq!(ids, [(id, 0), (id, 2)]);
+        let at = |d: &crate::drive::Driver, k: usize| match d.app.alerts.list.last().unwrap().0.part(k) {
+            Condition::Price { value, .. } => *value,
+            _ => panic!("a price"),
+        };
+        let (first, second) = (at(&d, 0), at(&d, 2));
+        let tag = d.app.chart_ui.alert_tags.iter().find(|t| t.0 == (id, 2)).unwrap().1;
+        d.drag(tag.center(), tag.center() + vec2(0.0, 30.0));
+        let moved = at(&d, 2);
+        assert!(moved < second && at(&d, 0) == first);
+        d.app.undo_step();
+        assert_eq!(at(&d, 2), second);
+        d.app.redo_step();
+        assert_eq!(at(&d, 2), moved);
+        // Its price isn't the one that was moved any more: undo leaves it.
+        d.app.set_alert_price((id, 2), last * 1.02);
+        d.app.undo_step();
+        assert_eq!(at(&d, 2), last * 1.02);
+
+        // The panel: a line each, one under the other.
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let mut line = |s: &str| {
+            let r = d.all_texts().into_iter().find(|(t, _)| t.starts_with(s));
+            r.unwrap_or_else(|| panic!("{s}: {:?}", d.texts())).1.center().y
+        };
+        let ys = [
+            line("Price crossing down"),
+            line("RSI greater than 101"),
+            line("Price crossing up"),
+            line("Active · Only once · "),
+        ];
+        assert!(ys.windows(2).all(|y| y[0] + 10.0 < y[1]), "{ys:?}");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A line moved on the chart is where the background process looks for it.
+    #[test]
+    fn a_moved_line_is_kept_with_its_alert() {
+        use opentern_engine::alerts::{Also, Op};
+        let mut d = crate::drive::Driver::new("alerts-line-moved");
+        d.wait(|a| !a.chart.bars.is_empty());
+        d.app.add_horizontal_line(100.0);
+        let line = line_condition(d.app.chart.drawings.last().unwrap(), Op::CrossingUp).unwrap();
+        d.app.save_alert(Alert {
+            symbol: d.app.chart.symbol.id.clone(),
+            more: vec![Also {
+                condition: line,
+                study_spec: None,
+            }],
+            ..Alert::default()
+        });
+        d.app.chart.drawings.last_mut().unwrap().pts[0].p = 120.0;
+        d.app.refresh_alert_context();
+        let kept = d.app.alerts.list.last().unwrap().0.clone();
+        assert_eq!(kept.part(1).line_price(5), Some(120.0));
+        let (_, json) = d.app.store.alerts().pop().unwrap();
+        assert_eq!(serde_json::from_str::<Alert>(&json).unwrap().more, kept.more);
+    }
+
+    #[test]
+    fn a_message_of_several_is_put_in_words_piece_by_piece() {
+        assert_eq!(
+            shown("BINANCE:BTCUSDT", "BTCUSDT — Price crossing 5 · Mine: Buy · strong"),
+            "BTCUSDT — Price crossing 5 · Mine: Buy · strong"
+        );
+        assert_eq!(shown("BINANCE:BTCUSDT", "my own · words"), "my own · words");
     }
 }

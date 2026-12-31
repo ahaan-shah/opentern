@@ -2257,7 +2257,7 @@ impl App {
                         Some(l) => format!("each of {} ({} symbols)", l.name, l.symbols.len()),
                         None => alert.symbol.clone(),
                     };
-                    let (n, what) = (self.alerts.list.len(), alert.condition.summary());
+                    let (n, what) = (self.alerts.list.len(), alert.summary());
                     self.save_alert(alert);
                     if self.alerts.list.len() == n {
                         return error("The alert couldn't be saved.");
@@ -2272,7 +2272,7 @@ impl App {
                     if let Err(e) = self.alert_edited(&mut x, a) {
                         return error(e);
                     }
-                    let what = x.condition.summary();
+                    let what = x.summary();
                     self.save_alert(x);
                     text(format!("Changed the alert: {what}."))
                 }
@@ -2309,7 +2309,8 @@ impl App {
                         "symbol": x.symbol,
                         "watchlist": x.list.as_ref().map(|l| &l.name),
                         "timeframe": x.tf,
-                        "condition": x.condition.summary(),
+                        "condition": (!x.several()).then(|| x.condition.summary()),
+                        "conditions": x.several().then(|| x.conditions().map(|c| c.summary()).collect::<Vec<_>>()),
                         "freq": x.freq.key(),
                         "message": x.message,
                         "extended_hours": crate::watcher::extendable(x).then(|| x.ext == Some(true)),

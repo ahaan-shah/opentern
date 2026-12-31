@@ -388,6 +388,9 @@ msgstr "Оповещение на {0}"
 msgid "Add alert on {ticker} at {0}"
 msgstr "Создать оповещение по {ticker} на {0}"
 
+msgid "Add condition"
+msgstr "Добавить условие"
+
 msgid "Add filter"
 msgstr "Добавить фильтр"
 
@@ -6112,6 +6115,9 @@ msgstr "Диапазон цен"
 msgid "Price scale"
 msgstr "Шкала цен"
 
+msgid "Price {0}"
+msgstr "Цена {0}"
+
 #, message
 msgid "Price {0} the line"
 msgstr "Цена {0} линию"
@@ -9115,6 +9121,9 @@ msgstr "Когда Opentern закрыт"
 
 msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
 msgstr "Если вебхук, сообщение в Telegram или письмо не доходит, в строке оповещения сказано почему, пока всё не заработает снова."
+
+msgid "When all of these are true"
+msgstr "Когда всё это верно"
 
 msgid "When it's"
 msgstr "Когда"

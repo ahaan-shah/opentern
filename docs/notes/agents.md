@@ -847,7 +847,8 @@ General → "Agent animations" (`App::agent_anim`, store key
     `custom_index` get/compare with `view` gives the same for indices.
   - `alerts` create covers % moves, lines, scripts' own alerts and watchlists
     (`alert_from`); it refuses a trend line that already ended (it could never
-    go off). `news` (`claude/news.rs`), `open_panel side`, `watchlist flag`.
+    go off). `conditions` (2 to 4) makes or edits one that needs all of them, `list`
+    shows them, and a move names its `condition`. `news` (`claude/news.rs`), `open_panel side`, `watchlist flag`.
   - Left out on purpose: API keys, data sources, notification accounts and
     export/import.
 - **`open_panel` sizes the bottom panel** (`size`: small, half, large, max or a

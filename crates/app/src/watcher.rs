@@ -53,7 +53,16 @@ impl Look {
 
 /// Whether an alert needs its bars whole, not just the price now.
 pub fn needs_bars(a: &Alert) -> bool {
-    a.freq == Freq::OncePerBarClose || !a.condition.on_price()
+    a.several() || a.freq == Freq::OncePerBarClose || !a.condition.on_price()
+}
+
+/// A condition that can't be true now (a line past its end): not known for
+/// an alert that has only it, false among several.
+pub fn untrue(a: &Alert, price: f64, on: OnBar) -> Probe {
+    match a.several() {
+        true => Probe::Values(price, f64::NAN, on),
+        false => Probe::Nothing,
+    }
 }
 
 /// The bar an alert's look is on.
@@ -216,8 +225,8 @@ struct Run {
 
 pub struct Watcher {
     feeds: HashMap<String, Feed>,
-    /// Each alert's study, per symbol it watches.
-    runs: HashMap<(i64, String), Run>,
+    /// Each alert's study, per symbol it watches and condition.
+    runs: HashMap<(i64, String, usize), Run>,
     /// US stocks' extended-hours prices, as the quotes bring them.
     extended: HashMap<String, Ext>,
     scripts: PathBuf,
@@ -288,9 +297,9 @@ impl Watcher {
     /// Opens sessions for these alerts' symbols and closes the rest.
     pub fn sync<'a>(&mut self, alerts: impl Iterator<Item = &'a Alert>, send: &dyn Fn(Request)) {
         let mut wanted: HashMap<String, (Symbol, Timeframe, bool)> = HashMap::new();
-        let mut ids = Vec::new();
+        let mut ids: HashMap<i64, usize> = HashMap::new();
         for a in alerts {
-            ids.push(a.id);
+            ids.insert(a.id, a.parts());
             let Some(tf) = Timeframe::parse(&a.tf) else { continue };
             for sym in targets(a) {
                 let ext = a.extended(&sym);
@@ -333,7 +342,7 @@ impl Watcher {
                 },
             );
         }
-        self.runs.retain(|(id, _), _| ids.contains(id));
+        self.runs.retain(|(id, _, k), _| ids.get(id).is_some_and(|n| k < n));
     }
 
     /// Forgets these symbols' data (indices whose weights changed): `sync`
@@ -346,7 +355,7 @@ impl Watcher {
             }
             !on(&f.symbol.id)
         });
-        self.runs.retain(|(_, id), _| !on(id));
+        self.runs.retain(|(_, id, _), _| !on(id));
     }
 
     /// Asks for the bars its scripts' requests read, and for new ones once
@@ -536,10 +545,7 @@ impl Watcher {
     /// The price an alert watching extended hours goes by while its bars
     /// leave it out.
     pub fn price_beside(&self, a: &Alert, symbol: &str) -> Option<f64> {
-        let f = self
-            .feeds
-            .get(&feed_key(a, symbol))
-            .filter(|f| f.ext && a.condition.on_price())?;
+        let f = self.feeds.get(&feed_key(a, symbol)).filter(|f| f.ext && a.on_price())?;
         let last = f.bars.last().map(|b| b.time);
         let now = jiff::Timestamp::now().as_millisecond();
         beside(self.extended.get(symbol).copied(), last, f.tf, now).map(|p| p.0)
@@ -565,18 +571,20 @@ impl Watcher {
     pub fn error(&self, id: i64) -> Option<&str> {
         self.runs
             .iter()
-            .find(|((a, _), r)| *a == id && r.error.is_some())
+            .find(|((a, ..), r)| *a == id && r.error.is_some())
             .and_then(|(_, r)| r.error.as_deref())
     }
 
     /// What the alert sees now (on its own symbol).
+    #[cfg(test)]
     pub fn probe(&mut self, a: &Alert, now: i64) -> Probe {
         let symbol = a.symbol.clone();
-        self.probe_on(a, &symbol, now)
+        self.probe_on(a, 0, &symbol, now)
     }
 
-    /// What the alert sees now on `symbol` (one of a watchlist alert's).
-    pub fn probe_on(&mut self, a: &Alert, symbol: &str, now: i64) -> Probe {
+    /// What the alert's condition `k` sees now on `symbol` (one of a
+    /// watchlist alert's).
+    pub fn probe_on(&mut self, a: &Alert, k: usize, symbol: &str, now: i64) -> Probe {
         let Some(f) = self.feeds.get(&feed_key(a, symbol)).filter(|f| f.ready(a)) else {
             return Probe::Nothing;
         };
@@ -584,36 +592,38 @@ impl Watcher {
             return Probe::Nothing;
         };
         let (mut price, mut bucket) = (last.close, last.time);
+        // (With an indicator among several, they all go by its bars.)
         if f.ext
-            && a.condition.on_price()
+            && a.on_price()
             && let Some(x) = beside(self.extended.get(symbol).copied(), Some(last.time), f.tf, now)
         {
             (price, bucket) = x;
         }
         let bucket = OnBar::of(&f.symbol, f.tf, bucket, f.ext);
-        match &a.condition {
+        let condition = a.part(k);
+        match condition {
             Condition::Price { value, .. } => Probe::Values(price, *value, bucket),
-            Condition::Line { .. } => match a.condition.line_price(now) {
+            Condition::Line { .. } => match condition.line_price(now) {
                 Some(l) => Probe::Values(price, l, bucket),
-                None => Probe::Nothing,
+                None => untrue(a, price, bucket),
             },
             Condition::Move { .. } => {
                 let closes: Vec<f64> = f
                     .bars
                     .iter()
                     .rev()
-                    .take(a.condition.move_bars() + 1)
+                    .take(condition.move_bars() + 1)
                     .rev()
                     .map(|b| b.close)
                     .collect();
-                match a.condition.move_from(&closes) {
+                match condition.move_from(&closes) {
                     Some((v, l)) => Probe::Values(v, l, bucket),
-                    None => Probe::Nothing,
+                    None => untrue(a, price, bucket),
                 }
             }
             Condition::Plot { plot, value, .. } => {
                 let (plot, value) = (*plot, *value);
-                let Some(inst) = self.run(a, symbol) else {
+                let Some(inst) = self.run(a, k, symbol) else {
                     return Probe::Nothing;
                 };
                 match inst.out.plots.get(plot).and_then(|p| p.last()) {
@@ -622,7 +632,7 @@ impl Watcher {
                 }
             }
             Condition::Script { .. } => {
-                let Some(inst) = self.run(a, symbol) else {
+                let Some(inst) = self.run(a, k, symbol) else {
                     return Probe::Nothing;
                 };
                 script_alerts(inst).map_or(Probe::Nothing, |list| Probe::Script(list, bucket))
@@ -630,37 +640,38 @@ impl Watcher {
         }
     }
 
-    /// What the alert sees now on `symbol`, with the bars that closed from
-    /// `from` on.
-    pub fn look(&mut self, a: &Alert, symbol: &str, now: i64, from: Option<i64>) -> Look {
-        let probe = self.probe_on(a, symbol, now);
-        Look::with(probe, from, now, |span| self.closed(a, symbol, span))
+    /// What the alert's condition `k` sees now on `symbol`, with the bars
+    /// that closed from `from` on.
+    pub fn look(&mut self, a: &Alert, k: usize, symbol: &str, now: i64, from: Option<i64>) -> Look {
+        let probe = self.probe_on(a, k, symbol, now);
+        Look::with(probe, from, now, |span| self.closed(a, k, symbol, span))
     }
 
-    fn closed(&self, a: &Alert, symbol: &str, span: (i64, i64)) -> Vec<Closed> {
+    fn closed(&self, a: &Alert, k: usize, symbol: &str, span: (i64, i64)) -> Vec<Closed> {
         let Some(f) = self.feeds.get(&feed_key(a, symbol)) else {
             return Vec::new();
         };
-        let plot = match &a.condition {
+        let plot = match a.part(k) {
             Condition::Plot { plot, .. } => self
                 .runs
-                .get(&(a.id, symbol.to_string()))
+                .get(&(a.id, symbol.to_string(), runs_as(a, k)))
                 .and_then(|r| r.inst.as_ref()?.out.plots.get(*plot)),
             _ => None,
         };
         let end = |t| crate::strategy::bar_end(&f.symbol, f.tf, t, f.ext);
-        a.condition
+        a.part(k)
             .closed(span, &f.bars, &f.bars, plot.map(|p| p.as_slice()), end)
     }
 
-    /// The alert's study, built on first use and brought up to date with
-    /// its feed.
-    fn run(&mut self, a: &Alert, symbol: &str) -> Option<&Instance> {
-        let spec = a.study_spec.as_ref()?;
+    /// The study of the alert's condition `k`, built on first use and brought
+    /// up to date with its feed.
+    fn run(&mut self, a: &Alert, k: usize, symbol: &str) -> Option<&Instance> {
+        let k = runs_as(a, k);
+        let spec = a.spec(k)?;
         let fk = feed_key(a, symbol);
         let f = self.feeds.get(&fk)?;
         let key = format!("{fk}|{}|{}", spec.id, spec.inputs);
-        let rk = (a.id, symbol.to_string());
+        let rk = (a.id, symbol.to_string(), k);
         let stale = self.runs.get(&rk).is_none_or(|r| r.key != key);
         if stale {
             let built = build(&self.scripts, &spec.id, &spec.inputs, &f.symbol, &self.store).map(|mut i| {
@@ -757,6 +768,11 @@ impl Watcher {
         });
         (!waits).then_some(inst)
     }
+}
+
+/// The condition whose study `k` shares: the first one on the same study.
+fn runs_as(a: &Alert, k: usize) -> usize {
+    (0..k).find(|j| a.spec(*j) == a.spec(k)).unwrap_or(k)
 }
 
 /// What its study is told of the feed's bars.

@@ -35,6 +35,11 @@ impl Op {
         }
     }
 
+    /// It happens at a moment, instead of holding for a while.
+    pub fn event(self) -> bool {
+        !matches!(self, Op::GreaterThan | Op::LessThan)
+    }
+
     /// Whether the condition holds, given the previous and the current
     /// (value, level) pair. Crossings need a previous pair.
     pub fn test(self, prev: Option<(f64, f64)>, now: (f64, f64)) -> bool {
@@ -270,8 +275,19 @@ fn trim(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// The most conditions one alert can have.
+pub const MAX_CONDITIONS: usize = 4;
+
+/// Another condition of an alert that rings when all of its are true.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Also {
+    pub condition: Condition,
+    /// As [`Alert::study_spec`].
+    pub study_spec: Option<StudySpec>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, remote = "Self")]
 pub struct Alert {
     pub id: i64,
     pub name: String,
@@ -280,6 +296,9 @@ pub struct Alert {
     /// The interval bars are counted on (once per bar, bar close).
     pub tf: String,
     pub condition: Condition,
+    /// The conditions besides it: it rings when all are true.
+    #[serde(skip)]
+    pub more: Vec<Also>,
     pub freq: Freq,
     /// Off after this time (ms), if set.
     pub expires: Option<i64>,
@@ -355,6 +374,7 @@ impl Default for Alert {
                 op: Op::Crossing,
                 value: 0.0,
             },
+            more: Vec::new(),
             freq: Freq::Once,
             expires: None,
             message: String::new(),
@@ -378,7 +398,129 @@ impl Default for Alert {
     }
 }
 
+// One condition is saved as it always was. Several are saved as
+// `"condition": {"All": [..]}` and `"study_specs": [..]`: an Opentern from
+// before them can't read that and leaves the alert alone. It would have
+// rung on the first condition alone.
+impl Serialize for Alert {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if self.more.is_empty() {
+            return Alert::serialize(self, s);
+        }
+        use serde::ser::Error;
+        let mut v = Alert::serialize(self, serde_json::value::Serializer).map_err(S::Error::custom)?;
+        let all: Vec<&Condition> = self.conditions().collect();
+        let specs: Vec<Option<&StudySpec>> = (0..all.len()).map(|k| self.spec(k)).collect();
+        v["condition"] = serde_json::json!({ "All": all });
+        v["study_spec"] = serde_json::Value::Null;
+        v["study_specs"] = serde_json::json!(specs);
+        v.serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Alert {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Alert, D::Error> {
+        use serde::de::Error;
+        let mut v = serde_json::Value::deserialize(d)?;
+        let all = v.get_mut("condition").and_then(|c| c.get_mut("All"));
+        let Some(all) = all.map(serde_json::Value::take) else {
+            return Alert::deserialize(v).map_err(D::Error::custom);
+        };
+        let all: Vec<Condition> = serde_json::from_value(all).map_err(D::Error::custom)?;
+        // One left out would make it ring when it shouldn't.
+        if all.is_empty() || all.len() > MAX_CONDITIONS {
+            return Err(D::Error::custom("an alert has 1 to 4 conditions"));
+        }
+        let specs = v.get_mut("study_specs").map(serde_json::Value::take);
+        let specs: Vec<Option<StudySpec>> = match specs {
+            Some(s) => serde_json::from_value(s).map_err(D::Error::custom)?,
+            None => Vec::new(),
+        };
+        if let Some(o) = v.as_object_mut() {
+            o.remove("condition");
+        }
+        let mut a = Alert::deserialize(v).map_err(D::Error::custom)?;
+        a.set_conditions(all.into_iter().zip(specs.into_iter().chain(std::iter::repeat(None))));
+        Ok(a)
+    }
+}
+
 impl Alert {
+    /// Every condition, the first one first.
+    pub fn conditions(&self) -> impl Iterator<Item = &Condition> {
+        std::iter::once(&self.condition).chain(self.more.iter().map(|m| &m.condition))
+    }
+
+    /// Condition `k`; the first when there's no such one.
+    pub fn part(&self, k: usize) -> &Condition {
+        match k.checked_sub(1).and_then(|k| self.more.get(k)) {
+            Some(m) => &m.condition,
+            None => &self.condition,
+        }
+    }
+
+    pub fn part_mut(&mut self, k: usize) -> Option<&mut Condition> {
+        match k.checked_sub(1) {
+            None => Some(&mut self.condition),
+            Some(k) => self.more.get_mut(k).map(|m| &mut m.condition),
+        }
+    }
+
+    /// The study condition `k` runs when it isn't on a chart.
+    pub fn spec(&self, k: usize) -> Option<&StudySpec> {
+        match k.checked_sub(1) {
+            None => self.study_spec.as_ref(),
+            Some(k) => self.more.get(k)?.study_spec.as_ref(),
+        }
+    }
+
+    pub fn set_spec(&mut self, k: usize, spec: Option<StudySpec>) {
+        match k.checked_sub(1) {
+            None => self.study_spec = spec,
+            Some(k) => {
+                if let Some(m) = self.more.get_mut(k) {
+                    m.study_spec = spec;
+                }
+            }
+        }
+    }
+
+    /// Watches these instead of what it does now (nothing changes for none).
+    pub fn set_conditions(&mut self, all: impl IntoIterator<Item = (Condition, Option<StudySpec>)>) {
+        let mut all = all.into_iter();
+        if let Some(first) = all.next() {
+            (self.condition, self.study_spec) = first;
+            let also = |(condition, study_spec)| Also { condition, study_spec };
+            self.more = all.map(also).collect();
+        }
+    }
+
+    /// How many conditions it has.
+    pub fn parts(&self) -> usize {
+        1 + self.more.len()
+    }
+
+    /// It rings only when several are true at once.
+    pub fn several(&self) -> bool {
+        !self.more.is_empty()
+    }
+
+    /// It goes by the price itself and nothing else.
+    pub fn on_price(&self) -> bool {
+        self.conditions().all(Condition::on_price)
+    }
+
+    /// A study's plot or a script's alert is among what it watches.
+    pub fn on_study(&self) -> bool {
+        self.conditions().any(Condition::on_study)
+    }
+
+    /// Everything it watches, in English on one line.
+    pub fn summary(&self) -> String {
+        let all: Vec<String> = self.conditions().map(Condition::summary).collect();
+        all.join(BETWEEN)
+    }
+
     /// Whether it asks for `symbol`'s extended hours (US stocks have them).
     pub fn extended(&self, symbol: &opentern_core::Symbol) -> bool {
         self.ext == Some(true) && opentern_core::calendar::has_extended_hours(symbol)
@@ -396,6 +538,9 @@ impl Alert {
         }
     }
 }
+
+/// What stands between the conditions of an alert that has several.
+pub const BETWEEN: &str = " · ";
 
 /// A bar that's over, as a condition sees it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -472,6 +617,77 @@ pub struct Watch {
     /// that was forming at the first look (what closed before is history).
     from: Option<i64>,
     last_fire: Option<i64>,
+    /// With several conditions: each one's own memory.
+    parts: Vec<Memory>,
+    /// Whether they were all true at the last look, and what it saw.
+    met: bool,
+    last: Option<Saw>,
+}
+
+/// A look at several conditions: the same one again brings nothing new.
+type Saw = (Vec<(u64, u64)>, i64, bool);
+
+/// What one of several conditions sees.
+#[derive(Clone, Debug)]
+pub struct Sight {
+    pub seen: Seen,
+    /// The bars that closed since [`Watch::from`], oldest first.
+    pub closes: Vec<Closed>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Seen {
+    /// (value, level) now.
+    Values(f64, f64),
+    /// Everything its script raised: the alert's bar it came on, and what
+    /// tells it from the others.
+    Raised(Vec<(i64, (i64, String))>),
+}
+
+/// One of several conditions, between looks.
+#[derive(Clone, Debug, Default)]
+struct Memory {
+    prev: Option<(f64, f64)>,
+    /// The bar `prev` was seen in.
+    bar: i64,
+    /// What it closed at last, for a bar that has none before it.
+    closed: Option<(f64, f64)>,
+    /// The bars it crossed in, or its script raised an alert in: true for
+    /// the rest of that bar.
+    hits: std::collections::BTreeSet<i64>,
+    seen: std::collections::HashSet<(i64, String)>,
+}
+
+impl Memory {
+    /// On to a price of bar `bar`; whether that crossed.
+    fn step(&mut self, op: Op, to: (f64, f64), bar: i64) -> bool {
+        let crossed = op.event() && op.test(self.prev, to);
+        if crossed {
+            self.hits.insert(bar);
+        }
+        (self.prev, self.bar) = (Some(to), bar);
+        crossed
+    }
+
+    /// Through the closes since its last price to the one now, each cross on
+    /// the way in its own bar; the bars it crossed in.
+    fn go(&mut self, op: Op, closes: &[Closed], to: (f64, f64), bar: i64) -> Vec<i64> {
+        let mut crossed = Vec::new();
+        for (seen, bar) in closes.iter().map(|c| (c.seen, c.time)).chain([(to, bar)]) {
+            if (self.prev.is_none() || bar >= self.bar) && self.step(op, seen, bar) {
+                crossed.push(bar);
+            }
+        }
+        crossed
+    }
+}
+
+/// A look at which an alert with several conditions rings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rings {
+    pub bar: i64,
+    /// What that bar closed at; `None`: it rings on the price now.
+    pub price: Option<f64>,
 }
 
 impl Watch {
@@ -580,6 +796,162 @@ impl Watch {
             self.last_fire = Some(now);
         }
         hit
+    }
+}
+
+impl Watch {
+    /// A price between two of one batch, for condition `k` of several, which
+    /// goes by the price: only what it crosses counts, the others haven't
+    /// caught up with it.
+    pub fn glimpse(&mut self, a: &Alert, k: usize, sight: &Sight, bucket: i64) {
+        let (Seen::Values(v, l), Some(op)) = (&sight.seen, a.part(k).op()) else {
+            return;
+        };
+        // (The first look starts them all together.)
+        if a.active
+            && a.freq != Freq::OncePerBarClose
+            && self.from.is_some()
+            && let Some(m) = self.parts.get_mut(k)
+            && !m.go(op, &sight.closes, (*v, *l), bucket).is_empty()
+        {
+            self.last = None;
+        }
+    }
+
+    /// Several conditions, all to be true at once: what each sees now, on the
+    /// bar `bucket`, and at the bars that closed since [`Watch::from`]. A
+    /// cross or a script's alert stays true until its bar closes; the rest
+    /// counts as it stands. "Once per bar close" judges the closes, any other
+    /// trigger the closes and the look itself; the newest that met it rings.
+    pub fn feed_all(&mut self, a: &Alert, sights: &[Sight], now: i64, (bucket, closed): (i64, bool)) -> Option<Rings> {
+        if !a.active || a.expired(now) || sights.len() != a.parts() {
+            return None;
+        }
+        let saw = |s: &Sight| match &s.seen {
+            Seen::Values(v, l) => (v.to_bits(), l.to_bits()),
+            Seen::Raised(all) => (all.len() as u64, all.last().map_or(0, |r| r.0 as u64)),
+        };
+        let look: Saw = (sights.iter().map(saw).collect(), bucket, closed);
+        if self.last.as_ref() == Some(&look) {
+            return None;
+        }
+        self.last = Some(look);
+        let by_close = a.freq == Freq::OncePerBarClose;
+        self.parts.resize_with(sights.len(), Memory::default);
+        let from = self.from;
+        // The bars to judge: those that closed, and (prices the bars don't
+        // have) the one of the last look, on that look.
+        let mut due: Vec<(i64, f64)> = Vec::new();
+        if let Some(from) = from {
+            due.extend(sights[0].closes.iter().map(|c| (c.time, c.price)));
+            let left = bucket != self.bucket && self.last_in_bucket.is_some();
+            for (gone, time) in [(left, self.bucket), (closed, bucket)] {
+                if gone && time >= from && !due.iter().any(|d| d.0 == time) {
+                    due.push((time, f64::NAN));
+                }
+            }
+            due.retain(|d| d.0 >= from);
+            due.sort_by_key(|d| d.0);
+        }
+        // Each condition at each of those bars, and now.
+        let mut met = vec![true; due.len()];
+        let mut met_now = true;
+        // The bars something happened in since the last look.
+        let mut news: Vec<i64> = Vec::new();
+        for (k, (s, m)) in sights.iter().zip(&mut self.parts).enumerate() {
+            match (&s.seen, a.part(k).op()) {
+                (Seen::Values(v, l), Some(op)) => {
+                    let last = m.prev.filter(|_| m.bar == self.bucket);
+                    if !by_close {
+                        news.extend(m.go(op, &s.closes, (*v, *l), bucket));
+                    }
+                    for (i, (time, price)) in due.iter_mut().enumerate() {
+                        let time = *time;
+                        let c = s.closes.iter().find(|c| c.time == time);
+                        let seen = c.map(|c| c.seen).or(match time == bucket {
+                            true => Some((*v, *l)),
+                            false => last,
+                        });
+                        if let Some(x) = seen.filter(|_| price.is_nan() && a.part(k).on_price()) {
+                            *price = x.0;
+                        }
+                        let before = c.and_then(|c| c.before).or(m.closed);
+                        met[i] &= seen.is_some_and(|x| match op.event() {
+                            true if by_close => op.test(before, x),
+                            true => m.hits.contains(&time),
+                            false => op.test(None, x),
+                        });
+                        m.closed = seen.or(m.closed);
+                    }
+                    met_now &= match op.event() {
+                        true => m.hits.contains(&bucket),
+                        false => op.test(None, (*v, *l)),
+                    };
+                    if by_close {
+                        (m.prev, m.bar) = (Some((*v, *l)), bucket);
+                    }
+                }
+                (Seen::Raised(all), _) => {
+                    for (at, key) in all {
+                        // (What it said before the first look is history.)
+                        if m.seen.insert(key.clone()) && from.is_some_and(|f| *at >= f) {
+                            m.hits.insert(*at);
+                            news.push(*at);
+                        }
+                    }
+                    for (i, (time, _)) in due.iter().enumerate() {
+                        met[i] &= m.hits.contains(time);
+                    }
+                    met_now &= m.hits.contains(&bucket);
+                }
+                _ => (met_now, met) = (false, vec![false; due.len()]),
+            }
+        }
+        // A cross is news once; with none among them it rings as often as its
+        // trigger lets it, like a single "Greater than".
+        let events = (a.conditions()).any(|c| c.op().is_none_or(Op::event));
+        let again = |met: bool, bar: i64| !events || !met || news.contains(&bar);
+        let mut rings = None;
+        for (i, &(bar, price)) in due.iter().enumerate() {
+            let fresh = match a.freq {
+                Freq::OncePerBar => self.fired_bucket != Some(bar),
+                // (The look at it has rung already, unless it says more.)
+                Freq::EveryTime => events && again(self.met, bar),
+                _ => true,
+            };
+            if met[i] && fresh {
+                let price = Some(price).filter(|p| p.is_finite());
+                rings = Some(Rings { bar, price });
+            }
+        }
+        let late = a.freq == Freq::EveryTime && self.last_fire.is_some_and(|t| now - t < 1000);
+        if !by_close {
+            let fresh = match a.freq {
+                Freq::OncePerBar => self.fired_bucket != Some(bucket),
+                Freq::EveryTime => again(self.met, bucket),
+                _ => true,
+            };
+            if met_now && fresh {
+                rings = Some(Rings {
+                    bar: bucket,
+                    price: None,
+                });
+            }
+            self.met = met_now;
+        }
+        rings = rings.filter(|_| !late);
+        let next = bucket + i64::from(closed);
+        let next = self.from.map_or(next, |f| f.max(next));
+        self.from = Some(next);
+        for m in &mut self.parts {
+            m.hits.retain(|t| *t >= next.min(bucket));
+        }
+        self.looked((0.0, 0.0), bucket);
+        if let Some(r) = rings {
+            self.fired_bucket = Some(r.bar);
+            self.last_fire = Some(now);
+        }
+        rings
     }
 }
 
@@ -875,5 +1247,250 @@ mod tests {
         let a: Alert = serde_json::from_str(json).unwrap();
         assert_eq!(a.list, None);
         assert_eq!(a.symbol_ids(), ["BINANCE:BTCUSDT"]);
+    }
+
+    // ------------------------------------------------ several conditions
+
+    fn price(op: Op, value: f64) -> Condition {
+        Condition::Price { op, value }
+    }
+
+    fn all(freq: Freq, conditions: Vec<Condition>) -> Alert {
+        let mut a = Alert {
+            freq,
+            ..Alert::default()
+        };
+        a.set_conditions(conditions.into_iter().map(|c| (c, None)));
+        a
+    }
+
+    /// Looks at `bars` (the last one forming, unless `closed`), each condition
+    /// on its own value there: its price, and `raised` for scripts.
+    fn look(w: &mut Watch, a: &Alert, b: &[Bar], raised: &[i64], closed: bool, now: i64) -> Option<(i64, Option<f64>)> {
+        let last = *b.last().unwrap();
+        let until = last.time + i64::from(closed);
+        let from = w.from();
+        let sight = |c: &Condition| Sight {
+            seen: match c {
+                Condition::Script { .. } => Seen::Raised(raised.iter().map(|t| (*t, (*t, "x".to_string()))).collect()),
+                _ => {
+                    let l = c.closed((last.time, last.time + 1), b, b, None, |t| t)[0].seen;
+                    Seen::Values(l.0, l.1)
+                }
+            },
+            closes: from.map_or(Vec::new(), |f| c.closed((f, until), b, b, None, |t| t)),
+        };
+        let sights: Vec<Sight> = a.conditions().map(sight).collect();
+        w.feed_all(a, &sights, now, (last.time, closed))
+            .map(|r| (r.bar, r.price))
+    }
+
+    /// A cross stays true until its candle closes, waiting for the rest; the
+    /// next candle needs one of its own.
+    #[test]
+    fn a_cross_waits_for_the_others_until_its_candle_closes() {
+        let a = all(
+            Freq::OncePerBar,
+            vec![price(Op::CrossingUp, 100.0), price(Op::GreaterThan, 105.0)],
+        );
+        let mut w = Watch::default();
+        let at = |w: &mut Watch, b: &[(i64, f64)], now| look(w, &a, &bars(b), &[], false, now);
+        assert_eq!(at(&mut w, &[(0, 90.0), (60, 99.0)], 0), None);
+        assert_eq!(at(&mut w, &[(0, 90.0), (60, 101.0)], 1), None, "crossed, not above 105");
+        assert_eq!(at(&mut w, &[(0, 90.0), (60, 104.0)], 2), None);
+        assert_eq!(at(&mut w, &[(0, 90.0), (60, 106.0)], 3), Some((60, None)), "it waited");
+        assert_eq!(at(&mut w, &[(0, 90.0), (60, 107.0)], 4), None, "once per bar");
+        assert_eq!(at(&mut w, &[(60, 107.0), (120, 108.0)], 5), None, "its candle is over");
+        // Crossed in one candle, above 105 only in the next.
+        assert_eq!(at(&mut w, &[(60, 107.0), (120, 99.0)], 6), None);
+        assert_eq!(at(&mut w, &[(60, 107.0), (120, 102.0)], 7), None);
+        assert_eq!(at(&mut w, &[(120, 102.0), (180, 106.0)], 8), None);
+        // Its last price, only seen once the next candle is there.
+        assert_eq!(at(&mut w, &[(120, 102.0), (180, 99.0)], 9), None);
+        assert_eq!(
+            at(&mut w, &[(180, 109.0), (240, 99.5)], 10),
+            Some((180, Some(109.0))),
+            "it closed on it"
+        );
+    }
+
+    #[test]
+    fn bar_close_judges_all_on_the_close() {
+        let a = all(
+            Freq::OncePerBarClose,
+            vec![price(Op::CrossingUp, 100.0), price(Op::GreaterThan, 105.0)],
+        );
+        let mut w = Watch::default();
+        let mut at = |b: &[(i64, f64)], closed| look(&mut w, &a, &bars(b), &[], closed, 0);
+        assert_eq!(at(&[(0, 90.0), (60, 110.0)], false), None);
+        assert_eq!(at(&[(0, 90.0), (60, 99.0)], false), None, "back under");
+        assert_eq!(
+            at(&[(0, 90.0), (60, 99.0), (120, 110.0)], false),
+            None,
+            "it closed at 99"
+        );
+        // Closed over both, from under 100 at the close before.
+        assert_eq!(
+            at(&[(60, 99.0), (120, 111.0), (180, 90.0)], false),
+            Some((120, Some(111.0)))
+        );
+        // The market shuts on it; then only once.
+        assert_eq!(at(&[(120, 111.0), (180, 99.0)], true), None);
+        assert_eq!(at(&[(180, 99.0), (240, 120.0)], false), None);
+        assert_eq!(at(&[(180, 99.0), (240, 120.0)], true), Some((240, Some(120.0))));
+        assert_eq!(at(&[(180, 99.0), (240, 121.0)], true), None);
+        // A gap: two candles met it (420, 540); the newest rings.
+        let after = [
+            (300, 90.0),
+            (360, 90.0),
+            (420, 106.0),
+            (480, 90.0),
+            (540, 107.0),
+            (600, 90.0),
+        ];
+        assert_eq!(at(&after, false), Some((540, Some(107.0))));
+        assert_eq!(at(&after, false), None);
+        // Over at the first look: history.
+        let mut w = Watch::default();
+        assert_eq!(look(&mut w, &a, &bars(&[(0, 90.0), (60, 110.0)]), &[], true, 0), None);
+    }
+
+    /// Every kind with every other, on a candle where both are true, and not
+    /// on one where either isn't.
+    #[test]
+    fn every_kind_goes_with_every_other() {
+        let line = Condition::Line {
+            op: Op::CrossingUp,
+            t1: 0,
+            p1: 100.0,
+            t2: 1,
+            p2: 100.0,
+            extend: true,
+            drawing: None,
+        };
+        let script = Condition::Script {
+            uid: 1,
+            study: "S".into(),
+            title: None,
+        };
+        let up = Condition::Move {
+            dir: Dir::Up,
+            pct: 5.0,
+            bars: 1,
+        };
+        let kinds = [price(Op::GreaterThan, 100.0), line, script, up];
+        for (i, x) in kinds.iter().enumerate() {
+            for (j, y) in kinds.iter().enumerate() {
+                for freq in Freq::ALL {
+                    let a = all(freq, vec![x.clone(), y.clone()]);
+                    let mut w = Watch::default();
+                    let mut n = 0;
+                    let mut at = |b: &[(i64, f64)], raised: &[i64]| {
+                        n += 5000;
+                        look(&mut w, &a, &bars(b), raised, false, n)
+                    };
+                    // The script said something before: history.
+                    assert_eq!(at(&[(0, 90.0), (60, 90.0)], &[60]), None, "{i} {j} {freq:?}");
+                    let hit = at(&[(0, 90.0), (60, 90.0), (120, 101.0)], &[60, 120]);
+                    let live = freq != Freq::OncePerBarClose;
+                    assert_eq!(hit.is_some(), live, "{i} {j} {freq:?}");
+                    let closed = at(&[(60, 90.0), (120, 101.0), (180, 90.0)], &[60, 120]);
+                    assert_eq!(
+                        closed.is_some(),
+                        !live || freq == Freq::Once,
+                        "{i} {j} {freq:?} {closed:?}"
+                    );
+                    // Only the script's: no.
+                    if i != 2 || j != 2 {
+                        assert_eq!(at(&[(120, 101.0), (180, 90.0)], &[60, 120, 180]), None);
+                        assert_eq!(at(&[(180, 90.0), (240, 89.0)], &[60, 120, 180]), None);
+                    }
+                }
+            }
+        }
+    }
+
+    /// "Every time": as often as it holds without a cross, else once for
+    /// each time it comes true or crosses again.
+    #[test]
+    fn every_time_rings_once_for_a_cross() {
+        let times = |conditions: Vec<Condition>, prices: &[f64]| -> Vec<bool> {
+            let a = all(Freq::EveryTime, conditions);
+            let mut w = Watch::default();
+            let at = |(i, p): (usize, &f64)| {
+                look(&mut w, &a, &bars(&[(0, 90.0), (60, *p)]), &[], false, i as i64 * 1000).is_some()
+            };
+            prices.iter().enumerate().map(at).collect()
+        };
+        let above = vec![price(Op::GreaterThan, 100.0), price(Op::LessThan, 110.0)];
+        assert_eq!(times(above, &[101.0, 102.0, 111.0, 103.0]), [true, true, false, true]);
+        let cross = vec![price(Op::CrossingUp, 100.0), price(Op::LessThan, 110.0)];
+        assert_eq!(
+            times(cross, &[99.0, 101.0, 102.0, 111.0, 105.0, 99.0, 101.0]),
+            [false, true, false, false, true, false, true]
+        );
+        // The same look again is no news.
+        let same = vec![price(Op::GreaterThan, 100.0), price(Op::LessThan, 110.0)];
+        assert_eq!(times(same, &[101.0, 101.0, 102.0]), [true, false, true]);
+    }
+
+    /// A price between two looks counts for its cross only.
+    #[test]
+    fn a_glimpse_keeps_a_cross() {
+        let a = all(
+            Freq::Once,
+            vec![price(Op::CrossingUp, 100.0), price(Op::GreaterThan, 80.0)],
+        );
+        let see = |p: f64| Sight {
+            seen: Seen::Values(p, 100.0),
+            closes: Vec::new(),
+        };
+        let mut w = Watch::default();
+        let b = |p| bars(&[(0, 90.0), (60, p)]);
+        assert_eq!(look(&mut w, &a, &b(90.0), &[], false, 0), None);
+        w.glimpse(&a, 0, &see(101.0), 60);
+        w.glimpse(&a, 0, &see(90.0), 60);
+        assert_eq!(look(&mut w, &a, &b(90.0), &[], false, 1), Some((60, None)));
+    }
+
+    /// Several conditions are saved so that an Opentern from before them
+    /// can't take the alert for one on the first alone; one is as before.
+    #[test]
+    fn several_conditions_are_saved_apart() {
+        let mut a = all(Freq::Once, vec![price(Op::Crossing, 5.0)]);
+        a.study_spec = Some(StudySpec {
+            id: "rsi".into(),
+            inputs: serde_json::json!({"length": 7}),
+        });
+        let json = serde_json::to_value(&a).unwrap();
+        assert_eq!(json["condition"]["Price"]["value"], 5.0);
+        assert!(json.get("study_specs").is_none() && json.get("more").is_none());
+        let back = |v: serde_json::Value| serde_json::from_str::<Alert>(&v.to_string());
+        assert_eq!(back(json).unwrap(), a);
+        let above = price(Op::GreaterThan, 4.0);
+        a.more.push(Also {
+            condition: above.clone(),
+            study_spec: None,
+        });
+        a.more.push(Also {
+            condition: above,
+            study_spec: a.study_spec.clone(),
+        });
+        let json = serde_json::to_value(&a).unwrap();
+        // What an older one reads there.
+        assert!(serde_json::from_value::<Condition>(json["condition"].clone()).is_err());
+        assert_eq!(back(json.clone()).unwrap(), a);
+        assert_eq!(
+            a.summary(),
+            "Price crossing 5 · Price greater than 4 · Price greater than 4"
+        );
+        // One it can't read, or too many: not an alert on the others.
+        let mut odd = json.clone();
+        odd["condition"]["All"][1] = serde_json::json!({"Moon": 1});
+        assert!(back(odd).is_err());
+        let mut many = json;
+        let one = many["condition"]["All"][0].clone();
+        many["condition"]["All"] = serde_json::json!(vec![one; 5]);
+        assert!(back(many).is_err());
     }
 }

@@ -865,7 +865,7 @@ mod tests {
             .expect("alert item");
         d.click(item.center());
         match &d.app.modal {
-            Some(crate::dialogs::Modal::Alert(f)) => assert_eq!(f.value, m.price),
+            Some(crate::dialogs::Modal::Alert(f)) => assert_eq!(f.rows[0].value, m.price),
             _ => panic!("the alert dialog opens"),
         }
         assert_eq!(d.app.panics, 0);
@@ -957,7 +957,7 @@ mod tests {
             "the alert's tag is painted"
         );
         let (tid, tag) = *d.app.chart_ui.alert_tags.first().expect("its tag on the scale");
-        assert_eq!(tid, id);
+        assert_eq!(tid, (id, 0));
         // The scale widened for the icon, so the chart is measured again.
         let now = d.app.chart_ui.main_rect;
         assert!(now.right() < main.right(), "the scale made room for the icon");
@@ -968,7 +968,7 @@ mod tests {
         // A click opens the alert to edit.
         d.click(tag.center());
         match &d.app.modal {
-            Some(crate::dialogs::Modal::Alert(f)) => assert_eq!(f.value, at, "this alert, its price"),
+            Some(crate::dialogs::Modal::Alert(f)) => assert_eq!(f.rows[0].value, at, "this alert, its price"),
             _ => panic!("the alert dialog opens"),
         }
         d.app.modal = None;
@@ -1086,7 +1086,16 @@ mod tests {
                 * d.app.chart_ui.main_rect.height();
         let x = main.left() + main.width() * 0.3;
         d.drag(pos2(x, y), pos2(x, y + 60.0));
-        let moved = match &d.app.alerts.list.iter().find(|(a, _)| a.id == id).unwrap().0.condition {
+        let moved = match &d
+            .app
+            .alerts
+            .list
+            .iter()
+            .find(|(a, _)| a.id == id.0)
+            .unwrap()
+            .0
+            .condition
+        {
             Condition::Price { value, .. } => *value,
             _ => unreachable!(),
         };

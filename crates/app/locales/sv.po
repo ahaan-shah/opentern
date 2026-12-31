@@ -388,6 +388,9 @@ msgstr "Lägg till larm vid {0}"
 msgid "Add alert on {ticker} at {0}"
 msgstr "Skapa larm för {ticker} vid {0}"
 
+msgid "Add condition"
+msgstr "Lägg till villkor"
+
 msgid "Add filter"
 msgstr "Lägg till filter"
 
@@ -6112,6 +6115,9 @@ msgstr "Prisintervall"
 msgid "Price scale"
 msgstr "Prisskala"
 
+msgid "Price {0}"
+msgstr "Pris {0}"
+
 #, message
 msgid "Price {0} the line"
 msgstr "Pris {0} linjen"
@@ -9115,6 +9121,9 @@ msgstr "När Opentern är stängt"
 
 msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
 msgstr "När en webhook, ett Telegram-meddelande eller ett mejl inte går fram säger larmets rad varför tills det fungerar igen."
+
+msgid "When all of these are true"
+msgstr "När allt detta stämmer"
 
 msgid "When it's"
 msgstr "När det är"

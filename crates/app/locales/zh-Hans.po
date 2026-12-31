@@ -388,6 +388,9 @@ msgstr "在 {0} 添加警报"
 msgid "Add alert on {ticker} at {0}"
 msgstr "在 {0} 为 {ticker} 创建警报"
 
+msgid "Add condition"
+msgstr "添加条件"
+
 msgid "Add filter"
 msgstr "添加筛选"
 
@@ -6112,6 +6115,9 @@ msgstr "价格范围"
 msgid "Price scale"
 msgstr "价格刻度"
 
+msgid "Price {0}"
+msgstr "价格{0}"
+
 #, message
 msgid "Price {0} the line"
 msgstr "价格{0}线条"
@@ -9115,6 +9121,9 @@ msgstr "Opentern 关闭时"
 
 msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
 msgstr "当 Webhook、Telegram 消息或邮件没有送达时，警报所在行会显示原因，直到恢复正常。"
+
+msgid "When all of these are true"
+msgstr "当以下条件全部满足时"
 
 msgid "When it's"
 msgstr "条件"

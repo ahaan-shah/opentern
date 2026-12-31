@@ -1244,6 +1244,10 @@ impl App {
                     | "alert:list"
                     | "alert:intervals"
                     | "alert:intervals:price"
+                    | "alert:conditions:1"
+                    | "alert:conditions:2"
+                    | "alert:conditions:4"
+                    | "alerts:several"
                     | "complete"
                     | "debug"
                     | "find"
@@ -2859,6 +2863,41 @@ impl App {
                     f.still_intervals(what.ends_with(":price"));
                 }
             }
+            w if w.starts_with("alert:conditions:") => {
+                let last = self.chart.bars.last().map_or(0.0, |b| b.close);
+                self.add_horizontal_line((last * 101.0).round() / 100.0);
+                self.chart_ui.draw.select(None);
+                self.open_alert_dialog(None);
+                if let Some(crate::dialogs::Modal::Alert(f)) = &mut self.modal {
+                    f.still_rows(w["alert:conditions:".len()..].parse().unwrap_or(2));
+                }
+            }
+            // The Alerts panel with alerts on one and on three conditions,
+            // their prices on the scale.
+            "alerts:several" => {
+                let last = self.chart.bars.last().map_or(0.0, |b| b.close);
+                self.add_horizontal_line((last * 101.0).round() / 100.0);
+                self.chart_ui.draw.select(None);
+                self.layout.widget = Some(crate::shell::Widget::Alerts);
+                for (n, message) in [(1, ""), (3, ""), (4, "Breakout with room to run")] {
+                    self.open_alert_dialog(None);
+                    if let Some(crate::dialogs::Modal::Alert(mut f)) = self.modal.take() {
+                        f.still_rows(n);
+                        if let Ok(mut a) = f.build(self) {
+                            a.message = message.into();
+                            if let Some(opentern_engine::alerts::Condition::Plot { value, .. }) = a.part_mut(0) {
+                                *value = Some(90.0);
+                            }
+                            for k in 0..a.parts() {
+                                if let Some(opentern_engine::alerts::Condition::Price { value, .. }) = a.part_mut(k) {
+                                    *value = (last * 100.3).round() / 100.0;
+                                }
+                            }
+                            self.save_alert(a);
+                        }
+                    }
+                }
+            }
             _ => {
                 let dir = self.scripts_dir();
                 let _ = std::fs::create_dir_all(&dir);
@@ -3173,7 +3212,7 @@ impl App {
             && let Some(a) = self.chart.alerts.first()
         {
             self.still_alert_menu = false;
-            self.alert_menu = Some((self.chart.id, a.id, self.grid_rect.center()));
+            self.alert_menu = Some((self.chart.id, a.id.0, self.grid_rect.center()));
         }
         if let Some(id) = &self.still_select
             && let Some(uid) = self

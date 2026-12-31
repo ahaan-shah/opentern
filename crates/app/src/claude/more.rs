@@ -11,7 +11,7 @@ use crate::chart::draw::{Along, DrawStyle, Drawing, FibLevel, Fork, Side, Sizing
 use crate::chart::groups;
 use crate::dialogs::TemplateKind;
 use crate::i18n::trf;
-use opentern_engine::alerts::{Alert, Condition, Dir, Freq, ListTarget, Op};
+use opentern_engine::alerts::{Alert, Condition, Dir, Freq, ListTarget, MAX_CONDITIONS, Op};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 use serde_json::{Value, json};
@@ -709,6 +709,60 @@ impl App {
 
     /// The alert an `alerts` create call asks for.
     pub(super) fn alert_from(&self, a: &Value) -> Result<Alert, String> {
+        let Some(all) = a.get("conditions").and_then(Value::as_array).filter(|c| !c.is_empty()) else {
+            return self.alert_on_one(a);
+        };
+        if all.len() > MAX_CONDITIONS {
+            return Err(format!("An alert has at most {MAX_CONDITIONS} conditions."));
+        }
+        if all.len() > 1 && !st(a, "watchlist").is_empty() {
+            return Err("An alert with several conditions watches one symbol, not a watchlist.".into());
+        }
+        const OWN: [&str; 8] = [
+            "value",
+            "op",
+            "change_pct",
+            "bars",
+            "drawing",
+            "indicator",
+            "plot",
+            "script_alert",
+        ];
+        let mut made: Vec<Alert> = Vec::new();
+        for (k, c) in all.iter().enumerate() {
+            let (Some(c), mut one) = (c.as_object(), a.clone()) else {
+                return Err("conditions is a list of objects, like {\"value\": 100, \"op\": \"crossing\"}.".into());
+            };
+            // Its own part of the call; the rest is the alert's.
+            if let Some(o) = one.as_object_mut() {
+                o.retain(|k, _| !OWN.contains(&k.as_str()));
+                o.extend(
+                    c.iter()
+                        .filter(|(k, _)| OWN.contains(&k.as_str()))
+                        .map(|(k, v)| (k.clone(), v.clone())),
+                );
+                // One interval for all: the chart's, unless told.
+                if all.len() > 1 && st(a, "timeframe").is_empty() {
+                    o.insert("timeframe".into(), self.chart.tf.label().into());
+                }
+            }
+            made.push(
+                self.alert_on_one(&one)
+                    .map_err(|e| format!("Condition {}: {e}", k + 1))?,
+            );
+        }
+        let conditions: Vec<_> = made.iter().map(|m| (m.condition.clone(), None)).collect();
+        let mut alert = made.swap_remove(0);
+        alert.set_conditions(conditions);
+        // Judged together at the close, as the dialog starts it.
+        if alert.several() && st(a, "freq").is_empty() {
+            alert.freq = Freq::OncePerBarClose;
+        }
+        Ok(alert)
+    }
+
+    /// An alert with the one condition the call names.
+    fn alert_on_one(&self, a: &Value) -> Result<Alert, String> {
         let said = norm(st(a, "op"));
         let op = match said.as_str() {
             "crossingup" | "crossesup" | "up" => Op::CrossingUp,
@@ -793,7 +847,7 @@ impl App {
                     uid,
                     study: m.short.to_string(),
                     plot: k,
-                    title: format!("{} {}", m.short, p.title),
+                    title: crate::dialogs::alert::plot_name(m.short, p.title),
                     op,
                     value,
                 }
@@ -889,8 +943,8 @@ impl App {
         Ok(alert)
     }
 
-    /// What an `edit` call changes about an alert: everything but what it
-    /// watches (a price alert's level is `move`).
+    /// What an `edit` call changes about an alert (a price alert's level is
+    /// `move`).
     pub(super) fn alert_edited(&self, x: &mut Alert, a: &Value) -> Result<(), String> {
         let mut any = false;
         for (k, to) in [("name", &mut x.name), ("message", &mut x.message)] {
@@ -915,10 +969,31 @@ impl App {
             x.ext = Some(on);
             any = true;
         }
+        if a.get("conditions").is_some() {
+            if x.list.is_some() {
+                return Err("A watchlist alert's condition can't be changed: make a new one.".into());
+            }
+            // On its own symbol, interval and trigger, unless told.
+            let mut call = a.clone();
+            for (k, v) in [("symbol", &x.symbol), ("timeframe", &x.tf)] {
+                if st(a, k).is_empty() {
+                    call[k] = v.as_str().into();
+                }
+            }
+            let new = self.alert_from(&call)?;
+            // The studies it had that aren't on the chart now stay with it.
+            let old: Vec<_> = (0..x.parts())
+                .map(|k| (x.part(k).clone(), x.spec(k).cloned()))
+                .collect();
+            let spec = |c: &Condition| old.iter().find(|o| o.0 == *c).and_then(|o| o.1.clone());
+            x.set_conditions(new.conditions().map(|c| (c.clone(), spec(c))));
+            x.tf = new.tf;
+            any = true;
+        }
         match any {
             true => Ok(()),
             false => Err(
-                "edit takes name, message, freq, expires_days (0 = never) or extended_hours. For a price alert's level use move; to watch something else, make a new one."
+                "edit takes name, message, freq, expires_days (0 = never), extended_hours or conditions (all of them, in place of those it has). For a price alert's level use move."
                     .into(),
             ),
         }
@@ -932,13 +1007,25 @@ impl App {
                     return Some(error("move needs \"id\" and \"price\"."));
                 };
                 let id = id as i64;
-                let price_alert = self.alerts.list.iter().any(|(x, _)| {
-                    x.id == id && matches!(x.condition, opentern_engine::alerts::Condition::Price { .. })
-                });
-                if !price_alert {
+                let on_price = |x: &Alert| -> Vec<usize> {
+                    let is = |k: &usize| matches!(x.part(*k), Condition::Price { .. });
+                    (0..x.parts()).filter(is).collect()
+                };
+                let alert = self.alerts.list.iter().map(|(x, _)| x).find(|x| x.id == id);
+                let levels = alert.map(on_price).unwrap_or_default();
+                let part = match num(a, "condition") {
+                    Some(k) => levels.iter().copied().find(|x| *x as f64 + 1.0 == k),
+                    None if levels.len() > 1 => {
+                        return Some(error(
+                            "That alert watches several prices: say which with \"condition\" (1 is its first).",
+                        ));
+                    }
+                    None => levels.first().copied(),
+                };
+                let Some(part) = part else {
                     return Some(error("No price alert with that id."));
-                }
-                self.move_alert(id, price);
+                };
+                self.move_alert((id, part), price);
                 text(format!("Moved it to {price}."))
             }
             "quiet" | "snooze_all" => {

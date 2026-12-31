@@ -388,6 +388,9 @@ msgstr "{0} पर अलर्ट जोड़ें"
 msgid "Add alert on {ticker} at {0}"
 msgstr "{ticker} पर {0} का अलर्ट बनाएँ"
 
+msgid "Add condition"
+msgstr "शर्त जोड़ें"
+
 msgid "Add filter"
 msgstr "फ़िल्टर जोड़ें"
 
@@ -6112,6 +6115,9 @@ msgstr "भाव सीमा"
 msgid "Price scale"
 msgstr "भाव स्केल"
 
+msgid "Price {0}"
+msgstr "भाव {0}"
+
 #, message
 msgid "Price {0} the line"
 msgstr "भाव रेखा को {0}"
@@ -9115,6 +9121,9 @@ msgstr "जब Opentern बंद हो"
 
 msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
 msgstr "जब कोई वेबहुक, Telegram संदेश या ईमेल नहीं पहुँचता, तो अलर्ट की पंक्ति बताती है क्यों, जब तक वह फिर से काम न करे।"
+
+msgid "When all of these are true"
+msgstr "जब ये सभी सही हों"
 
 msgid "When it's"
 msgstr "जब यह"

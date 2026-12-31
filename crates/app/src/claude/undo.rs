@@ -18,7 +18,7 @@ use crate::shell::{Tab, Widget};
 use crate::theme::Theme;
 use crate::watchlists::{Flagged, Watchlist};
 use opentern_core::{Symbol, Timeframe};
-use opentern_engine::alerts::Alert;
+use opentern_engine::alerts::{Alert, Also};
 use serde_json::{Value, json};
 
 /// How many changes back a run of the app remembers.
@@ -124,6 +124,12 @@ fn alert_key(a: &Alert) -> Alert {
         failures: Vec::new(),
         sym: None,
         study_spec: None,
+        more: (a.more.iter())
+            .map(|m| Also {
+                condition: m.condition.clone(),
+                study_spec: None,
+            })
+            .collect(),
         ..a.clone()
     }
 }

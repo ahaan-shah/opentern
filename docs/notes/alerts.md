@@ -382,3 +382,28 @@ no Snooze of their own.
   once a second. `Alerts::save` now keeps the memory unless what it watches
   (condition, trigger, interval, symbol, list, active) changed.
 
+## Several conditions (issue #184, Dec 2026)
+- Up to `MAX_CONDITIONS` = 4, all true at once, on one symbol and one interval.
+  `Alert::condition` is the first and `Alert::more` the rest (`Also`: condition and study);
+  read them with `conditions()`, `part(k)` and `spec(k)`, never `condition` alone.
+- **Saved** as `"condition": {"All": […]}` with `"study_specs"`, so an older Opentern can't read
+  the alert and skips it rather than ringing on the first condition alone. One condition is
+  written exactly as before. Too many, or one that can't be read: the alert is skipped.
+- **When it rings** (`Watch::feed_all`): a cross, or an alert a script raised, stays true until its
+  candle closes; everything else counts as it stands. "Once per bar close" judges the closes
+  (each on its own bar, as with one condition), other triggers the look itself. "Every time" rings
+  once per time they come true together, or per new cross. Prices between two looks
+  (`Watch::glimpse`) only add crosses. All are judged on whole bars of the one interval
+  (`watcher::needs_bars`); the night's prices count only when every condition is on the price.
+- **Who answers:** the chart, when it's on the alert's interval with every study on it and shows
+  real candles (not Renko, Line break, Kagi or Point & figure); otherwise the watcher, which runs
+  each (alert, symbol, condition)'s study and shares equal ones. A Python indicator needs the chart.
+- One condition only on a watchlist and for one alert per interval: the dialog offers no
+  "Add condition" there. Several take the default message or your own, not a script's.
+- **Dialog:** one condition is laid out as before; from two on each is a row
+  (`dialogs::alert::condition_row`), and Trigger goes to "Once per bar close" unless it was
+  picked. In a row "Change in %" is an entry of its own beside "Price", counted on the shared interval.
+- On the chart each price condition has its own tag and line (`AlertLine::id` = alert, condition);
+  dragging moves that one. Undoing a drag is skipped if that condition has changed since.
+- A drawn line that moves is saved with its alert (`fill_alert_context`), so it's followed with
+  Opentern closed too.

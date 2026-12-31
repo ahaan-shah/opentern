@@ -181,7 +181,7 @@ fn undo_goes_back_over_a_symbol_change() {
         ..Alert::default()
     });
     let id = d.app.alerts.list.last().unwrap().0.id;
-    d.app.chart_actions(vec![Action::MoveAlert(id, mid * 1.01)]);
+    d.app.chart_actions(vec![Action::MoveAlert((id, 0), mid * 1.01)]);
     let price = |d: &Driver| match &d.app.alerts.list.iter().find(|(x, _)| x.id == id).unwrap().0.condition {
         Condition::Price { value, .. } => *value,
         _ => unreachable!(),

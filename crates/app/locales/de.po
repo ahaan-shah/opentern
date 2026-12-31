@@ -388,6 +388,9 @@ msgstr "Alarm bei {0} hinzufügen"
 msgid "Add alert on {ticker} at {0}"
 msgstr "Alarm für {ticker} bei {0} erstellen"
 
+msgid "Add condition"
+msgstr "Bedingung hinzufügen"
+
 msgid "Add filter"
 msgstr "Filter hinzufügen"
 
@@ -6112,6 +6115,9 @@ msgstr "Preisspanne"
 msgid "Price scale"
 msgstr "Preisskala"
 
+msgid "Price {0}"
+msgstr "Preis {0}"
+
 #, message
 msgid "Price {0} the line"
 msgstr "Preis {0} die Linie"
@@ -9115,6 +9121,9 @@ msgstr "Wenn Opentern geschlossen ist"
 
 msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
 msgstr "Wenn ein Webhook, eine Telegram-Nachricht oder eine E-Mail nicht durchgeht, sagt die Zeile des Alarms, warum, bis es wieder klappt."
+
+msgid "When all of these are true"
+msgstr "Wenn all das zutrifft"
 
 msgid "When it's"
 msgstr "Wenn es"

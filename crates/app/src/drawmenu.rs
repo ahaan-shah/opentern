@@ -158,8 +158,9 @@ impl App {
         let c = &self.chart;
         // Not the number of a drawing that's gone but still has an alert:
         // the alert would take to following the new one.
-        let watched = self.alerts.list.iter().filter_map(|(a, _)| match &a.condition {
-            opentern_engine::alerts::Condition::Line { drawing, .. } if a.symbol == c.symbol.id => *drawing,
+        let own = self.alerts.list.iter().filter(|(a, _)| a.symbol == c.symbol.id);
+        let watched = own.flat_map(|(a, _)| a.conditions()).filter_map(|x| match x {
+            opentern_engine::alerts::Condition::Line { drawing, .. } => *drawing,
             _ => None,
         });
         let id = watched.map(|d| d + 1).fold(c.next_drawing_id(), u64::max);

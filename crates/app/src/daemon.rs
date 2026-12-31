@@ -364,7 +364,7 @@ fn take(alerts: &mut Alerts, store: &mut Store, events: Vec<Event>) {
 
 /// Fires what's due; `prices`: only the alerts on the price itself.
 fn check(alerts: &mut Alerts, store: &mut Store, prices: bool) {
-    for h in alerts.evaluate_some(store, prices, |a, w, now, from| w.look(a, &a.symbol, now, from)) {
+    for h in alerts.evaluate_some(store, prices, |a, k, w, now, from| w.look(a, k, &a.symbol, now, from)) {
         let a = &alerts.list[h.i].0;
         let symbol = h.symbol.as_deref().unwrap_or(&a.symbol);
         let w = &alerts.watcher;
@@ -802,6 +802,27 @@ mod tests {
             title: None,
         };
         add("script", script, Some("pine:above.pine"), false);
+        // Four of them at once, and a price that crosses between two of one
+        // batch while the plot holds.
+        let part = |k: usize, alerts: &Alerts| {
+            let a = &alerts.list[k].0;
+            (a.condition.clone(), a.study_spec.clone())
+        };
+        let mut four = alerts.list[0].0.clone();
+        (four.id, four.name) = (0, "together".into());
+        four.set_conditions([0, 2, 4, 5].map(|k| part(k, &alerts)));
+        alerts.save(&mut store, four.clone()).unwrap();
+        (four.name, four.freq) = ("spike".into(), Freq::EveryTime);
+        let op = Op::CrossingUp;
+        let mut plot = part(4, &alerts);
+        if let Condition::Plot { value, .. } = &mut plot.0 {
+            *value = Some(1.0);
+        }
+        four.set_conditions([(Condition::Price { op, value: 1000.0 }, None), plot]);
+        alerts.save(&mut store, four).unwrap();
+        // As a start reads them.
+        let mut alerts = Alerts::load(&store, dir.join("scripts"));
+        assert_eq!(alerts.list[6].0.parts(), 4);
         let sent = std::cell::RefCell::new(Vec::new());
         let list: Vec<Alert> = alerts.list.iter().map(|(a, _)| a.clone()).collect();
         alerts.watcher.sync(list.iter(), &|r| sent.borrow_mut().push(r));
@@ -843,7 +864,7 @@ mod tests {
             new
         };
         let all = |close: &str| -> Vec<(String, String)> {
-            ["line", "list", "move", "plot", "price", "script"]
+            ["line", "list", "move", "plot", "price", "script", "together"]
                 .iter()
                 .map(|n| (n.to_string(), if *n == "script" { "above" } else { close }.to_string()))
                 .collect()
@@ -871,6 +892,9 @@ mod tests {
         more.extend([111.0, 60.0]);
         more[7] = 100.0;
         assert_eq!(look(vec![lost(), bars(&more), loaded(now), status(live)]), all("111"));
+        let spike = look(vec![tick(7, 1100.0), tick(7, 90.0)]);
+        assert_eq!(spike, [("spike".to_string(), "90".to_string())]);
+        assert!(look(vec![tick(7, 91.0)]).is_empty(), "one cross, one ring");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

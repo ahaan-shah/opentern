@@ -356,6 +356,44 @@ fn it_makes_every_kind_of_alert() {
     let n = d.app.alerts.list.len();
     ok(&mut d, "undo", json!({}));
     assert_eq!(d.app.alerts.list.len(), n - 1);
+    // Several at once: made, listed, moved and changed.
+    let two = json!([{"value": 100, "op": "crossing_up"}, {"indicator": "RSI", "value": 40, "op": "above"}]);
+    ok(&mut d, "alerts", json!({"action": "create", "conditions": two}));
+    let a = last(&d);
+    assert_eq!(a.summary().matches(" · ").count(), 1, "{a:?}");
+    assert_eq!((a.parts(), a.freq.key()), (2, "once_per_bar_close"));
+    assert_eq!(a.tf, d.app.chart.tf.label());
+    let v = data(&mut d, "alerts", json!({"action": "list"}));
+    let row = v.as_array().unwrap().iter().find(|x| x["id"] == a.id).unwrap().clone();
+    assert_eq!(row["conditions"][0], "Price crossing up 100");
+    assert!(row["condition"].is_null());
+    ok(&mut d, "alerts", json!({"action": "move", "id": a.id, "price": 120}));
+    assert_eq!(last(&d).part(0).summary(), "Price crossing up 120");
+    let three = json!([{"value": 1}, {"value": 2}, {"change_pct": 5}]);
+    ok(
+        &mut d,
+        "alerts",
+        json!({"action": "edit", "id": a.id, "conditions": three}),
+    );
+    assert_eq!((last(&d).id, last(&d).parts()), (a.id, 3));
+    let which = json!({"action": "move", "id": a.id, "price": 3});
+    assert!(fails(&mut d, "alerts", which).contains("condition"));
+    ok(
+        &mut d,
+        "alerts",
+        json!({"action": "move", "id": a.id, "price": 3, "condition": 2}),
+    );
+    assert_eq!(last(&d).part(1).summary(), "Price crossing 3");
+    let many = json!([{"value": 1}, {"value": 1}, {"value": 1}, {"value": 1}, {"value": 1}]);
+    assert!(fails(&mut d, "alerts", json!({"action": "create", "conditions": many})).contains("at most 4"));
+    assert!(
+        fails(
+            &mut d,
+            "alerts",
+            json!({"action": "create", "conditions": [{"value": 1}, {}]})
+        )
+        .contains("Condition 2")
+    );
 }
 
 #[test]

@@ -388,6 +388,9 @@ msgstr "{0} にアラートを追加"
 msgid "Add alert on {ticker} at {0}"
 msgstr "{ticker} の {0} にアラートを作成"
 
+msgid "Add condition"
+msgstr "条件を追加"
+
 msgid "Add filter"
 msgstr "フィルターを追加"
 
@@ -6112,6 +6115,9 @@ msgstr "価格範囲"
 msgid "Price scale"
 msgstr "価格スケール"
 
+msgid "Price {0}"
+msgstr "価格 {0}"
+
 #, message
 msgid "Price {0} the line"
 msgstr "価格 {0} ライン"
@@ -9115,6 +9121,9 @@ msgstr "Opentern終了時"
 
 msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
 msgstr "Webhook、Telegram メッセージ、メールが届かないと、アラートの行に理由が表示されます。再び届くまで表示されます。"
+
+msgid "When all of these are true"
+msgstr "次のすべてを満たすとき"
 
 msgid "When it's"
 msgstr "条件"

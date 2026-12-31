@@ -72,8 +72,9 @@ pub enum Action {
     },
     /// An alert line was right-clicked: its menu at the position.
     AlertMenu(i64, Pos2),
-    /// An alert line was dragged to a new price.
-    MoveAlert(i64, f64),
+    /// An alert line (the alert, which of its conditions) was dragged to a
+    /// new price.
+    MoveAlert((i64, usize), f64),
     /// A pane's price scale was right-clicked: its menu (auto and log; the
     /// price chart's has price chart only, percent and scale settings too).
     ScaleMenu(u64, Pos2),
@@ -143,9 +144,9 @@ pub struct ChartUi {
     /// the menu is up (the chart takes no pointer then).
     pub pinned_price: Option<f64>,
     /// An alert line being dragged: (alert, price under the pointer).
-    pub alert_drag: Option<(i64, f64)>,
+    pub alert_drag: Option<((i64, usize), f64)>,
     /// The alerts' price tags as last painted, to right-click or drag.
-    pub alert_tags: Vec<(i64, Rect)>,
+    pub alert_tags: Vec<((i64, usize), Rect)>,
     /// Autoscale's last ranges with candles on screen, per pane, for the
     /// chart (symbol and interval) they were for: out in the empty future
     /// the price scale holds still on them.
@@ -202,7 +203,7 @@ fn countdown_left(chart: &Chart) -> Option<i64> {
 /// down) shows the next second, a few ms past so it has turned over.
 /// A label on the price scale: its height, text, colour, a second line
 /// (the countdown) and the alert it belongs to (right-click it).
-type ScaleTag = (f32, String, Color32, Option<String>, Option<i64>);
+type ScaleTag = (f32, String, Color32, Option<String>, Option<(i64, usize)>);
 
 /// A rounded rectangle filled top to bottom from `top` to `bottom` (a fan
 /// of triangles from its middle, each corner its own arc).
@@ -1038,7 +1039,7 @@ fn show_as(
             if r.secondary_clicked()
                 && let Some(p) = r.interact_pointer_pos()
             {
-                actions.push(Action::AlertMenu(a.id, p));
+                actions.push(Action::AlertMenu(a.id.0, p));
                 alert_used = true;
             }
         }
@@ -1274,7 +1275,7 @@ fn show_as(
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
             }
             if resp.clicked() {
-                actions.push(Action::EditAlert(id));
+                actions.push(Action::EditAlert(id.0));
             }
             let resp = match chart.alerts.iter().find(|a| a.id == id) {
                 Some(a) if cui.alert_drag.is_none() => resp.tip(a.label.clone()),
@@ -1293,7 +1294,7 @@ fn show_as(
             if resp.secondary_clicked()
                 && let Some(p) = resp.interact_pointer_pos()
             {
-                actions.push(Action::AlertMenu(id, p));
+                actions.push(Action::AlertMenu(id.0, p));
             }
         }
     }
