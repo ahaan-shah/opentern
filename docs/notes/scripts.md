@@ -659,6 +659,28 @@ closes it. Match case, Whole word and Regular expression are named in a menu: as
   marked through `ChartUi::sync_cross` (cleared once the tab is off screen).
   A run is stale when the chart's symbol, interval or first bar changed.
 
+## `--check-pine` (Dec 2026, issue #184)
+`app/src/check.rs`: `opentern --check-pine <file> [--bars <csv>]`, for other editors, agents
+and CI. `main` calls it before anything else, so no workspace, lock, keychain, network
+or window is touched (it only reads the files named, and `libraries_in` beside the script once an
+import isn't one of ours). The user's side is in `docs/scripting.md`. Its text is English, like `--help`.
+- **Errors have columns** (`Error::col`, 1-based characters, 0 = only the line is known).
+  The lexer keeps each token's place (`lexer::Line::at`), names and calls carry theirs through
+  the tree (`ast::Name`, equal by text alone) and the compiler's `Cx::spot` is the innermost
+  one being compiled. `Error::place(src)` falls back to where the line's text starts:
+  an error while running has its statement's place, no finer. The line is the token's own, so a
+  wrapped statement's error isn't on its first line any more, in the Editor too.
+- An error while running keeps its line inside the script's function; in a library's function
+  it's the call's line, with the library's in the message (`compile::in_library`).
+- The made-up candles are `demo::history_to` a fixed date: BTCUSDT, 1h, 5,000. All candles are
+  closed, so code that runs only on a live bar isn't reached, and a strategy has no `span`
+  (it trades on every candle).
+- A CSV has no symbol: UTC, `DEMO:DEMO`, crypto's rules, `mintick` from the prices'
+  decimals. Daily and longer times are cut to their trading day, as the app stamps them.
+- **Windows:** a release build is a GUI program, so an interactive prompt doesn't wait for it
+  (`attach_console` only gives it the console to print to). A pipe, a redirect or a batch file should
+  wait and give the exit code. Not tried on Windows yet.
+
 ## When a script's bars open and close (Dec 2026, issue #171)
 `time`, `time_close`, `request.security`'s "is that period over" and `session.islastbar` ask
 `bartime::bar_opens` / `bar_closes` (`docs/notes/data.md`), with `About::extended` for charts with

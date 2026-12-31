@@ -8,7 +8,7 @@
 use crate::ast::{self, Arg, Expr, Param, Persist, Stmt};
 use crate::natives::{self, NatDef};
 use crate::value::{self, V};
-use crate::{Env, Error};
+use crate::{At, Env, Error};
 use opentern_series::color::Rgba;
 use opentern_series::study::{
     ArrowSize, Category, Display, FillBetween, FillSpec, FillVisibility, Format, HLineSpec, InputCondition,
@@ -71,12 +71,12 @@ pub(crate) fn twice(block: &crate::ast::Block) -> Result<(), Error> {
     for s in block {
         match s {
             Stmt::Decl {
-                names, value: v, line, ..
+                names, value: v, at, ..
             } => {
                 for n in names.iter().filter(|n| *n != "_") {
                     if !seen.insert(n.as_str()) {
-                        return Err(Error::at(
-                            *line,
+                        return Err(Error::on(
+                            *at,
                             format!("\"{n}\" is already declared. Use := to change its value."),
                         ));
                     }
@@ -426,6 +426,8 @@ pub(crate) struct Func {
     pub layout: Layout,
     /// The Pine version it's written in (a library keeps its own).
     pub version: u8,
+    /// The library it's from, as the script calls it.
+    pub lib: Option<Arc<str>>,
 }
 
 #[derive(Clone, Debug)]
@@ -566,7 +568,7 @@ pub(crate) struct Program {
     /// order they're written: what the debugger shows.
     pub vars: Vec<(String, usize, u16)>,
     /// What to tell the user in the script's log.
-    pub notes: Vec<String>,
+    pub notes: Vec<Error>,
     /// It asks which bars are in view.
     pub reads_view: bool,
 }
@@ -839,6 +841,8 @@ struct Cx {
     /// coloured by that variable gets the palette (`color = zoneColor`).
     palettes: HashMap<Var, Vec<u32>>,
     line: usize,
+    /// The name or call being compiled (no line: the statement itself).
+    at: At,
     // declarations
     kind: Option<Kind>,
     title: String,
@@ -883,7 +887,9 @@ struct Cx {
     /// Libraries being imported (to catch cycles).
     importing: Vec<String>,
     /// What to tell the user in the script's log.
-    notes: Vec<String>,
+    notes: Vec<Error>,
+    /// The script's own `import` being compiled.
+    import_at: At,
     reads_view: bool,
 }
 
@@ -931,6 +937,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         input_qualified: HashSet::new(),
         palettes: HashMap::new(),
         line: 0,
+        at: At::default(),
         kind: None,
         title: String::new(),
         short: String::new(),
@@ -963,6 +970,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         lib_global: false,
         importing: Vec::new(),
         notes: Vec::new(),
+        import_at: At::default(),
         reads_view: false,
     };
     let mut root = Vec::new();
@@ -1235,8 +1243,8 @@ fn eval_fixed(
 
 /// Matches call arguments to parameter names (`args::bind`): one entry per
 /// parameter.
-fn bind<'a>(fname: &str, params: &[&str], args: &'a [Arg], line: usize) -> R<Vec<Option<&'a Expr>>> {
-    crate::args::bind(fname, params, args.iter().map(|a| (a.name.as_deref(), &a.value))).map_err(|m| Error::at(line, m))
+fn bind<'a>(fname: &str, params: &[&str], args: &'a [Arg], at: At) -> R<Vec<Option<&'a Expr>>> {
+    crate::args::bind(fname, params, args.iter().map(|a| (a.name.as_deref(), &a.value))).map_err(|m| Error::on(at, m))
 }
 
 pub(crate) const IGNORED_ARGS: &[&str] = &[
@@ -1535,6 +1543,14 @@ fn visit_input_indices(e: &E, visit: &mut impl FnMut(u16)) {
     }
 }
 
+/// An error in a library's code, as the script that imports it reads it.
+pub(crate) fn in_library(lib: &str, e: &Error) -> String {
+    if e.message.starts_with("In the library") {
+        return e.message.clone();
+    }
+    format!("In the library \"{lib}\" (line {}): {}", e.line, e.message)
+}
+
 fn const_of(e: &E) -> Option<V> {
     match e {
         E::K(v) => Some(v.clone()),
@@ -1560,7 +1576,25 @@ fn constant_like(e: &Expr) -> bool {
 
 impl Cx {
     fn err(&self, msg: impl Into<String>) -> Error {
-        Error::at(self.line, msg)
+        Error::on(self.spot(), msg)
+    }
+
+    /// Where the code being compiled is: the name or call, else the
+    /// statement's line.
+    fn spot(&self) -> At {
+        if self.at.line > 0 {
+            return self.at;
+        }
+        At {
+            line: self.line,
+            col: 0,
+        }
+    }
+
+    /// A statement on `line` starts.
+    fn begin(&mut self, line: usize) {
+        self.line = line;
+        self.at = At::default();
     }
 
     fn depth(&self) -> usize {
@@ -1696,13 +1730,22 @@ impl Cx {
                 chart_qualified,
                 value,
                 line,
+                at,
             } => {
-                self.line = *line;
+                self.begin(*line);
+                self.at = *at;
                 self.decl(*persist, names, ty.as_deref(), value, *chart_qualified)
                     .map(Some)
             }
-            Stmt::Assign { name, op, value, line } => {
-                self.line = *line;
+            Stmt::Assign {
+                name,
+                op,
+                value,
+                line,
+                at,
+            } => {
+                self.begin(*line);
+                self.at = *at;
                 let e = self.expr(value)?;
                 let op = if *op == ":=" { None } else { Bin::of(op) };
                 // Field assignment: obj.field := v
@@ -1731,7 +1774,7 @@ impl Cx {
                 value,
                 line,
             } => {
-                self.line = *line;
+                self.begin(*line);
                 let o = self.expr(obj)?;
                 self.check_field(field)?;
                 let e = self.expr(value)?;
@@ -1739,9 +1782,9 @@ impl Cx {
                 Ok(Some(S::SetField(o, Arc::from(field.as_str()), op, e)))
             }
             Stmt::Expr(e, line) => {
-                self.line = *line;
+                self.begin(*line);
                 if let Expr::Call { callee, args } = e
-                    && let Some(st) = self.output_call(callee, args)?
+                    && let Some(st) = self.output_at(callee, args)?
                 {
                     return Ok(st);
                 }
@@ -1755,7 +1798,7 @@ impl Cx {
                 body,
                 line,
             } => {
-                self.line = *line;
+                self.begin(*line);
                 let from = self.expr(from)?;
                 let to = self.expr(to)?;
                 let step = step.as_ref().map(|s| self.expr(s)).transpose()?;
@@ -1782,7 +1825,7 @@ impl Cx {
                 body,
                 line,
             } => {
-                self.line = *line;
+                self.begin(*line);
                 let kind = self.infer(over);
                 let over = self.expr(over)?;
                 self.push_scope();
@@ -1810,7 +1853,7 @@ impl Cx {
                 }))
             }
             Stmt::While { cond, body, line } => {
-                self.line = *line;
+                self.begin(*line);
                 let cond = self.expr(cond)?;
                 let body = self.local_block(body)?;
                 Ok(Some(S::While { cond, body }))
@@ -1824,12 +1867,12 @@ impl Cx {
                 line,
                 method,
             } => {
-                self.line = *line;
+                self.begin(*line);
                 self.func(name, params, body, *method)?;
                 Ok(None)
             }
             Stmt::Type { name, fields, line } => {
-                self.line = *line;
+                self.begin(*line);
                 for field in fields {
                     if let Some(e) = &field.default {
                         self.expr(e)?;
@@ -1851,7 +1894,7 @@ impl Cx {
                 Ok(None)
             }
             Stmt::Enum { name, members, line } => {
-                self.line = *line;
+                self.begin(*line);
                 let mut seen = std::collections::HashSet::new();
                 for (_, t) in members {
                     if !seen.insert(t) {
@@ -1862,7 +1905,7 @@ impl Cx {
                 Ok(None)
             }
             Stmt::Import { path, alias, line } => {
-                self.line = *line;
+                self.begin(*line);
                 self.import(path, alias)?;
                 Ok(None)
             }
@@ -1878,9 +1921,13 @@ impl Cx {
     /// libraries (and the script) can use different versions of a third.
     fn import(&mut self, path: &str, alias: &str) -> R<()> {
         let name = path.split('/').nth(1).unwrap_or(path).to_string();
+        if self.importing.is_empty() {
+            self.import_at = self.spot();
+        }
         let src: Cow<'_, str> = match crate::libs::resolve(path, &self.env.libraries) {
             Some((src, note)) => {
-                self.notes.extend(note);
+                let at = self.import_at;
+                self.notes.extend(note.map(|n| Error::on(at, n)));
                 src.into_owned().into()
             }
             None => {
@@ -1901,7 +1948,7 @@ impl Cx {
         if self.importing.iter().any(|p| p == path) {
             return Err(self.err(format!("The library \"{name}\" imports itself.")));
         }
-        let line = self.line;
+        let (line, at, here) = (self.line, self.at, self.spot());
         let ast = crate::lexer::lines(src.trim_start_matches('\u{feff}'))
             .and_then(|l| crate::parser::Parser::new(l).program())
             .map_err(|e| self.err(format!("In the library \"{name}\": {e}")))?;
@@ -1920,13 +1967,13 @@ impl Cx {
         let r = ast.iter().try_for_each(|s| self.import_stmt(&prefix, s));
         self.enter(home);
         self.importing.pop();
-        self.line = line;
+        (self.line, self.at) = (line, at);
         r.map_err(|e: Error| {
             if e.message.starts_with("In the library") {
                 e
             } else {
-                Error::at(
-                    line,
+                Error::on(
+                    here,
                     format!("In the library \"{name}\" (line {}): {}", e.line, e.message),
                 )
             }
@@ -1943,7 +1990,7 @@ impl Cx {
                 line,
                 method,
             } => {
-                self.line = *line;
+                self.begin(*line);
                 let full = format!("{prefix}.{f}");
                 let at = (self.scopes.len(), self.frames.len(), self.flags.len(), self.local);
                 self.lib_global = false;
@@ -1981,7 +2028,7 @@ impl Cx {
                 })
                 .map(|_| ()),
             Stmt::Import { path, alias, line } => {
-                self.line = *line;
+                self.begin(*line);
                 self.import(path, alias)
             }
             // Its constants, for its functions and (exported) for us. A `var`
@@ -1990,7 +2037,7 @@ impl Cx {
             Stmt::Decl { names, value, line, .. }
                 if names.len() == 1 && !self.home.mutable.contains(&(*line, names[0].clone())) =>
             {
-                self.line = *line;
+                self.begin(*line);
                 if constant_like(value)
                     && let Ok(e) = self.expr(value)
                     && let Some(v) = self.const_value(&e)
@@ -2060,7 +2107,7 @@ impl Cx {
             && let Expr::Call { callee, args } = value
             && matches!(callee.as_str(), "plot" | "hline")
         {
-            let st = self.output_call(callee, args)?;
+            let st = self.output_at(callee, args)?;
             let b = if callee == "plot" {
                 Bind::Plot((self.plots.len() - 1) as u16)
             } else {
@@ -2077,9 +2124,9 @@ impl Cx {
                 callee.as_str(),
                 "plotshape" | "plotchar" | "plotarrow" | "plotcandle" | "plotbar" | "fill" | "bgcolor" | "barcolor"
             )
-            && !self.fnames.contains_key(callee)
+            && !self.fnames.contains_key(callee.as_str())
         {
-            let st = self.output_call(callee, args)?;
+            let st = self.output_at(callee, args)?;
             return Ok(st.flatten().unwrap_or(S::Expr(E::K(V::Na))));
         }
         let first_input = self.inputs.len();
@@ -2277,7 +2324,7 @@ impl Cx {
                 if let Some((obj, f)) = n.rsplit_once('.')
                     && self.lookup(n.split('.').next().unwrap_or(n)).is_some()
                 {
-                    let t = self.infer(&Expr::Name(obj.to_string()))?;
+                    let t = self.infer(&Expr::Name(obj.to_string().into()))?;
                     return self.field_type(&t, f);
                 }
                 if let Some(b) = self.lookup(n) {
@@ -2319,7 +2366,7 @@ impl Cx {
                     && natives::lookup(name).is_none()
                     && self.lookup(obj.split('.').next().unwrap_or(obj)).is_some()
                 {
-                    let t = self.infer(&Expr::Name(obj.to_string()))?;
+                    let t = self.infer(&Expr::Name(obj.to_string().into()))?;
                     return self.method_type(&t, m);
                 }
                 if let Some((fam @ ("array" | "map" | "matrix"), m)) = name.split_once('.')
@@ -2587,6 +2634,7 @@ impl Cx {
             body: body_s,
             layout,
             version: self.home.version,
+            lib: self.home.lib.as_deref().map(Arc::from),
         });
         self.fn_info.push(FnInfo {
             params: Rc::new(params.to_vec()),
@@ -2652,7 +2700,7 @@ impl Cx {
         let globals = vec![self.scopes[0].clone()];
         let scopes = std::mem::replace(&mut self.scopes, globals);
         let home = self.enter(info.home.clone());
-        let line = self.line;
+        let (line, at) = (self.line, self.at);
         self.again += 1;
         self.calls.push((
             info.params.clone(),
@@ -2662,10 +2710,14 @@ impl Cx {
         let r = self.func_body(&info.params, &info.body, info.line, Some(args));
         self.calls.pop();
         self.again -= 1;
-        self.line = line;
+        (self.line, self.at) = (line, at);
         self.enter(home);
         self.scopes = scopes;
-        let (body, layout, flags) = r?;
+        let (body, layout, flags) = r.map_err(|e| match &info.home.lib {
+            // Its lines are the library's: the script's own is this call's.
+            Some(lib) if self.home.lib.is_none() => Error::on(self.spot(), in_library(lib, &e)),
+            _ => e,
+        })?;
         // What it does, its caller does.
         if let Some(top) = self.flags.last_mut() {
             top.per_call |= flags.per_call;
@@ -2677,6 +2729,7 @@ impl Cx {
             body,
             layout,
             version: base.version,
+            lib: base.lib.clone(),
         };
         self.funcs.push(func);
         self.fn_info.push(info);
@@ -2732,6 +2785,14 @@ impl Cx {
     // -------------------------------------------------------- expressions
 
     fn expr(&mut self, e: &Expr) -> R<E> {
+        let was = self.at;
+        self.at = e.at().unwrap_or(was);
+        let r = self.expr_here(e);
+        self.at = was;
+        r
+    }
+
+    fn expr_here(&mut self, e: &Expr) -> R<E> {
         Ok(match e {
             Expr::Int(i) => E::K(V::Int(*i)),
             Expr::Float(f) => E::K(V::Float(*f)),
@@ -2882,7 +2943,7 @@ impl Cx {
         self.inlining.push(var);
         // Compiled as if written in the request, at the top of its frame.
         let above = (self.frames.split_off(sd + 1), self.uids.split_off(sd + 1));
-        let line = self.line;
+        let (line, at) = (self.line, self.at);
         let local = std::mem::take(&mut self.local);
         self.again += 1;
         let mut tail = self.scopes.split_off(k + 1);
@@ -2893,14 +2954,14 @@ impl Cx {
                 Ok(vec![(var, self.new_slot())])
             }
             Def::Value(e, at) => {
-                self.line = *at;
+                self.begin(*at);
                 let v = self.in_request(sd, e)?;
                 let s = self.new_slot();
                 self.prelude(*at, S::Let(s, v));
                 Ok(vec![(var, s)])
             }
             Def::Arg(e, at, scopes, home) => {
-                self.line = *at;
+                self.begin(*at);
                 let own = std::mem::replace(&mut self.scopes, (**scopes).clone());
                 let home = self.enter(home.clone());
                 let v = self.in_request(sd, e);
@@ -2912,7 +2973,7 @@ impl Cx {
                 Ok(vec![(var, s)])
             }
             Def::Tuple(e, at, vars) => {
-                self.line = *at;
+                self.begin(*at);
                 let v = self.in_request(sd, e)?;
                 let slots: Vec<Option<u16>> = vars.iter().map(|v| v.map(|_| self.new_slot())).collect();
                 self.prelude(*at, S::LetTuple(slots.clone(), v));
@@ -2926,7 +2987,7 @@ impl Cx {
         self.scopes.append(&mut tail);
         self.again -= 1;
         self.local = local;
-        self.line = line;
+        (self.line, self.at) = (line, at);
         self.frames.extend(above.0);
         self.uids.extend(above.1);
         self.inlining.pop();
@@ -3299,7 +3360,7 @@ impl Cx {
                 || (self.methods.contains_key(m)
                     && (Field::by_name(obj).is_some() || constant_in(self.home.version, obj).is_some()));
             if var || built_in {
-                return self.method(&Expr::Name(obj.to_string()), m, args);
+                return self.method(&Expr::Name(obj.to_string().into()), m, args);
             }
             // Type.copy(obj)
             if m == "copy" && self.type_id(obj).is_some() && args.len() == 1 {
@@ -3409,7 +3470,7 @@ impl Cx {
             if args.len() == 1 {
                 params = vec!["dateString"];
             }
-            let bound = bind(def.name, &params, args, self.line)?;
+            let bound = bind(def.name, &params, args, self.spot())?;
             let last = bound.iter().rposition(|b| b.is_some()).map_or(0, |k| k + 1);
             return bound[..last]
                 .iter()
@@ -3440,7 +3501,7 @@ impl Cx {
         {
             return self.point_args(def, points, args);
         }
-        let bound = bind(def.name, def.params, args, self.line)?;
+        let bound = bind(def.name, def.params, args, self.spot())?;
         let given: Vec<bool> = bound.iter().map(|b| b.is_some()).collect();
         if let Some(k) = natives::missing(def, &given) {
             return Err(self.err(format!("{}() needs a value for \"{}\".", def.name, def.params[k])));
@@ -3489,7 +3550,7 @@ impl Cx {
     fn point_args(&mut self, def: &NatDef, points: &[&str], args: &[Arg]) -> R<Vec<E>> {
         let np = points.len();
         let params: Vec<&str> = points.iter().chain(&def.params[2 * np..]).copied().collect();
-        let bound = bind(def.name, &params, args, self.line)?;
+        let bound = bind(def.name, &params, args, self.spot())?;
         if let Some(k) = bound[..np].iter().position(Option::is_none) {
             return Err(self.err(format!("{}() needs a value for \"{}\".", def.name, points[k])));
         }
@@ -3524,7 +3585,7 @@ impl Cx {
             let func = &self.funcs[f as usize];
             let info = &self.fn_info[f as usize];
             let params: Vec<&str> = func.params.iter().map(|s| s.as_str()).collect();
-            let Ok(bound) = bind(name, &params, args, self.line) else {
+            let Ok(bound) = bind(name, &params, args, self.spot()) else {
                 return None;
             };
             let want = |k: usize| Some(self.full_type(info.params[k].2.as_deref()?, &info.home));
@@ -3563,7 +3624,7 @@ impl Cx {
         let name = self.funcs[f as usize].name.clone();
         let info = self.fn_info[f as usize].clone();
         let params: Vec<&str> = info.params.iter().map(|p| p.0.as_str()).collect();
-        let bound = bind(&name, &params, args, self.line)?;
+        let bound = bind(&name, &params, args, self.spot())?;
         let mut argv = Vec::new();
         for (k, a) in bound.iter().enumerate() {
             argv.push(match (a, &info.params[k].1) {
@@ -3584,7 +3645,7 @@ impl Cx {
     fn new_udt(&mut self, ti: usize, args: &[Arg]) -> R<E> {
         let t = self.types[ti].clone();
         let params: Vec<&str> = t.fields.iter().map(|s| s.as_str()).collect();
-        let bound = bind(&format!("{}.new", t.name), &params, args, self.line)?;
+        let bound = bind(&format!("{}.new", t.name), &params, args, self.spot())?;
         let mut vals = Vec::new();
         for (k, a) in bound.into_iter().enumerate() {
             vals.push(match a {
@@ -3650,7 +3711,7 @@ impl Cx {
                 continue;
             }
             let params: Vec<&str> = info.params.iter().skip(1).map(|p| p.0.as_str()).collect();
-            let bound = match bind(m, &params, args, self.line) {
+            let bound = match bind(m, &params, args, self.spot()) {
                 Ok(b) => b,
                 Err(e) => {
                     mismatch.get_or_insert(e);
@@ -3723,7 +3784,7 @@ impl Cx {
                 "calc_bars_count",
             ]
         };
-        let b = bind(callee, params, args, self.line)?;
+        let b = bind(callee, params, args, self.spot())?;
         let (Some(sym), Some(tf), Some(expr)) = (b[0], b[1], b[2]) else {
             return Err(self.err(format!("{callee}() needs a symbol, a timeframe and an expression.")));
         };
@@ -3834,7 +3895,7 @@ impl Cx {
             self.scopes[0] = globals.clone();
             self.enter(l.home);
             self.calls = l.calls;
-            self.line = l.line;
+            self.begin(l.line);
             self.root_at = l.at;
             self.local = 0;
             out.push(self.request_body(&l.expr, &l.before, &l.after)?);
@@ -3887,9 +3948,9 @@ impl Cx {
             nested: false,
         });
         let saved_bar = std::mem::replace(&mut self.sec_bar_hist, 1);
-        let line = self.line;
+        let (line, at) = (self.line, self.at);
         let r = self.request_parts(expr, before, after, depth);
-        self.line = line;
+        (self.line, self.at) = (line, at);
         let bar_hist = std::mem::replace(&mut self.sec_bar_hist, saved_bar);
         self.sec_depth -= 1;
         let cx = self.secs.pop();
@@ -4019,7 +4080,7 @@ impl Cx {
             | "input.price" => PLAIN,
             _ => return Err(self.err(format!("Unknown input type \"{callee}\"."))),
         };
-        let b = bind(callee, params, args, self.line)?;
+        let b = bind(callee, params, args, self.spot())?;
         let arg = |name: &str| params.iter().position(|p| *p == name).and_then(|k| b[k]);
         let get = |cx: &mut Cx, name: &str| -> R<Option<V>> {
             match arg(name) {
@@ -4104,7 +4165,7 @@ impl Cx {
             options
         };
         let src_default = match defval_expr {
-            Expr::Name(n) if Field::by_name(n).is_some() => Some(n.clone()),
+            Expr::Name(n) if Field::by_name(n).is_some() => Some(n.to_string()),
             _ => None,
         };
         let is_source = callee == "input.source" || (callee == "input" && src_default.is_some());
@@ -4325,10 +4386,17 @@ impl Cx {
 
     // -------------------------------------------------------- outputs
 
+    /// [`Cx::output_call`], written at `callee`.
+    fn output_at(&mut self, callee: &ast::Name, args: &[Arg]) -> R<Option<Option<S>>> {
+        let was = std::mem::replace(&mut self.at, callee.at);
+        let r = self.output_call(callee, args);
+        self.at = was;
+        r
+    }
+
     /// Declaration and output calls. `Ok(None)` = not one of them;
     /// `Ok(Some(None))` = handled, nothing to run per bar.
     fn output_call(&mut self, callee: &str, args: &[Arg]) -> R<Option<Option<S>>> {
-        let line = self.line;
         let is_output = matches!(
             callee,
             "plot"
@@ -4364,7 +4432,7 @@ impl Cx {
             "fill" => self.fill(args)?,
             "bgcolor" | "barcolor" => Some(self.color_plot(callee, args)?),
             "alertcondition" => {
-                let b = bind(callee, &["condition", "title", "message"], args, line)?;
+                let b = bind(callee, &["condition", "title", "message"], args, self.spot())?;
                 let Some(cond) = b[0] else {
                     return Err(self.err("alertcondition() needs a condition."));
                 };
@@ -4482,7 +4550,7 @@ impl Cx {
                 _ => {}
             }
         }
-        let b = bind(callee, params, &named, self.line)?;
+        let b = bind(callee, params, &named, self.spot())?;
         for (k, p) in params.iter().enumerate() {
             let Some(e) = b[k] else { continue };
             let e = self.expr(e)?;
@@ -4800,7 +4868,7 @@ impl Cx {
                 "transp",
             ],
             args,
-            self.line,
+            self.spot(),
         )?;
         let Some(series) = b[0] else {
             return Err(self.err("plot() needs a series to plot."));
@@ -4951,7 +5019,7 @@ impl Cx {
                 "transp",
             ]
         };
-        let b = bind(callee, params, args, self.line)?;
+        let b = bind(callee, params, args, self.spot())?;
         let Some(series) = b[0] else {
             return Err(self.err(format!("{callee}() needs a series.")));
         };
@@ -5036,7 +5104,7 @@ impl Cx {
                 "transp",
             ],
             args,
-            self.line,
+            self.spot(),
         )?;
         let Some(series) = b[0] else {
             return Err(self.err("plotarrow() needs a series."));
@@ -5117,7 +5185,7 @@ impl Cx {
                 "transp",
             ],
             args,
-            self.line,
+            self.spot(),
         )?;
         if b[0].is_none() {
             return Err(self.err(format!("{callee}() needs a colour.")));
@@ -5200,7 +5268,7 @@ impl Cx {
                 ]
             },
             args,
-            self.line,
+            self.spot(),
         )?;
         let get = |k: usize, cx: &mut Cx| -> R<E> {
             match b[k] {
@@ -5271,7 +5339,7 @@ impl Cx {
                 "display",
             ],
             args,
-            self.line,
+            self.spot(),
         )?;
         let price_e = match b[0] {
             Some(e) => {
@@ -5372,7 +5440,7 @@ impl Cx {
                 value: a.value.clone(),
             })
             .collect();
-        let b = bind("fill", params, &args, self.line)?;
+        let b = bind("fill", params, &args, self.spot())?;
         let mut before = Vec::new();
         let mut handle = |cx: &mut Cx, e: Option<&Expr>| -> R<Bind> {
             match e {

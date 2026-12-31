@@ -201,7 +201,7 @@ impl Walk<'_> {
                 }
                 if !obj.is_empty() {
                     self.read(obj);
-                    let recv = Expr::Name(obj.to_string());
+                    let recv = Expr::Name(obj.to_string().into());
                     self.call(m, Some(&recv), args);
                 }
                 self.call(plain, None, args);

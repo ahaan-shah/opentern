@@ -31,9 +31,7 @@ impl Print {
 /// What's said when a script reads a footprint that isn't there.
 pub(crate) fn none_here(g: &G, name: &str) -> String {
     match g.no_print {
-        Some(crate::NoPrints::Loading) => "The footprint data is still loading.".into(),
-        Some(crate::NoPrints::Interval) => "Footprints need an interval from 1 minute to 1 day.".into(),
-        Some(crate::NoPrints::Unsupported) => "Footprint data isn't available for this symbol.".into(),
+        Some(why) => why.says().into(),
         None => format!("{name}() needs a footprint, and this bar has none: check it with na() first."),
     }
 }

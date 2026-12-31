@@ -1,9 +1,9 @@
 //! Parses logical lines into statements. Blocks are lines indented one
 //! level deeper than the line that opens them.
 
-use crate::Error;
 use crate::ast::*;
 use crate::lexer::{Line, Tok};
+use crate::{At, Error};
 
 /// How deep expressions and blocks may nest. Deeper is an error, not a
 /// crash: the parser recurses, and a mangled or hostile script
@@ -39,11 +39,30 @@ impl Drop for Deeper {
 
 struct Cursor<'a> {
     toks: &'a [Tok],
+    at: &'a [At],
     pos: usize,
     line: usize,
 }
 
 impl<'a> Cursor<'a> {
+    fn on(line: &'a Line, pos: usize) -> Cursor<'a> {
+        Cursor {
+            toks: &line.toks,
+            at: &line.at,
+            pos,
+            line: line.line,
+        }
+    }
+
+    /// Where token `k` is, or the last one past the end.
+    fn place(&self, k: usize) -> At {
+        let at = self.at.get(k).or(self.at.last()).copied();
+        at.unwrap_or(At {
+            line: self.line,
+            col: 0,
+        })
+    }
+
     fn peek(&self) -> Option<&'a Tok> {
         self.toks.get(self.pos)
     }
@@ -88,14 +107,20 @@ impl<'a> Cursor<'a> {
         }
     }
 
+    /// An error at the token that comes next.
     fn err(&self, msg: impl Into<String>) -> Error {
-        Error::at(self.line, msg)
+        Error::on(self.place(self.pos), msg)
+    }
+
+    /// An error at the token just taken.
+    fn err_back(&self, msg: impl Into<String>) -> Error {
+        Error::on(self.place(self.pos.saturating_sub(1)), msg)
     }
 
     fn ident(&mut self, what: &str) -> Result<String, Error> {
         match self.next() {
             Some(Tok::Ident(n)) => Ok(n.clone()),
-            _ => Err(self.err(format!("Expected {what}."))),
+            _ => Err(self.err_back(format!("Expected {what}."))),
         }
     }
 }
@@ -127,9 +152,9 @@ fn is_var_name(t: Option<&Tok>) -> bool {
 }
 
 /// Splits at top-level commas (not those in brackets or type arguments).
-fn split_commas(toks: &[Tok]) -> Vec<Vec<Tok>> {
+fn split_commas(toks: &[Tok], at: &[At]) -> Vec<(Vec<Tok>, Vec<At>)> {
     let mut depth = 0i32;
-    let mut parts: Vec<Vec<Tok>> = vec![Vec::new()];
+    let mut parts: Vec<(Vec<Tok>, Vec<At>)> = vec![Default::default()];
     for (k, t) in toks.iter().enumerate() {
         let generic_open = *t == Tok::Op("<")
             && k > 0
@@ -142,12 +167,13 @@ fn split_commas(toks: &[Tok]) -> Vec<Vec<Tok>> {
             _ => {}
         }
         if depth == 0 && *t == Tok::Op(",") {
-            parts.push(Vec::new());
+            parts.push(Default::default());
         } else if let Some(p) = parts.last_mut() {
-            p.push(t.clone());
+            p.0.push(t.clone());
+            p.1.push(at[k]);
         }
     }
-    parts.retain(|p| !p.is_empty());
+    parts.retain(|p| !p.0.is_empty());
     parts
 }
 
@@ -218,13 +244,14 @@ impl Parser {
             // What follows `=>` is that function's or case's body, which
             // splits its own commas.
             let parts = match arrow(&l.toks) {
-                Some(_) => vec![l.toks],
-                None => split_commas(&l.toks),
+                Some(_) => vec![(l.toks, l.at)],
+                None => split_commas(&l.toks, &l.at),
             };
-            for toks in parts {
+            for (toks, at) in parts {
                 out.push(Line {
                     indent: l.indent,
                     toks,
+                    at,
                     line: l.line,
                 });
             }
@@ -250,8 +277,8 @@ impl Parser {
                 // `f(x)` and an indented line: a function without its arrow.
                 let call = matches!(out.last(), Some(Stmt::Expr(Expr::Call { callee, args }, _))
                     if !callee.contains('.') && args.iter().all(|a| a.name.is_none() && matches!(a.value, Expr::Name(_))));
-                return Err(Error::at(
-                    l.line,
+                return Err(Error::on(
+                    l.at[0],
                     if call {
                         "This line is indented, but nothing above it starts a block (a function needs '=>' after its brackets)."
                     } else {
@@ -269,8 +296,8 @@ impl Parser {
         if self.i < self.lines.len() && self.lines[self.i].indent > indent {
             let inner = self.lines[self.i].indent;
             if inner != indent + 1 {
-                return Err(Error::at(
-                    self.lines[self.i].line,
+                return Err(Error::on(
+                    self.lines[self.i].at[0],
                     "Indent blocks by 4 spaces (or one tab).",
                 ));
             }
@@ -300,14 +327,15 @@ impl Parser {
 
     /// The statements after `=>` on the same line: `f(x) => a = x * 2, a + 1`.
     fn inline_body(&mut self, c: &mut Cursor, indent: usize) -> Result<Block, Error> {
-        let rest = &c.toks[c.pos..];
+        let (rest, at) = (&c.toks[c.pos..], &c.at[c.pos..]);
         c.pos = c.toks.len();
-        split_commas(rest)
+        split_commas(rest, at)
             .into_iter()
-            .map(|toks| {
+            .map(|(toks, at)| {
                 let line = Line {
                     indent,
                     toks,
+                    at,
                     line: c.line,
                 };
                 self.statement_on(&line, indent)
@@ -317,11 +345,7 @@ impl Parser {
 
     fn statement_on(&mut self, line: &Line, indent: usize) -> Result<Stmt, Error> {
         let _deeper = Deeper::enter(line.line)?;
-        let mut c = Cursor {
-            toks: &line.toks,
-            pos: 0,
-            line: line.line,
-        };
+        let mut c = Cursor::on(line, 0);
         let ln = line.line;
         if let Some(Tok::Ident(w)) = c.peek() {
             let says = match (w.as_str(), c.peek_at(1)) {
@@ -368,11 +392,7 @@ impl Parser {
             let name = c.ident("the type's name")?;
             let mut fields = Vec::new();
             for f in self.sub_lines(indent) {
-                let mut fc = Cursor {
-                    toks: &f.toks,
-                    pos: 0,
-                    line: f.line,
-                };
+                let mut fc = Cursor::on(&f, 0);
                 let varip = fc.eat_word("varip");
                 let ty = try_type(&mut fc);
                 let fname = fc.ident("a field name")?;
@@ -399,11 +419,7 @@ impl Parser {
             let name = c.ident("the enum's name")?;
             let mut members = Vec::new();
             for f in self.sub_lines(indent) {
-                let mut fc = Cursor {
-                    toks: &f.toks,
-                    pos: 0,
-                    line: f.line,
-                };
+                let mut fc = Cursor::on(&f, 0);
                 let m = fc.ident("a member name")?;
                 let title = if fc.eat_op("=") {
                     match fc.peek() {
@@ -518,6 +534,7 @@ impl Parser {
                 }
             }
             if ok && c.eat_op("=") {
+                let at = c.place(save);
                 let value = self.expr_tail(&mut c, indent)?;
                 return Ok(Stmt::Decl {
                     persist,
@@ -526,6 +543,7 @@ impl Parser {
                     chart_qualified: false,
                     value,
                     line: ln,
+                    at,
                 });
             }
             if persist != Persist::No {
@@ -536,6 +554,7 @@ impl Parser {
         } else {
             // A possibly dotted name followed by an assignment operator.
             let start = c.pos;
+            let at = c.place(start);
             let mut name = String::new();
             if let Some(Tok::Ident(n)) = c.peek() {
                 name = n.clone();
@@ -562,6 +581,7 @@ impl Parser {
                             ty,
                             value,
                             line: ln,
+                            at,
                         });
                     }
                     ":=" | "+=" | "-=" | "*=" | "/=" | "%=" if persist == Persist::No && ty.is_none() => {
@@ -572,6 +592,7 @@ impl Parser {
                             op,
                             value,
                             line: ln,
+                            at,
                         });
                     }
                     _ => {}
@@ -722,11 +743,7 @@ impl Parser {
                 while self.i < self.lines.len() && self.lines[self.i].indent == indent + 1 {
                     let line = self.lines[self.i].clone();
                     self.i += 1;
-                    let mut lc = Cursor {
-                        toks: &line.toks,
-                        pos: 0,
-                        line: line.line,
-                    };
+                    let mut lc = Cursor::on(&line, 0);
                     let cond = if lc.eat_op("=>") {
                         None
                     } else {
@@ -758,6 +775,10 @@ impl Parser {
                 Some(Tok::Op("=")) => "Use '==' to compare; '=' gives a name its value.",
                 Some(Tok::Op(":")) => "Pine needs no ':' after an 'if': take it out.",
                 Some(Tok::Op("{")) => "Pine has no braces: put the 'if' body on the following lines, indented.",
+                // (A body indented by anything but 4 was joined to the 'if'.)
+                _ if c.place(c.pos).line != c.line => {
+                    return Err(Error::at(c.line, "Put the 'if' body on the following lines, indented."));
+                }
                 _ => "Put the 'if' body on the following lines, indented.",
             }));
         }
@@ -769,11 +790,7 @@ impl Parser {
                 break;
             }
             self.i += 1;
-            let mut lc = Cursor {
-                toks: &line.toks,
-                pos: 1,
-                line: line.line,
-            };
+            let mut lc = Cursor::on(&line, 1);
             if lc.eat_word("if") {
                 let cond = Self::expr(&mut lc)?;
                 branches.push((cond, self.body(indent, "else if", lc.line)?));
@@ -907,12 +924,13 @@ impl Parser {
                 e = Expr::Index(Box::new(e), Box::new(i));
             } else if matches!(c.peek(), Some(Tok::Op("."))) && matches!(c.peek_at(1), Some(Tok::Ident(_))) {
                 c.pos += 1;
+                let at = c.place(c.pos);
                 let name = c.ident("a field or method name")?;
                 if c.eat_op("(") {
                     let args = Self::args(c)?;
                     e = Expr::MethodCall {
                         recv: Box::new(e),
-                        name,
+                        name: Name::new(name, at),
                         args,
                     };
                 } else {
@@ -956,7 +974,7 @@ impl Parser {
 
     fn primary(c: &mut Cursor) -> Result<Expr, Error> {
         let Some(t) = c.next() else {
-            return Err(c.err("The line ends too early."));
+            return Err(c.err_back("The line ends too early."));
         };
         match t {
             Tok::Int(v) => Ok(Expr::Int(*v)),
@@ -990,12 +1008,13 @@ impl Parser {
                     "na" if !matches!(c.peek(), Some(Tok::Op("("))) => return Ok(Expr::Na),
                     "switch" if !matches!(c.peek(), Some(Tok::Ident(w)) if !KEYWORDS.contains(&w.as_str())) => {}
                     "if" | "switch" => {
-                        return Err(c.err(format!(
+                        return Err(c.err_back(format!(
                             "Put '{w}' at the start of a line, with its body indented below."
                         )));
                     }
                     _ => {}
                 }
+                let at = c.place(c.pos - 1);
                 let mut name = w.clone();
                 while matches!(c.peek(), Some(Tok::Op("."))) && matches!(c.peek_at(1), Some(Tok::Ident(_))) {
                     c.pos += 1;
@@ -1038,11 +1057,14 @@ impl Parser {
                 }
                 if c.eat_op("(") {
                     let args = Self::args(c)?;
-                    return Ok(Expr::Call { callee: name, args });
+                    return Ok(Expr::Call {
+                        callee: Name::new(name, at),
+                        args,
+                    });
                 }
-                Ok(Expr::Name(name))
+                Ok(Expr::Name(Name::new(name, at)))
             }
-            other => Err(c.err(format!("Unexpected {}.", describe(other)))),
+            other => Err(c.err_back(format!("Unexpected {}.", describe(other)))),
         }
     }
 }
@@ -1061,8 +1083,8 @@ fn arrow(toks: &[Tok]) -> Option<usize> {
 }
 
 /// Open generic brackets in the statement being split.
-fn generic_depth(parts: &[Vec<Tok>]) -> i32 {
-    let toks = parts.last().map(|p| p.as_slice()).unwrap_or(&[]);
+fn generic_depth(parts: &[(Vec<Tok>, Vec<At>)]) -> i32 {
+    let toks = parts.last().map(|p| p.0.as_slice()).unwrap_or(&[]);
     let mut d = 0;
     for w in toks.windows(2) {
         if w[1] == Tok::Op("<")

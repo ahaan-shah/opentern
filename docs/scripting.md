@@ -138,3 +138,30 @@ function onBar(bar: { close: number; open: number }): void {
   plot(state.streak, "Up bars in a row", { style: "columns" });
 }
 ```
+
+## Checking a Pine script from the terminal
+
+`opentern --check-pine <file>` compiles a Pine script and runs it on 5,000 made-up
+hourly candles (the same ones every time), with no window. For scripts written in
+another editor or by an agent, and for CI:
+
+```console
+$ opentern --check-pine cross.pine --bars BTCUSDT-1h.csv
+MA cross (strategy) ran on 2000 candles
+41 trades, net profit 812.40
+$ opentern --check-pine broken.pine
+broken.pine:4:13: Unknown name "clse". Did you mean close?
+```
+
+- **Exit code:** 0 when it's fine, 1 when the script has an error, 2 when it couldn't be
+  checked (a wrong command, a file that can't be read). Errors and warnings go to
+  stderr as `file:line:column: message`. Like the Editor, it stops at the first error.
+- **`--bars <csv>`** runs it on your own candles: a heading with `time`, `open`, `high`,
+  `low`, `close` and, if you have it, `volume`, in any order, with times as Unix seconds,
+  milliseconds or ISO dates. TradingView's exports work as they are. The interval is worked
+  out from the times.
+- **Other data:** longer intervals of the same symbol are made from the candles. Other
+  symbols, shorter intervals and footprints are `na`, and a line on stderr says so.
+- **Libraries:** the ones Opentern includes work. Your own are looked for in the
+  script's folder and those inside it (`libraries/<Author>/<Name>-<version>.pine`).
+- It doesn't touch your workspace, a running Opentern or the network.

@@ -1267,6 +1267,16 @@ impl X<'_> {
         };
         f.calls[site as usize] = Some(child);
         self.g.version = version;
+        let r = match (r, &func.lib) {
+            // The line is the library's own: the script's is this call's.
+            (Err(Stop::Err(m)), Some(lib)) => {
+                let e = Error::at(self.g.line as usize, m);
+                Err(Stop::Err(crate::compile::in_library(lib, &e)))
+            }
+            // An error stays on its line in the function.
+            (Err(Stop::Err(m)), None) => return Err(Stop::Err(m)),
+            (r, _) => r,
+        };
         self.g.line = saved_line;
         match r {
             Ok(v) => Ok(v),
@@ -1938,7 +1948,7 @@ impl PineStudy {
         g.ntypes = prog.types.len();
         g.keep_all = prog.requests;
         g.heap.limits = prog.limits;
-        g.logs = prog.notes.clone();
+        g.logs = prog.notes.iter().map(|n| n.message.clone()).collect();
         if prog.kind == crate::Kind::Strategy {
             g.broker = Some(Broker::new(Props::from_json(
                 &prog.props,

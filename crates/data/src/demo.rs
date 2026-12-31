@@ -66,7 +66,13 @@ const DEPTH: usize = 20_000;
 
 /// `n` bars ending with the one forming now.
 fn history(sym: &Symbol, tf: Timeframe, n: usize) -> Vec<Bar> {
-    let mut all = path(sym, tf);
+    history_to(sym, tf, n, now_ms())
+}
+
+/// `n` bars ending with the one `end` falls in: the same ones on any day,
+/// for checking a script without a chart.
+pub fn history_to(sym: &Symbol, tf: Timeframe, n: usize, end: i64) -> Vec<Bar> {
+    let mut all = path(sym, tf, end);
     let n = n.min(all.len());
     all.split_off(all.len() - n)
 }
@@ -75,10 +81,10 @@ fn history(sym: &Symbol, tf: Timeframe, n: usize) -> Vec<Bar> {
 /// other intervals and the watchlist quote agree on the price (each was its
 /// own random walk: a 1h BTC chart sat 17% above its quote, and a paper
 /// order filled on the quote before the chart went live).
-fn path(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
+fn path(sym: &Symbol, tf: Timeframe, end: i64) -> Vec<Bar> {
     let day = Timeframe::parse("1D").expect("valid");
-    let anchor = walk(sym, day).last().map_or(1.0, |b| b.close);
-    let mut bars = walk(sym, tf);
+    let anchor = walk(sym, day, end).last().map_or(1.0, |b| b.close);
+    let mut bars = walk(sym, tf, end);
     let factor = bars.last().map_or(1.0, |b| anchor / b.close);
     let tick = sym.tick_size.max(1e-8);
     let r = |x: f64| (x * factor / tick).round() * tick;
@@ -89,7 +95,7 @@ fn path(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
 }
 
 /// One interval's random walk, unrounded.
-fn walk(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
+fn walk(sym: &Symbol, tf: Timeframe, end: i64) -> Vec<Bar> {
     // Longer intervals need fewer bars to cover decades.
     let n = match tf.unit {
         opentern_core::Unit::Day => DEPTH / 4,
@@ -98,7 +104,7 @@ fn walk(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
         _ => DEPTH,
     };
     let len = step(tf);
-    let mut times: Vec<i64> = std::iter::successors(Some(opened(now_ms(), tf)), |t| Some(opened(t - 1, tf)))
+    let mut times: Vec<i64> = std::iter::successors(Some(opened(end, tf)), |t| Some(opened(t - 1, tf)))
         .take(n)
         .collect();
     times.reverse();
@@ -153,7 +159,7 @@ impl Provider for Demo {
 
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {
         let mut rng = Rng::new(&format!("live:{}", sym.id));
-        let mut bar = *path(sym, tf).last().expect("bars");
+        let mut bar = *path(sym, tf, now_ms()).last().expect("bars");
         loop {
             std::thread::sleep(Duration::from_millis(500));
             let open_time = opened(now_ms(), tf);

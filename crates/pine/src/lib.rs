@@ -192,10 +192,19 @@ pub fn completions() -> Vec<Completion> {
     out
 }
 
-/// A compile or runtime error, with the 1-based source line.
+/// A place in the source, both 1-based; a column of 0 isn't known.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct At {
+    pub line: usize,
+    pub col: usize,
+}
+
+/// A compile or runtime error, with the 1-based source line and column
+/// (in characters; 0 when only the line is known).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Error {
     pub line: usize,
+    pub col: usize,
     pub message: String,
 }
 
@@ -203,9 +212,34 @@ impl Error {
     pub fn at(line: usize, message: impl Into<String>) -> Error {
         Error {
             line,
+            col: 0,
             message: message.into(),
         }
     }
+
+    pub(crate) fn on(at: At, message: impl Into<String>) -> Error {
+        Error {
+            line: at.line,
+            col: at.col,
+            message: message.into(),
+        }
+    }
+
+    /// Its line and column in `src`, for a list other programs read: with
+    /// only the line known, where that line's text starts.
+    pub fn place(&self, src: &str) -> (usize, usize) {
+        place(src, self.line, self.col)
+    }
+}
+
+fn place(src: &str, line: usize, col: usize) -> (usize, usize) {
+    let line = line.max(1);
+    if col > 0 {
+        return (line, col);
+    }
+    let text = src.trim_start_matches('\u{feff}').lines().nth(line - 1).unwrap_or("");
+    let lead = text.chars().take_while(|c| c.is_whitespace()).count();
+    (line, if text.trim().is_empty() { 1 } else { lead + 1 })
 }
 
 impl std::fmt::Display for Error {
@@ -264,6 +298,17 @@ pub enum NoPrints {
     Interval,
     /// The symbol's exchange doesn't say who started its trades.
     Unsupported,
+}
+
+impl NoPrints {
+    /// What a script that reads one anyway stops with.
+    pub fn says(self) -> &'static str {
+        match self {
+            NoPrints::Loading => "The footprint data is still loading.",
+            NoPrints::Interval => "Footprints need an interval from 1 minute to 1 day.",
+            NoPrints::Unsupported => "Footprint data isn't available for this symbol.",
+        }
+    }
 }
 
 /// The footprints there are for one [`PrintKey`], by bar time.
@@ -406,6 +451,16 @@ impl Script {
 
     pub fn kind(&self) -> Kind {
         self.prog.kind
+    }
+
+    pub fn title(&self) -> &str {
+        &self.prog.title
+    }
+
+    /// What there is to tell about how it runs (an import that got another
+    /// version), with the script's line. It's in the study's log too.
+    pub fn notes(&self) -> &[Error] {
+        &self.prog.notes
     }
 
     /// `strategy(...)` arguments, as JSON for `opentern_engine::Props`.

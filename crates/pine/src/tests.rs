@@ -291,6 +291,26 @@ fn plot_colours_map_to_the_palette() {
     assert!(out.plots[2][1].is_nan());
 }
 
+/// The token's own line and column, also past a string wrapped onto
+/// several lines (v6) and in a statement that isn't its line's first.
+#[test]
+fn errors_name_the_column() {
+    let at = |body: &str| {
+        let e = err(body);
+        (e.line, e.col)
+    };
+    assert_eq!(at("plot(close + nope)"), (3, 14));
+    assert_eq!(at("a = 1, b = nope"), (3, 12));
+    assert_eq!(at("s = \"one\n  two\" + nope\nplot(close)"), (4, 10));
+    assert_eq!(at("s = \"\"\"é\ntwo\"\"\" + nope\nplot(close)"), (4, 10));
+    assert_eq!(at("plot(ta.sma(close, 5),\n     color = nope)"), (4, 14));
+    assert_eq!(at("f(x) =>\n    y = x\n    y + nope\nplot(f(1))"), (5, 9));
+    // After an argument that's fine, the call's own place.
+    assert_eq!(at("x = 1 + ta.sma(ta.ema(close, 3))\nplot(x)"), (3, 9));
+    // While running, the line in the function.
+    assert_eq!(err("f(x) =>\n    runtime.error(\"no\")\n    x\nplot(f(1))").line, 4);
+}
+
 #[test]
 fn errors_name_the_line() {
     let e = err("x = 1\ny = foo + 1");

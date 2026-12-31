@@ -24,6 +24,7 @@ mod analysis;
 mod app;
 mod backup;
 mod chart;
+mod check;
 mod christmas;
 mod claude;
 mod complete;
@@ -118,6 +119,11 @@ OPTIONS:
                         (in its own workspace unless --data-dir is given)
     --daemon            Watch alerts with no window (started by Opentern
                         when it closes, or at login)
+    --check-pine <FILE> Compile a Pine script and run it on made-up candles,
+                        with no window. Errors are file:line:column: message.
+                        Exit code: 0 fine, 1 an error in it, 2 not checked
+    --bars <CSV>        With --check-pine: run it on these candles instead
+                        (columns time, open, high, low, close, volume)
     --licenses          Print the licenses of the libraries, fonts and icons it includes
     -V, --version       Print version
     -h, --help          Print this help
@@ -130,6 +136,10 @@ fn main() -> eframe::Result<()> {
     #[cfg(windows)]
     if std::env::args().len() > 1 {
         attach_console();
+    }
+    // Before anything else: it opens no workspace and no window.
+    if let Some(code) = check::from_args(std::env::args_os().skip(1)) {
+        std::process::exit(code);
     }
     // Windows Firewall's rule, run as administrator by Settings → Export and
     // import. Nothing else happens in this run.

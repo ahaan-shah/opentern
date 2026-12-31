@@ -64,7 +64,7 @@ fn write_csv(dir: &std::path::Path, file: &str, csv: &str) -> Result<String, Str
         .replace('\\', "/"))
 }
 
-fn bars_csv(bars: &[Bar]) -> String {
+pub(crate) fn bars_csv(bars: &[Bar]) -> String {
     let mut csv = String::from("time,open,high,low,close,volume\n");
     for b in bars {
         csv.push_str(&format!(
