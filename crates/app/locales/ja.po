@@ -5792,6 +5792,12 @@ msgstr "パスワード"
 msgid "Password saved in your keychain"
 msgstr "パスワードはキーチェーンに保存済み"
 
+msgid "Past versions"
+msgstr "過去のバージョン"
+
+msgid "Past versions of {name}"
+msgstr "{name}の過去のバージョン"
+
 msgid "Paste"
 msgstr "貼り付け"
 
@@ -6590,6 +6596,9 @@ msgstr "置き換えて再起動"
 msgid "Replace with"
 msgstr "置き換え後"
 
+msgid "Replaced by the agent"
+msgstr "エージェントが置き換えました"
+
 msgid "Replay"
 msgstr "リプレイ"
 
@@ -6671,6 +6680,13 @@ msgstr "初期設定に戻す"
 
 msgid "Restore panel"
 msgstr "パネルを元に戻す"
+
+#, message
+msgid "Restored {file}."
+msgstr "{file}を復元しました。"
+
+msgid "Restore|version"
+msgstr "復元"
 
 msgid "Restore|window"
 msgstr "元のサイズに戻す"
@@ -8365,6 +8381,9 @@ msgstr "名称"
 msgid "Today"
 msgstr "今日"
 
+msgid "Today {time}"
+msgstr "今日 {time}"
+
 msgid "Today's weight in the index"
 msgstr "指数における本日のウェイト"
 
@@ -9305,6 +9324,9 @@ msgstr "年次"
 
 msgid "Yes, reset"
 msgstr "リセットする"
+
+msgid "Yesterday {time}"
+msgstr "昨日 {time}"
 
 msgid "Your Fib levels and drawing templates"
 msgstr "Fib の水準と描画テンプレート"

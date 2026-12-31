@@ -42,6 +42,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   the last one is known not due. A missing folder is an error (a drive
   unplugged), never made again; the first failure of a run notifies.
   No cloud APIs on purpose: the user's own sync app does the uploading.
+- **Past versions of the Editor's files stay behind** (`versions.db`, issue #184): exports, handoffs
+  and backups carry the files as they are now.
 - **Security: a file is untrusted input, whoever sent it** (a signature couldn't help:
   there's no identity to check). Don't weaken these. `app::open_url` opens only `http(s)` links (`may_open`). `manifest.json` is only for display;
   warnings use `transfer::inspect` (the real contents). Python has no sandbox, so an import

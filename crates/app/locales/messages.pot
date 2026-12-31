@@ -5792,6 +5792,12 @@ msgstr ""
 msgid "Password saved in your keychain"
 msgstr ""
 
+msgid "Past versions"
+msgstr ""
+
+msgid "Past versions of {name}"
+msgstr ""
+
 msgid "Paste"
 msgstr ""
 
@@ -6590,6 +6596,9 @@ msgstr ""
 msgid "Replace with"
 msgstr ""
 
+msgid "Replaced by the agent"
+msgstr ""
+
 msgid "Replay"
 msgstr ""
 
@@ -6670,6 +6679,13 @@ msgid "Restore factory defaults"
 msgstr ""
 
 msgid "Restore panel"
+msgstr ""
+
+#, message
+msgid "Restored {file}."
+msgstr ""
+
+msgid "Restore|version"
 msgstr ""
 
 msgid "Restore|window"
@@ -8365,6 +8381,9 @@ msgstr ""
 msgid "Today"
 msgstr ""
 
+msgid "Today {time}"
+msgstr ""
+
 msgid "Today's weight in the index"
 msgstr ""
 
@@ -9304,6 +9323,9 @@ msgid "Yearly"
 msgstr ""
 
 msgid "Yes, reset"
+msgstr ""
+
+msgid "Yesterday {time}"
 msgstr ""
 
 msgid "Your Fib levels and drawing templates"

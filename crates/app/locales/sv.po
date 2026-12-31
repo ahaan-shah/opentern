@@ -5792,6 +5792,12 @@ msgstr "Lösenord"
 msgid "Password saved in your keychain"
 msgstr "Lösenordet sparat i din nyckelring"
 
+msgid "Past versions"
+msgstr "Tidigare versioner"
+
+msgid "Past versions of {name}"
+msgstr "Tidigare versioner av {name}"
+
 msgid "Paste"
 msgstr "Klistra in"
 
@@ -6590,6 +6596,9 @@ msgstr "Ersätt och starta om"
 msgid "Replace with"
 msgstr "Ersätt med"
 
+msgid "Replaced by the agent"
+msgstr "Ersatt av agenten"
+
 msgid "Replay"
 msgstr "Repris"
 
@@ -6671,6 +6680,13 @@ msgstr "Återställ fabriksinställningar"
 
 msgid "Restore panel"
 msgstr "Återställ panelen"
+
+#, message
+msgid "Restored {file}."
+msgstr "{file} återställd."
+
+msgid "Restore|version"
+msgstr "Återställ"
 
 msgid "Restore|window"
 msgstr "Återställ"
@@ -8365,6 +8381,9 @@ msgstr "Titel"
 msgid "Today"
 msgstr "Idag"
 
+msgid "Today {time}"
+msgstr "Idag {time}"
+
 msgid "Today's weight in the index"
 msgstr "Dagens vikt i indexet"
 
@@ -9305,6 +9324,9 @@ msgstr "Årsvis"
 
 msgid "Yes, reset"
 msgstr "Ja, återställ"
+
+msgid "Yesterday {time}"
+msgstr "Igår {time}"
 
 msgid "Your Fib levels and drawing templates"
 msgstr "Dina Fib-nivåer och ritmallar"

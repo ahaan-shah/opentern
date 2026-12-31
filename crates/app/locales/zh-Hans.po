@@ -5792,6 +5792,12 @@ msgstr "密码"
 msgid "Password saved in your keychain"
 msgstr "密码已保存在钥匙串中"
 
+msgid "Past versions"
+msgstr "历史版本"
+
+msgid "Past versions of {name}"
+msgstr "{name} 的历史版本"
+
 msgid "Paste"
 msgstr "粘贴"
 
@@ -6590,6 +6596,9 @@ msgstr "替换并重启"
 msgid "Replace with"
 msgstr "替换为"
 
+msgid "Replaced by the agent"
+msgstr "由代理替换"
+
 msgid "Replay"
 msgstr "回放"
 
@@ -6671,6 +6680,13 @@ msgstr "恢复出厂默认值"
 
 msgid "Restore panel"
 msgstr "还原面板"
+
+#, message
+msgid "Restored {file}."
+msgstr "已恢复 {file}。"
+
+msgid "Restore|version"
+msgstr "恢复"
 
 msgid "Restore|window"
 msgstr "还原"
@@ -8365,6 +8381,9 @@ msgstr "标题"
 msgid "Today"
 msgstr "今天"
 
+msgid "Today {time}"
+msgstr "今天 {time}"
+
 msgid "Today's weight in the index"
 msgstr "今日在指数中的权重"
 
@@ -9305,6 +9324,9 @@ msgstr "每年"
 
 msgid "Yes, reset"
 msgstr "是，重置"
+
+msgid "Yesterday {time}"
+msgstr "昨天 {time}"
 
 msgid "Your Fib levels and drawing templates"
 msgstr "自定义 Fib 价位和绘图模板"

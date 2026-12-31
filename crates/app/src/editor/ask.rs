@@ -386,7 +386,7 @@ impl App {
         }
         let was = self.editor.status.clone();
         // (A cell being typed in stays open.)
-        let saved = self.write_doc(i);
+        let saved = self.write_doc(i, opentern_core::versions::By::Auto);
         if saved {
             self.editor.status = was;
         }
@@ -591,10 +591,11 @@ impl App {
                 }
             } else if let Ok(text) = std::fs::read_to_string(&path) {
                 let new = super::live::without(&text, &marks);
-                if new != text
-                    && let Err(e) = super::write_whole(&path, &new)
-                {
-                    self.editor.status = msg!("Couldn't save: {e}");
+                if new != text {
+                    match super::write_whole(&path, &new) {
+                        Ok(()) => self.past_sync(&note),
+                        Err(e) => self.editor.status = msg!("Couldn't save: {e}"),
+                    }
                 }
             }
         }

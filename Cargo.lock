@@ -3363,6 +3363,7 @@ dependencies = [
  "cbc",
  "chacha20poly1305 0.10.1",
  "directories",
+ "flate2",
  "futures-util",
  "getrandom 0.3.4",
  "hkdf 0.13.0",

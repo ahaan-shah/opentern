@@ -108,6 +108,8 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 | Can't reach the internet or a source (proxy down, market data failed) | `ph::CLOUD_SLASH` |
 | A tooltip / more info next to a control | `ph::INFO` in `t.text3` |
 | Replay all charts together | `ph::LINK`, lit while on |
+| An earlier state to look at or go back to (alert history, Past versions) | `ph::CLOCK_COUNTER_CLOCKWISE` |
+| Something the agent did (a version it replaced) | `ph::ROBOT` in `t.text3` |
 | Pick a date | `ph::CALENDAR_BLANK` (via `w::date_picker`) |
 | Close | `ph::X` |
 | Delete | `ph::TRASH` |

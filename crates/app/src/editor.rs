@@ -17,6 +17,7 @@ use crate::theme::{self, Theme};
 use crate::tip::Tip;
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Sense, Stroke, Ui, pos2, vec2};
+use opentern_core::versions::By;
 use std::time::SystemTime;
 
 mod agent;
@@ -24,12 +25,14 @@ mod arrange;
 pub(crate) mod ask;
 mod broken;
 mod csv;
+mod diff;
 pub(crate) mod encoding;
 mod filter;
 pub(crate) mod find;
 mod grid;
 mod history;
 pub(crate) mod live;
+pub(crate) mod past;
 mod preview;
 mod run_on;
 pub(crate) mod table;
@@ -1526,6 +1529,7 @@ impl App {
     /// Open tabs, and the explorer's state, follow a file or folder that
     /// moved from `from` to `to`.
     fn follow_move(&mut self, from: &str, to: &str) {
+        self.past_moved(from, to);
         self.order_follow(from, to);
         self.pins_follow(from, to);
         for p in self.editor.picked.iter_mut().chain(self.editor.anchor.iter_mut()) {
@@ -1722,6 +1726,7 @@ impl App {
         };
         match std::fs::remove_file(self.scripts_dir().join(file)) {
             Ok(()) => {
+                self.past_sync(file);
                 self.drop_from_notes(shown);
                 self.unpin(file);
                 self.editor.broken.remove(file);
@@ -1747,10 +1752,10 @@ impl App {
             d.commit_cell(&ctx);
             d.poll_table(&ctx, true);
         }
-        self.write_doc(at)
+        self.write_doc(at, By::User)
     }
 
-    fn write_doc(&mut self, at: usize) -> bool {
+    fn write_doc(&mut self, at: usize, by: By) -> bool {
         let Some(d) = self.editor.docs.get(at) else {
             return false;
         };
@@ -1764,18 +1769,25 @@ impl App {
         // Somebody else (another editor, an agent) wrote it since it was
         // read here: their edit isn't replaced without a word.
         let now = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-        if now.is_some()
-            && now != d.mtime
+        let theirs = (now.is_some() && now != d.mtime).then(|| std::fs::read(&path).ok());
+        if let Some(b) = &theirs
             && now != d.warned
-            && encoding::read(&path).map_or(true, |(t, _)| d.saved != t && d.text != t)
+            && (b.clone().and_then(encoding::decode)).is_none_or(|(t, _)| d.saved != t && d.text != t)
         {
             self.editor.docs[at].warned = now;
             self.editor.status = msg!("{file} was changed outside Opentern. Save again to replace it with yours.");
             return false;
         }
+        // What's replaced is a past version (`past.rs`).
+        let old = match theirs {
+            Some(b) => b.map(past::Held::Bytes),
+            None => now.map(|_| past::Held::Text(d.saved.clone(), d.encoding)),
+        };
         let (bytes, encoding) = encoding::encode(&d.text, d.encoding);
         match write_whole(&path, bytes) {
             Ok(()) => {
+                let new = past::Held::Text(self.editor.docs[at].text.clone(), encoding);
+                self.past_saved(&file, now, old.into_iter().collect(), new, by);
                 let d = &mut self.editor.docs[at];
                 d.encoding = encoding;
                 d.saved = d.text.clone();
@@ -1783,13 +1795,7 @@ impl App {
                 // (Not the agent's doing, if it's at work.)
                 self.typing.mine(&file, d.mtime);
                 self.editor.status = msg!("Saved {file}.");
-                // In-process scripts recompile on save; Python reloads by itself.
-                for i in 0..self.scripts.len() {
-                    if self.scripts[i].file == file && self.scripts[i].lang.in_process() {
-                        self.compile_pine(i);
-                    }
-                }
-                self.recheck_broken();
+                self.file_written(&file);
                 true
             }
             Err(e) => {
@@ -1797,6 +1803,16 @@ impl App {
                 false
             }
         }
+    }
+
+    /// In-process scripts recompile on save; Python reloads by itself.
+    fn file_written(&mut self, file: &str) {
+        for i in 0..self.scripts.len() {
+            if self.scripts[i].file == file && self.scripts[i].lang.in_process() {
+                self.compile_pine(i);
+            }
+        }
+        self.recheck_broken();
     }
 
     /// Run: save, then put the script on the chart or update it there.
@@ -2533,7 +2549,11 @@ impl App {
                                 if resp.double_clicked() && !ctrl && !shift {
                                     action = Some((4, f.clone()));
                                 }
-                                resp.context_menu(|ui| {
+                                let mut menu = egui::Popup::context_menu(&resp);
+                                if self.still_menu.as_deref() == Some("file") && lit.as_deref() == Some(f.as_str()) {
+                                    menu = menu.at_position(resp.rect.center()).open(true);
+                                }
+                                menu.show(|ui| {
                                     ui.set_width(210.0);
                                     ui.spacing_mut().item_spacing.y = 1.0;
                                     let mut item = |ui: &mut Ui, icon, label: &str, what: u8| {
@@ -2562,7 +2582,22 @@ impl App {
                                     item(ui, ph::PENCIL_SIMPLE, tr("Rename"), 4);
                                     let mut moved = None;
                                     move_menu(ui, t, &f, &dirs, &mut moved);
-                                    item(ui, ph::ARROW_SQUARE_OUT, tr("Open in your editor"), 5);
+                                    if self.past_item(ui, t, &f) {
+                                        action = Some((18, f.clone()));
+                                    }
+                                    if w::menu_item(
+                                        ui,
+                                        t,
+                                        Some(ph::ARROW_SQUARE_OUT),
+                                        tr("Open in your editor"),
+                                        "",
+                                        false,
+                                    )
+                                    .clicked()
+                                    {
+                                        action = Some((5, f.clone()));
+                                        ui.close();
+                                    }
                                     if moved.is_some() {
                                         action = moved;
                                     }
@@ -2826,6 +2861,7 @@ impl App {
                 }
                 self.editor.new_dir = dir;
             }
+            Some((18, f)) => self.open_past(&f),
             Some((5, f)) => crate::app::open_path(&self.scripts_dir().join(&f)),
             Some((17, f)) => self.toggle_pins(match all(&f) {
                 true => rows.iter().filter(|p| files.contains(p)).cloned().collect(),
@@ -3336,6 +3372,9 @@ impl App {
             {
                 self.editor.live.picker = Some(live::pick_pictures());
                 ui.close();
+            }
+            if self.past_item(ui, t, &file) {
+                self.open_past(&file);
             }
             if w::menu_item(ui, t, Some(ph::ARROW_SQUARE_OUT), tr("Open in your editor"), "", false)
                 .tip(tr("The chart reloads when you save there"))

@@ -5792,6 +5792,12 @@ msgstr "पासवर्ड"
 msgid "Password saved in your keychain"
 msgstr "पासवर्ड आपकी कीचेन में सहेजा गया"
 
+msgid "Past versions"
+msgstr "पिछले वर्शन"
+
+msgid "Past versions of {name}"
+msgstr "{name} के पिछले वर्शन"
+
 msgid "Paste"
 msgstr "पेस्ट करें"
 
@@ -6590,6 +6596,9 @@ msgstr "बदलकर फिर शुरू करें"
 msgid "Replace with"
 msgstr "इससे बदलें"
 
+msgid "Replaced by the agent"
+msgstr "एजेंट ने बदला"
+
 msgid "Replay"
 msgstr "रीप्ले"
 
@@ -6671,6 +6680,13 @@ msgstr "फ़ैक्टरी डिफ़ॉल्ट लौटाएँ"
 
 msgid "Restore panel"
 msgstr "पैनल पहले जैसा करें"
+
+#, message
+msgid "Restored {file}."
+msgstr "{file} वापस लाई गई।"
+
+msgid "Restore|version"
+msgstr "वापस लाएँ"
 
 msgid "Restore|window"
 msgstr "पहले के आकार में लाएँ"
@@ -8365,6 +8381,9 @@ msgstr "शीर्षक"
 msgid "Today"
 msgstr "आज"
 
+msgid "Today {time}"
+msgstr "आज {time}"
+
 msgid "Today's weight in the index"
 msgstr "सूचकांक में आज का भार"
 
@@ -9305,6 +9324,9 @@ msgstr "वार्षिक"
 
 msgid "Yes, reset"
 msgstr "हाँ, रीसेट करें"
+
+msgid "Yesterday {time}"
+msgstr "कल {time}"
 
 msgid "Your Fib levels and drawing templates"
 msgstr "आपके Fib स्तर और ड्रॉइंग टेम्पलेट"

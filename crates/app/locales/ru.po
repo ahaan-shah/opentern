@@ -5792,6 +5792,12 @@ msgstr "Пароль"
 msgid "Password saved in your keychain"
 msgstr "Пароль сохранён в связке ключей"
 
+msgid "Past versions"
+msgstr "Прошлые версии"
+
+msgid "Past versions of {name}"
+msgstr "Прошлые версии {name}"
+
 msgid "Paste"
 msgstr "Вставить"
 
@@ -6590,6 +6596,9 @@ msgstr "Заменить и перезапустить"
 msgid "Replace with"
 msgstr "Заменить на"
 
+msgid "Replaced by the agent"
+msgstr "Заменено агентом"
+
 msgid "Replay"
 msgstr "Воспроизведение"
 
@@ -6671,6 +6680,13 @@ msgstr "Вернуть заводские настройки"
 
 msgid "Restore panel"
 msgstr "Восстановить панель"
+
+#, message
+msgid "Restored {file}."
+msgstr "Файл {file} восстановлен."
+
+msgid "Restore|version"
+msgstr "Восстановить"
 
 msgid "Restore|window"
 msgstr "Восстановить"
@@ -8365,6 +8381,9 @@ msgstr "Заголовок"
 msgid "Today"
 msgstr "Сегодня"
 
+msgid "Today {time}"
+msgstr "Сегодня {time}"
+
 msgid "Today's weight in the index"
 msgstr "Текущий вес в индексе"
 
@@ -9305,6 +9324,9 @@ msgstr "Годовой"
 
 msgid "Yes, reset"
 msgstr "Да, сбросить"
+
+msgid "Yesterday {time}"
+msgstr "Вчера {time}"
 
 msgid "Your Fib levels and drawing templates"
 msgstr "Свои уровни Fib и шаблоны рисунков"

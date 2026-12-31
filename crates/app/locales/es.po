@@ -5792,6 +5792,12 @@ msgstr "Contraseña"
 msgid "Password saved in your keychain"
 msgstr "Contraseña guardada en tu llavero"
 
+msgid "Past versions"
+msgstr "Versiones anteriores"
+
+msgid "Past versions of {name}"
+msgstr "Versiones anteriores de {name}"
+
 msgid "Paste"
 msgstr "Pegar"
 
@@ -6590,6 +6596,9 @@ msgstr "Reemplazar y reiniciar"
 msgid "Replace with"
 msgstr "Reemplazar con"
 
+msgid "Replaced by the agent"
+msgstr "Reemplazada por el agente"
+
 msgid "Replay"
 msgstr "Repetición"
 
@@ -6671,6 +6680,13 @@ msgstr "Restaurar valores de fábrica"
 
 msgid "Restore panel"
 msgstr "Restaurar panel"
+
+#, message
+msgid "Restored {file}."
+msgstr "{file} restaurado."
+
+msgid "Restore|version"
+msgstr "Restaurar"
 
 msgid "Restore|window"
 msgstr "Restaurar"
@@ -8365,6 +8381,9 @@ msgstr "Título"
 msgid "Today"
 msgstr "Hoy"
 
+msgid "Today {time}"
+msgstr "Hoy {time}"
+
 msgid "Today's weight in the index"
 msgstr "Peso actual en el índice"
 
@@ -9305,6 +9324,9 @@ msgstr "Anual"
 
 msgid "Yes, reset"
 msgstr "Sí, restablecer"
+
+msgid "Yesterday {time}"
+msgstr "Ayer {time}"
 
 msgid "Your Fib levels and drawing templates"
 msgstr "Tus niveles de Fib y plantillas de dibujo"

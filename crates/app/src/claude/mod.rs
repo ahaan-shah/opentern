@@ -1759,6 +1759,7 @@ impl App {
         } else {
             self.claude_context()
         };
+        self.past_look();
         if let Some(c) = self.claude.clients.get(&id) {
             c.send(&context, &files, &text);
         }

@@ -17,6 +17,8 @@ hostname = "0.4.2"
 if-addrs = "0.15"
 spake2 = "0.4.0"
 directories = "6.0.0"
+# Past versions of files, packed (`versions.rs`); in the tree already.
+flate2 = "1.1"
 jiff = "0.2.37"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }

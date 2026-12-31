@@ -71,6 +71,28 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   changed on disk; Save on one asks first (`Doc::warned`: a second Save replaces it).
   Files are written beside themselves and renamed into place (`write_whole`).
   `editor_new_file` holds Ctrl T's ending, empty to ask.
+- **Past versions** (Dec 2026, issue #184): ten per file, whoever replaced it. Right-click a
+  file, or the ⋯ menu. `editor/past.rs` is the thread and the app's side,
+  `core/src/versions.rs` the store, `dialogs/versions.rs` the dialog, `editor/diff.rs` the lines lit.
+  - **It keeps a copy of every file as it is now** and turns that into the version when the
+    file is seen changed: an agent's command or VS Code doesn't say what it replaces. It looks at
+    launch, when a message goes to an agent, around each of its steps that may write
+    (`typing_call`/`typing_answer`, before their check of "Agent animations"), and on the folder's own
+    watch (0.3 s after the last write; a big file written to all the time rests 20 times as long as
+    reading it took). The app's own saves say what they replaced (`past_saved`):
+    a new way of writing a file calls that, or `past_sync` after.
+  - **One version per stretch:** autosaves until 5 minutes without one, a save by hand or someone
+    else's change, 30 minutes at most; another program's writes under a minute apart too, but an
+    agent's steps always part them. The time shown is when those contents were written.
+  - The agent's mark is only for tools that name their file and said it went well
+    (`Write`/`Edit`, `export`); a shell command's isn't certain.
+  - Limits: a file over 64 MB isn't kept; 32 MB packed per file, 128 MB in all (oldest first), and
+    128 MB for the copies of now (biggest first). Deleted files' versions stay 30 days for a new file of
+    that name. Empty contents are no version.
+  - `versions.db` in the workspace, by folder and exact name: not in exports or handoffs, and another
+    files folder has its own. Whatever fails is in the diagnostics log, never in a save's way.
+  - Restore is a save: what was on disk and what wasn't saved become versions, and Undo works.
+  - A rename outside Opentern isn't followed: the versions stay under the old name.
 - **Pictures** go into `App::attachments_dir()` (setting `attachments_dir`,
   default `<scripts>/attachments`), read and scaled on the rayon pool, with
   their room kept from the file's header. They're found beside the note, in

@@ -13,6 +13,7 @@ pub mod strategy_props;
 pub(crate) mod study;
 mod study_inputs;
 pub(crate) mod symbol;
+pub(crate) mod versions;
 
 use crate::app::App;
 use crate::theme::{self, Theme};
@@ -64,6 +65,8 @@ pub enum Modal {
     SaveChanges(crate::layouts::Then),
     /// Settings → Agents' "Add agent".
     AddAgent(Box<crate::claude::setup::AddAgent>),
+    /// A file's past versions.
+    Versions(Box<versions::PastVersions>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -300,6 +303,7 @@ impl App {
                     Modal::PythonNotice => python_notice(ui, &t),
                     Modal::SaveChanges(then) => save_changes(ui, self, &t, *then),
                     Modal::AddAgent(a) => a.show(ui, self, &t),
+                    Modal::Versions(v) => v.show(ui, self, &t),
                     Modal::WhatsNew(c) => {
                         if crate::whatsnew::card(c, ui, &t) {
                             Done::Close

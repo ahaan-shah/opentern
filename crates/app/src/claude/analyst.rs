@@ -274,7 +274,7 @@ impl App {
             }
             return text(format!("# {symbol} {}\n{csv}", st(args, "timeframe")));
         }
-        match write_csv(&self.scripts_dir(), file, &csv) {
+        match self.agent_csv(file, &csv) {
             Ok(f) => text(format!(
                 "Wrote {} bars of {symbol} {} to {f} in the scripts folder.{}",
                 hi - lo,
@@ -365,6 +365,14 @@ impl App {
         pretty(&o)
     }
 
+    /// Writes `csv` to `file` in the scripts folder; what it replaces is a
+    /// past version.
+    fn agent_csv(&self, file: &str, csv: &str) -> Result<String, String> {
+        let name = write_csv(&self.scripts_dir(), file, csv)?;
+        self.past_wrote(&name);
+        Ok(name)
+    }
+
     /// `export`: writes data straight to a CSV file in the scripts folder,
     /// without it passing through the chat.
     pub(crate) fn tool_export(&mut self, ctx: (u64, &str, &Value), a: &Value) -> Option<Value> {
@@ -372,7 +380,6 @@ impl App {
         if let Err(e) = csv_path(&self.scripts_dir(), file) {
             return Some(error(e));
         }
-        let dir = self.scripts_dir();
         let done = |r: Result<String, String>, what: String| match r {
             Ok(f) => text(format!("Wrote {what} to {f} in the scripts folder.")),
             Err(e) => error(e),
@@ -404,7 +411,7 @@ impl App {
                     Err(e) => return Some(error(e)),
                 };
                 Some(done(
-                    write_csv(&dir, file, &csv),
+                    self.agent_csv(file, &csv),
                     format!("{n} bars of {}", st(a, "name")),
                 ))
             }
@@ -414,7 +421,7 @@ impl App {
                     let n = run.broker.trades.len();
                     let zone = zone_name(&self.chart.tz);
                     let what = format!("{n} trades (a row for each entry and exit, times in {zone})");
-                    Some(done(write_csv(&dir, file, &csv), what))
+                    Some(done(self.agent_csv(file, &csv), what))
                 }
                 None => Some(error("No strategy on the chart. Add one (add_script_to_chart) first.")),
             },
@@ -435,7 +442,7 @@ impl App {
                 let names = own.map(|s| (st(s, "column").to_string(), st(s, "name").to_string()));
                 let names = names.filter(|(_, n)| !n.is_empty()).collect();
                 Some(done(
-                    write_csv(&dir, file, &rows_csv(&rows, &names)),
+                    self.agent_csv(file, &rows_csv(&rows, &names)),
                     format!("{} screener rows", rows.len()),
                 ))
             }
@@ -584,7 +591,7 @@ impl App {
             )
         });
         if !file_out.is_empty() {
-            return Some(match write_csv(&self.scripts_dir(), file_out, &csv) {
+            return Some(match self.agent_csv(file_out, &csv) {
                 Ok(f) => text(format!(
                     "{}Wrote {} bars of {} variables to {f} in the scripts folder.",
                     error_note.unwrap_or_default(),

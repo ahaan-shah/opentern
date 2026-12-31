@@ -493,7 +493,14 @@ impl App {
     /// A whole tool call (every agent): the files are looked over first, to
     /// play what changes from; a streamed one learns its last part.
     pub(crate) fn typing_call(&mut self, chat: u64, id: &str, tool: &str, input: &serde_json::Value) {
-        if !self.agent_anim || !may_write(tool) {
+        if !may_write(tool) {
+            return;
+        }
+        // What it replaces is kept, shown or not (`editor/past.rs`).
+        let named = input["file_path"].as_str().filter(|_| writes(tool));
+        let named = named.and_then(|p| super::tools::in_scripts(&self.scripts_dir(), p));
+        self.past_call(id, named);
+        if !self.agent_anim {
             return;
         }
         self.typing.streams.retain(|_, (i, _, _)| i != id);
@@ -517,6 +524,7 @@ impl App {
 
     /// A tool call's answer: the file is written (or it isn't, `error`).
     pub(crate) fn typing_answer(&mut self, chat: u64, id: &str, error: bool) {
+        self.past_answer(id, !error);
         if let Some(t) = self.typing.now.as_mut().filter(|t| t.tool == id) {
             t.result = Some(!error);
             t.complete = true;

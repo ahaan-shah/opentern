@@ -21,6 +21,7 @@ pub mod store;
 pub mod transfer;
 pub mod update;
 mod venue_days;
+pub mod versions;
 
 pub use model::*;
 pub use store::{LayoutInfo, Settings, Store};

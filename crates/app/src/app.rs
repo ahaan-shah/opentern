@@ -281,6 +281,8 @@ pub struct App {
     /// notice); `None` once it has shown on this computer, or in headless,
     /// still and test runs.
     pub(crate) python_notice: Option<crate::pywatch::PyWatch>,
+    /// Past versions of the Editor's files (`editor/past.rs`).
+    pub(crate) past: Option<crate::editor::past::Past>,
     /// Nearby devices: the receiving side and its popup (`nearby.rs`).
     pub(crate) nearby: crate::nearby::Nearby,
     /// Work on the keychain, and which keys are in it (`keychain.rs`).
@@ -576,6 +578,7 @@ impl App {
             backup,
             folders,
             python_notice: None,
+            past: None,
             nearby: Default::default(),
             keychain: Default::default(),
             proxy_down: None,
@@ -1409,6 +1412,12 @@ impl App {
             }
             "alert" => {
                 self.open_alert_dialog(None);
+                return;
+            }
+            // The past versions of the file open (sample ones); with `:menu`
+            // its row's right-click menu.
+            "versions" | "versions:menu" => {
+                self.still_past(what.ends_with("menu"));
                 return;
             }
             "delete-script" => {
@@ -4366,6 +4375,7 @@ impl App {
     /// fire on time.
     pub(crate) fn run_logic(&mut self, ctx: &egui::Context) {
         // Before anything can return: an unsaved file must not be lost.
+        self.tend_past();
         self.hold_for_unsaved(ctx);
         self.autosave_files(ctx);
         self.mind_keychain(ctx.input(|i| i.focused));
