@@ -8,6 +8,8 @@
 //! over rayon's pool, and every function is deterministic for a given seed.
 
 pub mod export;
+#[cfg(test)]
+mod fair;
 mod gp;
 pub mod montecarlo;
 pub mod optimize;

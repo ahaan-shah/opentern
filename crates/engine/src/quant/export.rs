@@ -102,7 +102,11 @@ pub fn optimizer_csv(setup: &Setup, out: &Outcome) -> String {
             s.push_str(&cell(&v.to_string()));
             s.push(',');
         }
-        s.push_str(&format!("{},{}\n", num(t.score), summary(&t.summary)));
+        s.push_str(&format!(
+            "{},{}\n",
+            num(t.score),
+            summary(&t.summary)
+        ));
     }
     s
 }
@@ -113,7 +117,7 @@ pub fn walk_forward_csv(setup: &Setup, r: &WalkResult) -> String {
         s.push_str(&cell(&p.title));
         s.push(',');
     }
-    s.push_str("In-sample net profit,In-sample trades,Out-of-sample net profit,Out-of-sample trades,Out-of-sample winners,Out-of-sample max drawdown\n");
+    s.push_str("In-sample net profit,In-sample trades,Out-of-sample net profit,Out-of-sample trades,Out-of-sample winners,Out-of-sample max drawdown,In-sample net profit %,Out-of-sample net profit %\n");
     for (k, w) in r.windows.iter().enumerate() {
         s.push_str(&format!(
             "{},{},{},{},{},",
@@ -129,13 +133,15 @@ pub fn walk_forward_csv(setup: &Setup, r: &WalkResult) -> String {
             s.push(',');
         }
         s.push_str(&format!(
-            "{},{},{},{},{},{}\n",
+            "{},{},{},{},{},{},{},{}\n",
             num(w.in_net),
             w.in_sample.total_trades,
             num(w.out_net),
             w.out_trades,
             w.out_winners,
-            num(w.out_max_drawdown)
+            num(w.out_max_drawdown),
+            num(w.in_pct),
+            num(w.out_pct)
         ));
     }
     s

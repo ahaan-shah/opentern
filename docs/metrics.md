@@ -117,6 +117,68 @@ inside them alone: they start on the first one with the full initial capital, an
 "the last bar" are the last one inside. A trade open there stays open. The candles before only
 warm up the indicators.
 
+## Strategy Lab
+
+**Walk-forward.** Each window's in-sample part starts with the initial capital; its best inputs then run on
+through the out-of-sample part, so an open position is carried over. Both parts count alike:
+
+| Number | Formula |
+|---|---|
+| In-sample P&L | equity at the part's last close − initial capital |
+| Out-of-sample P&L (window) | the change of the stitched curve over the part |
+| The same in percent (`in_pct`, `out_pct`) | orders sized by % of equity: change in equity ÷ equity as the part began. Fixed size or cash: ÷ initial capital. The table shows these with % of equity |
+| Stitched curve | fixed or cash: the initial capital plus every out-of-sample bar's change in equity. % of equity: times every bar's equity ÷ the bar before's, one account from start to end. At zero it stays there |
+| Efficiency | (Σ out-of-sample gain ÷ Σ its bars) ÷ (Σ in-sample gain ÷ Σ its bars). The gain is `in_pct`/`out_pct`; with % of equity ln(1 + it), growth per bar, at most 99% lost a part. "—" when in-sample made nothing |
+| Profitable windows | windows with a gain out-of-sample ÷ windows with inputs; a last one under half as long as the others isn't counted |
+| Max drawdown | of the stitched curve, from the equity before the part's first bar |
+
+- Warm-up: up to 500 bars before the window (more with `max_bars_back`), as many as there are, none traded
+  on (`Broker::span`). A window at the chart's first bar has none: every anchored one, and the first
+  rolling one. Left as it is: it adds 4 to 9 points to an anchored Efficiency (below), and cutting those
+  bars from the in-sample would leave the table, the optimizer and the ratio on three different stretches.
+- Money is the right measure for fixed sizes: a bigger account trades no more. Percent is for orders that
+  grow with it. It goes by the strategy's order size setting: a script that works out its own `qty` from
+  `strategy.equity` counts as fixed unless that setting is % of equity.
+
+Measured by `quant/fair.rs` (`efficiency_table`, 300 markets each; in-sample 500, out-of-sample 100 unless
+said). Nothing changes out-of-sample, so about 100% is right until "tuned":
+
+| Long above its mean of | Before | Open trades on both sides | Now |
+|---|---|---|---|
+| 20, fixed size | 115% | 104% | 101% |
+| 50, fixed size | 152% | 112% | 101% |
+| 100, fixed size | 296% | 138% | 108% (102% with Fewest trades 0) |
+| 50, cash | 155% | 114% | 103% |
+| 50, 100% of equity | 198% | 140% | 101% |
+| 50, 100% of equity, 0.05% commission | 199% | 139% | 101% |
+| 50, short, fixed | 160% | 110% | 100% |
+| 50, short, 100% of equity | 185% | 130% | 98% |
+| 50, fixed, 200 / 50 bars | 393% | 151% | 107% |
+| 100, fixed, anchored | 142% | 109% | 109% |
+| 50, 100% of equity, anchored | 203% | 177% | 104% |
+| 50, buys only on the cross, fixed | 191% | 132% | 118% |
+| 100, buys only on the cross, fixed | 789% | 205% | 155% |
+| tuned 10 to 100, with a drift | 105% | 97% | 93% |
+| tuned 10 to 100, pure noise | −7% | −6% | −6% |
+| 50, 100% of equity, the edge halved out-of-sample | 81% | 58% | 42% |
+| 50, fixed, the edge gone out-of-sample | −1% | −1% | −1% |
+
+What's left above 100% has two causes. An in-sample part starts flat and waits for its next signal, while the
+out-of-sample part may be handed a position (trading through the warm-up too would give 103% for the cross of
+50). And windows with no closed trade in-sample aren't scored, which leaves out the best trends of a strategy that
+holds for long. One run is noisy: with pure noise about 1 in 5 still shows over 50%.
+
+**Monte Carlo.** Fixed or cash sizes: the closed trades' money, added up. % of equity: each trade's P&L ÷ the
+closed equity just before it closed, compounded. In the original order that's the backtest's own
+closed-trade curve exactly, overlapping trades included. When the backtest lost its account and traded on, money is used.
+
+**Portfolio.** Profit, return and CAGR are of closed trades, so the rows add up to the total; the curve,
+max drawdown, Sharpe and Sortino count open ones. Correlation is of equity changes from day to day (a day starts
+at 21:00 UTC, as forex's does in summer), over the days both have bars on; bar to bar under 20 days.
+
+**Optimizer.** A run with no losing trade has an endless profit factor (and one with no drawdown an endless profit ÷
+drawdown): such runs rank first, by profit, and show "—". The Bayesian search doesn't fit its model on them.
+
 ## Trades analysis (All / Long / Short)
 Total, winners (P&L > 0), losers (< 0), even; percent profitable; average P&L, win, loss;
 avg win / avg loss; largest win/loss and as % of gross profit/loss; average bars in all

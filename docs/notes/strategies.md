@@ -292,9 +292,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   don't depend on its cores); a fewest-trades floor; list or heatmap; double-
   click a row or click a cell to put those inputs on the chart), **Walk-forward**
   (rolling or anchored in-sample/out-of-sample windows, stitched OOS equity,
-  efficiency = OOS profit per bar ÷ IS profit per bar, both from equity, so open
-  trades count on both sides), **Monte Carlo** (shuffle or
-  bootstrap the closed trades; percentiles, chance of loss/ruin, fan chart),
+  efficiency = OOS profit per bar ÷ IS profit per bar: from equity on both sides, warmed up, and in
+  returns when orders are sized by equity; formulas and measurements in `docs/metrics.md` → Strategy Lab),
+  **Monte Carlo** (shuffle or
+  bootstrap the closed trades, their returns when sized by equity; percentiles, chance of loss/ruin, fan chart),
   **Portfolio** (the strategy on a watchlist or preset, capital split equally,
   combined equity on the union of bar times, per-symbol table; correlation matrix in
   the JSON). CSV and JSON export to `<workspace>/exports/`. Runs go to a `lab`
@@ -309,8 +310,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   after. A symbol fails only when something its script can't do without didn't load; the
   bar magnifier's smaller bars aren't loaded. Runs get what the chart lends the study
   (`Lent`: linked lines, a Heikin Ashi chart's real bars), so they match the report (0.3.30).
-  Walk-forward OOS runs start at the IS window's first bar (warm-up); a position
-  carried over counts on OOS bars. Settings saved under the `lab` key.
+  Walk-forward runs get up to 500 bars from before their window to warm up on (`lab::walk`,
+  `About::trade` from the window's first bar on), and an OOS run starts with its IS part; a position
+  carried over counts on OOS bars. A script that acts only on the chart's first bar (`bar_index == 0`)
+  trades in no window but the first. Settings saved under the `lab` key.
 - **Strategy settings** dialog (Report header → "Strategy settings"): capital,
   order size and type, pyramiding, commission, slippage, margin, fill on close.
   Saved per script file as overrides (`strategy_props:<file>`), applied with
@@ -318,5 +321,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   props; Reset returns to the script's values. `Props::to_json`/`diff_json`.
 - Stills: `OPENTERN_STILL=script:x.pine,lab:optimize|heatmap|walk|monte|portfolio`
   ticks the first two inputs and runs once bars arrive.
+- Is Efficiency still fair? `cargo test -p opentern-engine fair` (seconds), and
+  `efficiency_table -- --ignored --nocapture` for the whole table (4 minutes).
+- Ranges are never listed (`Range::count`, `value`): one may have 10^15 values. The heatmap
+  has 200 columns and rows at most, several values to a cell past that.
 - Measured (demo, 1h, ~1,000 bars): 165-run grid of an MA cross in 0.1 s; 45
   walk-forward windows × 165 runs in 0.6 s.

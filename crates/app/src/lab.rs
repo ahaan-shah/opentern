@@ -496,7 +496,8 @@ struct Target {
     /// The chart's forming bar's time, so a run ending there uses the
     /// Strategy Report's forming-bar projection.
     forming_at: Option<i64>,
-    /// The bars before its dates it warms up on (0: it has none).
+    /// The bars before its dates, or before a walk-forward window, it warms
+    /// up on.
     lead: usize,
 }
 
@@ -753,7 +754,7 @@ impl App {
                 .last_forming()
                 .then(|| self.chart.bars.last().map(|b| b.time))
                 .flatten(),
-            lead: study.range.map_or(0, |_| crate::chart::range::lead(study)),
+            lead: crate::chart::range::lead(study),
         })
     }
 
@@ -907,22 +908,7 @@ impl App {
                     anchored: self.lab.setup.anchored,
                 };
                 self.lab_start(move |p| {
-                    let r = if target.lead == 0 {
-                        let run = runner(&target, &w.optimize.params);
-                        walkforward::walk_forward(&w, &bars, &run, &p)
-                    } else {
-                        // The windows are the strategy's dates', each with
-                        // the candles before it to warm up on.
-                        let dates = in_dates(&bars, target.lent.about.trade);
-                        let run = |v: &[PValue], b: &[Bar], from: Option<i64>| {
-                            let mut t = target.clone();
-                            if let (Some(from), Some(trade)) = (from, &mut t.lent.about.trade) {
-                                trade.0 = from;
-                            }
-                            runner(&t, &w.optimize.params)(v, b)
-                        };
-                        walkforward::walk_forward_in(&w, &bars, dates, target.lead, &run, &p)
-                    };
+                    let r = walk(&target, &w, &bars, &p);
                     Done::Walk(r.map(|r| (w.optimize, r)))
                 });
             }
@@ -1364,7 +1350,10 @@ impl App {
                         "in_sample": [crate::claude::control::iso(w.in_time.0), crate::claude::control::iso(w.in_time.1)],
                         "out_of_sample": [crate::claude::control::iso(w.out_time.0), crate::claude::control::iso(w.out_time.1)],
                         "best_inputs": w.values.as_ref().map(|v| titled(s, v)),
+                        "in_net": w.in_net,
+                        "in_net_pct": w.in_pct,
                         "out_net": w.out_net,
+                        "out_net_pct": w.out_pct,
                         "out_trades": w.out_trades,
                     })).collect::<Vec<_>>(),
                     "out_of_sample_net": r.out_net,
@@ -1809,7 +1798,7 @@ impl App {
                 });
                 let s = &mut self.lab.setup;
                 // (With dates of its own, those say how many.)
-                let dated = target.as_ref().is_ok_and(|t| t.lead > 0);
+                let dated = target.as_ref().is_ok_and(|t| t.lent.about.trade.is_some());
                 if !dated {
                     row(ui, t, tr("Bars per symbol"), |ui| {
                         crate::widgets::whole(
@@ -2271,8 +2260,12 @@ impl App {
                     let s = w.values.as_ref().and_then(|v| v.get(i)).map(|v| v.to_string());
                     v.push((s.unwrap_or_else(|| "—".into()), t.text));
                 }
-                v.push((f.money(w.in_net), tone(t, w.in_net)));
-                v.push((f.money(w.out_net), tone(t, w.out_net)));
+                // Orders sized by equity: the in-sample account and the
+                // curve's aren't one size, so only percentages compare.
+                for (net, share) in [(w.in_net, w.in_pct), (w.out_net, w.out_pct)] {
+                    let shown = if r.sized { pct(share) } else { f.money(net) };
+                    v.push((shown, tone(t, share)));
+                }
                 v.push((w.out_trades.to_string(), t.text));
                 v
             })
@@ -2450,6 +2443,21 @@ fn in_dates(bars: &[Bar], trade: Option<(i64, i64)>) -> std::ops::Range<usize> {
     let Some((from, to)) = trade else { return 0..bars.len() };
     let a = bars.partition_point(|b| b.time < from);
     a..bars.partition_point(|b| b.time < to).max(a)
+}
+
+/// A walk-forward over the strategy's dates, or all of `bars`: each window
+/// has the candles there are before it to warm up on.
+fn walk(target: &Target, w: &WalkSetup, bars: &[Bar], p: &Progress) -> Result<WalkResult, String> {
+    let dates = in_dates(bars, target.lent.about.trade);
+    let run = |v: &[PValue], b: &[Bar], from: Option<i64>| {
+        let mut t = target.clone();
+        if let Some(from) = from {
+            let to = t.lent.about.trade.map_or(i64::MAX, |d| d.1);
+            t.lent.about.trade = Some((from, to));
+        }
+        runner(&t, &w.optimize.params)(v, b)
+    };
+    walkforward::walk_forward_in(w, bars, dates, target.lead, &run, p)
 }
 
 /// The headless runner for the optimizer: the chart's strategy with some
@@ -3064,6 +3072,144 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
             r.equity[0]
         );
         assert!(r.legs.iter().filter(|l| l.summary.total_trades > 0).count() > 1);
+    }
+
+    /// Without dates too: a walk-forward window warms up on the candles
+    /// before it and trades only its own, whatever the language.
+    #[test]
+    fn windows_warm_up_in_every_language() {
+        let pine = "//@version=6\nstrategy(\"Mean\", overlay = true, initial_capital = 10000, \
+                    default_qty_type = strategy.percent_of_equity, default_qty_value = 100)\n\
+                    len = input.int(100, \"Length\")\nm = ta.sma(close, len)\n\
+                    if close > m and strategy.position_size == 0\n    strategy.entry(\"L\", strategy.long)\n\
+                    if close < m\n    strategy.close(\"L\")\n";
+        let luau = "strategy(\"Mean\", { overlay = true, initial_capital = 10000, margin_long = 100, \
+                    default_qty_type = \"percent_of_equity\", default_qty_value = 100 })\n\
+                    local len = input.int(\"Length\", 100)\nfunction on_bar(bar)\n  local m = ta.sma(bar.close, len)\n  \
+                    if bar.close > m and strategy.position_size() == 0 then strategy.entry(\"L\", \"long\") end\n  \
+                    if bar.close < m then strategy.close(\"L\") end\nend\n";
+        let js = "strategy(\"Mean\", { overlay: true, initial_capital: 10000, margin_long: 100, \
+                  default_qty_type: \"percent_of_equity\", default_qty_value: 100 });\n\
+                  const len = input.int(\"Length\", 100);\nfunction on_bar(bar) {\n  const m = ta.sma(bar.close, len);\n  \
+                  if (bar.close > m && strategy.position_size() == 0) strategy.entry(\"L\", \"long\");\n  \
+                  if (bar.close < m) strategy.close(\"L\");\n}\n";
+        let mut nets = Vec::new();
+        for (name, src) in [("mean.pine", pine), ("mean.luau", luau), ("mean.js", js)] {
+            let mut d = crate::drive::Driver::new(&format!("lab-warm-{}", name.replace('.', "-")));
+            let dir = d.app.scripts_dir();
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(name), src).unwrap();
+            d.app.add_script(name);
+            d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+            let target = d.app.lab_target().unwrap();
+            let bars = d.app.chart.bars.clone();
+            assert!(target.lent.about.trade.is_none() && target.lead >= crate::chart::range::WARM);
+            // From bar 300 on, its 100 bars are in: it trades at once.
+            let mut t = target.clone();
+            t.lent.about.trade = Some((bars[300].time, i64::MAX));
+            let b = runner(&t, &[])(&[], &bars[..600]).unwrap();
+            assert!(b.fills.iter().all(|f| f.bar > 300), "{name}");
+            assert!(b.fills[0].bar < 400, "{name}: {}", b.fills[0].bar);
+            assert_eq!(b.equity[300], b.props.initial_capital);
+            let w = WalkSetup {
+                optimize: Setup {
+                    params: vec![Param {
+                        id: target.meta.inputs[0].id.to_string(),
+                        title: "Length".into(),
+                        range: Range::Int {
+                            from: 50,
+                            to: 100,
+                            step: 50,
+                        },
+                    }],
+                    method: Method::Grid,
+                    objective: Objective::NetProfit,
+                    min_trades: 1,
+                    seed: 1,
+                },
+                in_sample: 200,
+                out_sample: 50,
+                anchored: false,
+            };
+            let r = walk(&target, &w, &bars, &Progress::default()).unwrap();
+            assert!(r.sized && r.windows.len() > 3, "{name}");
+            // What a window trades in-sample is what its warmed-up run does.
+            let win = r
+                .windows
+                .iter()
+                .find(|w| w.in_from >= 100 && w.values.is_some())
+                .unwrap();
+            let mut t = target.clone();
+            t.lent.about.trade = Some((bars[win.in_from].time, i64::MAX));
+            let from = win.in_from.saturating_sub(target.lead);
+            let b = runner(&t, &w.optimize.params)(win.values.as_ref().unwrap(), &bars[from..win.out_to]).unwrap();
+            let at = |k: usize| b.equity[k - from - 1];
+            assert!(
+                (win.in_net - (at(win.in_to) - b.props.initial_capital)).abs() < 1e-6,
+                "{name}"
+            );
+            assert!(
+                (win.out_pct - (at(win.out_to) / at(win.in_to) - 1.0) * 100.0).abs() < 1e-9,
+                "{name}"
+            );
+            nets.push((r.out_net, r.efficiency, r.out_trades));
+        }
+        for n in &nets[1..] {
+            assert!((n.0 - nets[0].0).abs() < 1e-6 && n.2 == nets[0].2, "{nets:?}");
+        }
+    }
+
+    /// What the warm-up costs, on a grid of a few hundred.
+    #[test]
+    #[ignore = "prints timings"]
+    fn walk_forward_timing() {
+        let src = "//@version=6\nstrategy(\"Cross\")\na = input.int(5, \"A\")\nb = input.int(20, \"B\")\n\
+                   if ta.crossover(ta.sma(close, a), ta.sma(close, b))\n    strategy.entry(\"L\", strategy.long)\n\
+                   if ta.crossunder(ta.sma(close, a), ta.sma(close, b))\n    strategy.close(\"L\")\n";
+        let mut d = crate::drive::Driver::new("lab-timing");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("timing.pine"), src).unwrap();
+        d.app.add_script("timing.pine");
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+        let mut target = d.app.lab_target().unwrap();
+        let ids: Vec<&str> = target.meta.inputs.iter().map(|i| i.id).collect();
+        let (a, b) = (ids[0].to_string(), ids[1].to_string());
+        let by = |id: String, from: i64, to: i64| Param {
+            title: id.clone(),
+            id,
+            range: Range::Int { from, to, step: 1 },
+        };
+        let w = WalkSetup {
+            optimize: Setup {
+                params: vec![by(a, 3, 17), by(b, 20, 39)],
+                method: Method::Grid,
+                objective: Objective::NetProfit,
+                min_trades: 1,
+                seed: 1,
+            },
+            in_sample: 500,
+            out_sample: 100,
+            anchored: false,
+        };
+        let one = d.app.chart.bars.clone();
+        let step = one[1].time - one[0].time;
+        let bars: Vec<Bar> = (0..2500)
+            .map(|i| Bar {
+                time: one[0].time + i as i64 * step,
+                ..one[i % one.len()]
+            })
+            .collect();
+        for lead in [0, 500, 0, 500] {
+            target.lead = lead;
+            let at = Instant::now();
+            let r = walk(&target, &w, &bars, &Progress::default()).unwrap();
+            println!(
+                "{} windows × 300 runs, {lead} to warm up: {:?}",
+                r.windows.len(),
+                at.elapsed()
+            );
+        }
     }
 
     fn run_from(a: &crate::app::App) -> i64 {

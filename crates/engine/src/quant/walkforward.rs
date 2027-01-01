@@ -9,10 +9,16 @@
 //! counts. A position still open from the in-sample part carries over (it
 //! would have been open in real life too): its P&L on out-of-sample bars
 //! counts, and the trade counts there when it closes.
+//!
+//! Both parts are counted alike, or Efficiency compares two things: from
+//! equity, so open trades count in both; after a warm-up, as far as there
+//! are bars before the window; and in percent of the account when orders are
+//! sized by it, as the out-of-sample run trades what its in-sample part made
+//! (`fair.rs` measures all three).
 
 use super::optimize::{self, Setup};
 use super::{PValue, Progress, Runner, Summary};
-use crate::Trade;
+use crate::{QtyType, Trade};
 use opentern_core::Bar;
 use serde::{Deserialize, Serialize};
 
@@ -42,9 +48,17 @@ pub struct Window {
     pub in_sample: Summary,
     pub in_score: f64,
     /// Change in equity over each part, so a trade still open at its end
-    /// counts in both.
+    /// counts in both: in-sample from the initial capital, out-of-sample on
+    /// the stitched curve.
+    #[serde(default)]
     pub in_net: f64,
     pub out_net: f64,
+    /// The same in percent: of the equity the part began with when orders
+    /// are sized by it, of the initial capital otherwise. The two compare.
+    #[serde(default)]
+    pub in_pct: f64,
+    #[serde(default)]
+    pub out_pct: f64,
     pub out_trades: usize,
     pub out_winners: usize,
     pub out_max_drawdown: f64,
@@ -60,11 +74,15 @@ pub struct WalkResult {
     pub out_trades: usize,
     pub out_percent_profitable: f64,
     pub out_max_drawdown: f64,
-    /// Out-of-sample profit per bar ÷ in-sample profit per bar, percent.
+    /// Out-of-sample profit per bar ÷ in-sample profit per bar, percent:
+    /// compound growth per bar with orders sized by equity.
     pub efficiency: f64,
     /// Windows with a profitable out-of-sample run, percent.
     pub profitable_windows: f64,
     pub cancelled: bool,
+    /// Orders are sized by equity: the windows compare in percent.
+    #[serde(default)]
+    pub sized: bool,
 }
 
 /// The windows' bar ranges: (in_from, in_to, out_to).
@@ -84,6 +102,14 @@ pub fn windows(n: usize, w: &WalkSetup) -> Vec<(usize, usize, usize)> {
     out
 }
 
+/// A part's gain as it adds up over bars: percent of a capital that stays
+/// the same, or for orders sized by equity, which compound, the logarithm of
+/// the growth. An account as good as lost counts as 99% lost (the logarithm
+/// has no end there).
+fn gain(pct: f64, sized: bool) -> f64 {
+    if sized { (1.0 + pct / 100.0).max(0.01).ln() } else { pct }
+}
+
 fn max_dd(curve: &[f64]) -> f64 {
     let mut peak = f64::NEG_INFINITY;
     let mut dd = 0.0f64;
@@ -100,8 +126,8 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
 }
 
 /// [`walk_forward`] over the bars in `range` only. Each run is given up to
-/// `lead` bars from before its window, to warm up on, and the time it may
-/// trade from (`None` without any).
+/// `lead` bars from before its window, as many as there are, to warm up on,
+/// and the time it may trade from (`None` when it has none).
 pub fn walk_forward_in(
     w: &WalkSetup,
     all: &[Bar],
@@ -132,7 +158,7 @@ pub fn walk_forward_in(
     progress.add_total(per * wins.len());
     let mut res = WalkResult::default();
     let mut eq = f64::NAN;
-    let (mut in_profit, mut in_bars, mut out_bars) = (0.0, 0usize, 0usize);
+    let (mut in_gain, mut out_gain, mut in_bars, mut out_bars) = (0.0, 0.0, 0usize, 0usize);
     let mut out_trades: Vec<Trade> = Vec::new();
     for (in_from, in_to, out_to) in wins {
         if progress.cancelled() {
@@ -142,7 +168,7 @@ pub fn walk_forward_in(
         // Where the window is in `all`, and its warm-up before it.
         let at = range.start + in_from;
         let warm = lead.min(at);
-        let from = (lead > 0).then(|| all[at].time);
+        let from = (warm > 0).then(|| all[at].time);
         let run = |v: &[PValue], b: &[Bar]| run(v, b, from);
         let outcome = optimize::search(&w.optimize, &all[at - warm..range.start + in_to], &run, progress)?;
         let mut win = Window {
@@ -156,6 +182,8 @@ pub fn walk_forward_in(
             in_score: f64::NAN,
             in_net: 0.0,
             out_net: 0.0,
+            in_pct: 0.0,
+            out_pct: 0.0,
             out_trades: 0,
             out_winners: 0,
             out_max_drawdown: 0.0,
@@ -173,25 +201,44 @@ pub fn walk_forward_in(
                 res.initial_capital = b.props.initial_capital;
                 eq = res.initial_capital;
             }
-            let curve = &b.equity;
-            let mut seg = Vec::with_capacity(out_to - in_to);
-            for k in off..curve.len().min(warm + out_to - in_from) {
-                eq += curve[k] - curve[k - 1];
+            let sized = b.props.qty_type == QtyType::PercentOfEquity;
+            res.sized = sized;
+            let capital = b.props.initial_capital;
+            let curve = &b.equity[..b.equity.len().min(warm + out_to - in_from)];
+            // The equity this part began with, then each bar's.
+            let mut seg = vec![eq];
+            // (An account lost in-sample trades nothing after.)
+            let lost = sized && curve[off - 1] <= 0.0;
+            for k in off..curve.len() {
+                let (was, now) = (curve[k - 1], curve[k]);
+                if !sized {
+                    eq += now - was;
+                } else if !lost {
+                    // Orders grow with the account, and this run's is as big
+                    // as its in-sample part left it: the curve takes the
+                    // change in percent. A lost account stays lost.
+                    eq *= if was > 0.0 { (now / was).max(0.0) } else { 0.0 };
+                }
                 seg.push(eq);
                 res.equity.push((all[at - warm + k].time, eq));
             }
             let trades: Vec<&Trade> = b.trades.iter().filter(|x| x.exit_bar >= off).collect();
-            win.in_net = curve[off - 1] - b.props.initial_capital;
-            win.out_net = curve
-                .get(curve.len().min(warm + out_to - in_from) - 1)
-                .copied()
-                .unwrap_or(0.0)
-                - curve[off - 1];
+            win.in_net = curve[off - 1] - capital;
+            win.out_net = eq - seg[0];
+            win.in_pct = win.in_net / capital * 100.0;
+            win.out_pct = if !sized {
+                win.out_net / capital * 100.0
+            } else if lost {
+                0.0
+            } else {
+                ((curve[curve.len() - 1] / curve[off - 1]).max(0.0) - 1.0) * 100.0
+            };
             win.out_trades = trades.len();
             win.out_winners = trades.iter().filter(|x| x.pnl > 0.0).count();
             win.out_max_drawdown = max_dd(&seg);
             out_trades.extend(trades.into_iter().cloned());
-            in_profit += win.in_net;
+            in_gain += gain(win.in_pct, sized);
+            out_gain += gain(win.out_pct, sized);
             in_bars += in_to - in_from;
             out_bars += out_to - in_to;
             win.in_sample = t.summary;
@@ -219,8 +266,8 @@ pub fn walk_forward_in(
         .chain(res.equity.iter().map(|e| e.1))
         .collect();
     res.out_max_drawdown = max_dd(&curve);
-    res.efficiency = if in_profit > 0.0 && in_bars > 0 && out_bars > 0 {
-        (res.out_net / out_bars as f64) / (in_profit / in_bars as f64) * 100.0
+    res.efficiency = if in_gain > 0.0 && in_bars > 0 && out_bars > 0 {
+        (out_gain / out_bars as f64) / (in_gain / in_bars as f64) * 100.0
     } else {
         f64::NAN
     };
@@ -228,7 +275,7 @@ pub fn walk_forward_in(
     res.profitable_windows = if traded.is_empty() {
         0.0
     } else {
-        traded.iter().filter(|w| w.out_net > 0.0).count() as f64 / traded.len() as f64 * 100.0
+        traded.iter().filter(|w| w.out_pct > 0.0).count() as f64 / traded.len() as f64 * 100.0
     };
     res.cancelled |= progress.cancelled();
     Ok(res)
@@ -381,5 +428,92 @@ mod tests {
     fn too_few_bars_is_a_plain_error() {
         let e = walk_forward(&setup(false), &bars(200), &ma_cross, &Progress::default()).unwrap_err();
         assert!(e.starts_with("Not enough bars"), "{e}");
+    }
+
+    #[test]
+    fn a_windows_first_bar_counts_in_its_drawdown() {
+        // Bought at 100 and held; the first out-of-sample bar loses 30.
+        let (_, r) = five_and_five([100.0, 100.0, 101.0, 100.0, 110.0, 80.0, 85.0, 90.0, 95.0, 99.0], true);
+        assert_eq!((r.windows[0].out_max_drawdown, r.out_max_drawdown), (30.0, 30.0));
+    }
+
+    /// Everything in one contract's worth of the account, held throughout.
+    fn all_in(capital: f64, percent: f64, bars: &[Bar]) -> Broker {
+        let mut b = Broker::new(Props {
+            initial_capital: capital,
+            qty_type: QtyType::PercentOfEquity,
+            qty_value: percent,
+            margin_long: 0.0,
+            process_orders_on_close: true,
+            ..Props::default()
+        });
+        for (i, x) in bars.iter().enumerate() {
+            b.open_bar(i, x);
+            if i == 0 {
+                b.submit(Order::market("L", OrderKind::Entry, true));
+            }
+            b.close_bar(x);
+        }
+        b
+    }
+
+    /// With all of the account in it, +1% a bar is +1% a bar in both parts,
+    /// whatever the account has grown to, and the curve is one account's.
+    #[test]
+    fn an_account_that_grew_is_compared_by_returns() {
+        let at: Vec<(i64, f64)> = (0..301).map(|i| (i, 100.0 * 1.01f64.powi(i as i32))).collect();
+        let run = |_: &[PValue], b: &[Bar]| Some(all_in(1000.0, 100.0, b));
+        let mut w = setup(false);
+        (w.in_sample, w.out_sample, w.optimize.min_trades) = (101, 50, 0);
+        let r = walk_forward(&w, &closes(&at), &run, &Progress::default()).expect("runs");
+        // (Bought at the first bar's close: 100 of its 101 bars count.)
+        assert!((r.efficiency - 101.0).abs() < 1e-6, "{}", r.efficiency);
+        assert!(r.sized);
+        let (first, last) = (&r.windows[0], r.windows.last().expect("one"));
+        assert!((first.out_pct - (1.01f64.powi(50) - 1.0) * 100.0).abs() < 1e-9);
+        assert!((first.out_pct - last.out_pct).abs() < 1e-9 && last.out_net > first.out_net);
+        let end = 1000.0 * 1.01f64.powi(200);
+        assert!((r.equity.last().expect("curve").1 - end).abs() < 1e-6);
+        assert!((r.out_net - (end - 1000.0)).abs() < 1e-6);
+        // The sheet's percentages make the same curve.
+        let grown: f64 = r.windows.iter().map(|w| 1.0 + w.out_pct / 100.0).product();
+        assert!((grown * 1000.0 - end).abs() < 1e-6);
+    }
+
+    /// Three times the account in it, and the price halves: nothing is left,
+    /// and that's the end of the curve, not a number that breaks.
+    #[test]
+    fn a_lost_account_stays_lost() {
+        let mut at: Vec<(i64, f64)> = (0..40).map(|i| (i, 100.0 + i as f64)).collect();
+        at[25..].iter_mut().for_each(|x| x.1 /= 2.0);
+        let run = |_: &[PValue], b: &[Bar]| Some(all_in(1000.0, 300.0, b));
+        let mut w = setup(false);
+        (w.in_sample, w.out_sample, w.optimize.min_trades) = (20, 10, 0);
+        let r = walk_forward(&w, &closes(&at), &run, &Progress::default()).expect("runs");
+        assert_eq!(
+            (r.windows[0].out_pct, r.out_net, r.out_max_drawdown > 1000.0),
+            (-100.0, -1000.0, true)
+        );
+        assert!(r.equity.iter().all(|e| e.1 >= 0.0) && r.equity.last().expect("curve").1 == 0.0);
+        // Lost in-sample: nothing to trade after, and nothing lost there.
+        assert_eq!(r.windows[1].out_pct, 0.0);
+        assert!(r.efficiency.is_nan() || r.efficiency < 0.0, "{}", r.efficiency);
+    }
+
+    /// What was saved before these numbers were there still loads.
+    #[test]
+    fn older_results_load() {
+        let r = walk_forward(&setup(false), &bars(800), &ma_cross, &Progress::default()).expect("runs");
+        let mut j = serde_json::to_value(&r).expect("json");
+        j.as_object_mut().expect("result").remove("sized");
+        for w in j["windows"].as_array_mut().expect("windows") {
+            let w = w.as_object_mut().expect("window");
+            for k in ["in_net", "in_pct", "out_pct"] {
+                assert!(w.remove(k).is_some());
+            }
+            w["in_sample"]["profit_factor"] = 1.0.into();
+        }
+        let old: WalkResult = serde_json::from_value(j).expect("loads");
+        assert_eq!((old.out_net, old.windows[0].in_net), (r.out_net, 0.0));
     }
 }

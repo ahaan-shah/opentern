@@ -93,7 +93,10 @@
 - **Today in the calendars is your chart's timezone's** (issue #169), not the computer's.
 - **Clear list while an import is running** (issue #169) ends the import, and `Ctrl Z` brings the list back.
 - **Sharpe and Sortino count a backtest's first month**, from the initial capital, in the Strategy Report and the Strategy Lab. It was left out, so a strategy that lost 30% in its first month could still show a high ratio and come out first in Optimize. Thanks to the author of pull request #173.
-- **Walk-forward's Efficiency counts trades still open on both sides** in the Strategy Lab, and so does In-sample P&L. Only the out-of-sample side had them, so a strategy that holds its trades could show 500% where 50% is right.
+- **Walk-forward's Efficiency compares like with like** in the Strategy Lab. It was often far too high, so expect a lower number than before for the same strategy: one that holds its trades for long could show 300% where about 100% is right. Three things made it so:
+  - Trades still open counted out-of-sample but not in-sample. They count on both sides now, in In-sample P&L too. Thanks to the author of pull request #177.
+  - Each in-sample part began with indicators that weren't ready, so it couldn't trade for its first candles. It now warms up on the candles before it, where there are any, without trading on them. Runs take longer for it, and other inputs may win a window.
+  - With orders sized by % of equity, the out-of-sample part traded an account its in-sample part had already grown. Returns are compared now, the table shows them in percent, and the curve, Out-of-sample P&L and Max drawdown are one account's from start to end.
 - **`risk_free_rate` in a Pine strategy** is used for Sharpe and Sortino. It was ignored, and 2% used instead.
 - **Security update for notifications on Linux** (RUSTSEC-2026-0724): another program on the same computer could stop Opentern's desktop notifications until it was restarted.
 - **Futures show as trading on every interval** (issue #179). In the evening, ES on 5m and 1D had no countdown and a price that stood still, as if the market were shut, while 15m went on. The new day's candle also had the date of the day before, or a Sunday's.

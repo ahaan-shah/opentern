@@ -3094,6 +3094,12 @@ mod drive_tests {
             json!({"action": "run", "mode": "monte_carlo", "mc_runs": 200}),
         ));
         assert!(r.contains("chance_of_loss_pct"), "{r}");
+        let r = ok(&call(
+            &mut d,
+            "strategy_lab",
+            json!({"action": "run", "mode": "walk_forward", "in_sample": 200, "out_sample": 50}),
+        ));
+        assert!(r.contains("\"in_net\":") && r.contains("\"out_net_pct\":"), "{r}");
     }
 
     #[test]
