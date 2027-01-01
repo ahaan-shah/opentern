@@ -77,7 +77,8 @@ pub struct WalkResult {
     /// Out-of-sample profit per bar ÷ in-sample profit per bar, percent:
     /// compound growth per bar with orders sized by equity.
     pub efficiency: f64,
-    /// Windows with a profitable out-of-sample run, percent.
+    /// Windows with a profitable out-of-sample run, percent. A last one cut
+    /// to under half of the others' length isn't counted.
     pub profitable_windows: f64,
     pub cancelled: bool,
     /// Orders are sized by equity: the windows compare in percent.
@@ -91,13 +92,13 @@ pub fn windows(n: usize, w: &WalkSetup) -> Vec<(usize, usize, usize)> {
     if w.in_sample == 0 || w.out_sample == 0 {
         return out;
     }
-    let mut start = 0;
-    while start + w.in_sample < n {
+    let mut start = 0usize;
+    while start.saturating_add(w.in_sample) < n {
         let in_from = if w.anchored { 0 } else { start };
         let in_to = start + w.in_sample;
-        let out_to = (in_to + w.out_sample).min(n);
+        let out_to = in_to.saturating_add(w.out_sample).min(n);
         out.push((in_from, in_to, out_to));
-        start += w.out_sample;
+        start = start.saturating_add(w.out_sample);
     }
     out
 }
@@ -171,6 +172,11 @@ pub fn walk_forward_in(
         let from = (warm > 0).then(|| all[at].time);
         let run = |v: &[PValue], b: &[Bar]| run(v, b, from);
         let outcome = optimize::search(&w.optimize, &all[at - warm..range.start + in_to], &run, progress)?;
+        // Stopped halfway: the best of some of the runs isn't this window's.
+        if outcome.cancelled && outcome.trials.len() < per {
+            res.cancelled = true;
+            break;
+        }
         let mut win = Window {
             in_from,
             in_to,
@@ -272,6 +278,10 @@ pub fn walk_forward_in(
         f64::NAN
     };
     let traded: Vec<&Window> = res.windows.iter().filter(|w| w.values.is_some()).collect();
+    let whole: Vec<&Window> = (traded.iter().cloned())
+        .filter(|x| (x.out_to - x.in_to) * 2 >= w.out_sample)
+        .collect();
+    let traded = if whole.is_empty() { traded } else { whole };
     res.profitable_windows = if traded.is_empty() {
         0.0
     } else {
@@ -431,10 +441,55 @@ mod tests {
     }
 
     #[test]
+    fn huge_windows_dont_overflow() {
+        let mut w = setup(false);
+        w.out_sample = usize::MAX;
+        assert_eq!(windows(650, &w), [(0, 300, 650)]);
+        w.in_sample = usize::MAX;
+        assert!(windows(650, &w).is_empty());
+    }
+
+    /// Stopped in its second window: only the first, whole, is there.
+    #[test]
+    fn a_stopped_run_keeps_whole_windows() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let p = Progress::default();
+        let run = |v: &[PValue], b: &[Bar]| {
+            p.cancel.fetch_or(p.done.load(Relaxed) >= 17, Relaxed);
+            ma_cross(v, b)
+        };
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().expect("pool");
+        let r = pool
+            .install(|| walk_forward(&setup(false), &bars(800), &run, &p))
+            .expect("runs");
+        assert!(r.cancelled && p.done.load(Relaxed) > 12);
+        assert_eq!(r.windows.len(), 1);
+        assert_eq!(r.equity.len(), 100);
+    }
+
+    #[test]
     fn a_windows_first_bar_counts_in_its_drawdown() {
         // Bought at 100 and held; the first out-of-sample bar loses 30.
         let (_, r) = five_and_five([100.0, 100.0, 101.0, 100.0, 110.0, 80.0, 85.0, 90.0, 95.0, 99.0], true);
         assert_eq!((r.windows[0].out_max_drawdown, r.out_max_drawdown), (30.0, 30.0));
+    }
+
+    #[test]
+    fn a_short_last_window_isnt_half_of_them() {
+        // Ten bars of profit, then a window of one losing bar.
+        let run = |_: &[PValue], b: &[Bar]| Some(crate::quant::optimize::tests::hold_from(0, b));
+        let mut w = setup(false);
+        (w.in_sample, w.out_sample, w.optimize.min_trades) = (10, 10, 0);
+        let mut at: Vec<(i64, f64)> = (0..21).map(|i| (i, 100.0 + i as f64)).collect();
+        at[20].1 = 90.0;
+        let r = walk_forward(&w, &closes(&at), &run, &Progress::default()).expect("runs");
+        assert_eq!(r.windows.len(), 2);
+        assert!(r.windows[1].out_net < 0.0);
+        assert_eq!(r.profitable_windows, 100.0);
+        // The only one there is counts.
+        at.truncate(12);
+        let r = walk_forward(&w, &closes(&at), &run, &Progress::default()).expect("runs");
+        assert_eq!((r.windows.len(), r.profitable_windows), (1, 100.0));
     }
 
     /// Everything in one contract's worth of the account, held throughout.
