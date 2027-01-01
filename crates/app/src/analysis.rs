@@ -433,12 +433,12 @@ pub fn picker(ui: &mut Ui, t: &Theme, id: &str, chart: &mut Option<Chart>, offer
 /// The period buttons, as the overview's; the ones a chart can't show
 /// are dimmed and do nothing.
 pub fn periods(ui: &mut Ui, t: &Theme, period: &mut Period, chart: Option<Chart>) -> bool {
-    let min = chart.map_or(Period::Day, Chart::min_period);
     let off = chart.is_some_and(|c| !c.uses_period());
+    let now = now();
     let shown = shown_period(*period, chart);
     let mut changed = false;
     for p in Period::ALL {
-        let usable = !off && p.index() >= min.index();
+        let usable = !off && long_enough(p, chart, now);
         let tip = match chart {
             _ if usable => String::new(),
             Some(c) if off => tr(c.tip()).to_string(),
@@ -461,10 +461,10 @@ pub fn periods_folded(ui: &mut Ui, t: &Theme, period: &mut Period, chart: Option
     if chart.is_some_and(|c| !c.uses_period()) {
         return false;
     }
-    let min = chart.map_or(Period::Day, Chart::min_period);
+    let now = now();
     let options: Vec<(Period, &str)> = Period::ALL
         .into_iter()
-        .filter(|p| p.index() >= min.index())
+        .filter(|p| long_enough(*p, chart, now))
         .map(|p| (p, tr(p.label())))
         .collect();
     let mut shown = shown_period(*period, chart);
@@ -510,8 +510,21 @@ fn period_chip(ui: &mut Ui, t: &Theme, label: &str, on: bool, usable: bool) -> e
 
 /// The period a chart draws: the one picked, or its shortest.
 pub fn shown_period(p: Period, chart: Option<Chart>) -> Period {
+    if long_enough(p, chart, now()) {
+        p
+    } else {
+        chart.map_or(Period::Day, Chart::min_period)
+    }
+}
+
+/// Whether `p` reaches as far back as the chart's shortest period. YTD
+/// depends on the date: in January it's days, too few to correlate.
+fn long_enough(p: Period, chart: Option<Chart>, now: i64) -> bool {
     let min = chart.map_or(Period::Day, Chart::min_period);
-    if p.index() < min.index() { min } else { p }
+    match p {
+        Period::Ytd if min != Period::Day => base_time(p, now) <= base_time(min, now),
+        _ => p.index() >= min.index(),
+    }
 }
 
 // ------------------------------------------------------------ drawing
@@ -2770,5 +2783,23 @@ mod tests {
         assert!((c[Period::Month.index()] - 21.0).abs() < 1e-9, "{c:?}");
         assert!((c[Period::Day.index()] - 10.0).abs() < 1e-9, "{c:?}");
         assert_eq!(civil(base_time(Period::Ytd, now)), jiff::civil::date(2025, 12, 31));
+    }
+
+    #[test]
+    fn a_young_year_is_too_short_for_some_charts() {
+        let on = |m: i8, d: i8, c: Option<Chart>| {
+            let now = jiff::civil::datetime(2027, m, d, 12, 0, 0, 0)
+                .to_zoned(jiff::tz::TimeZone::UTC)
+                .unwrap()
+                .timestamp()
+                .as_second();
+            long_enough(Period::Ytd, c, now)
+        };
+        let (line, corr) = (Some(Chart::Performance), Some(Chart::Correlation));
+        assert!(!on(1, 1, line) && !on(1, 7, line) && on(1, 8, line));
+        assert!(!on(1, 1, corr) && !on(1, 31, corr) && on(2, 1, corr));
+        assert!(on(12, 31, line) && on(12, 31, corr));
+        // The rest start anywhere.
+        assert!(on(1, 1, None) && on(1, 1, Some(Chart::Ranking)) && on(1, 1, Some(Chart::Returns)));
     }
 }
