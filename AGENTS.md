@@ -56,8 +56,9 @@ refers to a section of `docs/design.md`.
 
 ## Decisions so far (from the maintainer, Oct 2026)
 
-- Name **Opentern** (open + terminal; a tern is a seabird, a sibling to Magpie). The binary
-  is `opentern`.
+- Name **Opentern**: picked because it sounds nice. **It has nothing to do with the bird** (the
+  maintainer, 1 Jan 2027): no terns, birds, feathers or flight in any art, theme or text.
+  The binary is `opentern`.
 - **Rust + egui on glow**, like Magpie. The UX, design and self-updater all come from Magpie.
 - Markets: crypto, US stocks, Indian stocks (NSE/BSE), forex/futures. Crypto goes first.
 - Scope: analysis, scripting, backtests, alerts and **paper** trading. Live order routing

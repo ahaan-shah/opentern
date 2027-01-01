@@ -53,7 +53,7 @@ pub const THEMES: &[Theme] = &[
         pair: "Tern Light",
         dark: true,
         // Deeper water, cleaner layers: each surface one clear step up,
-        // hairline borders, and a brighter, fresher tern green.
+        // hairline borders, and a brighter, fresher green.
         bg: hex(0x0D1016),
         sidebar: hex(0x0A0D12),
         card: hex(0x13171E),
