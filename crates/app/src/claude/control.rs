@@ -3091,9 +3091,15 @@ mod drive_tests {
         let r = ok(&call(
             &mut d,
             "strategy_lab",
-            json!({"action": "run", "mode": "monte_carlo", "mc_runs": 200}),
+            json!({"action": "run", "mode": "monte_carlo", "mc_runs": 10}),
         ));
         assert!(r.contains("chance_of_loss_pct"), "{r}");
+        let r = call(
+            &mut d,
+            "strategy_lab",
+            json!({"action": "set", "mc_method": "with replacement"}),
+        );
+        assert!(r.to_string().contains("shuffle or bootstrap"), "{r}");
         let r = ok(&call(
             &mut d,
             "strategy_lab",

@@ -915,9 +915,13 @@ impl App {
             Mode::MonteCarlo => {
                 let Some(run) = self.strategies.current() else { return };
                 let trades = run.broker.trades.clone();
-                let cap = run.broker.props.initial_capital;
+                let (cap, sizing) = (run.broker.props.initial_capital, run.broker.props.qty_type);
                 let s = self.lab.setup.mc.clone();
-                self.lab_start(move |_| Done::Mc(opentern_engine::quant::montecarlo::monte_carlo(&trades, cap, &s)));
+                self.lab_start(move |_| {
+                    Done::Mc(opentern_engine::quant::montecarlo::monte_carlo(
+                        &trades, cap, sizing, &s,
+                    ))
+                });
             }
             Mode::Portfolio => self.lab_portfolio(target),
         }
@@ -1236,7 +1240,8 @@ impl App {
         match norm(&st("mc_method")).as_str() {
             "" => {}
             "bootstrap" => s.mc.method = Resample::Bootstrap,
-            _ => s.mc.method = Resample::Shuffle,
+            "shuffle" => s.mc.method = Resample::Shuffle,
+            m => return Err(format!("No mc_method \"{m}\": shuffle or bootstrap.")),
         }
         if let Some(v) = n("ruin_pct") {
             s.mc.ruin_pct = v.clamp(1.0, 100.0);
