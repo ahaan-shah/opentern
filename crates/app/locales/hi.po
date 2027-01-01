@@ -553,6 +553,9 @@ msgstr "प्राइस स्केल पर अलर्ट"
 msgid "Alerts only fire while Opentern is open."
 msgstr "अलर्ट तभी चलते हैं जब Opentern खुला हो।"
 
+msgid "Alerts with several conditions"
+msgstr "कई शर्तों वाले अलर्ट"
+
 #, message
 msgid "Alerts: {0}"
 msgstr "अलर्ट: {0}"
@@ -1281,6 +1284,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "CSV files as tables"
+msgstr "CSV फ़ाइलें टेबल की तरह"
+
 msgid "Cairo"
 msgstr "काहिरा"
 
@@ -1690,6 +1696,9 @@ msgstr "ज़्यादा साफ़ हीटमैप, नरम टू�
 msgid "Clearing…"
 msgstr "साफ़ हो रहा है…"
 
+msgid "Click Add condition for up to four, on prices, indicators and your scripts. The alert goes off when all of them are true."
+msgstr "भाव, इंडिकेटर और अपनी स्क्रिप्ट पर चार तक शर्तों के लिए शर्त जोड़ें पर क्लिक करें। सभी शर्तें पूरी होने पर अलर्ट बजता है।"
+
 msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
 msgstr "चलाएँ के पास “लाइव नहीं” पर क्लिक करें और यह खुद कीमतों के साथ चलेगा। इसे हॉटलिस्ट पर भी चलाएँ, जैसे आज सबसे ज़्यादा बढ़ने वाले।"
 
@@ -1929,6 +1938,9 @@ msgstr "कॉपॉक कर्व"
 
 msgid "Copy"
 msgstr "कॉपी करें"
+
+msgid "Copy and paste drawings"
+msgstr "ड्रॉइंग कॉपी और पेस्ट करें"
 
 msgid "Copy entry"
 msgstr "एंट्री कॉपी करें"
@@ -2220,6 +2232,9 @@ msgstr "क्रिप्टो"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "क्रिप्टो (Binance, Bybit, OKX, Coinbase, Kraken) और Yahoo के लिए कुछ नहीं चाहिए। खाते वाले स्रोत के लिए कुंजी जोड़ें। कुंजियाँ सिस्टम कीचेन में रहती हैं।"
+
+msgid "Ctrl+C and Ctrl+V take them to any chart. Right-click a drawing for the rest, like its order, its visibility or an alert on a line."
+msgstr "Ctrl+C और Ctrl+V उन्हें किसी भी चार्ट पर ले जाते हैं। बाकी के लिए ड्रॉइंग पर राइट-क्लिक करें, जैसे उसका क्रम, दृश्यता या लाइन पर अलर्ट।"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "ड्रॉइंग्स पर Ctrl+क्लिक करें, या Ctrl के साथ बॉक्स खींचें, ताकि उन्हें एक साथ हिलाएँ, रंग बदलें या हटाएँ।"
@@ -4965,9 +4980,6 @@ msgstr "शुद्ध लाभ"
 msgid "Net profit as % of largest loss"
 msgstr "सबसे बड़ी हानि के % में शुद्ध लाभ"
 
-msgid "Net profit ÷ max drawdown"
-msgstr "शुद्ध लाभ ÷ अधिकतम ड्रॉडाउन"
-
 msgid "Never"
 msgstr "कभी नहीं"
 
@@ -5511,6 +5523,9 @@ msgstr "ओपन इंटरेस्ट"
 msgid "Open on the chart"
 msgstr "चार्ट पर खोलें"
 
+msgid "Open one in the Editor to type in its cells, sort and filter, and copy to and from Excel or Sheets. What you don't change stays exactly as it was."
+msgstr "एडिटर में कोई फ़ाइल खोलें और सेल में टाइप करें, क्रम से लगाएँ, फ़िल्टर करें, और Excel या Sheets से कॉपी-पेस्ट करें। जो आप नहीं बदलते, वह बिल्कुल वैसा ही रहता है।"
+
 msgid "Open panel"
 msgstr "पैनल खोलें"
 
@@ -5813,6 +5828,9 @@ msgstr "पासवर्ड आपकी कीचेन में सहे�
 msgid "Past versions"
 msgstr "पिछले वर्शन"
 
+msgid "Past versions of your files"
+msgstr "आपकी फ़ाइलों के पिछले वर्शन"
+
 msgid "Past versions of {name}"
 msgstr "{name} के पिछले वर्शन"
 
@@ -5916,6 +5934,9 @@ msgstr "पर्थ"
 msgid "Phoenix"
 msgstr "फ़ीनिक्स"
 
+msgid "Pick 3 months, 5 years or two days of your own at the top of the Strategy Report. Trades and every number count only those dates."
+msgstr "स्ट्रैटेजी रिपोर्ट में सबसे ऊपर 3 महीने, 5 साल या अपने चुने दो दिन लें। ट्रेड और हर आँकड़ा सिर्फ़ उन्हीं तारीखों का होता है।"
+
 msgid "Pick Indicator, Strategy or Library, then the language."
 msgstr "संकेतक, रणनीति या लाइब्रेरी चुनें, फिर भाषा।"
 
@@ -5940,6 +5961,9 @@ msgstr "टैब के पास एक्सचेंज चुनें, औ
 
 msgid "Pick the markets to follow"
 msgstr "जिन बाज़ारों पर नज़र रखनी है, चुनें"
+
+msgid "Pick them for pre-market, after hours and overnight in Chart settings, under Canvas. The top of the chart says which one is on."
+msgstr "चार्ट सेटिंग्स के कैनवास में बाज़ार से पहले, बाज़ार के बाद और रात भर के लिए रंग चुनें। चार्ट के ऊपर लिखा रहता है कि अभी कौन सा समय चल रहा है।"
 
 msgid "Pick two different inputs."
 msgstr "दो अलग इनपुट चुनें।"
@@ -6066,6 +6090,9 @@ msgstr "अमेरिकी शेयरों के लिए प्री-�
 
 msgid "Precision"
 msgstr "परिशुद्धता"
+
+msgid "Presets for your inputs"
+msgstr "आपके इनपुट के लिए प्रीसेट"
 
 msgid "Press Enter for {0}"
 msgstr "{0} के लिए Enter दबाएँ"
@@ -6629,6 +6656,9 @@ msgstr "रीप्ले"
 msgid "Replay all charts together"
 msgstr "सभी चार्ट एक साथ रीप्ले करें"
 
+msgid "Replay all your charts together"
+msgstr "अपने सभी चार्ट एक साथ रीप्ले करें"
+
 #, message
 msgid "Replay: {a}"
 msgstr "रीप्ले: {a}"
@@ -6943,6 +6973,9 @@ msgstr "स्नैपशॉट सहेजें"
 
 msgid "Save all"
 msgstr "सभी सेव करें"
+
+msgid "Save an indicator's or strategy's inputs under a name, with Defaults in its settings. Then it's one click on any chart."
+msgstr "किसी इंडिकेटर या स्ट्रैटेजी के इनपुट उसकी सेटिंग्स में डिफ़ॉल्ट से एक नाम देकर सहेजें। फिर किसी भी चार्ट पर बस एक क्लिक।"
 
 msgid "Save and add to the chart"
 msgstr "सहेजें और चार्ट पर जोड़ें"
@@ -7500,9 +7533,6 @@ msgstr "छोटी संख्या: पिछले {win} में जो�
 msgid "Smallest first, A to Z"
 msgstr "सबसे छोटा पहले, A से Z"
 
-msgid "Smallest max drawdown"
-msgstr "सबसे कम अधिकतम ड्रॉडाउन"
-
 msgid "Smoothed Moving Average"
 msgstr "स्मूद मूविंग एवरेज"
 
@@ -7717,6 +7747,9 @@ msgstr "हीरे के साथ स्टेप लाइन"
 
 msgid "Step one bar"
 msgstr "एक बार आगे"
+
+msgid "Step or play one and the others go along, each on its own interval and symbol. Nothing from later shows on any of them."
+msgstr "एक को आगे बढ़ाएँ या चलाएँ और बाकी साथ चलते हैं, हर एक अपने इंटरवल और सिंबल पर। किसी में भी बाद की कोई चीज़ नहीं दिखती।"
 
 msgid "Step the replay"
 msgstr "रीप्ले आगे बढ़ाएँ"
@@ -8017,6 +8050,9 @@ msgstr "टेक्स्ट रखने वाले टेम्पलेट
 msgid "Test"
 msgstr "जाँचें"
 
+msgid "Test a strategy over any dates"
+msgstr "किसी भी तारीख पर स्ट्रैटेजी परखें"
+
 msgid "Testing"
 msgstr "जाँच रहे हैं"
 
@@ -8088,6 +8124,9 @@ msgstr "कैलेंडर में ब्याज दर फ़ैसल�
 
 msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
 msgstr "कैलेंडर में फ़ॉरेक्स सेशन और आपके बाज़ारों की 24 घंटे की घड़ी है, साथ में हर एक का बचा समय। खुले सेशन घड़ी के पास देखने के लिए स्टेटस बार में दिखाएँ चुनें।"
+
+msgid "The Editor keeps the last 10 of each, whether you or an agent changed it. Right-click a file to see what's different and bring one back."
+msgstr "एडिटर हर फ़ाइल के पिछले 10 वर्शन रखता है, बदलाव आपने किया हो या एजेंट ने। फ़र्क देखने और कोई वर्शन वापस लाने के लिए फ़ाइल पर राइट-क्लिक करें।"
 
 #, message
 msgid "The Editor's files are too big to export (1 GB at most)."
@@ -9389,6 +9428,9 @@ msgstr "एजेंटों से आपकी बातचीत यहा�
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "आपकी पसंदीदा चार्ट स्टाइल। यह पूरे ऐप के सभी चार्ट पर लागू होती है"
+
+msgid "Your own colours for extended hours"
+msgstr "विस्तारित ट्रेडिंग घंटों के लिए अपने रंग"
 
 msgid "Your own intervals stay"
 msgstr "आपके अपने इंटरवल बने रहते हैं"

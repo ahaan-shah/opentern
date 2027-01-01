@@ -553,6 +553,9 @@ msgstr "Оповещения на шкале цен"
 msgid "Alerts only fire while Opentern is open."
 msgstr "Оповещения срабатывают, только пока Opentern открыт."
 
+msgid "Alerts with several conditions"
+msgstr "Оповещения с несколькими условиями"
+
 #, message
 msgid "Alerts: {0}"
 msgstr "Оповещения: {0}"
@@ -1281,6 +1284,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "CSV files as tables"
+msgstr "CSV-файлы как таблицы"
+
 msgid "Cairo"
 msgstr "Каир"
 
@@ -1690,6 +1696,9 @@ msgstr "Более ясные тепловые карты, мягкие подс
 msgid "Clearing…"
 msgstr "Очистка…"
 
+msgid "Click Add condition for up to four, on prices, indicators and your scripts. The alert goes off when all of them are true."
+msgstr "Нажмите «Добавить условие»: можно до четырёх, по ценам, индикаторам и вашим скриптам. Оповещение сработает, когда выполнены все."
+
 msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
 msgstr "Нажмите «Не онлайн» рядом с «Запустить», и он сам будет следить за ценами. Его можно запустить и по лидерам рынка, например по лидерам роста за день."
 
@@ -1929,6 +1938,9 @@ msgstr "Кривая Коппока"
 
 msgid "Copy"
 msgstr "Копировать"
+
+msgid "Copy and paste drawings"
+msgstr "Копируйте и вставляйте рисунки"
 
 msgid "Copy entry"
 msgstr "Копировать вход"
@@ -2220,6 +2232,9 @@ msgstr "Крипто"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "Крипто (Binance, Bybit, OKX, Coinbase, Kraken) и Yahoo работают без ключей. Добавьте ключ для источника, которому нужен счёт. Ключи хранятся в системной связке ключей."
+
+msgid "Ctrl+C and Ctrl+V take them to any chart. Right-click a drawing for the rest, like its order, its visibility or an alert on a line."
+msgstr "Ctrl+C и Ctrl+V перенесут их на любой график. Остальное — по правому клику на рисунке: порядок, видимость или оповещение на линии."
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "Ctrl+клик по рисункам или рамка с Ctrl, чтобы двигать, перекрашивать или удалять их вместе."
@@ -4965,9 +4980,6 @@ msgstr "Чистая прибыль"
 msgid "Net profit as % of largest loss"
 msgstr "Чистая прибыль в % от крупнейшего убытка"
 
-msgid "Net profit ÷ max drawdown"
-msgstr "Чистая прибыль ÷ макс. просадка"
-
 msgid "Never"
 msgstr "Никогда"
 
@@ -5511,6 +5523,9 @@ msgstr "Открытый интерес"
 msgid "Open on the chart"
 msgstr "Открыть на графике"
 
+msgid "Open one in the Editor to type in its cells, sort and filter, and copy to and from Excel or Sheets. What you don't change stays exactly as it was."
+msgstr "Откройте файл в Редакторе, чтобы вводить данные в ячейки, сортировать, фильтровать и копировать в Excel или Sheets и обратно. Всё, что вы не меняли, останется точно как было."
+
 msgid "Open panel"
 msgstr "Открыть панель"
 
@@ -5813,6 +5828,9 @@ msgstr "Пароль сохранён в связке ключей"
 msgid "Past versions"
 msgstr "Прошлые версии"
 
+msgid "Past versions of your files"
+msgstr "Прошлые версии ваших файлов"
+
 msgid "Past versions of {name}"
 msgstr "Прошлые версии {name}"
 
@@ -5916,6 +5934,9 @@ msgstr "Перт"
 msgid "Phoenix"
 msgstr "Финикс"
 
+msgid "Pick 3 months, 5 years or two days of your own at the top of the Strategy Report. Trades and every number count only those dates."
+msgstr "Выберите 3 месяца, 5 лет или два своих дня вверху Отчёта о стратегии. Сделки и все показатели считаются только за эти даты."
+
 msgid "Pick Indicator, Strategy or Library, then the language."
 msgstr "Выберите индикатор, стратегию или библиотеку, затем язык."
 
@@ -5940,6 +5961,9 @@ msgstr "Выберите биржи, а для монет — Спот или Б
 
 msgid "Pick the markets to follow"
 msgstr "Выберите рынки для отслеживания"
+
+msgid "Pick them for pre-market, after hours and overnight in Chart settings, under Canvas. The top of the chart says which one is on."
+msgstr "Выберите их для торгов до открытия, после закрытия и ночью: Настройки графика, раздел «Холст». Вверху графика написано, какая сессия идёт."
 
 msgid "Pick two different inputs."
 msgstr "Выберите два разных параметра."
@@ -6066,6 +6090,9 @@ msgstr "Премаркет, постмаркет и ночная сессия д
 
 msgid "Precision"
 msgstr "Точность"
+
+msgid "Presets for your inputs"
+msgstr "Наборы для ваших параметров"
 
 msgid "Press Enter for {0}"
 msgstr "Нажмите Enter для {0}"
@@ -6629,6 +6656,9 @@ msgstr "Воспроизведение"
 msgid "Replay all charts together"
 msgstr "Воспроизводить все графики вместе"
 
+msgid "Replay all your charts together"
+msgstr "Воспроизводите все графики вместе"
+
 #, message
 msgid "Replay: {a}"
 msgstr "Воспроизведение: {a}"
@@ -6943,6 +6973,9 @@ msgstr "Сохранить снимок"
 
 msgid "Save all"
 msgstr "Сохранить все"
+
+msgid "Save an indicator's or strategy's inputs under a name, with Defaults in its settings. Then it's one click on any chart."
+msgstr "Сохраните параметры индикатора или стратегии под своим именем: кнопка «Умолчания» в настройках. Потом хватит одного клика на любом графике."
 
 msgid "Save and add to the chart"
 msgstr "Сохранить и добавить на график"
@@ -7500,9 +7533,6 @@ msgstr "Мелкие числа: добавлено (+) или снято (−) 
 msgid "Smallest first, A to Z"
 msgstr "Сначала меньшие, от А до Я"
 
-msgid "Smallest max drawdown"
-msgstr "Наименьшая макс. просадка"
-
 msgid "Smoothed Moving Average"
 msgstr "Сглаженная скользящая средняя"
 
@@ -7717,6 +7747,9 @@ msgstr "Ступенчатая линия с ромбами"
 
 msgid "Step one bar"
 msgstr "Шаг на один бар"
+
+msgid "Step or play one and the others go along, each on its own interval and symbol. Nothing from later shows on any of them."
+msgstr "Сделайте шаг или запустите один, и остальные пойдут вместе с ним, каждый на своём интервале и символе. Ни на одном не видно того, что было позже."
 
 msgid "Step the replay"
 msgstr "Шаг воспроизведения"
@@ -8017,6 +8050,9 @@ msgstr "Шаблоны, сохраняющие текст"
 msgid "Test"
 msgstr "Проверить"
 
+msgid "Test a strategy over any dates"
+msgstr "Проверяйте стратегию на любых датах"
+
 msgid "Testing"
 msgstr "Проверка"
 
@@ -8088,6 +8124,9 @@ msgstr "Календарь показывает решения по ставка
 
 msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
 msgstr "В Календаре — 24-часовые часы с сессиями форекса и вашими рынками и временем, которое осталось каждой. Отметьте Показывать в строке состояния, чтобы видеть открытые рядом с часами."
+
+msgid "The Editor keeps the last 10 of each, whether you or an agent changed it. Right-click a file to see what's different and bring one back."
+msgstr "Редактор хранит последние 10 версий каждого файла, кто бы его ни изменил, вы или агент. Щёлкните по файлу правой кнопкой, чтобы увидеть отличия и вернуть нужную."
 
 #, message
 msgid "The Editor's files are too big to export (1 GB at most)."
@@ -9389,6 +9428,9 @@ msgstr "Здесь появятся ваши беседы с агентами."
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "Ваш основной стиль графика. Он применяется ко всем графикам в приложении"
+
+msgid "Your own colours for extended hours"
+msgstr "Свои цвета для расширенных часов"
 
 msgid "Your own intervals stay"
 msgstr "Ваши интервалы остаются"

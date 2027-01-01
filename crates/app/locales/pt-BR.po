@@ -553,6 +553,9 @@ msgstr "Alertas na régua de preço"
 msgid "Alerts only fire while Opentern is open."
 msgstr "Os alertas só disparam com o Opentern aberto."
 
+msgid "Alerts with several conditions"
+msgstr "Alertas com várias condições"
+
 #, message
 msgid "Alerts: {0}"
 msgstr "Alertas: {0}"
@@ -1281,6 +1284,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "CSV files as tables"
+msgstr "Arquivos CSV como tabelas"
+
 msgid "Cairo"
 msgstr "Cairo"
 
@@ -1690,6 +1696,9 @@ msgstr "Mapas de calor mais claros, dicas mais suaves, temas que se fundem um no
 msgid "Clearing…"
 msgstr "Limpando…"
 
+msgid "Click Add condition for up to four, on prices, indicators and your scripts. The alert goes off when all of them are true."
+msgstr "Clique em Adicionar condição para ter até quatro, em preços, indicadores e seus scripts. O alerta dispara quando todas são verdadeiras."
+
 msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
 msgstr "Clique em “Não ao vivo” ao lado de Rodar e ele acompanha os preços sozinho. Também roda nos destaques, como as maiores altas de hoje."
 
@@ -1929,6 +1938,9 @@ msgstr "Curva de Coppock"
 
 msgid "Copy"
 msgstr "Copiar"
+
+msgid "Copy and paste drawings"
+msgstr "Copie e cole desenhos"
 
 msgid "Copy entry"
 msgstr "Copiar entrada"
@@ -2220,6 +2232,9 @@ msgstr "Cripto"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "Cripto (Binance, Bybit, OKX, Coinbase, Kraken) e Yahoo não precisam de nada. Adicione uma chave para usar uma fonte que exige conta. As chaves ficam no chaveiro do sistema."
+
+msgid "Ctrl+C and Ctrl+V take them to any chart. Right-click a drawing for the rest, like its order, its visibility or an alert on a line."
+msgstr "Ctrl+C e Ctrl+V levam os desenhos a qualquer gráfico. Clique com o botão direito em um para o resto, como a ordem, a visibilidade ou um alerta em uma linha."
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "Ctrl+clique em desenhos, ou arraste uma caixa com Ctrl, para movê-los, mudar a cor ou apagá-los juntos."
@@ -4965,9 +4980,6 @@ msgstr "Lucro líquido"
 msgid "Net profit as % of largest loss"
 msgstr "Lucro líquido como % da maior perda"
 
-msgid "Net profit ÷ max drawdown"
-msgstr "Lucro líquido ÷ drawdown máximo"
-
 msgid "Never"
 msgstr "Nunca"
 
@@ -5511,6 +5523,9 @@ msgstr "Contratos em aberto"
 msgid "Open on the chart"
 msgstr "Abrir no gráfico"
 
+msgid "Open one in the Editor to type in its cells, sort and filter, and copy to and from Excel or Sheets. What you don't change stays exactly as it was."
+msgstr "Abra um no Editor para digitar nas células, ordenar, filtrar e copiar de e para o Excel ou o Sheets. O que você não muda fica exatamente como estava."
+
 msgid "Open panel"
 msgstr "Abrir painel"
 
@@ -5813,6 +5828,9 @@ msgstr "Senha salva no seu chaveiro"
 msgid "Past versions"
 msgstr "Versões anteriores"
 
+msgid "Past versions of your files"
+msgstr "Versões anteriores dos seus arquivos"
+
 msgid "Past versions of {name}"
 msgstr "Versões anteriores de {name}"
 
@@ -5916,6 +5934,9 @@ msgstr "Perth"
 msgid "Phoenix"
 msgstr "Phoenix"
 
+msgid "Pick 3 months, 5 years or two days of your own at the top of the Strategy Report. Trades and every number count only those dates."
+msgstr "Escolha 3 meses, 5 anos ou dois dias seus no topo do Relatório da estratégia. As operações e todos os números contam só essas datas."
+
 msgid "Pick Indicator, Strategy or Library, then the language."
 msgstr "Escolha Indicador, Estratégia ou Biblioteca e depois a linguagem."
 
@@ -5940,6 +5961,9 @@ msgstr "Escolha bolsas e, para criptomoedas, Spot ou Perpétuo, ao lado das abas
 
 msgid "Pick the markets to follow"
 msgstr "Escolha os mercados que você acompanha"
+
+msgid "Pick them for pre-market, after hours and overnight in Chart settings, under Canvas. The top of the chart says which one is on."
+msgstr "Escolha as cores do pré-mercado, após o pregão e noturno em Configurações do gráfico, em Tela. O topo do gráfico diz qual está em andamento."
 
 msgid "Pick two different inputs."
 msgstr "Escolha dois parâmetros diferentes."
@@ -6066,6 +6090,9 @@ msgstr "Pré-mercado, after-hours e madrugada para ações dos EUA, em gráficos
 
 msgid "Precision"
 msgstr "Precisão"
+
+msgid "Presets for your inputs"
+msgstr "Predefinições para seus parâmetros"
 
 msgid "Press Enter for {0}"
 msgstr "Aperte Enter para {0}"
@@ -6629,6 +6656,9 @@ msgstr "Replay"
 msgid "Replay all charts together"
 msgstr "Fazer o replay de todos os gráficos juntos"
 
+msgid "Replay all your charts together"
+msgstr "Faça o replay de todos os gráficos juntos"
+
 #, message
 msgid "Replay: {a}"
 msgstr "Replay: {a}"
@@ -6943,6 +6973,9 @@ msgstr "Salvar uma captura"
 
 msgid "Save all"
 msgstr "Salvar tudo"
+
+msgid "Save an indicator's or strategy's inputs under a name, with Defaults in its settings. Then it's one click on any chart."
+msgstr "Salve com um nome os parâmetros de um indicador ou de uma estratégia, em Padrões nas configurações dele. Depois é só um clique em qualquer gráfico."
 
 msgid "Save and add to the chart"
 msgstr "Salvar e adicionar ao gráfico"
@@ -7500,9 +7533,6 @@ msgstr "Números pequenos: adicionado (+) ou retirado (−) nos últimos {win}"
 msgid "Smallest first, A to Z"
 msgstr "Menor primeiro, de A a Z"
 
-msgid "Smallest max drawdown"
-msgstr "Menor drawdown máximo"
-
 msgid "Smoothed Moving Average"
 msgstr "Média móvel suavizada"
 
@@ -7717,6 +7747,9 @@ msgstr "Linha em degraus com losangos"
 
 msgid "Step one bar"
 msgstr "Avançar uma barra"
+
+msgid "Step or play one and the others go along, each on its own interval and symbol. Nothing from later shows on any of them."
+msgstr "Avance ou reproduza um e os outros acompanham, cada um no seu intervalo e símbolo. Nenhum mostra o que veio depois."
 
 msgid "Step the replay"
 msgstr "Avançar o replay"
@@ -8017,6 +8050,9 @@ msgstr "Modelos que mantêm o texto"
 msgid "Test"
 msgstr "Testar"
 
+msgid "Test a strategy over any dates"
+msgstr "Teste uma estratégia nas datas que quiser"
+
 msgid "Testing"
 msgstr "Testando"
 
@@ -8088,6 +8124,9 @@ msgstr "O Calendário lista decisões de juros, inflação, emprego e PIB ao lad
 
 msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
 msgstr "O Calendário mostra um relógio de 24 horas com as sessões de forex e os seus mercados, e quanto falta para cada uma. Marque Mostrar na barra de status para ver as abertas ao lado do relógio."
+
+msgid "The Editor keeps the last 10 of each, whether you or an agent changed it. Right-click a file to see what's different and bring one back."
+msgstr "O Editor guarda as últimas 10 de cada um, quer você ou um agente tenha mudado. Clique com o botão direito em um arquivo para ver o que mudou e trazer uma de volta."
 
 #, message
 msgid "The Editor's files are too big to export (1 GB at most)."
@@ -9389,6 +9428,9 @@ msgstr "Suas conversas com seus agentes aparecem aqui."
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "Seu estilo de gráfico padrão. Vale para todos os gráficos do app"
+
+msgid "Your own colours for extended hours"
+msgstr "Suas cores para o horário estendido"
 
 msgid "Your own intervals stay"
 msgstr "Seus próprios intervalos ficam"

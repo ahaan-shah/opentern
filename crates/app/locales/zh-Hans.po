@@ -553,6 +553,9 @@ msgstr "价格刻度上的警报"
 msgid "Alerts only fire while Opentern is open."
 msgstr "只有 Opentern 打开时警报才会触发。"
 
+msgid "Alerts with several conditions"
+msgstr "多个条件的警报"
+
 #, message
 msgid "Alerts: {0}"
 msgstr "警报：{0}"
@@ -1281,6 +1284,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "CSV files as tables"
+msgstr "以表格打开 CSV 文件"
+
 msgid "Cairo"
 msgstr "开罗"
 
@@ -1690,6 +1696,9 @@ msgstr "更清晰的热力图，更美观的提示，主题平滑切换，每个
 msgid "Clearing…"
 msgstr "正在清除…"
 
+msgid "Click Add condition for up to four, on prices, indicators and your scripts. The alert goes off when all of them are true."
+msgstr "点击“添加条件”，最多可设四个，用于价格、指标和你的脚本。全部满足时警报才会触发。"
+
 msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
 msgstr "点击“运行”旁的“未实时”，它就会自动跟随价格。也可以在热门榜上运行，例如今天的涨幅榜。"
 
@@ -1929,6 +1938,9 @@ msgstr "科普克曲线"
 
 msgid "Copy"
 msgstr "复制"
+
+msgid "Copy and paste drawings"
+msgstr "复制和粘贴绘图"
 
 msgid "Copy entry"
 msgstr "复制入场价"
@@ -2220,6 +2232,9 @@ msgstr "加密货币"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "加密货币（Binance、Bybit、OKX、Coinbase、Kraken）和 Yahoo 无需设置。要使用需要账户的数据源，请添加密钥。密钥保存在系统钥匙串中。"
+
+msgid "Ctrl+C and Ctrl+V take them to any chart. Right-click a drawing for the rest, like its order, its visibility or an alert on a line."
+msgstr "用 Ctrl+C 和 Ctrl+V 可把绘图带到任何图表。右键点击绘图还有更多选项，如显示顺序、可见性或线上的警报。"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "按住 Ctrl 点击绘图，或按住 Ctrl 拖出一个框，即可一起移动、改色或删除它们。"
@@ -4965,9 +4980,6 @@ msgstr "净利润"
 msgid "Net profit as % of largest loss"
 msgstr "净利润占最大亏损 %"
 
-msgid "Net profit ÷ max drawdown"
-msgstr "净利润 ÷ 最大回撤"
-
 msgid "Never"
 msgstr "永不"
 
@@ -5511,6 +5523,9 @@ msgstr "持仓量"
 msgid "Open on the chart"
 msgstr "在图表中打开"
 
+msgid "Open one in the Editor to type in its cells, sort and filter, and copy to and from Excel or Sheets. What you don't change stays exactly as it was."
+msgstr "在编辑器中打开，即可在单元格里输入、排序和筛选，并与 Excel 或 Sheets 互相复制。没有改动的部分保持原样。"
+
 msgid "Open panel"
 msgstr "打开面板"
 
@@ -5813,6 +5828,9 @@ msgstr "密码已保存在钥匙串中"
 msgid "Past versions"
 msgstr "历史版本"
 
+msgid "Past versions of your files"
+msgstr "文件的历史版本"
+
 msgid "Past versions of {name}"
 msgstr "{name} 的历史版本"
 
@@ -5916,6 +5934,9 @@ msgstr "珀斯"
 msgid "Phoenix"
 msgstr "菲尼克斯"
 
+msgid "Pick 3 months, 5 years or two days of your own at the top of the Strategy Report. Trades and every number count only those dates."
+msgstr "在策略报告顶部选择 3 个月、5 年或自选的两个日期。交易和所有数字只计算这段时间。"
+
 msgid "Pick Indicator, Strategy or Library, then the language."
 msgstr "选择指标、策略或库，然后选择语言。"
 
@@ -5940,6 +5961,9 @@ msgstr "在标签旁选择交易所，币种还可选现货或永续。搜索会
 
 msgid "Pick the markets to follow"
 msgstr "选择要关注的市场"
+
+msgid "Pick them for pre-market, after hours and overnight in Chart settings, under Canvas. The top of the chart says which one is on."
+msgstr "在图表设置的“版面”中，为盘前、盘后和夜盘选择颜色。图表顶部会显示当前是哪个时段。"
 
 msgid "Pick two different inputs."
 msgstr "请选择两个不同的参数。"
@@ -6066,6 +6090,9 @@ msgstr "美股盘前、盘后和夜盘，用于日内图表"
 
 msgid "Precision"
 msgstr "精度"
+
+msgid "Presets for your inputs"
+msgstr "为参数保存预设"
 
 msgid "Press Enter for {0}"
 msgstr "按 Enter 切换到 {0}"
@@ -6629,6 +6656,9 @@ msgstr "回放"
 msgid "Replay all charts together"
 msgstr "所有图表一起回放"
 
+msgid "Replay all your charts together"
+msgstr "所有图表一起回放"
+
 #, message
 msgid "Replay: {a}"
 msgstr "回放：{a}"
@@ -6943,6 +6973,9 @@ msgstr "保存快照"
 
 msgid "Save all"
 msgstr "全部保存"
+
+msgid "Save an indicator's or strategy's inputs under a name, with Defaults in its settings. Then it's one click on any chart."
+msgstr "在指标或策略的设置中，用“默认”把参数保存为一个名称。之后在任何图表上点击一下即可使用。"
 
 msgid "Save and add to the chart"
 msgstr "保存并添加到图表"
@@ -7500,9 +7533,6 @@ msgstr "小数字：最近{win}内新增 (+) 或撤销 (−)"
 msgid "Smallest first, A to Z"
 msgstr "从小到大，A 到 Z"
 
-msgid "Smallest max drawdown"
-msgstr "最小的最大回撤"
-
 msgid "Smoothed Moving Average"
 msgstr "平滑移动平均线"
 
@@ -7717,6 +7747,9 @@ msgstr "带斜方形标记的阶梯线"
 
 msgid "Step one bar"
 msgstr "前进一根 K 线"
+
+msgid "Step or play one and the others go along, each on its own interval and symbol. Nothing from later shows on any of them."
+msgstr "单步或播放其中一个，其他图表会一起播放，各自使用自己的周期和品种。任何图表都不会显示之后的内容。"
 
 msgid "Step the replay"
 msgstr "推进回放"
@@ -8017,6 +8050,9 @@ msgstr "保留文字的模板"
 msgid "Test"
 msgstr "测试"
 
+msgid "Test a strategy over any dates"
+msgstr "在任意日期上测试策略"
+
 msgid "Testing"
 msgstr "正在测试"
 
@@ -8088,6 +8124,9 @@ msgstr "日历在市场休市日旁列出利率决议、通胀、就业和 GDP �
 
 msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
 msgstr "日历显示外汇时段和你关注的市场的 24 小时时钟，以及各自的剩余时间。勾选在状态栏中显示，即可在时钟旁看到正在交易的时段。"
+
+msgid "The Editor keeps the last 10 of each, whether you or an agent changed it. Right-click a file to see what's different and bring one back."
+msgstr "编辑器会保留每个文件最近的 10 个版本，你或代理改动的都算。右键点击文件，可查看不同之处并恢复其中一个。"
 
 #, message
 msgid "The Editor's files are too big to export (1 GB at most)."
@@ -9389,6 +9428,9 @@ msgstr "你与代理的对话会显示在这里。"
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "你的常用图表样式。它适用于整个应用中的所有图表"
+
+msgid "Your own colours for extended hours"
+msgstr "延长交易时段用你自己的颜色"
 
 msgid "Your own intervals stay"
 msgstr "自定义周期会保留"

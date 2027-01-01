@@ -1405,12 +1405,11 @@ impl App {
                 self.modal.take()
             }
             "whatsnew" => Some(Modal::WhatsNew(Box::new(crate::whatsnew::Card::current()))),
-            // In its Christmas look, or without it, whatever the day.
-            "whatsnew:christmas" | "whatsnew:plain" => {
-                let mut c = crate::whatsnew::Card::current();
-                c.christmas = what.ends_with("christmas");
-                Some(Modal::WhatsNew(Box::new(c)))
-            }
+            // In festive dress, or without it, whatever the day (`newyear:<seconds>`:
+            // that far into its fireworks).
+            w if w.starts_with("whatsnew:") => Some(Modal::WhatsNew(Box::new(crate::whatsnew::Card::still(
+                &w["whatsnew:".len()..],
+            )))),
             "chart-settings" => Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self))),
             w if w.starts_with("chart-settings:") => {
                 let d = crate::dialogs::ChartSettings::new(self);

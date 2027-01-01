@@ -553,6 +553,9 @@ msgstr "Larm på prisskalan"
 msgid "Alerts only fire while Opentern is open."
 msgstr "Larm utlöses bara när Opentern är öppet."
 
+msgid "Alerts with several conditions"
+msgstr "Larm med flera villkor"
+
 #, message
 msgid "Alerts: {0}"
 msgstr "Larm: {0}"
@@ -1281,6 +1284,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "CSV files as tables"
+msgstr "CSV-filer som tabeller"
+
 msgid "Cairo"
 msgstr "Kairo"
 
@@ -1690,6 +1696,9 @@ msgstr "Tydligare värmekartor, mjukare tips, teman som tonar över i varandra o
 msgid "Clearing…"
 msgstr "Rensar…"
 
+msgid "Click Add condition for up to four, on prices, indicators and your scripts. The alert goes off when all of them are true."
+msgstr "Klicka på Lägg till villkor för upp till fyra, på priser, indikatorer och dina skript. Larmet går när alla är uppfyllda."
+
 msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
 msgstr "Klicka på ”Inte live” bredvid Kör så följer det priserna av sig självt. Kör det på topplistor också, till exempel dagens största vinnare."
 
@@ -1929,6 +1938,9 @@ msgstr "Coppock-kurva"
 
 msgid "Copy"
 msgstr "Kopiera"
+
+msgid "Copy and paste drawings"
+msgstr "Kopiera och klistra in ritningar"
 
 msgid "Copy entry"
 msgstr "Kopiera ingång"
@@ -2220,6 +2232,9 @@ msgstr "Krypto"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "Krypto (Binance, Bybit, OKX, Coinbase, Kraken) och Yahoo kräver inget. Lägg till en nyckel för att använda en källa som kräver konto. Nycklarna stannar i systemets nyckelring."
+
+msgid "Ctrl+C and Ctrl+V take them to any chart. Right-click a drawing for the rest, like its order, its visibility or an alert on a line."
+msgstr "Ctrl+C och Ctrl+V tar dem till vilket diagram som helst. Högerklicka på en ritning för resten, som ordning, synlighet eller ett larm på en linje."
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "Ctrl+klicka på ritningar, eller dra en ruta med Ctrl, för att flytta, färga om eller ta bort dem tillsammans."
@@ -4965,9 +4980,6 @@ msgstr "Nettovinst"
 msgid "Net profit as % of largest loss"
 msgstr "Nettovinst i % av största förlust"
 
-msgid "Net profit ÷ max drawdown"
-msgstr "Nettovinst ÷ största nedgång"
-
 msgid "Never"
 msgstr "Aldrig"
 
@@ -5511,6 +5523,9 @@ msgstr "Öppet intresse"
 msgid "Open on the chart"
 msgstr "Öppna i diagrammet"
 
+msgid "Open one in the Editor to type in its cells, sort and filter, and copy to and from Excel or Sheets. What you don't change stays exactly as it was."
+msgstr "Öppna en i Redigeraren för att skriva i cellerna, sortera och filtrera, och kopiera till och från Excel eller Sheets. Det du inte ändrar förblir precis som det var."
+
 msgid "Open panel"
 msgstr "Öppna panelen"
 
@@ -5813,6 +5828,9 @@ msgstr "Lösenordet sparat i din nyckelring"
 msgid "Past versions"
 msgstr "Tidigare versioner"
 
+msgid "Past versions of your files"
+msgstr "Tidigare versioner av dina filer"
+
 msgid "Past versions of {name}"
 msgstr "Tidigare versioner av {name}"
 
@@ -5916,6 +5934,9 @@ msgstr "Perth"
 msgid "Phoenix"
 msgstr "Phoenix"
 
+msgid "Pick 3 months, 5 years or two days of your own at the top of the Strategy Report. Trades and every number count only those dates."
+msgstr "Välj 3 månader, 5 år eller två egna dagar högst upp i Strategirapporten. Affärer och alla siffror räknar bara de datumen."
+
 msgid "Pick Indicator, Strategy or Library, then the language."
 msgstr "Välj Indikator, Strategi eller Bibliotek, sedan språket."
 
@@ -5940,6 +5961,9 @@ msgstr "Välj börser och, för kryptovalutor, Spot eller Perpetual, bredvid fli
 
 msgid "Pick the markets to follow"
 msgstr "Välj marknaderna du följer"
+
+msgid "Pick them for pre-market, after hours and overnight in Chart settings, under Canvas. The top of the chart says which one is on."
+msgstr "Välj dem för förhandel, efterhandel och natthandel i Diagraminställningar, under Rityta. Högst upp i diagrammet står vilken som pågår."
 
 msgid "Pick two different inputs."
 msgstr "Välj två olika indata."
@@ -6066,6 +6090,9 @@ msgstr "Förhandel, efterhandel och natthandel för amerikanska aktier, på intr
 
 msgid "Precision"
 msgstr "Precision"
+
+msgid "Presets for your inputs"
+msgstr "Förinställningar för dina indata"
 
 msgid "Press Enter for {0}"
 msgstr "Tryck på Retur för {0}"
@@ -6629,6 +6656,9 @@ msgstr "Repris"
 msgid "Replay all charts together"
 msgstr "Spela upp alla diagram tillsammans"
 
+msgid "Replay all your charts together"
+msgstr "Spela upp alla dina diagram tillsammans"
+
 #, message
 msgid "Replay: {a}"
 msgstr "Repris: {a}"
@@ -6943,6 +6973,9 @@ msgstr "Spara en ögonblicksbild"
 
 msgid "Save all"
 msgstr "Spara alla"
+
+msgid "Save an indicator's or strategy's inputs under a name, with Defaults in its settings. Then it's one click on any chart."
+msgstr "Spara en indikators eller strategis indata under ett namn, med Standard i dess inställningar. Sedan räcker ett klick i vilket diagram som helst."
 
 msgid "Save and add to the chart"
 msgstr "Spara och lägg till i diagrammet"
@@ -7500,9 +7533,6 @@ msgstr "Små tal: tillagt (+) eller borttaget (−) de senaste {win}"
 msgid "Smallest first, A to Z"
 msgstr "Minst först, A till Ö"
 
-msgid "Smallest max drawdown"
-msgstr "Minsta största nedgång"
-
 msgid "Smoothed Moving Average"
 msgstr "Utjämnat glidande medelvärde"
 
@@ -7717,6 +7747,9 @@ msgstr "Steglinje med romber"
 
 msgid "Step one bar"
 msgstr "Stega en stapel"
+
+msgid "Step or play one and the others go along, each on its own interval and symbol. Nothing from later shows on any of them."
+msgstr "Stega eller spela upp ett så följer de andra med, vart och ett med sitt intervall och sin symbol. Inget av dem visar det som kom senare."
 
 msgid "Step the replay"
 msgstr "Stega reprisen"
@@ -8017,6 +8050,9 @@ msgstr "Mallar som behåller texten"
 msgid "Test"
 msgstr "Testa"
 
+msgid "Test a strategy over any dates"
+msgstr "Testa en strategi över vilka datum som helst"
+
 msgid "Testing"
 msgstr "Testar"
 
@@ -8088,6 +8124,9 @@ msgstr "Kalendern visar räntebesked, inflation, jobb- och BNP-siffror bredvid b
 
 msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
 msgstr "Kalendern visar en 24-timmarsklocka med forexsessionerna och dina marknader, och hur länge var och en har kvar. Bocka i Visa i statusfältet för att se de öppna bredvid klockan."
+
+msgid "The Editor keeps the last 10 of each, whether you or an agent changed it. Right-click a file to see what's different and bring one back."
+msgstr "Redigeraren sparar de 10 senaste av varje, vare sig du eller en agent ändrade den. Högerklicka på en fil för att se vad som skiljer och ta tillbaka en."
 
 #, message
 msgid "The Editor's files are too big to export (1 GB at most)."
@@ -9389,6 +9428,9 @@ msgstr "Dina samtal med agenterna visas här."
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "Din självklara diagramstil. Den gäller alla diagram i appen"
+
+msgid "Your own colours for extended hours"
+msgstr "Egna färger för utökade handelstider"
 
 msgid "Your own intervals stay"
 msgstr "Dina egna intervall stannar kvar"

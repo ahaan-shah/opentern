@@ -553,6 +553,9 @@ msgstr ""
 msgid "Alerts only fire while Opentern is open."
 msgstr ""
 
+msgid "Alerts with several conditions"
+msgstr ""
+
 #, message
 msgid "Alerts: {0}"
 msgstr ""
@@ -1281,6 +1284,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "CSV files as tables"
+msgstr ""
+
 msgid "Cairo"
 msgstr ""
 
@@ -1690,6 +1696,9 @@ msgstr ""
 msgid "Clearing…"
 msgstr ""
 
+msgid "Click Add condition for up to four, on prices, indicators and your scripts. The alert goes off when all of them are true."
+msgstr ""
+
 msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
 msgstr ""
 
@@ -1928,6 +1937,9 @@ msgid "Coppock Curve"
 msgstr ""
 
 msgid "Copy"
+msgstr ""
+
+msgid "Copy and paste drawings"
 msgstr ""
 
 msgid "Copy entry"
@@ -2219,6 +2231,9 @@ msgid "Crypto"
 msgstr ""
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
+msgstr ""
+
+msgid "Ctrl+C and Ctrl+V take them to any chart. Right-click a drawing for the rest, like its order, its visibility or an alert on a line."
 msgstr ""
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
@@ -4965,9 +4980,6 @@ msgstr ""
 msgid "Net profit as % of largest loss"
 msgstr ""
 
-msgid "Net profit ÷ max drawdown"
-msgstr ""
-
 msgid "Never"
 msgstr ""
 
@@ -5511,6 +5523,9 @@ msgstr ""
 msgid "Open on the chart"
 msgstr ""
 
+msgid "Open one in the Editor to type in its cells, sort and filter, and copy to and from Excel or Sheets. What you don't change stays exactly as it was."
+msgstr ""
+
 msgid "Open panel"
 msgstr ""
 
@@ -5813,6 +5828,9 @@ msgstr ""
 msgid "Past versions"
 msgstr ""
 
+msgid "Past versions of your files"
+msgstr ""
+
 msgid "Past versions of {name}"
 msgstr ""
 
@@ -5916,6 +5934,9 @@ msgstr ""
 msgid "Phoenix"
 msgstr ""
 
+msgid "Pick 3 months, 5 years or two days of your own at the top of the Strategy Report. Trades and every number count only those dates."
+msgstr ""
+
 msgid "Pick Indicator, Strategy or Library, then the language."
 msgstr ""
 
@@ -5939,6 +5960,9 @@ msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search 
 msgstr ""
 
 msgid "Pick the markets to follow"
+msgstr ""
+
+msgid "Pick them for pre-market, after hours and overnight in Chart settings, under Canvas. The top of the chart says which one is on."
 msgstr ""
 
 msgid "Pick two different inputs."
@@ -6065,6 +6089,9 @@ msgid "Pre-market, after hours and overnight for US stocks, on intraday charts"
 msgstr ""
 
 msgid "Precision"
+msgstr ""
+
+msgid "Presets for your inputs"
 msgstr ""
 
 msgid "Press Enter for {0}"
@@ -6629,6 +6656,9 @@ msgstr ""
 msgid "Replay all charts together"
 msgstr ""
 
+msgid "Replay all your charts together"
+msgstr ""
+
 #, message
 msgid "Replay: {a}"
 msgstr ""
@@ -6942,6 +6972,9 @@ msgid "Save a snapshot"
 msgstr ""
 
 msgid "Save all"
+msgstr ""
+
+msgid "Save an indicator's or strategy's inputs under a name, with Defaults in its settings. Then it's one click on any chart."
 msgstr ""
 
 msgid "Save and add to the chart"
@@ -7500,9 +7533,6 @@ msgstr ""
 msgid "Smallest first, A to Z"
 msgstr ""
 
-msgid "Smallest max drawdown"
-msgstr ""
-
 msgid "Smoothed Moving Average"
 msgstr ""
 
@@ -7716,6 +7746,9 @@ msgid "Step line with diamonds"
 msgstr ""
 
 msgid "Step one bar"
+msgstr ""
+
+msgid "Step or play one and the others go along, each on its own interval and symbol. Nothing from later shows on any of them."
 msgstr ""
 
 msgid "Step the replay"
@@ -8017,6 +8050,9 @@ msgstr ""
 msgid "Test"
 msgstr ""
 
+msgid "Test a strategy over any dates"
+msgstr ""
+
 msgid "Testing"
 msgstr ""
 
@@ -8087,6 +8123,9 @@ msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases besid
 msgstr ""
 
 msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
+msgstr ""
+
+msgid "The Editor keeps the last 10 of each, whether you or an agent changed it. Right-click a file to see what's different and bring one back."
 msgstr ""
 
 #, message
@@ -9388,6 +9427,9 @@ msgid "Your conversations with your agents show up here."
 msgstr ""
 
 msgid "Your go-to chart style. It applies to all charts across the app"
+msgstr ""
+
+msgid "Your own colours for extended hours"
 msgstr ""
 
 msgid "Your own intervals stay"

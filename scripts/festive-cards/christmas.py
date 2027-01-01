@@ -1,9 +1,9 @@
 """Draws the scene on the Christmas What's new card (0.4.0):
 crates/app/assets/whatsnew/christmas.svg. Change it here, run it, and look at
 it with `OPENTERN_STILL=whatsnew:christmas`. It prints where the bulbs are, for
-`BULBS` in crates/app/src/christmas.rs; the greeting is greeting.py's.
+`BULBS` in crates/app/src/festive/christmas.rs; the greeting is greeting.py's.
 
-    python3 scripts/christmas-card/scene.py
+    python3 scripts/festive-cards/christmas.py
 """
 
 import math

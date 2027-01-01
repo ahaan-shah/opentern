@@ -5,6 +5,7 @@
 //!
 //! Every release adds its notes to [`RELEASES`] (see docs/notes/release.md → Releasing).
 
+use crate::festive::Festive;
 use crate::i18n::{nt, tr, trf};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
@@ -32,6 +33,75 @@ pub struct Notes {
 /// card scrolls); biggest and most useful first. Everyday words: what
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
+    Notes {
+        version: "0.4.2",
+        items: &[
+            Item {
+                icon: ph::TABLE,
+                title: nt!("CSV files as tables"),
+                body: nt!(
+                    "Open one in the Editor to type in its cells, sort and filter, and copy to and from Excel or Sheets. What you don't change stays exactly as it was."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::REWIND,
+                title: nt!("Replay all your charts together"),
+                body: nt!(
+                    "Step or play one and the others go along, each on its own interval and symbol. Nothing from later shows on any of them."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::BELL,
+                title: nt!("Alerts with several conditions"),
+                body: nt!(
+                    "Click Add condition for up to four, on prices, indicators and your scripts. The alert goes off when all of them are true."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CALENDAR_BLANK,
+                title: nt!("Test a strategy over any dates"),
+                body: nt!(
+                    "Pick 3 months, 5 years or two days of your own at the top of the Strategy Report. Trades and every number count only those dates."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::COPY,
+                title: nt!("Copy and paste drawings"),
+                body: nt!(
+                    "Ctrl+C and Ctrl+V take them to any chart. Right-click a drawing for the rest, like its order, its visibility or an alert on a line."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::BOOKMARK_SIMPLE,
+                title: nt!("Presets for your inputs"),
+                body: nt!(
+                    "Save an indicator's or strategy's inputs under a name, with Defaults in its settings. Then it's one click on any chart."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CLOCK_COUNTER_CLOCKWISE,
+                title: nt!("Past versions of your files"),
+                body: nt!(
+                    "The Editor keeps the last 10 of each, whether you or an agent changed it. Right-click a file to see what's different and bring one back."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PALETTE,
+                title: nt!("Your own colours for extended hours"),
+                body: nt!(
+                    "Pick them for pre-market, after hours and overnight in Chart settings, under Canvas. The top of the chart says which one is on."
+                ),
+                image: None,
+            },
+        ],
+    },
     Notes {
         version: "0.4.1",
         items: &[
@@ -1855,16 +1925,16 @@ pub fn to_show(
 #[derive(Default)]
 pub struct Card {
     pub notes: Vec<&'static Notes>,
-    /// A Merry Christmas across its top.
-    pub christmas: bool,
-    scene: Option<crate::christmas::Scene>,
+    /// The scene across its top, on a few days of the year.
+    festive: Option<Festive>,
+    scene: crate::festive::Scene,
     images: HashMap<(usize, usize), egui::TextureHandle>,
 }
 
 impl Card {
     fn of(notes: Vec<&'static Notes>) -> Card {
         Card {
-            christmas: crate::christmas::wanted(notes.first().map(|n| n.version)),
+            festive: Festive::today(notes.first().map(|n| n.version)),
             notes,
             ..Card::default()
         }
@@ -1872,7 +1942,27 @@ impl Card {
 
     /// This version's notes (Settings → About).
     pub fn current() -> Card {
-        Card::of(RELEASES.iter().filter(|n| n.version == VERSION).collect())
+        Card::release(VERSION)
+    }
+
+    fn release(version: &str) -> Card {
+        Card::of(RELEASES.iter().filter(|n| n.version == version).collect())
+    }
+
+    /// For stills: `plain`, `christmas`, or `newyear[:<seconds in>]` on its own
+    /// release's notes, whatever the day and this version.
+    pub fn still(look: &str) -> Card {
+        let (look, time) = look.split_once(':').unwrap_or((look, "0"));
+        let (notes, festive) = match look {
+            "newyear" => (Festive::NewYear.release(), Some(Festive::NewYear)),
+            "christmas" => (VERSION, Some(Festive::Christmas)),
+            _ => (VERSION, None),
+        };
+        Card {
+            festive,
+            scene: crate::festive::Scene::at(time.parse().unwrap_or_default()),
+            ..Card::release(notes)
+        }
     }
 }
 
@@ -1906,12 +1996,12 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
     let mut close = false;
     ui.set_width(460.0);
     let mut list = 440.0_f32;
-    if c.christmas {
+    if let Some(f) = c.festive {
         let margin = f32::from(crate::dialogs::MARGIN);
-        crate::christmas::banner(&mut c.scene, ui, t, margin, 15);
+        crate::festive::banner(f, &mut c.scene, ui, t, margin, 15);
         // Room for it in a small window.
         list = list
-            .min(ctx.content_rect().height() - crate::christmas::SIZE.y - 190.0)
+            .min(ctx.content_rect().height() - crate::festive::SIZE.y - 190.0)
             .max(120.0);
     }
     // The newest release being described (normally the running one).
@@ -1920,9 +2010,9 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(46.0, 46.0), Sense::hover());
         let p = ui.painter();
-        let (wash, ink) = if c.christmas {
-            let red = crate::christmas::colour(t, 0);
-            (t.tint(red, if t.dark { 0.2 } else { 0.12 }), red)
+        let (wash, ink) = if let Some(f) = c.festive {
+            let ink = f.colour(t, 0);
+            (t.tint(ink, if t.dark { 0.2 } else { 0.12 }), ink)
         } else {
             (t.accent_soft(), t.accent)
         };
@@ -1988,10 +2078,12 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
         {
             crate::app::open_url(&release_url(version));
         }
-        ui.add_space((ui.available_width() - 76.0).max(0.0));
-        if crate::widgets::primary(ui, tr("Got it")).clicked() {
-            close = true;
-        }
+        // From the right, whatever its length in this language: a longer one
+        // made the card wider than the scene.
+        let rest = vec2(ui.available_width(), ui.min_rect().height());
+        ui.allocate_ui_with_layout(rest, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            close |= crate::widgets::primary(ui, tr("Got it")).clicked();
+        });
     });
     if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
         close = true;
@@ -2002,12 +2094,8 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
 /// One point: icon tile, a short title, a sentence, and maybe a picture.
 fn point(c: &mut Card, ui: &mut Ui, t: &Theme, key: (usize, usize), item: &Item, width: f32) {
     let text_x = 50.0;
-    // (Green follows the gift's red.)
-    let ink = if c.christmas {
-        crate::christmas::colour(t, key.1 + 1)
-    } else {
-        t.accent
-    };
+    // (The other colour follows the gift's.)
+    let ink = c.festive.map_or(t.accent, |f| f.colour(t, key.1 + 1));
     ui.horizontal_top(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
         let p = ui.painter();

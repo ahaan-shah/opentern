@@ -553,6 +553,9 @@ msgstr "価格スケールにアラート"
 msgid "Alerts only fire while Opentern is open."
 msgstr "アラートはOpenternを開いている間だけ発動します。"
 
+msgid "Alerts with several conditions"
+msgstr "複数の条件のアラート"
+
 #, message
 msgid "Alerts: {0}"
 msgstr "アラート: {0}"
@@ -1281,6 +1284,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "CSV files as tables"
+msgstr "CSVファイルを表で編集"
+
 msgid "Cairo"
 msgstr "カイロ"
 
@@ -1690,6 +1696,9 @@ msgstr "見やすいヒートマップ、やわらかいツールチップ、な
 msgid "Clearing…"
 msgstr "消去中…"
 
+msgid "Click Add condition for up to four, on prices, indicators and your scripts. The alert goes off when all of them are true."
+msgstr "「条件を追加」をクリックすると、価格、インジケーター、自分のスクリプトに4つまで条件を付けられます。すべて満たすとアラートが鳴ります。"
+
 msgid "Click Not live beside Run and it follows prices on its own. Run it on hotlists too, like today's top gainers."
 msgstr "「実行」の横の「ライブオフ」をクリックすると、価格に合わせて自動で更新されます。今日の値上がり上位などのホットリストでも使えます。"
 
@@ -1929,6 +1938,9 @@ msgstr "コポック曲線"
 
 msgid "Copy"
 msgstr "コピー"
+
+msgid "Copy and paste drawings"
+msgstr "描画をコピーして貼り付け"
 
 msgid "Copy entry"
 msgstr "エントリーをコピー"
@@ -2220,6 +2232,9 @@ msgstr "暗号資産"
 
 msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr "暗号資産(Binance、Bybit、OKX、Coinbase、Kraken)とYahooは設定不要です。口座が必要なデータ元を使うにはキーを追加します。キーはシステムのキーチェーンに保存されます。"
+
+msgid "Ctrl+C and Ctrl+V take them to any chart. Right-click a drawing for the rest, like its order, its visibility or an alert on a line."
+msgstr "Ctrl+CとCtrl+Vでどのチャートにも移せます。描画を右クリックすると、表示順、表示、ラインへのアラートなども選べます。"
 
 msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
 msgstr "描画をCtrl+クリック、またはCtrl+ドラッグで囲むと、まとめて移動・色の変更・削除ができます。"
@@ -4965,9 +4980,6 @@ msgstr "純利益"
 msgid "Net profit as % of largest loss"
 msgstr "純利益 (最大損失比 %)"
 
-msgid "Net profit ÷ max drawdown"
-msgstr "純利益 ÷ 最大ドローダウン"
-
 msgid "Never"
 msgstr "なし"
 
@@ -5511,6 +5523,9 @@ msgstr "オープンインタレスト"
 msgid "Open on the chart"
 msgstr "チャートで開く"
 
+msgid "Open one in the Editor to type in its cells, sort and filter, and copy to and from Excel or Sheets. What you don't change stays exactly as it was."
+msgstr "エディターで開くと、セルに入力、並べ替え、フィルターができ、ExcelやSheetsとの間でコピーもできます。変更していない部分は元のまま残ります。"
+
 msgid "Open panel"
 msgstr "パネルを開く"
 
@@ -5813,6 +5828,9 @@ msgstr "パスワードはキーチェーンに保存済み"
 msgid "Past versions"
 msgstr "過去のバージョン"
 
+msgid "Past versions of your files"
+msgstr "ファイルの過去のバージョン"
+
 msgid "Past versions of {name}"
 msgstr "{name}の過去のバージョン"
 
@@ -5916,6 +5934,9 @@ msgstr "パース"
 msgid "Phoenix"
 msgstr "フェニックス"
 
+msgid "Pick 3 months, 5 years or two days of your own at the top of the Strategy Report. Trades and every number count only those dates."
+msgstr "ストラテジーレポートの上部で、3か月、5年、または自分で選んだ2つの日付を指定します。トレードもすべての数値も、その期間だけで計算します。"
+
 msgid "Pick Indicator, Strategy or Library, then the language."
 msgstr "インジケーター、ストラテジー、ライブラリを選び、次に言語を選びます。"
 
@@ -5940,6 +5961,9 @@ msgstr "タブの横で取引所を選び、暗号資産なら現物か無期限
 
 msgid "Pick the markets to follow"
 msgstr "フォローする市場を選択"
+
+msgid "Pick them for pre-market, after hours and overnight in Chart settings, under Canvas. The top of the chart says which one is on."
+msgstr "プレマーケット、時間外、夜間の色を、チャート設定の「背景と表示」で選べます。今どの時間帯かはチャートの上に表示されます。"
 
 msgid "Pick two different inputs."
 msgstr "異なる入力を2つ選んでください。"
@@ -6066,6 +6090,9 @@ msgstr "米国株のプレマーケット、時間外、夜間取引（日中足
 
 msgid "Precision"
 msgstr "精度"
+
+msgid "Presets for your inputs"
+msgstr "入力のプリセット"
 
 msgid "Press Enter for {0}"
 msgstr "Enterで{0}に変更"
@@ -6629,6 +6656,9 @@ msgstr "リプレイ"
 msgid "Replay all charts together"
 msgstr "すべてのチャートを一緒にリプレイ"
 
+msgid "Replay all your charts together"
+msgstr "すべてのチャートを一緒にリプレイ"
+
 #, message
 msgid "Replay: {a}"
 msgstr "リプレイ: {a}"
@@ -6943,6 +6973,9 @@ msgstr "スナップショットを保存"
 
 msgid "Save all"
 msgstr "すべて保存"
+
+msgid "Save an indicator's or strategy's inputs under a name, with Defaults in its settings. Then it's one click on any chart."
+msgstr "インジケーターやストラテジーの入力を、設定の「既定」から名前を付けて保存できます。あとはどのチャートでもクリックするだけです。"
 
 msgid "Save and add to the chart"
 msgstr "保存してチャートに追加"
@@ -7500,9 +7533,6 @@ msgstr "小さい数字: 直近{win}に追加 (+) または取り消し (−)"
 msgid "Smallest first, A to Z"
 msgstr "小さい順、AからZ"
 
-msgid "Smallest max drawdown"
-msgstr "最小の最大ドローダウン"
-
 msgid "Smoothed Moving Average"
 msgstr "平滑移動平均"
 
@@ -7717,6 +7747,9 @@ msgstr "ひし形付きステップライン"
 
 msgid "Step one bar"
 msgstr "1本進める"
+
+msgid "Step or play one and the others go along, each on its own interval and symbol. Nothing from later shows on any of them."
+msgstr "1つを進めるか再生すると、ほかのチャートもそれぞれの時間足と銘柄で一緒に動きます。どのチャートにも、その後の動きは表示されません。"
 
 msgid "Step the replay"
 msgstr "リプレイを進める"
@@ -8017,6 +8050,9 @@ msgstr "テキストを保持するテンプレート"
 msgid "Test"
 msgstr "テスト"
 
+msgid "Test a strategy over any dates"
+msgstr "好きな期間でストラテジーをテスト"
+
 msgid "Testing"
 msgstr "テスト中"
 
@@ -8088,6 +8124,9 @@ msgstr "カレンダーに政策金利発表、インフレ、雇用、GDP の�
 
 msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
 msgstr "カレンダーに、FX のセッションとフォロー中の市場を示す 24 時間の時計と、それぞれの残り時間が表示されます。ステータスバーに表示をオンにすると、開いているセッションが時計の横に出ます。"
+
+msgid "The Editor keeps the last 10 of each, whether you or an agent changed it. Right-click a file to see what's different and bring one back."
+msgstr "自分が変更してもエージェントが変更しても、エディターは各ファイルの最新10個を残します。ファイルを右クリックすると、違いを見て元に戻せます。"
 
 #, message
 msgid "The Editor's files are too big to export (1 GB at most)."
@@ -9389,6 +9428,9 @@ msgstr "エージェントとの会話がここに表示されます。"
 
 msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "いつものチャートスタイル。アプリ内のすべてのチャートに適用されます"
+
+msgid "Your own colours for extended hours"
+msgstr "時間外取引に自分の色を"
 
 msgid "Your own intervals stay"
 msgstr "自分の時間足が残る"
