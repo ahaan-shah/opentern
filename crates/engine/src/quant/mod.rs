@@ -55,41 +55,71 @@ pub enum Range {
 impl Range {
     /// Every value, in order (ranges run from `from` to `to` inclusive).
     pub fn values(&self) -> Vec<PValue> {
+        (0..self.count()).map(|i| self.value(i)).collect()
+    }
+
+    /// How many values there are: no list is made of them, so a range may
+    /// be as long as it likes.
+    pub fn count(&self) -> usize {
         match self {
-            Range::Int { from, to, step } => {
-                let (lo, hi) = (*from.min(to), *from.max(to));
-                let step = (*step).max(1);
-                (0..)
-                    .map(|k| lo + k * step)
-                    .take_while(|v| *v <= hi)
-                    .map(PValue::Int)
-                    .collect()
+            Range::Int { from, to, step } => (from.abs_diff(*to) / (*step).max(1) as u64).saturating_add(1) as usize,
+            Range::Float { .. } => {
+                let (lo, hi, step) = self.floats();
+                // (`as` stops at the most a usize holds.)
+                (((hi - lo) / step + 1e-9).floor() as usize).saturating_add(1)
             }
-            Range::Float { from, to, step } => {
-                let (lo, hi) = (from.min(*to), from.max(*to));
-                let step = if *step > 0.0 { *step } else { (hi - lo).max(1e-12) };
-                let n = ((hi - lo) / step + 1e-9).floor() as i64;
-                (0..=n.clamp(0, 1_000_000))
-                    .map(|k| PValue::Float(round_to(lo + k as f64 * step, step)))
-                    .collect()
-            }
-            Range::Bool => vec![PValue::Bool(false), PValue::Bool(true)],
-            Range::Choice(c) => c.iter().cloned().map(PValue::Text).collect(),
+            Range::Bool => 2,
+            Range::Choice(c) => c.len(),
         }
     }
 
-    pub fn count(&self) -> usize {
+    /// The `i`th value (`i` below `count`).
+    pub fn value(&self, i: usize) -> PValue {
         match self {
-            Range::Int { from, to, step } => ((from - to).unsigned_abs() / (*step).max(1) as u64 + 1) as usize,
-            _ => self.values().len(),
+            Range::Int { from, to, step } => {
+                PValue::Int((*from.min(to)).saturating_add_unsigned((i as u64).saturating_mul((*step).max(1) as u64)))
+            }
+            Range::Float { .. } => {
+                let (lo, hi, step) = self.floats();
+                PValue::Float(tidy(lo + i as f64 * step, lo.abs().max(hi.abs())).clamp(lo, hi))
+            }
+            Range::Bool => PValue::Bool(i > 0),
+            Range::Choice(c) => PValue::Text(c[i].clone()),
         }
+    }
+
+    /// Where `v` is among the values.
+    pub fn position(&self, v: &PValue) -> Option<usize> {
+        let i = match (self, v) {
+            (Range::Int { from, to, step }, PValue::Int(v)) if v >= from.min(to) => {
+                (v.abs_diff(*from.min(to)) / (*step).max(1) as u64) as usize
+            }
+            (Range::Float { .. }, PValue::Float(v)) => {
+                let (lo, _, step) = self.floats();
+                ((v - lo) / step).round() as usize
+            }
+            (Range::Bool, PValue::Bool(v)) => *v as usize,
+            (Range::Choice(c), PValue::Text(v)) => c.iter().position(|x| x == v)?,
+            _ => return None,
+        };
+        (i < self.count() && self.value(i) == *v).then_some(i)
+    }
+
+    /// A range of numbers' lowest, highest and step.
+    fn floats(&self) -> (f64, f64, f64) {
+        let Range::Float { from, to, step } = self else {
+            return (0.0, 0.0, 1.0);
+        };
+        let (lo, hi) = (from.min(*to), from.max(*to));
+        (lo, hi, if *step > 0.0 { *step } else { (hi - lo).max(1e-12) })
     }
 }
 
-/// `v` rounded to the step's decimals (so 0.1 + 0.2 prints as 0.3).
-fn round_to(v: f64, step: f64) -> f64 {
-    let dec = (-step.abs().log10().floor()).clamp(0.0, 12.0) as i32 + 2;
-    let k = 10f64.powi(dec);
+/// `v` to 12 digits of the `most` its range goes to, so 0.1 + 0.2 is 0.3 and
+/// 0.12345 stays what it is.
+fn tidy(v: f64, most: f64) -> f64 {
+    let whole = if most > 0.0 { most.log10().ceil() as i32 } else { 0 };
+    let k = 10f64.powi((12 - whole).clamp(0, 15));
     (v * k).round() / k
 }
 
@@ -117,7 +147,15 @@ pub enum Objective {
     Cagr,
 }
 
+/// From here up a score is endless: nothing lost to divide by.
+pub(crate) const ENDLESS: f64 = 1e9;
+
 impl Objective {
+    /// A score as it's shown: an endless one is no number of its own.
+    pub fn shown(score: f64) -> f64 {
+        if score < ENDLESS { score } else { f64::NAN }
+    }
+
     pub const ALL: [Objective; 8] = [
         Objective::NetProfit,
         Objective::ProfitFactor,
@@ -149,7 +187,7 @@ impl Objective {
             Objective::ProfitFactor => {
                 // No losing trade: infinitely good, ranked by profit.
                 if s.profit_factor.is_nan() && s.net_profit > 0.0 {
-                    1e9 + s.net_profit
+                    ENDLESS + s.net_profit
                 } else {
                     s.profit_factor
                 }
@@ -157,12 +195,14 @@ impl Objective {
             Objective::Sharpe => s.sharpe,
             Objective::Sortino => s.sortino,
             Objective::PercentProfitable => s.percent_profitable,
+            // (Never in the market isn't the safest way to trade.)
+            Objective::MaxDrawdown if s.total_trades == 0 && s.max_drawdown == 0.0 => f64::NAN,
             Objective::MaxDrawdown => -s.max_drawdown,
             Objective::ReturnOverDrawdown => {
                 if s.max_drawdown > 0.0 {
                     s.net_profit / s.max_drawdown
                 } else if s.net_profit > 0.0 {
-                    1e9 + s.net_profit
+                    ENDLESS + s.net_profit
                 } else {
                     f64::NAN
                 }
@@ -328,6 +368,64 @@ mod tests {
             .count(),
             1
         );
+    }
+
+    #[test]
+    fn ranges_try_what_was_asked() {
+        let of = |from: f64, to: f64, step: f64| -> Vec<f64> {
+            let r = Range::Float { from, to, step };
+            let v = r.values();
+            assert_eq!(v.len(), r.count());
+            assert!(v.iter().enumerate().all(|(i, v)| r.position(v) == Some(i)));
+            v.iter()
+                .map(|v| match v {
+                    PValue::Float(v) => *v,
+                    v => panic!("{v:?}"),
+                })
+                .collect()
+        };
+        assert_eq!(of(0.125, 3.125, 1.0), [0.125, 1.125, 2.125, 3.125]);
+        assert_eq!(of(0.12345, 0.42345, 0.1), [0.12345, 0.22345, 0.32345, 0.42345]);
+        // (Was 1, 2 and 3: past the end.)
+        assert_eq!(of(0.996, 2.996, 1.0), [0.996, 1.996, 2.996]);
+        assert_eq!(of(0.1, 0.5, 0.1), [0.1, 0.2, 0.3, 0.4, 0.5]);
+        assert_eq!(of(0.000_000_01, 0.000_000_03, 0.000_000_01), [1e-8, 2e-8, 3e-8]);
+        assert_eq!(of(-0.3, 0.3, 0.3), [-0.3, 0.0, 0.3]);
+        assert_eq!(of(2.0, 2.0, 0.0), [2.0]);
+    }
+
+    #[test]
+    fn huge_ranges_are_only_counted() {
+        let r = Range::Int {
+            from: i64::MIN,
+            to: i64::MAX,
+            step: 1,
+        };
+        assert_eq!((r.count(), r.value(0)), (usize::MAX, PValue::Int(i64::MIN)));
+        let r = Range::Int {
+            from: i64::MAX - 5,
+            to: i64::MAX,
+            step: 3,
+        };
+        assert_eq!(r.values(), [PValue::Int(i64::MAX - 5), PValue::Int(i64::MAX - 2)]);
+        let r = Range::Float {
+            from: -1e15,
+            to: 1e15,
+            step: 1e-9,
+        };
+        assert_eq!(r.count(), usize::MAX);
+    }
+
+    #[test]
+    fn a_run_that_never_trades_isnt_the_safest() {
+        let never = Summary::default();
+        assert!(Objective::MaxDrawdown.score(&never).is_nan());
+        let held = Summary {
+            max_drawdown: 5.0,
+            ..never.clone()
+        };
+        assert_eq!(Objective::MaxDrawdown.score(&held), -5.0);
+        assert_eq!(Objective::NetProfit.score(&never), 0.0);
     }
 
     #[test]

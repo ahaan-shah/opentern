@@ -1344,7 +1344,8 @@ impl App {
                     "best_first": o.trials.iter().take(10).enumerate().map(|(k, t)| json!({
                         "rank": k + 1,
                         "inputs": titled(s, &t.values),
-                        "score": if t.score.is_nan() { json!(null) } else { json!(t.score) },
+                        // (NaN is null.)
+                        "score": Objective::shown(t.score),
                         "summary": t.summary,
                     })).collect::<Vec<_>>(),
                 })
@@ -2049,7 +2050,7 @@ impl App {
                             cells.push((tr("Script failed").into(), t.text3));
                         } else {
                             if score_col {
-                                cells.push((num(trial.score, 2), t.text));
+                                cells.push((num(Objective::shown(trial.score), 2), t.text));
                             }
                             cells.extend([
                                 (crate::strategy::grouped(s.net_profit, 2), tone(t, s.net_profit)),
@@ -2123,7 +2124,12 @@ impl App {
         let (cols, rows) = (heat.xs.len(), heat.ys.len());
         let cw = grid.width() / cols as f32;
         let ch = grid.height() / rows as f32;
-        let vals: Vec<f64> = heat.cells.iter().flatten().cloned().filter(|v| !v.is_nan()).collect();
+        // (An endless score, with no losing trade, is as good as the best of
+        // the others: on its scale they'd all be one colour.)
+        let vals: Vec<f64> = (heat.cells.iter().flatten())
+            .map(|v| Objective::shown(*v))
+            .filter(|v| !v.is_nan())
+            .collect();
         let (lo, hi) = vals
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
@@ -2145,7 +2151,11 @@ impl App {
                 let c = if v.is_nan() {
                     t.hover_wash()
                 } else {
-                    let k = if hi > lo { ((v - lo) / (hi - lo)) as f32 } else { 1.0 };
+                    let k = if hi > lo {
+                        ((v - lo) / (hi - lo)).min(1.0) as f32
+                    } else {
+                        1.0
+                    };
                     heat_color(t, k)
                 };
                 p.rect_filled(r, CornerRadius::ZERO, c);
@@ -2162,7 +2172,7 @@ impl App {
                     p.text(
                         r.center(),
                         Align2::CENTER_CENTER,
-                        num(*v, 1),
+                        num(Objective::shown(*v), 1),
                         theme::regular(10.5),
                         t.text,
                     );
@@ -2199,19 +2209,13 @@ impl App {
             let value = if v.is_nan() {
                 tr("Not run").to_string()
             } else {
-                num(v, 2)
+                num(Objective::shown(v), 2)
             };
             let value = crate::tip::row(tr(setup.objective.name()), &value);
             let how = tr("Click to put the best of these on the chart");
             let resp = resp.tip(crate::tip::titled(&cell, &format!("{value}\n{how}")));
             if resp.clicked() && !v.is_nan() {
-                apply = outcome
-                    .trials
-                    .iter()
-                    .find(|trial| {
-                        trial.values.get(px) == Some(&heat.xs[x]) && trial.values.get(py) == Some(&heat.ys[y])
-                    })
-                    .map(|trial| trial.values.clone());
+                apply = heat.best[y][x].map(|k| outcome.trials[k].values.clone());
             }
         }
         apply

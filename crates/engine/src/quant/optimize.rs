@@ -8,7 +8,7 @@
 //!   batch at a time ([`BATCH`], spread out with the "believer" trick).
 
 use super::gp::Gp;
-use super::{Objective, PValue, Param, Progress, Rng, Runner, Summary};
+use super::{ENDLESS, Objective, PValue, Param, Progress, Range, Rng, Runner, Summary};
 use opentern_core::Bar;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -75,31 +75,24 @@ pub fn combinations(params: &[Param]) -> usize {
         .fold(1usize, |n, p| n.saturating_mul(p.range.count().max(1)))
 }
 
-/// Every parameter's values, listed once.
-fn axes(params: &[Param]) -> Vec<Vec<PValue>> {
-    params.iter().map(|p| p.range.values()).collect()
-}
-
-fn pick(axes: &[Vec<PValue>], pos: &[usize]) -> Vec<PValue> {
-    axes.iter().zip(pos).map(|(a, &i)| a[i].clone()).collect()
+/// A combination's values.
+fn pick(axes: &[&Range], pos: &[usize]) -> Vec<PValue> {
+    axes.iter().zip(pos).map(|(a, &i)| a.value(i)).collect()
 }
 
 /// Positions in the unit cube (for the GP).
-fn unit(axes: &[Vec<PValue>], pos: &[usize]) -> Vec<f64> {
+fn unit(axes: &[&Range], pos: &[usize]) -> Vec<f64> {
     axes.iter()
         .zip(pos)
-        .map(|(a, &i)| {
-            if a.len() > 1 {
-                i as f64 / (a.len() - 1) as f64
-            } else {
-                0.5
-            }
+        .map(|(a, &i)| match a.count() {
+            n if n > 1 => i as f64 / (n - 1) as f64,
+            _ => 0.5,
         })
         .collect()
 }
 
-fn random_pos(axes: &[Vec<PValue>], rng: &mut Rng) -> Vec<usize> {
-    axes.iter().map(|a| rng.below(a.len().max(1))).collect()
+fn random_pos(axes: &[&Range], rng: &mut Rng) -> Vec<usize> {
+    axes.iter().map(|a| rng.below(a.count().max(1))).collect()
 }
 
 fn evaluate(setup: &Setup, bars: &[Bar], run: &impl Runner, values: Vec<PValue>) -> Trial {
@@ -173,9 +166,9 @@ pub(crate) fn search(setup: &Setup, bars: &[Bar], run: &impl Runner, progress: &
     if bars.is_empty() {
         return Err("There are no bars to test on yet.".into());
     }
-    let axes = axes(&setup.params);
-    if let Some(p) = setup.params.iter().zip(&axes).find(|(_, a)| a.is_empty()) {
-        return Err(format!("{} has no values to try.", p.0.title));
+    let axes: Vec<&Range> = setup.params.iter().map(|p| &p.range).collect();
+    if let Some(p) = setup.params.iter().find(|p| p.range.count() == 0) {
+        return Err(format!("{} has no values to try.", p.title));
     }
     let combos = combinations(&setup.params);
     let method = match setup.method {
@@ -194,8 +187,8 @@ pub(crate) fn search(setup: &Setup, bars: &[Bar], run: &impl Runner, progress: &
                     let pos: Vec<usize> = axes
                         .iter()
                         .map(|a| {
-                            let i = k % a.len();
-                            k /= a.len();
+                            let i = k % a.count();
+                            k /= a.count();
                             i
                         })
                         .collect();
@@ -242,11 +235,56 @@ pub fn sort(trials: &mut [Trial]) {
 /// search elsewhere and end with other results.
 const BATCH: usize = 8;
 
+/// Most runs a fit learns from: its work grows with their cube.
+const LEARN: usize = 400;
+
+/// Scores as the Gaussian process is fitted on them. An unscored run is a
+/// bit worse than the worst. An endless score (no losing trade) is left out,
+/// `NaN`: at a billion, one lucky run made all the others look the same, and
+/// even at the top of their scale a few hide the slope around them. When
+/// there are no others, it's the profit that ranks them.
+fn fitted(scores: &[f64]) -> Vec<f64> {
+    let plain = || scores.iter().cloned().filter(|s| *s < ENDLESS);
+    let lo = plain().fold(f64::INFINITY, f64::min);
+    let hi = plain().fold(f64::NEG_INFINITY, f64::max);
+    if !lo.is_finite() {
+        let least = scores.iter().cloned().fold(f64::INFINITY, f64::min);
+        let none = if least.is_finite() { -1.0 } else { 0.0 };
+        return scores
+            .iter()
+            .map(|s| if s.is_nan() { none } else { s - ENDLESS })
+            .collect();
+    }
+    let by = if hi > lo { (hi - lo) * 0.25 } else { 1.0 };
+    (scores.iter())
+        .map(|s| match *s {
+            s if s.is_nan() => lo - by,
+            s if s >= ENDLESS => f64::NAN,
+            s => s,
+        })
+        .collect()
+}
+
+/// Which runs a fit learns from: all, or past [`LEARN`] the best quarter of
+/// that and the others evenly. (`NaN` ones are left out.)
+fn learned(scores: &[f64]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..scores.len()).filter(|k| !scores[*k].is_nan()).collect();
+    if order.len() <= LEARN {
+        return order;
+    }
+    order.sort_by(|a, b| scores[*b].total_cmp(&scores[*a]));
+    let rest = order.split_off(LEARN / 4);
+    let n = LEARN - order.len();
+    order.extend((0..n).map(|k| rest[k * rest.len() / n]));
+    order.sort_unstable();
+    order
+}
+
 fn bayesian(
     setup: &Setup,
     bars: &[Bar],
     run: &impl Runner,
-    axes: &[Vec<PValue>],
+    axes: &[&Range],
     budget: usize,
     progress: &Progress,
 ) -> Vec<Trial> {
@@ -267,32 +305,22 @@ fn bayesian(
     let batch: Vec<Vec<PValue>> = first.iter().map(|p| pick(axes, p)).collect();
     tried.extend(first.into_iter().zip(run_batch(setup, bars, run, batch, progress)));
     while tried.len() < budget && !progress.cancelled() {
-        // Unscored runs count as a bit worse than the worst scored one.
-        let scored: Vec<f64> = tried.iter().map(|(_, t)| t.score).filter(|s| !s.is_nan()).collect();
-        let (lo, hi) = scored
-            .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), s| (a.min(*s), b.max(*s)));
-        let floor = if scored.is_empty() {
-            0.0
-        } else {
-            lo - (hi - lo).max(1.0) * 0.25
-        };
-        let mut xs: Vec<Vec<f64>> = tried.iter().map(|(p, _)| unit(axes, p)).collect();
-        let mut ys: Vec<f64> = tried
-            .iter()
-            .map(|(_, t)| if t.score.is_nan() { floor } else { t.score })
-            .collect();
+        let scores: Vec<f64> = tried.iter().map(|(_, t)| t.score).collect();
+        let all = fitted(&scores);
+        let on = learned(&all);
+        let mut xs: Vec<Vec<f64>> = on.iter().map(|&k| unit(axes, &tried[k].0)).collect();
+        let mut ys: Vec<f64> = on.iter().map(|&k| all[k]).collect();
         let mut best = ys.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
         // Candidates: random points, plus every neighbour of the best few.
         let mut cands: Vec<Vec<usize>> = (0..1500).map(|_| random_pos(axes, &mut rng)).collect();
-        let mut order: Vec<usize> = (0..tried.len()).collect();
-        order.sort_by(|a, b| ys[*b].partial_cmp(&ys[*a]).unwrap_or(std::cmp::Ordering::Equal));
+        let mut order = on;
+        order.sort_by(|a, b| all[*b].total_cmp(&all[*a]));
         for &k in order.iter().take(5) {
             let p = &tried[k].0;
             for d in 0..dims {
                 for step in [-2i64, -1, 1, 2] {
                     let i = p[d] as i64 + step;
-                    if i >= 0 && (i as usize) < axes[d].len() {
+                    if i >= 0 && (i as usize) < axes[d].count() {
                         let mut q = p.clone();
                         q[d] = i as usize;
                         cands.push(q);
@@ -344,39 +372,47 @@ fn bayesian(
     tried.into_iter().map(|(_, t)| t).collect()
 }
 
-/// The best score for each pair of values of two parameters (the others
-/// free): the optimizer's heatmap.
+/// The best run for each pair of values of two parameters (the others
+/// free): the optimizer's heatmap. A long range has a few values to a cell.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Heat {
+    /// Each column's and row's first value.
     pub xs: Vec<PValue>,
     pub ys: Vec<PValue>,
-    /// `cells[y][x]`; `NaN` where nothing was tried.
+    /// `cells[y][x]`: the best score; `NaN` where nothing was tried.
     pub cells: Vec<Vec<f64>>,
+    /// Which of the trials that is.
+    pub best: Vec<Vec<Option<usize>>>,
 }
 
+/// Most columns or rows of a heatmap.
+const HEAT: usize = 200;
+
 pub fn heatmap(setup: &Setup, trials: &[Trial], px: usize, py: usize) -> Option<Heat> {
-    let xs = setup.params.get(px)?.range.values();
-    let ys = setup.params.get(py)?.range.values();
+    let (rx, ry) = (&setup.params.get(px)?.range, &setup.params.get(py)?.range);
+    let every = |r: &Range| r.count().div_ceil(HEAT).max(1);
+    let (ex, ey) = (every(rx), every(ry));
+    let firsts = |r: &Range, e: usize| -> Vec<PValue> { (0..r.count().div_ceil(e)).map(|i| r.value(i * e)).collect() };
+    let (xs, ys) = (firsts(rx, ex), firsts(ry, ey));
     let mut cells = vec![vec![f64::NAN; xs.len()]; ys.len()];
-    for t in trials.iter().filter(|t| !t.score.is_nan()) {
-        let (Some(x), Some(y)) = (
-            xs.iter().position(|v| Some(v) == t.values.get(px)),
-            ys.iter().position(|v| Some(v) == t.values.get(py)),
-        ) else {
+    let mut best = vec![vec![None; xs.len()]; ys.len()];
+    for (k, t) in trials.iter().enumerate().filter(|(_, t)| !t.score.is_nan()) {
+        let at = |r: &Range, p: usize, e: usize| t.values.get(p).and_then(|v| r.position(v)).map(|i| i / e);
+        let (Some(x), Some(y)) = (at(rx, px, ex), at(ry, py, ey)) else {
             continue;
         };
         let c = &mut cells[y][x];
         if c.is_nan() || t.score > *c {
             *c = t.score;
+            best[y][x] = Some(k);
         }
     }
-    Some(Heat { xs, ys, cells })
+    Some(Heat { xs, ys, cells, best })
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::quant::Range;
     use crate::{Broker, Order, OrderKind, Props};
 
     pub fn bars(n: usize) -> Vec<Bar> {
@@ -622,6 +658,109 @@ pub(crate) mod tests {
         )
         .expect("random");
         assert_eq!(rnd.trials.len(), 30);
+    }
+
+    /// A run whose trades make this profit factor (`None`: no losing trade).
+    fn with_factor(pf: Option<f64>, luck: f64) -> Broker {
+        let trade = |pnl: f64| crate::Trade { pnl, ..hold_and_sell() };
+        let mut b = Broker::new(Props::default());
+        b.trades = match pf {
+            Some(pf) => vec![trade(100.0 * pf), trade(-100.0)],
+            None => vec![trade(luck)],
+        };
+        b
+    }
+
+    fn hold_and_sell() -> crate::Trade {
+        let b = ma_cross(&[PValue::Int(5), PValue::Int(20)], &bars(200)).expect("runs");
+        b.trades[0].clone()
+    }
+
+    /// A few runs with no losing trade don't blind the search: it still
+    /// finds the top of a smooth hill, far better than chance does.
+    #[test]
+    fn bayesian_isnt_blinded_by_lucky_runs() {
+        let by = |id: &str| Param {
+            id: id.into(),
+            title: id.into(),
+            range: Range::Int {
+                from: 0,
+                to: 59,
+                step: 1,
+            },
+        };
+        let mut found = [0.0; 2];
+        for seed in 0..6 {
+            let run = |v: &[PValue], _: &[Bar]| {
+                let (PValue::Int(a), PValue::Int(b)) = (&v[0], &v[1]) else {
+                    return None;
+                };
+                let far = ((*a as f64 - 44.0).powi(2) + (*b as f64 - 15.0).powi(2)) / 200.0;
+                let luck = Rng::new(seed ^ (*a as u64 * 1009 + *b as u64 * 9176)).next_u64() % 1000;
+                Some(with_factor(
+                    (luck >= 50).then(|| 0.8 + 1.7 * (-far).exp()),
+                    luck as f64 + 1.0,
+                ))
+            };
+            for (f, method) in found
+                .iter_mut()
+                .zip([Method::Bayesian { trials: 80 }, Method::Random { trials: 80 }])
+            {
+                let s = Setup {
+                    params: vec![by("a"), by("b")],
+                    method,
+                    objective: Objective::ProfitFactor,
+                    min_trades: 1,
+                    seed,
+                };
+                let out = optimize(&s, &bars(3), &run, &Progress::default()).expect("runs");
+                let plain = out.trials.iter().map(|t| t.score).filter(|s| *s < ENDLESS);
+                *f += plain.fold(0.0, f64::max) / 6.0;
+            }
+        }
+        let [bayes, random] = found;
+        println!("best profit factor of 2.5: Bayesian {bayes:.3}, random {random:.3}");
+        assert!(bayes > 2.47 && bayes > random, "{bayes} {random}");
+    }
+
+    #[test]
+    fn the_fit_sees_ordinary_scores() {
+        let y = fitted(&[1.0, f64::NAN, 3.0, ENDLESS + 5.0]);
+        assert_eq!(y[..3], [1.0, 0.5, 3.0]);
+        assert!(y[3].is_nan() && learned(&y) == [0, 1, 2]);
+        assert_eq!(fitted(&[f64::NAN]), [0.0]);
+        assert_eq!(fitted(&[ENDLESS + 5.0, f64::NAN, ENDLESS + 7.0]), [5.0, -1.0, 7.0]);
+        // A Sharpe ratio's scale is a small one.
+        assert_eq!(fitted(&[0.0, 0.4, f64::NAN]), [0.0, 0.4, -0.1]);
+        // Thousands of runs: what it learns from stays small, the best in it.
+        let many: Vec<f64> = (0..5000).map(|i| ((i * 7919) % 5000) as f64).collect();
+        let on = learned(&many);
+        assert_eq!(on.len(), LEARN);
+        assert!(on.windows(2).all(|w| w[0] < w[1]));
+        let best = on.iter().filter(|k| many[**k] >= 4900.0).count();
+        assert_eq!(best, LEARN / 4);
+        assert_eq!(learned(&many[..LEARN]).len(), LEARN);
+    }
+
+    /// Ranges nobody could list: a random search picks from them, and the
+    /// heatmap has a cell for a stretch of values.
+    #[test]
+    fn random_over_huge_ranges() {
+        let mut s = setup(Method::Random { trials: 40 });
+        for p in &mut s.params {
+            p.range = Range::Int {
+                from: 2,
+                to: 1_000_000_000_000,
+                step: 1,
+            };
+        }
+        s.min_trades = 0;
+        let out = optimize(&s, &bars(30), &ma_cross, &Progress::default()).expect("runs");
+        assert_eq!(out.trials.len(), 40);
+        let heat = heatmap(&s, &out.trials, 0, 1).expect("heat");
+        assert!(heat.xs.len() <= HEAT && heat.cells.len() <= HEAT);
+        let seen: HashSet<usize> = heat.best.iter().flatten().flatten().cloned().collect();
+        assert!(seen.len() > 30, "{}", seen.len());
     }
 
     #[test]

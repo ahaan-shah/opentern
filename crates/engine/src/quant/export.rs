@@ -104,7 +104,7 @@ pub fn optimizer_csv(setup: &Setup, out: &Outcome) -> String {
         }
         s.push_str(&format!(
             "{},{}\n",
-            num(t.score),
+            num(super::Objective::shown(t.score)),
             summary(&t.summary)
         ));
     }
