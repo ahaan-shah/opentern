@@ -355,9 +355,18 @@ impl Versions {
                 continue;
             }
             any = true;
+            // What the file holds (or held, when it was seen to be gone).
+            let now = now_of(&tx, *f)?;
+            let unseen = now.is_none();
+            let holds = now.or(newest(&tx, *f)?).map(|(_, h)| h);
             if let Some((old, _)) = all.iter().find(|(_, n)| *n == dest) {
-                if let Some((id, _)) = now_of(&tx, *old)? {
-                    to_past(&tx, *old, id, By::Other, ms)?;
+                match now_of(&tx, *old)? {
+                    // It's this file, seen under its new name already.
+                    Some((id, h)) if Some(&h) == holds.as_ref() => {
+                        tx.execute("DELETE FROM versions WHERE id = ?", [id])?;
+                    }
+                    Some((id, _)) => to_past(&tx, *old, id, By::Other, ms)?,
+                    None => {}
                 }
                 let own: i64 = tx.query_row("SELECT count(*) FROM versions WHERE file = ? AND now = 0", [f], |r| {
                     r.get(0)
@@ -372,6 +381,10 @@ impl Versions {
                 tx.execute("DELETE FROM files WHERE id = ?", [old])?;
             }
             tx.execute("UPDATE files SET name = ?, gone = NULL WHERE id = ?", params![dest, f])?;
+            if unseen {
+                // Seen to be gone under its old name: it's read again.
+                tx.execute("UPDATE files SET at = 0, size = -1 WHERE id = ?", [f])?;
+            }
         }
         tx.commit()?;
         Ok(any)
@@ -707,6 +720,45 @@ mod tests {
         assert_eq!(t.past("a").len(), 10);
         t.v.tidy(t.ms + GONE + HOUR).unwrap();
         assert!(t.past("a").is_empty());
+    }
+
+    /// The folder is looked over between the rename on disk and the word of
+    /// it: the new name is a new file by then, the old one deleted, or both.
+    #[test]
+    fn a_rename_seen_before_it_is_told_is_one_file() {
+        for (new_seen, old_gone) in [(true, true), (true, false), (false, true), (false, false)] {
+            let mut t = Test::new();
+            t.put("a", "one", By::User, 1);
+            t.put("a", "two", By::User, 1);
+            // (A rename keeps the file's time.)
+            let stat = at(t.ms, 3);
+            let sync = |t: &mut Test| {
+                if t.v.seen(DIR, "b").unwrap() != Some(stat) {
+                    t.v.changed(DIR, "b", Some(b"two"), stat, By::Other, t.ms).unwrap();
+                }
+            };
+            if new_seen {
+                sync(&mut t);
+            }
+            if old_gone {
+                t.v.gone(DIR, "a", t.ms).unwrap();
+            }
+            t.v.moved(DIR, "a", "b", t.ms).unwrap();
+            sync(&mut t);
+            let case = format!("{new_seen} {old_gone}");
+            assert_eq!(t.past("b"), ["one"], "{case}");
+            assert!(t.past("a").is_empty(), "{case}");
+            // What it holds is kept when it's replaced.
+            t.put("b", "three", By::Other, 1);
+            assert_eq!(t.past("b"), ["two", "one"], "{case}");
+        }
+        // Another file had the name, and its deletion wasn't seen yet.
+        let mut t = Test::new();
+        t.put("b", "theirs", By::User, 1);
+        t.put("a", "one", By::User, 1);
+        t.put("a", "two", By::User, 1);
+        t.v.moved(DIR, "a", "b", t.ms + 1).unwrap();
+        assert_eq!(t.past("b"), ["theirs", "one"]);
     }
 
     /// Bytes that don't get smaller.
