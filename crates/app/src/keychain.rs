@@ -815,13 +815,15 @@ pub(crate) mod tests {
         let (store, own) = (k.clone(), tell.clone());
         let waiting = std::thread::spawn(move || wait_for(&*store, &own, &words, None, |f| tx.send(f).is_ok()));
         tell.send(Word::Keys(vec![TELEGRAM_TOKEN, EMAIL_PASSWORD])).unwrap();
+        let from = Instant::now();
         for _ in 0..300 {
             k.ring();
             std::thread::sleep(Duration::from_millis(1));
         }
-        // 20 ms, then 40, 80, 160...
+        // 20 ms, then 40, 80, 160... (A busy computer sleeps for longer.)
         let looks = k.counts().1;
-        assert!((2..=6).contains(&looks), "{looks}");
+        let rests = (from.elapsed().as_secs_f64() / REST.as_secs_f64() + 1.0).log2();
+        assert!(looks >= 2 && looks as f64 <= rests + 2.0, "{looks} in {rests} rests");
         // Somebody is back: it doesn't wait out its rest.
         k.shut(None);
         tell.send(Word::Back).unwrap();

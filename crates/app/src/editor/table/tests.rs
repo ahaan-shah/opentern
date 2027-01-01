@@ -68,6 +68,23 @@ fn keys(d: &mut Driver, k: K, m: Modifiers) {
     frames(d, 2);
 }
 
+/// The keys for Replace and Go to cell on this computer.
+fn replace_keys() -> (K, Modifiers) {
+    if cfg!(target_os = "macos") {
+        (K::F, Modifiers::COMMAND | Modifiers::ALT)
+    } else {
+        (K::H, Modifiers::COMMAND)
+    }
+}
+
+fn go_to_keys() -> (K, Modifiers) {
+    if cfg!(target_os = "macos") {
+        (K::G, Modifiers::CTRL)
+    } else {
+        (K::G, Modifiers::COMMAND)
+    }
+}
+
 fn event(key: K, modifiers: Modifiers) -> Event {
     Event::Key {
         key,
@@ -713,7 +730,8 @@ fn find_slides_open_in_a_row_of_its_own() {
     assert!((slide(&mut d) - shut - BAR_H).abs() < 1.0);
     typed(&mut d, "b");
     // Replace is in the same row when there's room.
-    d.frame(vec![event(K::H, Modifiers::COMMAND)]);
+    let (k, m) = replace_keys();
+    d.frame(vec![event(k, m)]);
     assert!((slide(&mut d) - shut - BAR_H).abs() < 1.0);
     let row = y(&mut d, "Replace all");
     assert!((row - tools - BAR_H).abs() < 1.5, "{row} under {tools}");
@@ -736,7 +754,8 @@ fn find_slides_open_in_a_row_of_its_own() {
     assert!(doc(&d).table.typing());
     key(&mut d, K::Escape);
     // Go to cell is one too.
-    d.frame(vec![event(K::G, Modifiers::COMMAND)]);
+    let (k, m) = go_to_keys();
+    d.frame(vec![event(k, m)]);
     assert!((slide(&mut d) - shut - BAR_H).abs() < 1.0);
     assert_eq!(d.app.panics, 0);
 }
@@ -756,14 +775,16 @@ fn find_and_replace_in_cells() {
     rule(&mut d, 0, "c");
     assert!(d.texts().iter().any(|s| s.ends_with(" of 1")));
     tool(&mut d, Tool::ClearFilters);
-    keys(&mut d, K::H, Modifiers::COMMAND);
+    let (k, m) = replace_keys();
+    keys(&mut d, k, m);
     frames(&mut d, 30);
     typed(&mut d, "x");
     press(&mut d, "Replace all");
     assert_eq!(text(&d), "k,v\nx,1\nb,x\nc,\"x,x\"\n");
     undo(&mut d);
     assert_eq!(text(&d), "k,v\nab,1\nb,ab\nc,\"ab,ab\"\n");
-    keys(&mut d, K::G, Modifiers::COMMAND);
+    let (k, m) = go_to_keys();
+    keys(&mut d, k, m);
     typed(&mut d, "b3");
     key(&mut d, K::Enter);
     assert_eq!(sel(&d), Sel::cell(2, 1));
@@ -1145,7 +1166,8 @@ fn table_pictures() {
         keys(&mut d, K::F, Modifiers::COMMAND);
         typed(&mut d, "Technology");
         shot(&mut d, "9-find");
-        keys(&mut d, K::H, Modifiers::COMMAND);
+        let (k, m) = replace_keys();
+        keys(&mut d, k, m);
         shot(&mut d, "11-find-replace");
         press(&mut d, "Text");
         shot(&mut d, "13-text-find");
@@ -1161,7 +1183,8 @@ fn table_pictures() {
         d.screen = vec2(620.0, 700.0);
         d.app.layout.panel_h = 420.0;
         shot(&mut d, "10-narrow");
-        keys(&mut d, K::H, Modifiers::COMMAND);
+        let (k, m) = replace_keys();
+        keys(&mut d, k, m);
         typed(&mut d, "Tech");
         shot(&mut d, "14-narrow-find-replace");
     }
