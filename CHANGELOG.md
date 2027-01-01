@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 (2027-01-01)
+
+Replay all your charts together, test a strategy over any dates you choose, and set alerts on several conditions at once. CSV files open as a table you can edit, drawings copy from chart to chart, and futures keep their own trading hours everywhere. Walk-forward in the Strategy Lab is fairer, so expect a lower Efficiency than before.
 
 ### Added
 - **Replay all your charts together** (issue #184): with several charts, bar replay runs on all of them at the same moment. Step or play one and the rest go along, each on its own interval and symbol. The candle under way on a longer interval grows as it did then, and nothing from later shows. A button in the replay controls turns this off. Thanks to ajmz for this and the next two.
@@ -28,7 +30,7 @@
 - **A right-click menu for drawings** (issue #182), on the chart and in the Object tree: cut, copy, paste, duplicate, visibility, order, group, lock, an alert on a line, and delete. Inside a filled shape, **Chart menu** at the bottom opens the chart's own.
 - **The extended hours by name** (issue #175): Pre-market, After hours or Overnight beside the icon in the chart's top line, where there's room. **Session name** in Chart settings → Status line turns it off.
 - **Your own colours for pre-market, after hours and overnight** (issues #175 and #187), in Chart settings → Canvas. Each has two: one for the background behind the candles, one for the price's label and line, the icon and the name.
-- **NSE's and BSE's holidays for 2027**, in the Calendar and wherever trading hours count.
+- **NSE's, BSE's, Shanghai's and Singapore's holidays for 2027**, in the Calendar and wherever trading hours count.
 - **The agent sees your charts wherever they are:** behind another tab, collapsed, or not on the desk at all. Its pictures are of the chart, and nothing on your desk moves for them.
 - **The agent can pop a chart out over a desk that has none**, for a script or when you ask, work on it like any other, and put it away again. The desk stays as it was.
 - **The agent can tidy the Editor's tabs:** it sees which files are open, switches between them and closes the ones it no longer needs. A file with unsaved changes stays open until you've said what to do with it.
@@ -119,6 +121,7 @@
 - **Escape and Enter leave an empty Text panel**, and undo while typing no longer brings in another drawing's text.
 - **Alerts use your proxy while Opentern is closed.** The background alerts connected directly when the proxy was typed in Settings, and so did alert emails, even with Opentern open. When that proxy is down or refuses, they fail instead of going around it.
 - **No more candles that fall to zero** (issue #186). Yahoo sometimes sends a futures day with a good close but 0 for the open, high and low, and it was drawn like that, down to the bottom of the chart. The day is now put together from its hours, or shown flat at its close until the real one comes. Candles already saved that way are put right by themselves, and every data source is checked, so scripts, alerts and the Screener never see one. The day's change on futures is right in the early hours too. Thanks to JakeHPark.
+- **Correlation and Performance in January:** on YTD they had too few days to show anything. They show 1M and 1W until the year is long enough.
 
 ## 0.4.1 (2026-12-26)
 
