@@ -98,6 +98,7 @@
   - Each in-sample part began with indicators that weren't ready, so it couldn't trade for its first candles. It now warms up on the candles before it, where there are any, without trading on them. Runs take longer for it, and other inputs may win a window.
   - With orders sized by % of equity, the out-of-sample part traded an account its in-sample part had already grown. Returns are compared now, the table shows them in percent, and the curve, Out-of-sample P&L and Max drawdown are one account's from start to end.
 - **Monte Carlo fits orders sized by % of equity:** it shuffles each trade's return, not its money. Late trades of an account that had grown looked like ruin early in a shuffle, so drawdowns and Chance of ruin were far too high. Fixed sizes are as before.
+- **A portfolio's Total P&L and Return are its symbols' added up**, closed trades only, as in the Strategy Report. They had open trades in them. In its JSON, symbols of markets that open at different hours now correlate; they always came out near 0.
 - **`risk_free_rate` in a Pine strategy** is used for Sharpe and Sortino. It was ignored, and 2% used instead.
 - **Security update for notifications on Linux** (RUSTSEC-2026-0724): another program on the same computer could stop Opentern's desktop notifications until it was restarted.
 - **Futures show as trading on every interval** (issue #179). In the evening, ES on 5m and 1D had no countdown and a price that stood still, as if the market were shut, while 15m went on. The new day's candle also had the date of the day before, or a Sunday's.

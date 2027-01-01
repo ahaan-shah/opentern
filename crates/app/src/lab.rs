@@ -3070,6 +3070,8 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
         d.app.lab_run();
         d.wait(|a| a.lab.port.is_some());
         let r = d.app.lab.port.as_ref().unwrap();
+        let rows: f64 = r.legs.iter().map(|l| l.summary.net_profit).sum();
+        assert!((r.net_profit - rows).abs() < 1e-6, "{} {rows}", r.net_profit);
         let from = run_from(&d.app);
         assert!(
             r.equity[0].0 >= from && r.equity[0].0 < from + 4 * 86_400_000,
