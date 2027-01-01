@@ -46,7 +46,7 @@ keyring = { version = "3.6.3", default-features = false, features = ["windows-na
 # `zruntime` (zbus's own runtime) only for its time limits.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 secret-service = { version = "6.0.0", default-features = false, features = ["crypto-rust", "rt-default"] }
-zbus = { version = "6.10", default-features = false, features = ["default-rt", "proxy"] }
+zbus = { version = "6.12", default-features = false, features = ["default-rt", "proxy"] }
 zruntime = { version = "0.3", default-features = false, features = ["helper"] }
 
 [dev-dependencies]
