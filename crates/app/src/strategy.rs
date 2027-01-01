@@ -425,6 +425,11 @@ impl App {
         run.is_some_and(|r| r.ran_from != first)
     }
 
+    /// How much room [`App::dates_button`] takes.
+    pub(crate) fn dates_width(&self, ui: &Ui, uid: u64) -> f32 {
+        crate::widgets::widest(ui, theme::medium(12.5), [self.dates_text(uid).as_str()]) + PILL
+    }
+
     /// The dates button: what strategy `uid` trades over, and its menu.
     pub(crate) fn dates_button(&mut self, ui: &mut Ui, t: &Theme, uid: u64) {
         let Some(s) = self.chart.studies.iter().find(|s| s.uid == uid) else {
@@ -1047,11 +1052,24 @@ pub(crate) fn kpi(ui: &mut Ui, t: &Theme, w: f32, compact: bool, label: &str, va
         }
         return;
     }
-    // Everything stays inside the card: the value steps down in size until
-    // it fits; the second figure goes beside it, else on the label's line,
+    // Everything stays inside the card: the label and the value step down in
+    // size until they fit (a label longer still is cut short, whole in the
+    // tooltip); the second figure goes beside it, else on the label's line,
     // else into the tooltip.
     let room = r.width() - 24.0;
-    let label_g = p.layout_no_wrap(label.to_string(), theme::regular(11.5), t.text3);
+    let mut label_g = p.layout_no_wrap(label.to_string(), theme::regular(11.5), t.text3);
+    for size in [11.0, 10.5] {
+        if label_g.size().x <= room {
+            break;
+        }
+        label_g = p.layout_no_wrap(label.to_string(), theme::regular(size), t.text3);
+    }
+    let cut = label_g.size().x > room;
+    if cut {
+        let font = theme::regular(10.5);
+        let shown = crate::format::elide_to(&p, label, &font, room);
+        label_g = p.layout_no_wrap(shown, font, t.text3);
+    }
     let label_w = label_g.size().x;
     p.galley(r.left_top() + vec2(12.0, 9.0), label_g, t.text3);
     let mut g = p.layout_no_wrap(value.to_string(), theme::semibold(15.0), color);
@@ -1064,6 +1082,7 @@ pub(crate) fn kpi(ui: &mut Ui, t: &Theme, w: f32, compact: bool, label: &str, va
     let vw = g.size().x;
     let vy = 27.0 + (15.0 - g.size().y.min(15.0)) / 2.0;
     p.galley(r.left_top() + vec2(12.0, vy), g, color);
+    let mut tip = if cut { label.to_string() } else { String::new() };
     if !sub.is_empty() {
         let sub_g = p.layout_no_wrap(sub.to_string(), theme::regular(11.5), t.text2);
         let sw = sub_g.size().x;
@@ -1072,8 +1091,15 @@ pub(crate) fn kpi(ui: &mut Ui, t: &Theme, w: f32, compact: bool, label: &str, va
         } else if label_w + 10.0 + sw <= room {
             p.galley(pos2(r.right() - 12.0 - sw, r.top() + 9.0), sub_g, t.text2);
         } else {
-            resp.tip(sub);
+            tip = if cut {
+                format!("{label}\n{sub}")
+            } else {
+                sub.to_string()
+            };
         }
+    }
+    if !tip.is_empty() {
+        resp.tip(tip);
     }
 }
 
@@ -2042,6 +2068,38 @@ mod tests {
         assert!((w.iter().sum::<f32>() - 420.0).abs() < 0.01);
         // Not even the labels fit: by their size.
         assert!(close(&share(100.0, &[300.0, 100.0], &[150.0, 50.0]), &[75.0, 25.0]));
+    }
+
+    /// A card's label stays inside it, smaller or cut short if need be.
+    #[test]
+    fn a_cards_label_stays_inside_it() {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx, theme::FONTS[0].name);
+        ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+        let t = theme::now(&ctx);
+        for w in [110.0, 150.0, 155.0, 200.0] {
+            for label in [
+                "Net P&L",
+                "Backtest's max drawdown",
+                "Maximaler Drawdown, schlechteste 5 %",
+            ] {
+                let mut card = egui::Rect::NOTHING;
+                let mut out = ctx.run_ui(Default::default(), |ui| {
+                    card = egui::Rect::from_min_size(ui.cursor().min, vec2(w, 54.0));
+                    kpi(ui, &t, w, false, label, "58.13%", "", t.text);
+                });
+                out.textures_delta.clear();
+                let mut texts = 0;
+                for s in &out.shapes {
+                    if let egui::Shape::Text(s) = &s.shape {
+                        texts += 1;
+                        let right = s.pos.x + s.galley.size().x;
+                        assert!(right <= card.right() - 11.0, "{w} {:?}: {right}", s.galley.text());
+                    }
+                }
+                assert_eq!(texts, 2);
+            }
+        }
     }
 
     fn flat_forming_bars() -> [Bar; 2] {

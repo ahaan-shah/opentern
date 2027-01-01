@@ -33,6 +33,9 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
+/// How wide a run's progress is.
+const PROGRESS: f32 = 120.0;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mode {
     #[default]
@@ -1458,7 +1461,11 @@ impl App {
             // Run keeps its room; the modes scroll in what's left.
             let run =
                 crate::widgets::widest(ui, theme::medium(13.0), [tr("Run"), tr("Stop")]) + 56.0 + self.desks.corner;
-            let room = (ui.available_width() - run).max(60.0);
+            // So do the dates, and Export or a run's progress: before either
+            // is there too, or the modes would change place with every run.
+            let dates = (self.strategies.current().map(|r| r.uid)).map_or(0.0, |u| self.dates_width(ui, u) + 6.0);
+            let export = crate::widgets::widest(ui, theme::medium(12.5), [tr("Export")]) + 24.0;
+            let room = (ui.available_width() - run - dates - export.max(PROGRESS + 6.0)).max(60.0);
             // A tile too small for them folds them into a dropdown.
             let modes = Mode::ALL.map(|m| (m, tr(m.title())));
             let need: f32 = modes
@@ -1513,7 +1520,7 @@ impl App {
                         }
                     }
                     let frac = self.lab.job.as_ref().map(|j| j.progress.fraction()).unwrap_or(0.0);
-                    let (r, _) = ui.allocate_exact_size(vec2(120.0, 6.0), Sense::hover());
+                    let (r, _) = ui.allocate_exact_size(vec2(PROGRESS, 6.0), Sense::hover());
                     let p = ui.painter();
                     p.rect_filled(r, CornerRadius::same(3), t.hover_wash());
                     p.rect_filled(
@@ -1555,7 +1562,9 @@ impl App {
                     Some(rest) => format!("{} {}", tr("Stopped."), trm(rest)),
                     None => trm(&self.lab.status).into_owned(),
                 };
-                ui.add(egui::Label::new(egui::RichText::new(status).color(t.text3).size(11.5)).truncate());
+                if ui.available_width() > 40.0 {
+                    ui.add(egui::Label::new(egui::RichText::new(status).color(t.text3).size(11.5)).truncate());
+                }
             });
         });
         ui.add_space(6.0);
@@ -3316,6 +3325,52 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
         assert_eq!(n.title, "Results saved");
         assert!(n.path.as_ref().is_some_and(|p| p.is_file()), "{}", n.body);
         assert_eq!(d.app.panics, 0);
+    }
+
+    /// The modes, Export, Run and the dates never lie over each other, in the
+    /// smallest window too, before a run as after one.
+    #[test]
+    fn the_top_row_fits_the_smallest_window() {
+        let mut d = crate::drive::Driver::new("lab-row");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("row.pine"),
+            "//@version=5\nstrategy(\"Row\", overlay = true)\nn = input.int(5, \"Length\", minval = 1)\n\
+             if ta.crossover(close, ta.sma(close, n))\n    strategy.entry(\"L\", strategy.long)\n\
+             if ta.crossunder(close, ta.sma(close, n))\n    strategy.close(\"L\")\n",
+        )
+        .unwrap();
+        d.app.add_script("row.pine");
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+        d.app.layout.tab = Some(crate::shell::Tab::Lab);
+        d.app.layout.panel_h = 320.0;
+        for ran in [false, true] {
+            if ran {
+                d.app.lab_autorun("monte carlo");
+                d.wait(|a| a.lab.mc.is_some());
+            }
+            for width in [1000.0, 1100.0, 1200.0, 1400.0, 1800.0] {
+                d.screen = vec2(width, 640.0);
+                for _ in 0..40 {
+                    d.frame(vec![]);
+                }
+                let uid = d.app.strategies.runs[0].uid;
+                let dates = d.app.dates_text(uid);
+                let run = d
+                    .text_rect(&format!("{}  Run", ph::PLAY))
+                    .unwrap_or_else(|| panic!("no Run at {width}"));
+                let mut row = vec![run, d.text_rect(&dates).expect("the dates")];
+                row.extend(Mode::ALL.iter().flat_map(|m| d.text_rects(m.title())));
+                row.extend(d.text_rects("Export"));
+                row.retain(|r| (r.center().y - run.center().y).abs() < 8.0);
+                assert!(row.len() >= 3 + usize::from(ran), "{width}: {row:?}");
+                row.sort_by(|a, b| a.left().total_cmp(&b.left()));
+                for w in row.windows(2) {
+                    assert!(w[0].right() < w[1].left(), "{width}, ran {ran}: {row:?}");
+                }
+            }
+        }
     }
 
     /// A portfolio run of `src` over three symbols whose series `answer`
