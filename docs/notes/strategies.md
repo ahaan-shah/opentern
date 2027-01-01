@@ -292,7 +292,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   don't depend on its cores); a fewest-trades floor; list or heatmap; double-
   click a row or click a cell to put those inputs on the chart), **Walk-forward**
   (rolling or anchored in-sample/out-of-sample windows, stitched OOS equity,
-  efficiency = OOS profit per bar ÷ IS profit per bar), **Monte Carlo** (shuffle or
+  efficiency = OOS profit per bar ÷ IS profit per bar, both from equity, so open
+  trades count on both sides), **Monte Carlo** (shuffle or
   bootstrap the closed trades; percentiles, chance of loss/ruin, fan chart),
   **Portfolio** (the strategy on a watchlist or preset, capital split equally,
   combined equity on the union of bar times, per-symbol table; correlation matrix in
