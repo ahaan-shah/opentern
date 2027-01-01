@@ -25,7 +25,6 @@ pub const ART: Art = Art {
         face: ["#fffdf0", "#ffeaa6", "#ffc94a", "#e8931c"],
         under: [(3.5, "#2a000a", 5.0), (1.7, "#4d0212", 4.2), (0.0, "#7a0a18", 3.6)],
     },
-    year: None,
 };
 
 const RED: Color32 = Color32::from_rgb(0xff, 0x4a, 0x4a);

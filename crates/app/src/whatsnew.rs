@@ -2000,9 +2000,7 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
         let margin = f32::from(crate::dialogs::MARGIN);
         crate::festive::banner(f, &mut c.scene, ui, t, margin, 15);
         // Room for it in a small window.
-        list = list
-            .min(ctx.content_rect().height() - crate::festive::SIZE.y - 190.0)
-            .max(120.0);
+        list = list.min(ctx.content_rect().height() - f.height() - 190.0).max(120.0);
     }
     // The newest release being described (normally the running one).
     let version = c.notes.first().map_or(VERSION, |n| n.version);
@@ -2061,6 +2059,10 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
                     point(c, ui, t, (ni, ii), item, width);
                     ui.add_space(16.0);
                 }
+            }
+            // `OPENTERN_STILL=…,scroll-end` (screenshots): the last points.
+            if std::env::var("OPENTERN_STILL").is_ok_and(|v| v.split(',').any(|p| p == "scroll-end")) {
+                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
             }
         });
 

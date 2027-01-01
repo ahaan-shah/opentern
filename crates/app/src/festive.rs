@@ -1,12 +1,13 @@
-//! The What's new card in festive dress: a scene across its top with a
-//! greeting in it, and the card as ever below. Each has one release and its
+//! The What's new card in festive dress: a scene across its top, and the card
+//! as ever below. Each has one release and its
 //! days; every other release, and any other day, has the normal card. They're
 //! kept for another year (the maintainer, 24 Dec 2026): set that file's
 //! `RELEASE` to the new release's version.
 //!
-//! A scene is an SVG, drawn once for the screen's scale with the greeting's
-//! lettering on it (`scripts/festive-cards/` makes both). What moves is painted
-//! over it, and only while the window is in front.
+//! Christmas is an SVG, drawn once for the screen's scale with a greeting's
+//! lettering on it (`scripts/festive-cards/` makes both), and what moves is
+//! painted over it. New Year is drawn from its own numbers, with no text. They
+//! move only while the window is in front.
 
 mod christmas;
 mod newyear;
@@ -16,8 +17,10 @@ use crate::theme::Theme;
 use egui::{Color32, CornerRadius, Mesh, Pos2, Rect, Ui, Vec2, pos2, vec2};
 use resvg::{tiny_skia, usvg};
 
-/// A scene's own size. It's as wide as the card.
-pub const SIZE: Vec2 = vec2(504.0, 180.0);
+/// How wide the scenes are drawn: as the card.
+const WIDE: f32 = 504.0;
+/// Christmas's own size.
+const SIZE: Vec2 = vec2(WIDE, 180.0);
 /// The colour along the bottom of a drawing: it takes the card's, so the
 /// scene ends in the card's edge.
 const GROUND: &str = "#010203";
@@ -63,10 +66,11 @@ impl Festive {
         }
     }
 
-    fn art(self) -> &'static Art {
+    /// How tall the scene is.
+    pub fn height(self) -> f32 {
         match self {
-            Festive::Christmas => &christmas::ART,
-            Festive::NewYear => &newyear::ART,
+            Festive::Christmas => SIZE.y,
+            Festive::NewYear => newyear::TALL,
         }
     }
 }
@@ -77,8 +81,6 @@ struct Art {
     /// The greeting's outlines in each language: `en|width|height|path`.
     greeting: &'static str,
     letters: Lettering,
-    /// The middle of the year under the greeting (the outlines' `year`).
-    year: Option<Pos2>,
 }
 
 /// How the greeting is painted.
@@ -91,16 +93,17 @@ struct Lettering {
     under: [(f32, &'static str, f32); 3],
 }
 
-/// The scene as drawn for one card, language, card colour and scale.
+/// A drawing for one language, card colour and scale.
 struct Drawn {
-    of: (Festive, &'static str, Color32, f32),
+    of: (&'static str, Color32, f32),
     tex: egui::TextureHandle,
 }
 
 /// The scene on an open card.
 #[derive(Default)]
 pub struct Scene {
-    drawn: Option<Drawn>,
+    christmas: Option<Drawn>,
+    new_year: Option<newyear::Drawn>,
     /// How long it has moved, in seconds: it stands still behind other windows.
     time: f32,
 }
@@ -108,7 +111,10 @@ pub struct Scene {
 impl Scene {
     /// A scene that starts `time` seconds in (stills).
     pub fn at(time: f32) -> Scene {
-        Scene { drawn: None, time }
+        Scene {
+            time,
+            ..Scene::default()
+        }
     }
 }
 
@@ -129,10 +135,15 @@ impl Stage {
     }
 }
 
-fn draw(art: &Art, lang: &str, ground: Color32, scale: f32) -> Option<egui::ColorImage> {
+/// The whole drawing, on a card coloured `ground`.
+fn svg(art: &Art, lang: &str, ground: Color32) -> Option<String> {
     let c = format!("#{:02x}{:02x}{:02x}", ground.r(), ground.g(), ground.b());
     let scene = art.scene.trim_end().strip_suffix("</svg>")?.replace(GROUND, &c);
-    let svg = scene + &greeting(art, lang)? + "</svg>";
+    Some(scene + &greeting(art, lang)? + "</svg>")
+}
+
+fn draw(art: &Art, lang: &str, ground: Color32, scale: f32) -> Option<egui::ColorImage> {
+    let svg = svg(art, lang, ground)?;
     let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).ok()?;
     let (w, h) = ((SIZE.x * scale).round() as u32, (SIZE.y * scale).round() as u32);
     let mut pm = tiny_skia::Pixmap::new(w, h)?;
@@ -143,22 +154,34 @@ fn draw(art: &Art, lang: &str, ground: Color32, scale: f32) -> Option<egui::Colo
     ))
 }
 
-/// The scene and the greeting, across the top of a dialog whose margin is
-/// `margin` and whose corners are `radius`.
+/// The scene across the top of a dialog whose margin is `margin` and whose
+/// corners are `radius`.
 pub fn banner(card: Festive, scene: &mut Scene, ui: &mut Ui, t: &Theme, margin: f32, radius: u8) {
     let at = ui.cursor().min - vec2(margin, margin);
-    let rect = Rect::from_min_size(at, vec2(ui.available_width() + 2.0 * margin, SIZE.y));
-    ui.allocate_space(vec2(1.0, SIZE.y - margin));
+    let rect = Rect::from_min_size(at, vec2(ui.available_width() + 2.0 * margin, card.height()));
+    ui.allocate_space(vec2(1.0, card.height() - margin));
+    // It moves only while the window is in front.
+    if ui.input(|i| i.focused) {
+        scene.time += ui.input(|i| i.unstable_dt).min(0.1);
+        crate::motion::while_working(ui.ctx());
+    }
+    match card {
+        Festive::Christmas => christmas(scene, ui, t, rect, radius),
+        Festive::NewYear => newyear::show(&mut scene.new_year, ui, t, rect, radius, scene.time),
+    }
+}
 
+/// The Christmas scene and its greeting, and what moves over them.
+fn christmas(scene: &mut Scene, ui: &Ui, t: &Theme, rect: Rect, radius: u8) {
     let (ground, scale) = (t.popup(), ui.ctx().pixels_per_point());
-    let of = (card, crate::i18n::current().code(), ground, scale);
-    if scene.drawn.as_ref().is_none_or(|d| d.of != of) {
-        scene.drawn = draw(card.art(), of.1, ground, scale).map(|img| Drawn {
+    let of = (crate::i18n::current().code(), ground, scale);
+    if scene.christmas.as_ref().is_none_or(|d| d.of != of) {
+        scene.christmas = draw(&christmas::ART, of.0, ground, scale).map(|img| Drawn {
             of,
             tex: ui.ctx().load_texture("festive", img, egui::TextureOptions::LINEAR),
         });
     }
-    if let Some(d) = &scene.drawn {
+    if let Some(d) = &scene.christmas {
         egui::Image::new(egui::load::SizedTexture::from_handle(&d.tex))
             .corner_radius(CornerRadius {
                 nw: radius,
@@ -168,23 +191,13 @@ pub fn banner(card: Festive, scene: &mut Scene, ui: &mut Ui, t: &Theme, margin: 
             })
             .paint_at(ui, rect);
     }
-
-    // It moves only while the window is in front.
-    if ui.input(|i| i.focused) {
-        scene.time += ui.input(|i| i.unstable_dt).min(0.1);
-        crate::motion::while_working(ui.ctx());
-    }
-    let stage = Stage {
+    christmas::paint(&Stage {
         p: ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())),
         rect,
         k: rect.width() / SIZE.x,
         time: scene.time,
         corner: f32::from(radius),
-    };
-    match card {
-        Festive::Christmas => christmas::paint(&stage),
-        Festive::NewYear => newyear::paint(&stage),
-    }
+    });
 }
 
 /// The greeting in its lettering, as SVG over the scene.
@@ -202,11 +215,7 @@ fn greeting(art: &Art, lang: &str) -> Option<String> {
     // are heavier, and look as large when they're lower.
     let block = matches!(lang, "hi" | "ja" | "zh-Hans");
     let (tall, thick) = if block { (42.0, 0.0) } else { (56.5, 1.0) };
-    let mut svg = defs + &line(art, lang, look.mid, tall, thick).or_else(|| line(art, "en", look.mid, tall, thick))?;
-    if let Some(mid) = art.year {
-        svg += &line(art, "year", mid, 12.5, 0.3)?;
-    }
-    Some(svg)
+    Some(defs + &line(art, lang, look.mid, tall, thick).or_else(|| line(art, "en", look.mid, tall, thick))?)
 }
 
 /// One of the outlines in the lettering's layers, `tall` at most.
@@ -310,29 +319,73 @@ mod tests {
         }
     }
 
+    /// A number that changes with any byte (FNV-1a).
+    fn mark(s: &str) -> u64 {
+        (s.bytes()).fold(0xcbf2_9ce4_8422_2325, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+        })
+    }
+
     #[test]
-    fn a_scene_takes_the_cards_colour_and_greets_in_every_language() {
-        let c = Color32::from_rgb(200, 40, 90);
-        for f in Festive::ALL {
-            let art = f.art();
-            assert!(art.scene.contains(GROUND), "{f:?}");
-            let of = |l: &str| draw(art, l, c, 1.0).expect("the scene draws");
-            let en = of("en");
-            assert_eq!(en.size, [504, 180]);
-            for x in [1, 250, 502] {
-                assert_eq!(en[(x, 179)], c, "{f:?}");
+    fn christmas_is_kept_as_it_was() {
+        let art = &christmas::ART;
+        assert_eq!(SIZE, vec2(504.0, 180.0));
+        assert_eq!(mark(art.scene), 0x82a4_b678_2ce2_33f1);
+        for (l, as_it_was) in [
+            ("en", 0x1c2c_ee87_842b_dde4),
+            ("ru", 0x1340_8d03_472a_691f),
+            ("hi", 0x7934_d6af_6b80_64f5),
+            ("ja", 0x5b7a_ff73_a384_be1c),
+        ] {
+            assert_eq!(greeting(art, l).map(|g| mark(&g)), Some(as_it_was), "{l}");
+        }
+    }
+
+    #[test]
+    fn christmas_takes_the_cards_colour_and_greets_in_every_language() {
+        let (c, art) = (Color32::from_rgb(200, 40, 90), &christmas::ART);
+        assert!(art.scene.contains(GROUND));
+        let of = |l: &str| draw(art, l, c, 1.0).expect("the scene draws");
+        let en = of("en");
+        assert_eq!(en.size, [504, 180]);
+        for x in [1, 250, 502] {
+            assert_eq!(en[(x, 179)], c);
+        }
+        assert_ne!(en[(250, 60)], c);
+        // Each language has its own greeting; one without any gets English.
+        for l in crate::i18n::Lang::ALL.iter().map(|l| l.code()).filter(|l| *l != "en") {
+            assert!(art.greeting.lines().any(|x| x.starts_with(&format!("{l}|"))), "{l}");
+            assert_ne!(of(l).pixels, en.pixels, "{l}");
+        }
+        assert_eq!(of("xx").pixels, en.pixels);
+    }
+
+    /// Both draw at any scale and width, in every theme, and move only in front.
+    #[test]
+    fn the_scenes_draw_at_any_size() {
+        for (n, t) in crate::theme::THEMES.iter().enumerate() {
+            for (k, scale) in [0.75, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 3.0].into_iter().enumerate() {
+                let wide = [3.0, 77.3, 300.0, 460.0, 461.7, 610.0][(n + k) % 6];
+                for card in Festive::ALL {
+                    let (ctx, mut scene) = (egui::Context::default(), Scene::at(n as f32 * 3.3));
+                    ctx.set_pixels_per_point(scale);
+                    for focused in [true, true, false] {
+                        let was = scene.time;
+                        let raw = egui::RawInput {
+                            focused,
+                            ..Default::default()
+                        };
+                        let mut out = ctx.run_ui(raw, |ui| {
+                            ui.set_width(wide);
+                            banner(card, &mut scene, ui, t, 22.0, 15);
+                        });
+                        out.textures_delta.clear();
+                        assert!(!ctx.tessellate(out.shapes, out.pixels_per_point).is_empty());
+                        assert_eq!(scene.time > was, focused, "{card:?} {}", t.name);
+                    }
+                    assert_eq!(scene.new_year.is_some(), card == Festive::NewYear);
+                }
             }
-            assert_ne!(en[(250, 60)], c);
-            // Each language has its own greeting; one without any gets English.
-            for l in crate::i18n::Lang::ALL.iter().map(|l| l.code()).filter(|l| *l != "en") {
-                assert!(
-                    art.greeting.lines().any(|x| x.starts_with(&format!("{l}|"))),
-                    "{f:?} {l}"
-                );
-                assert_ne!(of(l).pixels, en.pixels, "{f:?} {l}");
-            }
-            assert_eq!(of("xx").pixels, en.pixels);
-            assert_eq!(art.year.is_some(), art.greeting.lines().any(|x| x.starts_with("year|")));
         }
     }
 }

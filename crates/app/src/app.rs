@@ -1406,7 +1406,7 @@ impl App {
             }
             "whatsnew" => Some(Modal::WhatsNew(Box::new(crate::whatsnew::Card::current()))),
             // In festive dress, or without it, whatever the day (`newyear:<seconds>`:
-            // that far into its fireworks).
+            // that far into its drift).
             w if w.starts_with("whatsnew:") => Some(Modal::WhatsNew(Box::new(crate::whatsnew::Card::still(
                 &w["whatsnew:".len()..],
             )))),

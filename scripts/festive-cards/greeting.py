@@ -1,10 +1,10 @@
-"""Outlines the greeting on a festive What's new card in each language:
-crates/app/assets/whatsnew/<card>-greeting.txt (language|width|height|path).
+"""Outlines the greeting on the Christmas What's new card in each language:
+crates/app/assets/whatsnew/christmas-greeting.txt (language|width|height|path).
 Only outlines go into the app, no font. Needs `usvg` (from resvg), `fc-scan`, Noto
-Serif Devanagari Bold, Noto Sans CJK Medium (New Year's Chinese) and Great Vibes (SIL Open Font License; google/fonts,
+Serif Devanagari Bold and Great Vibes (SIL Open Font License; google/fonts,
 ofl/greatvibes/GreatVibes-Regular.ttf).
 
-    python3 scripts/festive-cards/greeting.py christmas|newyear GreatVibes-Regular.ttf
+    python3 scripts/festive-cards/greeting.py GreatVibes-Regular.ttf
 """
 
 import os
@@ -14,18 +14,12 @@ import subprocess
 import sys
 
 ROOT=pathlib.Path(__file__).resolve().parents[2]/'crates/app/assets'
-CARD,FONT,I18N=sys.argv[1],sys.argv[2],str(ROOT/'fonts/i18n')
+FONT,I18N=sys.argv[1],str(ROOT/'fonts/i18n')
 HINDI='/usr/share/fonts/noto/NotoSerifDevanagari-Bold.ttf'
-TEXTS={
-    'christmas':{'en':'Merry Christmas','de':'Frohe Weihnachten','es':'Feliz Navidad','fr':'Joyeux Noël','pt-BR':'Feliz Natal','sv':'God jul','ru':'С Рождеством!','hi':'क्रिसमस की शुभकामनाएँ','ja':'メリークリスマス','zh-Hans':'圣诞开心'},
-    # (`year` is the line under the greeting.)
-    'newyear':{'en':'Happy New Year','de':'Frohes neues Jahr','es':'Feliz Año Nuevo','fr':'Bonne année','pt-BR':'Feliz Ano Novo','sv':'Gott nytt år','ru':'С Новым годом!','hi':'नए साल की शुभकामनाएँ','year':'2027','ja':'あけましておめでとう','zh-Hans':'新年快乐'},
-}[CARD]
+TEXTS={'en':'Merry Christmas','de':'Frohe Weihnachten','es':'Feliz Navidad','fr':'Joyeux Noël','pt-BR':'Feliz Natal','sv':'God jul','ru':'С Рождеством!','hi':'क्रिसमस की शुभकामनाएँ','ja':'メリークリスマス','zh-Hans':'圣诞开心'}
 OURS={'ja':I18N+'/japanese-Medium.ttf','zh-Hans':I18N+'/chinese-Medium.ttf'}
 T=[(l,t,HINDI if l=='hi' else FONT) for l,t in TEXTS.items() if l not in OURS]
 CJK=[(l,TEXTS[l],f) for l,f in OURS.items()]
-if CARD=='newyear': # 乐 isn't in our cut-down font
-    T.append(('zh-Hans',CJK.pop()[1],'/usr/share/fonts/noto-cjk/NotoSansCJK-Medium.ttc'))
 import struct
 def glyphs(path,text):
     # Our cut-down fonts have no names, so their outlines are read by hand.
@@ -85,7 +79,6 @@ out=[]
 for lang,text,font in T:
     open('/dev/shm/t.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 300"><text x="100" y="180" font-size="100">{text}</text></svg>')
     fam=subprocess.run(['fc-scan','--format','%{family[0]}',font],capture_output=True,text=True).stdout.split(',')[0]
-    fam='Noto Sans CJK SC" font-weight="500' if 'CJK' in font else fam
     s=open('/dev/shm/t.svg').read().replace('<text ',f'<text font-family="{fam}" '); open('/dev/shm/t.svg','w').write(s)
     r=subprocess.run(['usvg','--skip-system-fonts','--use-font-file',font,'--coordinates-precision','2','--resources-dir','/dev/shm','/dev/shm/t.svg','/dev/shm/o.svg'],capture_output=True,text=True)
     o=open('/dev/shm/o.svg').read() if os.path.exists('/dev/shm/o.svg') else ''
@@ -107,4 +100,4 @@ for lang,d in out:
         if t.isalpha(): r.append(t); n=0
         else: r.append(f'{float(t)-(x0 if n%2==0 else y0):.1f}'.rstrip('0').rstrip('.')); n+=1
     p=re.sub(r' ?([A-Z]) ?',r'\1',' '.join(r)); lines.append(f'{lang}|{w:.1f}|{h:.1f}|{p}')
-(ROOT/f'whatsnew/{CARD}-greeting.txt').write_text('\n'.join(lines)+'\n'); print([ (l.split('|')[:3]) for l in lines], len('\n'.join(lines)))
+(ROOT/'whatsnew/christmas-greeting.txt').write_text('\n'.join(lines)+'\n'); print([ (l.split('|')[:3]) for l in lines], len('\n'.join(lines)))

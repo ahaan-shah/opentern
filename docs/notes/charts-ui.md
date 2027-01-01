@@ -725,22 +725,28 @@ new, demo, still and headless runs start as seen. Settings → About →
 What's new reopens it. Still: `whatsnew`.
 
 **Festive cards** (`festive.rs`): on a few days of the year one release's card has a scene
-across its top with a greeting in gold lettering, and its icons in the scene's two colours.
-Every other release, and any other day, has the normal card. They're kept for another year
-(the maintainer, 24 Dec 2026): set that scene's `RELEASE` to the new version.
-- **Christmas** (`festive/christmas.rs`, 0.4.0, 20 to 31 December): bulbs, sparkles, snow
-  and blinking reindeer move over it.
+across its top, and its icons in the scene's two colours. Every other release, and any other
+day, has the normal card. They're kept for another year (the maintainer, 24 Dec 2026): set
+that scene's `RELEASE` to the new version. What moves stands still while the window isn't in
+front, and nothing may flash.
+- **Christmas** (`festive/christmas.rs`, 0.4.0, 20 to 31 December): an SVG scene with a
+  greeting in gold lettering; bulbs, sparkles, snow and blinking reindeer move over it. The
+  scene and lettering are made by `scripts/festive-cards/` (`christmas.py`, `greeting.py`; the
+  script letters are Great Vibes, SIL OFL, outlines only, so no font ships). A new language
+  needs its greeting in `greeting.py` (a test says so).
 - **New Year** (`festive/newyear.rs`, 0.4.2, 1 to 14 January 2027, as people update over two
-  weeks): a city of candlesticks over calm water, with fireworks. For another year, change
-  the year in `on` and in `greeting.py`. Nothing in it may flash (a test checks the
-  fireworks' light).
+  weeks): one chart, no text (the maintainer picked it from mock-ups, 1 Jan 2027). 2027
+  stands in candles with the 7 in colour, the price line goes over it like a ridge, and an
+  order book's heatmap hangs above as northern lights that drift slowly; the last candle
+  ticks now and then. It's drawn from the numbers in that file in the theme's colours: the
+  lights and the 7 take the accent, or the theme's green where the accent is a grey (Graphite,
+  Snow). Candles and cells sit on whole pixels at every scale (`Plan`), and what that leaves
+  over goes between the numerals. The lights are a texture with one pixel for each cell. For
+  another year: other `CANDLES` and `RIDGE`, and the year in `on`.
 
-The scenes and lettering are SVG made by `scripts/festive-cards/` (`christmas.py`,
-`newyear.py`, `greeting.py <card>`; the script letters are Great Vibes, SIL OFL, outlines
-only, so no font ships); what moves is painted over them, and stands still while the window
-isn't in front. A new language needs its greetings in `greeting.py` (a test says so).
 Stills, whatever the date: `whatsnew:christmas`, `whatsnew:plain`, and `whatsnew:newyear` on
-0.4.2's notes (`whatsnew:newyear:<seconds>`: that far into its fireworks).
+0.4.2's notes (`whatsnew:newyear:<seconds>`: that far into its drift); `,scroll-end` for the
+card's last points.
 
 ## Windows notes (0.2.0)
 - `crates/app/build.rs` embeds `assets/opentern.ico` and version info with
