@@ -4980,6 +4980,9 @@ msgstr "शुद्ध लाभ"
 msgid "Net profit as % of largest loss"
 msgstr "सबसे बड़ी हानि के % में शुद्ध लाभ"
 
+msgid "Net profit ÷ max drawdown"
+msgstr "शुद्ध लाभ ÷ अधिकतम ड्रॉडाउन"
+
 msgid "Never"
 msgstr "कभी नहीं"
 
@@ -7532,6 +7535,9 @@ msgstr "छोटी संख्या: पिछले {win} में जो�
 
 msgid "Smallest first, A to Z"
 msgstr "सबसे छोटा पहले, A से Z"
+
+msgid "Smallest max drawdown"
+msgstr "सबसे कम अधिकतम ड्रॉडाउन"
 
 msgid "Smoothed Moving Average"
 msgstr "स्मूद मूविंग एवरेज"

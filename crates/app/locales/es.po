@@ -4980,6 +4980,9 @@ msgstr "Beneficio neto"
 msgid "Net profit as % of largest loss"
 msgstr "Beneficio neto como % de la mayor pérdida"
 
+msgid "Net profit ÷ max drawdown"
+msgstr "Beneficio neto ÷ drawdown máximo"
+
 msgid "Never"
 msgstr "Nunca"
 
@@ -7532,6 +7535,9 @@ msgstr "Números pequeños: añadido (+) o retirado (−) en los últimos {win}"
 
 msgid "Smallest first, A to Z"
 msgstr "Menor primero, de la A a la Z"
+
+msgid "Smallest max drawdown"
+msgstr "Menor drawdown máximo"
 
 msgid "Smoothed Moving Average"
 msgstr "Media móvil suavizada"

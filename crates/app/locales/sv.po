@@ -4980,6 +4980,9 @@ msgstr "Nettovinst"
 msgid "Net profit as % of largest loss"
 msgstr "Nettovinst i % av största förlust"
 
+msgid "Net profit ÷ max drawdown"
+msgstr "Nettovinst ÷ största nedgång"
+
 msgid "Never"
 msgstr "Aldrig"
 
@@ -7532,6 +7535,9 @@ msgstr "Små tal: tillagt (+) eller borttaget (−) de senaste {win}"
 
 msgid "Smallest first, A to Z"
 msgstr "Minst först, A till Ö"
+
+msgid "Smallest max drawdown"
+msgstr "Minsta största nedgång"
 
 msgid "Smoothed Moving Average"
 msgstr "Utjämnat glidande medelvärde"

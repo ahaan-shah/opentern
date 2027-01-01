@@ -4980,6 +4980,9 @@ msgstr "净利润"
 msgid "Net profit as % of largest loss"
 msgstr "净利润占最大亏损 %"
 
+msgid "Net profit ÷ max drawdown"
+msgstr "净利润 ÷ 最大回撤"
+
 msgid "Never"
 msgstr "永不"
 
@@ -7532,6 +7535,9 @@ msgstr "小数字：最近{win}内新增 (+) 或撤销 (−)"
 
 msgid "Smallest first, A to Z"
 msgstr "从小到大，A 到 Z"
+
+msgid "Smallest max drawdown"
+msgstr "最小的最大回撤"
 
 msgid "Smoothed Moving Average"
 msgstr "平滑移动平均线"

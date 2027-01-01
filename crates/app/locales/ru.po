@@ -4980,6 +4980,9 @@ msgstr "Чистая прибыль"
 msgid "Net profit as % of largest loss"
 msgstr "Чистая прибыль в % от крупнейшего убытка"
 
+msgid "Net profit ÷ max drawdown"
+msgstr "Чистая прибыль ÷ макс. просадка"
+
 msgid "Never"
 msgstr "Никогда"
 
@@ -7532,6 +7535,9 @@ msgstr "Мелкие числа: добавлено (+) или снято (−) 
 
 msgid "Smallest first, A to Z"
 msgstr "Сначала меньшие, от А до Я"
+
+msgid "Smallest max drawdown"
+msgstr "Наименьшая макс. просадка"
 
 msgid "Smoothed Moving Average"
 msgstr "Сглаженная скользящая средняя"

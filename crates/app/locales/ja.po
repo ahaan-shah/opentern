@@ -4980,6 +4980,9 @@ msgstr "純利益"
 msgid "Net profit as % of largest loss"
 msgstr "純利益 (最大損失比 %)"
 
+msgid "Net profit ÷ max drawdown"
+msgstr "純利益 ÷ 最大ドローダウン"
+
 msgid "Never"
 msgstr "なし"
 
@@ -7532,6 +7535,9 @@ msgstr "小さい数字: 直近{win}に追加 (+) または取り消し (−)"
 
 msgid "Smallest first, A to Z"
 msgstr "小さい順、AからZ"
+
+msgid "Smallest max drawdown"
+msgstr "最小の最大ドローダウン"
 
 msgid "Smoothed Moving Average"
 msgstr "平滑移動平均"

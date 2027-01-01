@@ -4980,6 +4980,9 @@ msgstr ""
 msgid "Net profit as % of largest loss"
 msgstr ""
 
+msgid "Net profit ÷ max drawdown"
+msgstr ""
+
 msgid "Never"
 msgstr ""
 
@@ -7531,6 +7534,9 @@ msgid "Small numbers: added (+) or pulled (−) in the last {win}"
 msgstr ""
 
 msgid "Smallest first, A to Z"
+msgstr ""
+
+msgid "Smallest max drawdown"
 msgstr ""
 
 msgid "Smoothed Moving Average"
