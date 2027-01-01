@@ -239,11 +239,13 @@ fn walk(p: &Path, out: &mut Vec<PathBuf>) {
 /// A file without its tests module.
 fn source(p: &Path) -> String {
     let s = std::fs::read_to_string(p).unwrap();
-    match s
-        .find("#[cfg(test)]\nmod ")
-        .or_else(|| s.find("#[cfg(test)]\npub(crate) mod "))
-    {
-        Some(i) => s[..i].to_string(),
+    // (A test module in a file of its own, `mod x;`, can stand anywhere.)
+    let tests = s.match_indices("#[cfg(test)]\n").find(|(i, m)| {
+        let line = s[i + m.len()..].lines().next().unwrap_or("");
+        (line.starts_with("mod ") || line.starts_with("pub(crate) mod ")) && line.ends_with('{')
+    });
+    match tests {
+        Some((i, _)) => s[..i].to_string(),
         None => s,
     }
 }
