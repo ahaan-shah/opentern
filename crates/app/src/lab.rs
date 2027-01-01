@@ -1048,11 +1048,14 @@ impl App {
         self.lab.autorun = mode != "map";
     }
 
-    /// Whether the strategy's dates still wait for their history.
+    /// Whether the strategy's dates still wait for their history, or, for
+    /// Monte Carlo, its trades are still being worked out (it takes them from
+    /// the report, where the last inputs' stay until then).
     fn lab_waits(&self) -> bool {
         self.strategies.current().is_some_and(|r| {
             let on_chart = |s: &crate::chart::StudyView| s.uid == r.uid && s.waits;
-            r.loading || self.chart.studies.iter().any(on_chart)
+            let trades = self.lab.setup.mode == Mode::MonteCarlo && self.chart.computing(r.uid);
+            r.loading || trades || self.chart.studies.iter().any(on_chart)
         })
     }
 
@@ -3325,6 +3328,43 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
         assert_eq!(n.title, "Results saved");
         assert!(n.path.as_ref().is_some_and(|p| p.is_file()), "{}", n.body);
         assert_eq!(d.app.panics, 0);
+    }
+
+    /// Monte Carlo takes the report's trades, so not while new inputs' are
+    /// still being worked out: it would shuffle the last inputs'.
+    #[test]
+    fn monte_carlo_waits_for_the_strategys_trades() {
+        let mut d = crate::drive::Driver::new("lab-mc-waits");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("waits.pine"),
+            "//@version=5\nstrategy(\"Waits\", overlay = true)\nn = input.int(5, \"Length\", minval = 1)\n\
+             if ta.crossover(close, ta.sma(close, n))\n    strategy.entry(\"L\", strategy.long)\n\
+             if ta.crossunder(close, ta.sma(close, n))\n    strategy.close(\"L\")\n",
+        )
+        .unwrap();
+        d.app.add_script("waits.pine");
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+        let uid = d.app.strategies.runs[0].uid;
+        let before = d.app.strategies.runs[0].broker.trades.len();
+        let study = d.app.chart.studies.iter().find(|s| s.uid == uid).unwrap();
+        let mut inputs = study.inst.inputs.clone();
+        let first = study.inst.meta.inputs[0].id;
+        inputs.set(first, opentern_series::study::Value::Int(40));
+        d.app.lab.setup.mode = Mode::MonteCarlo;
+        // As in the app: off the UI thread.
+        d.app.chart.background = true;
+        d.app.chart.set_inputs(uid, &inputs);
+        d.app.lab_run();
+        assert!(d.app.lab.job.is_none());
+        assert_eq!(d.app.lab.status, STILL_LOADING);
+        d.wait(|a| a.lab.status.is_empty());
+        d.app.lab_run();
+        d.wait(|a| a.lab.mc.is_some());
+        let now = d.app.strategies.runs[0].broker.trades.len();
+        assert_ne!(before, now);
+        assert_eq!(d.app.lab.mc.as_ref().unwrap().trades, now);
     }
 
     /// The modes, Export, Run and the dates never lie over each other, in the
